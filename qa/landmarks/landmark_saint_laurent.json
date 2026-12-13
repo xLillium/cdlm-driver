@@ -1,0 +1,68 @@
+{
+  "asset": "landmark_saint_laurent",
+  "triangles": 81312,
+  "vertices": 53672,
+  "minXYZ": [
+    -63.02310562133789,
+    -61.66363525390625,
+    -1.3899999856948853
+  ],
+  "maxXYZ": [
+    16.756669998168945,
+    11.222962379455566,
+    12.725000381469727
+  ],
+  "materials": [
+    "Val de Loire | Enduit",
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Mineral",
+    "Val de Loire | Chene",
+    "Val de Loire | Iron",
+    "Val de Loire | Plomb",
+    "Val de Loire | Paint",
+    "Val de Loire | Ardoise",
+    "Val de Loire | Moellon",
+    "Val de Loire | Bacacier",
+    "Val de Loire | Glass",
+    "Val de Loire | Buis",
+    "Val de Loire | Rameaux",
+    "Val de Loire | Matte",
+    "Val de Loire | Brique",
+    "Val de Loire | Tuile"
+  ],
+  "parts": 12,
+  "zeroAreaTriangles": 0,
+  "bytes": 17380212,
+  "draws": 16,
+  "embeddedMaps": 36,
+  "nom": "Église Saint-Laurent · rue des Culeveaux",
+  "originLocalENU": [
+    -528.0,
+    365.0,
+    43.4
+  ],
+  "yaw": 0.0,
+  "axis_rad": 0.6992807498201804,
+  "road_axis_rad": 0.8349326806566109,
+  "BD_TOPO_ids": [
+    "batiment.328329",
+    "batiment.328208",
+    "batiment.328205",
+    "batiment.328206",
+    "batiment.328209"
+  ],
+  "gate_EN": [
+    -545.7873110018338,
+    351.43976388077675
+  ],
+  "turret_EN": [
+    -573.4599993455109,
+    320.3793855473255
+  ],
+  "sign_EN": [
+    -571.6579999641417,
+    319.73837260709337
+  ],
+  "peak_NGF": 55.451,
+  "estimates": "Small windows, closed shutters, lost stonework, ivy, shed and blind elevations"
+}

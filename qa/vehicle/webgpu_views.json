@@ -1,0 +1,136 @@
+{
+  "backend": "webgpu",
+  "results": [
+    {
+      "shot": "rive_front",
+      "calls": 134,
+      "triangles": 389163
+    },
+    {
+      "shot": "rive_rear",
+      "calls": 134,
+      "triangles": 389163
+    },
+    {
+      "shot": "rive_cockpit",
+      "calls": 139,
+      "triangles": 335993
+    },
+    {
+      "shot": "rive_hood",
+      "calls": 110,
+      "triangles": 303206
+    },
+    {
+      "shot": "rive_wheels",
+      "calls": 438,
+      "triangles": 1745368
+    },
+    {
+      "shot": "rive_hands",
+      "calls": 336,
+      "triangles": 751095
+    },
+    {
+      "shot": "rive_wet",
+      "calls": 139,
+      "triangles": 335923
+    },
+    {
+      "shot": "rive_wipe",
+      "calls": 139,
+      "triangles": 336033
+    },
+    {
+      "shot": "rive_cabin",
+      "calls": 113,
+      "triangles": 362337
+    },
+    {
+      "shot": "rive_parked",
+      "calls": 101,
+      "triangles": 342653
+    },
+    {
+      "shot": "park_rear",
+      "calls": 22,
+      "triangles": 57831
+    },
+    {
+      "shot": "park_street",
+      "calls": 11,
+      "triangles": 5035
+    },
+    {
+      "shot": "walk_rear",
+      "calls": 8,
+      "triangles": 67311
+    },
+    {
+      "shot": "walk_run2",
+      "calls": 8,
+      "triangles": 67311
+    },
+    {
+      "shot": "walk_locals",
+      "calls": 14,
+      "triangles": 639739
+    },
+    {
+      "shot": "walk_localsfar",
+      "calls": 14,
+      "triangles": 74511
+    },
+    {
+      "shot": "walk_cafe2",
+      "calls": 18,
+      "triangles": 100203
+    },
+    {
+      "shot": "walk_seat0",
+      "calls": 14,
+      "triangles": 105059
+    },
+    {
+      "shot": "walk_face0",
+      "calls": 4,
+      "triangles": 104939
+    },
+    {
+      "shot": "walk_face1",
+      "calls": 4,
+      "triangles": 111723
+    },
+    {
+      "shot": "walk_face3",
+      "calls": 4,
+      "triangles": 108591
+    },
+    {
+      "shot": "train_front",
+      "calls": 18,
+      "triangles": 93263
+    },
+    {
+      "shot": "train_station",
+      "calls": 18,
+      "triangles": 93263
+    },
+    {
+      "shot": "train_air",
+      "calls": 18,
+      "triangles": 93263
+    },
+    {
+      "shot": "train_dark",
+      "calls": 18,
+      "triangles": 93263
+    },
+    {
+      "shot": "train_tail",
+      "calls": 18,
+      "triangles": 93263
+    }
+  ],
+  "errors": []
+}

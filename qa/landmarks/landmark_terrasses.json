@@ -1,0 +1,139 @@
+{
+  "asset": "landmark_terrasses",
+  "triangles": 160296,
+  "vertices": 148712,
+  "minXYZ": [
+    -60.73302459716797,
+    -17.944625854492188,
+    -0.9471206665039062
+  ],
+  "maxXYZ": [
+    66.24358367919922,
+    27.34773826599121,
+    5.673320293426514
+  ],
+  "materials": [
+    "Val de Loire | Paint",
+    "Val de Loire | Iron",
+    "Val de Loire | Glass",
+    "Val de Loire | Tissu",
+    "Val de Loire | Matte",
+    "Val de Loire | Chene",
+    "Val de Loire | Buis",
+    "Val de Loire | Rameaux",
+    "Val de Loire | Type",
+    "Val de Loire | Soubassement",
+    "Val de Loire | Mineral",
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Ardoise",
+    "Val de Loire | Lampes",
+    "Val de Loire | Enduit"
+  ],
+  "parts": 20,
+  "zeroAreaTriangles": 0,
+  "bytes": 23254428,
+  "draws": 15,
+  "embeddedMaps": 25,
+  "localENU": [
+    100,
+    40,
+    41
+  ],
+  "survey": "Panoramax • atchisson • juin 2026 / IGN BD ORTHO. Implantation approximative du mobilier.",
+  "terraces": 4,
+  "seats": [
+    {
+      "x": 44.874,
+      "z": -45.57,
+      "y": 42.761,
+      "yaw": -2.91824,
+      "seed": 591
+    },
+    {
+      "x": 45.182,
+      "z": -44.566,
+      "y": 42.755,
+      "yaw": 0.25235,
+      "seed": 628
+    },
+    {
+      "x": 46.07,
+      "z": -42.202,
+      "y": 42.767,
+      "yaw": -2.86064,
+      "seed": 124
+    },
+    {
+      "x": 113.003,
+      "z": -30.308,
+      "y": 41.18,
+      "yaw": -2.65045,
+      "seed": 222
+    },
+    {
+      "x": 127.38,
+      "z": -46.028,
+      "y": 40.697,
+      "yaw": -1.32437,
+      "seed": 313
+    },
+    {
+      "x": 128.421,
+      "z": -46.21,
+      "y": 40.687,
+      "yaw": 1.86238,
+      "seed": 350
+    },
+    {
+      "x": 133.106,
+      "z": -46.844,
+      "y": 40.676,
+      "yaw": -1.40017,
+      "seed": 401
+    },
+    {
+      "x": 134.168,
+      "z": -46.935,
+      "y": 40.678,
+      "yaw": 1.66088,
+      "seed": 438
+    },
+    {
+      "x": 150.304,
+      "z": -40.315,
+      "y": 40.92,
+      "yaw": 0.56935,
+      "seed": 408
+    },
+    {
+      "x": 156.29,
+      "z": -38.274,
+      "y": 40.986,
+      "yaw": 0.56718,
+      "seed": 428
+    }
+  ],
+  "lights": [
+    {
+      "x": 134.694,
+      "z": -47.607,
+      "y": 43.321,
+      "radius": 6.2,
+      "intensity": 1.0
+    },
+    {
+      "x": 154.644,
+      "z": -55.53,
+      "y": 43.229,
+      "radius": 6.2,
+      "intensity": 1.0
+    },
+    {
+      "x": 156.56,
+      "z": -56.214,
+      "y": 43.229,
+      "radius": 6.2,
+      "intensity": 1.0
+    }
+  ]
+}

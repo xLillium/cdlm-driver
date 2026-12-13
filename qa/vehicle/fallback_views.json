@@ -1,0 +1,46 @@
+{
+  "backend": "fallback",
+  "results": [
+    {
+      "shot": "rive_cockpit",
+      "calls": 139,
+      "triangles": 335993
+    },
+    {
+      "shot": "rive_front",
+      "calls": 134,
+      "triangles": 389163
+    },
+    {
+      "shot": "park_rear",
+      "calls": 22,
+      "triangles": 57831
+    },
+    {
+      "shot": "walk_locals",
+      "calls": 14,
+      "triangles": 639739
+    },
+    {
+      "shot": "walk_cafe2",
+      "calls": 18,
+      "triangles": 100203
+    },
+    {
+      "shot": "train_front",
+      "calls": 18,
+      "triangles": 93263
+    },
+    {
+      "shot": "train_station",
+      "calls": 18,
+      "triangles": 93263
+    },
+    {
+      "shot": "train_tail",
+      "calls": 18,
+      "triangles": 93263
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,98 @@
+{
+  "near": {
+    "stations": 3707,
+    "stationRange": [
+      -11.215,
+      371.176
+    ],
+    "carriagewayHalfWidthTested": 2.646,
+    "verticalRoadProbes": 40777,
+    "minimumRoadClearanceMetres": 8.0014,
+    "minimumRoadAboveStructureMetres": 0.053,
+    "walkwaysAtOffsets": [
+      -3.404,
+      3.404
+    ],
+    "walkwayProbes": 7414,
+    "maxWalkwayErrorMetres": 0.001,
+    "walkwayMinLateralRoom": 0.3681,
+    "shaftOuterLimitsLeftRight": [
+      [
+        3.7726,
+        3.7726
+      ],
+      [
+        3.7726,
+        3.7726
+      ],
+      [
+        3.7726,
+        3.7726
+      ],
+      [
+        3.7726,
+        3.7726
+      ]
+    ],
+    "towpaths": {
+      "right": {
+        "samples": 354,
+        "minHeadroomMetres": 5.6639
+      },
+      "left": {
+        "samples": 354,
+        "minHeadroomMetres": 5.8497
+      }
+    },
+    "failedSamples": 0,
+    "examples": []
+  },
+  "distant": {
+    "stations": 3707,
+    "stationRange": [
+      -11.215,
+      371.176
+    ],
+    "carriagewayHalfWidthTested": 2.646,
+    "verticalRoadProbes": 40777,
+    "minimumRoadClearanceMetres": 8.0307,
+    "minimumRoadAboveStructureMetres": 0.053,
+    "walkwaysAtOffsets": [
+      -3.404,
+      3.404
+    ],
+    "walkwayProbes": 7414,
+    "maxWalkwayErrorMetres": 0.0046,
+    "walkwayMinLateralRoom": 0.3681,
+    "shaftOuterLimitsLeftRight": [
+      [
+        3.7726,
+        3.7726
+      ],
+      [
+        3.7726,
+        3.7726
+      ],
+      [
+        3.7726,
+        3.7726
+      ],
+      [
+        3.7726,
+        3.7726
+      ]
+    ],
+    "towpaths": {
+      "right": {
+        "samples": 354,
+        "minHeadroomMetres": 5.6969
+      },
+      "left": {
+        "samples": 354,
+        "minHeadroomMetres": 5.8829
+      }
+    },
+    "failedSamples": 0,
+    "examples": []
+  }
+}

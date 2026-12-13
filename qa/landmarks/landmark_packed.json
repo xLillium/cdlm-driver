@@ -1,0 +1,74 @@
+{
+  "landmark_bridge": {
+    "images": 9,
+    "editableParts": 77,
+    "sceneCollections": 17,
+    "packedImageBytes": 4552196
+  },
+  "landmark_approach": {
+    "images": 6,
+    "editableParts": 7,
+    "sceneCollections": 4,
+    "packedImageBytes": 3235684
+  },
+  "landmark_chateau": {
+    "images": 27,
+    "editableParts": 36,
+    "sceneCollections": 10,
+    "packedImageBytes": 10350614
+  },
+  "landmark_jardins": {
+    "images": 24,
+    "editableParts": 10,
+    "sceneCollections": 3,
+    "packedImageBytes": 10150622
+  },
+  "landmark_eglise": {
+    "images": 12,
+    "editableParts": 7,
+    "sceneCollections": 4,
+    "packedImageBytes": 4666455
+  },
+  "landmark_mairie": {
+    "images": 24,
+    "editableParts": 8,
+    "sceneCollections": 2,
+    "packedImageBytes": 7881482
+  },
+  "landmark_gare": {
+    "images": 12,
+    "editableParts": 6,
+    "sceneCollections": 4,
+    "packedImageBytes": 4666455
+  },
+  "landmark_saint_laurent": {
+    "images": 36,
+    "editableParts": 12,
+    "sceneCollections": 3,
+    "packedImageBytes": 11141225
+  },
+  "landmark_college": {
+    "images": 27,
+    "editableParts": 13,
+    "sceneCollections": 6,
+    "packedImageBytes": 6916781
+  },
+  "landmark_gymnase": {
+    "images": 18,
+    "editableParts": 11,
+    "sceneCollections": 4,
+    "packedImageBytes": 5313999
+  },
+  "landmark_sports": {
+    "images": 15,
+    "editableParts": 8,
+    "sceneCollections": 2,
+    "packedImageBytes": 3213053
+  },
+  "landmark_stade": {
+    "images": 21,
+    "editableParts": 26,
+    "sceneCollections": 5,
+    "packedImageBytes": 8164413
+  }
+}

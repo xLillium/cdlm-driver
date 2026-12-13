@@ -1,0 +1,331 @@
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js'
+import { separateRiveWheel, cockpitRig, mountMirrors } from './vehicle_driver.js'
+import { instruments } from './vehicle_instruments.js'
+import { separateWipers, wetWindscreen } from './vehicle_glass.js'
+import { parkedVehicles } from './vehicle_parking.js'
+import { tyreContact } from './vehicle_contact.js'
+
+const V = THREE.Vector3
+const { clamp } = THREE.MathUtils
+const TAU = Math.PI * 2
+const KEYS = ['FL', 'FR', 'RL', 'RR']
+const REST = [0, 0, 0, 0]
+
+// Camera, cockpit and lamp mounts use the game-local, forward -Z frame.
+// Each car's source file stays in the RIVE convention, forward -X.
+export const vehicleSpecs = {
+  rive: {
+    id: 'rive', name: 'RIVE 37 GT', wheelbase: 2.613, width: 1.972, length: 4.472,
+    shift: .0155, wheel: [-.348, .759, -.0575], radius: .159, tilt: .37,
+    seat: [-.337, .468, .178], cockpit: [-.343, 1.038, .301], hood: [0, .978, -.894],
+    sides: [.961, .857, -.311, .158, .081], rear: [.004, 1.109, -.24, .219, .061],
+    header: [0, 1.215, -.082], lamps: [.697, .531, -2.163], tails: [.705, .552, 2.144], ride: .465,
+  },
+  hatch: {
+    id: 'hatch', name: 'SILEX R2', wheelbase: 2.5, width: 1.89, length: 4.17,
+    shift: 0, wheel: [-.358, .873, -.149], radius: .167, tilt: .323,
+    seat: [-.358, .582, .154], cockpit: [-.358, 1.173, .317], hood: [0, 1.192, -.881],
+    sides: [1.003, 1.03, -.396, .174, .092], rear: [0, 1.298, -.367, .242, .068],
+    header: [0, 1.397, -.227], lamps: [.623, .654, -2.04], tails: [.681, .856, 1.954], ride: .525,
+  },
+  super: {
+    id: 'super', name: 'SILLAGE V10', wheelbase: 2.75, width: 2.04, length: 4.685,
+    shift: 0, wheel: [-.352, .721, -.091], radius: .149, tilt: .35,
+    seat: [-.352, .425, .148], cockpit: [-.351, .998, .276], hood: [0, .914, -1.032],
+    sides: [1.055, .884, -.302, .182, .073], rear: [.003, 1.067, -.327, .22, .056],
+    header: [0, 1.165, -.174], lamps: [.64, .48, -2.298], tails: [.706, .719, 2.204], ride: .418,
+  },
+}
+export const trafficSpecs = {
+  traffic: {
+    id: 'traffic', name: 'Quai', wheelbase: 2.528, width: 1.748, length: 4.017,
+    shift: 0, ride: .519, cockpit: [-.345, 1.17, .276], hood: [0, 1.16, -.934],
+  },
+  van: {
+    id: 'van', name: 'Atelier', wheelbase: 2.818, width: 1.866, length: 4.544,
+    shift: 0, ride: .643, cockpit: [-.387, 1.451, -.11], hood: [0, 1.4, -1.285],
+  },
+  estate: {
+    id: 'estate', name: 'Vallée', wheelbase: 2.718, width: 1.819, length: 4.615,
+    shift: 0, ride: .514, cockpit: [-.364, 1.174, .312], hood: [0, 1.082, -.928],
+  },
+  city: {
+    id: 'city', name: 'Mésange', wheelbase: 2.376, width: 1.618, length: 3.763,
+    shift: 0, ride: .485, cockpit: [-.334, 1.131, .206], hood: [0, 1.013, -.75],
+  },
+}
+
+function required(object, name) {
+  const part = object.getObjectByName(name)
+  if (!part) throw new Error('Missing vehicle part ' + name)
+  return part
+}
+
+function generatedMasks() {
+  // A soft contact patch and the diffraction around lit lenses are the only
+  // sprite textures. Both are generated deterministically, without image files.
+  const mask = (w, h, opacity) => {
+    const data = new Uint8Array(w * h * 4)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const o = 4 * (y * w + x)
+      data[o] = data[o + 1] = data[o + 2] = 255
+      data[o + 3] = 255 * clamp(opacity((x + .5) / w * 2 - 1, (y + .5) / h * 2 - 1), 0, 1)
+    }
+    const texture = new THREE.DataTexture(data, w, h)
+    texture.magFilter = texture.minFilter = THREE.LinearFilter
+    texture.needsUpdate = true
+    return texture
+  }
+  const ground = mask(128, 256, (x, y) => {
+    const corner = (x ** 6 + y ** 6) ** (1 / 6)
+    const belly = Math.exp(-2.2 * (corner / .827) ** 7)
+    const patch = Math.exp(-((Math.abs(x) - .574) ** 2 * 57 + (Math.abs(y) - .487) ** 2 * 175))
+    return .69 * belly + .32 * patch
+  })
+  const halo = mask(96, 96, (x, y) => {
+    const r2 = x * x + y * y
+    return (.58 * Math.exp(-r2 * 17) + .36 * Math.exp(-r2 * 4.5) + .22 * Math.exp(-x*x*5 - y*y*180))
+  })
+  return { ground, halo }
+}
+
+function materials(native, low, resources) {
+  const special = new Map()
+  const labels = {
+    '01': 'Paint', '13': 'Glass', '20': 'Headlamp', '22': 'Amber',
+    '23': 'Lens', '24': 'Brake',
+  }
+  const local = new Set(['Paint', 'Glass', 'Brake', 'Headlamp', 'Amber', 'Lens'])
+  native.traverse(o => {
+    if (!o.isMesh) return
+    const name = labels[o.material.name.slice(0, 2)] || o.material.name
+    if (local.has(name)) {
+      if (!special.has(name)) {
+        const part = o.material.clone()
+        resources.push(part)
+        special.set(name, part)
+      }
+      o.material = special.get(name)
+    }
+    // A broad clear reflection and thin tint preserve sight of the cabin
+    // without an extra transmission pass for every camera and mirror.
+    if (name === 'Glass') {
+      const m = o.material
+      if ('transmission' in m) m.transmission = 0
+      m.transparent = true
+      m.opacity = .405
+      m.depthWrite = false
+      m.side = THREE.DoubleSide
+      m.forceSinglePass = true
+      m.metalness = .58
+      m.roughness = .075
+      m.color.setHex(0x426071)
+      m.envMapIntensity = 1.37
+      o.renderOrder = 2
+    }
+    // Shadow the vehicle's silhouette, keeping tiny brake/brightwork details
+    // out of the sun map and reducing draws on the high-resolution RIVE.
+    o.castShadow = low ? name === 'Paint' || name === 'VertexCoach'
+      : ['Paint','Trim','Rubber','Ink','Liner','Wheel','Ivory'].includes(name)
+        || ['01','02','08','09','10','11','16','17'].includes(name.slice(0, 2))
+    o.receiveShadow = !low && name !== 'Glass'
+  })
+  return Object.fromEntries(special)
+}
+
+function lampRig(body, spec, mats, halo, resources, low) {
+  let spot = null, fronts = null, backs = null
+  if (!low) {
+    spot = new THREE.SpotLight(0xffefd7, 0, 74, .354, .59, 2)
+    spot.name = 'Passing beam'
+    spot.position.set(0, spec.lamps[1], -.5 * spec.length - .04)
+    spot.target.position.set(.085, -.41, -21.2)
+    spot.visible = false
+    body.add(spot, spot.target)
+    const pair = (coords, color, size) => {
+      const material = new THREE.SpriteMaterial({
+        map: halo, color, blending: THREE.AdditiveBlending, transparent: true,
+        depthWrite: false, opacity: 0, toneMapped: false,
+      })
+      resources.push(material)
+      const group = new THREE.Group()
+      group.name = 'Lens glow'
+      for (const sign of [-1, 1]) {
+        const sprite = new THREE.Sprite(material)
+        sprite.position.set(coords[0] * sign, coords[1], coords[2])
+        sprite.scale.setScalar(size)
+        sprite.renderOrder = 3
+        group.add(sprite)
+      }
+      body.add(group)
+      return { group, material }
+    }
+    fronts = pair(spec.lamps, 0xffefd7, .56)
+    backs = pair(spec.tails, 0xf32b13, .42)
+  }
+
+  return {
+    spot,
+    update(state) {
+      const b = clamp(Math.max(state.brake * 2.9, state.hand * .82), 0, 1)
+      if (mats.Headlamp) mats.Headlamp.emissiveIntensity = state.lights ? 6.8 : .42
+      if (mats.Brake) mats.Brake.emissiveIntensity = (state.lights ? 1.56 : .17) + b * 6.1
+      if (mats.Lens) mats.Lens.emissiveIntensity = (state.lights ? 3.2 : .08) + b * 7.5
+      if (mats.Amber) mats.Amber.emissiveIntensity = state.lights ? .46 : .055
+      if (!spot) return
+      spot.visible = state.lights
+      spot.intensity = state.lights ? 1720 : 0
+      fronts.group.visible = state.lights && !state.cockpit
+      fronts.material.opacity = state.lights ? .26 : 0
+      backs.group.visible = (state.lights || b > .05) && !state.cockpit
+      backs.material.opacity = (state.lights ? .135 : 0) + b * .27
+    },
+  }
+}
+
+function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
+  const resources = []
+  const root = new THREE.Group()
+  root.name = spec.name + (low ? ' LOD' : '')
+  const suspension = new THREE.Group()
+  suspension.name = 'Sprung mass'
+  root.add(suspension)
+  const body = new THREE.Group()
+  body.position.y = -spec.ride
+  suspension.add(body)
+  const native = trafficSpecs[spec.id] ? cloneRig(prototype) : prototype.clone(true)
+  if (trafficSpecs[spec.id]) resources.push(required(native, 'TrafficBatch').skeleton)
+  native.rotation.y = -Math.PI * .5
+  native.position.z = spec.shift
+  body.add(native)
+
+  const mats = materials(native, low, resources)
+  if (!low && spec.id === 'rive' && cabinPrototype) {
+    const cockpitTrim = cabinPrototype.clone(true)
+    cockpitTrim.position.z = spec.shift
+    cockpitTrim.name = 'RIVE cabin'
+    cockpitTrim.traverse(m => { if (m.isMesh) m.receiveShadow = true })
+    body.add(cockpitTrim)
+  }
+  const wheels = KEYS.map((key, i) => {
+    const wheel = required(native, 'Wheel_' + key)
+    const steer = i < 2 ? required(native, 'Steer_' + key) : null
+    const link = steer || wheel
+    return {
+      wheel, steer, link, radius: link.position.y,
+      right: -link.position.z, forward: -link.position.x - spec.shift,
+    }
+  })
+  const rig = low ? null : cockpitRig(body, native, driver, spec, resources)
+  const dash = low ? null : instruments(body, spec.id, spec)
+  const glass = !low && spec.id === 'rive' ? wetWindscreen(native, resources) : null
+  const { mirrors = [], setMirrorTexture = () => {} } = low ? {} : mountMirrors(body, spec, resources)
+  const light = lampRig(body, spec, mats, masks.halo, resources, low)
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(spec.width * 1.454, spec.length * 1.244),
+    new THREE.MeshBasicMaterial({ color: 0x07080b, map: masks.ground, transparent: true,
+      opacity: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+  )
+  shadow.name = 'Contact'
+  shadow.rotation.x = -Math.PI / 2
+  shadow.position.y = .016
+  resources.push(shadow.geometry, shadow.material)
+  root.add(shadow)
+  const state = {}
+  const cockpit = new V(...spec.cockpit)
+  const hood = new V(...spec.hood)
+  function update(input, dt = 0) {
+    state.speed = input.speed || 0
+    state.steer = input.steer || 0
+    state.roll = input.roll || 0
+    state.pitch = input.pitch || 0
+    state.brake = input.brake || 0
+    state.hand = input.hand || 0
+    state.rpm = input.rpm ?? 950
+    state.gear = input.gear ?? 1
+    state.throttle = input.throttle || 0
+    state.parked = !!input.parked
+    state.cockpit = !state.parked && !!input.cockpit
+    state.lights = !!input.lights
+    state.rain = clamp(input.rain || 0, 0, 1)
+    state.time = input.time ?? input.elapsed ?? 0
+    const travel = input.compression || REST
+    const heave = .25 * (travel[0] + travel[1] + travel[2] + travel[3])
+    suspension.position.y = spec.ride - heave
+    suspension.rotation.set(state.pitch, 0, state.roll)
+    const yawRate = input.omega || 0
+    const project = input.omega != null || input.v != null
+    const cos = project ? Math.cos(state.steer) : 1
+    const sin = project ? Math.sin(state.steer) : 0
+    for (let i = 0; i < 4; i++) {
+      const { wheel, steer, link, radius, right, forward } = wheels[i]
+      const lock = i > 1 ? 1 - .965 * state.hand : 1
+      // Positive body lateral velocity points left. Account for the different
+      // inside/outside hub paths and project front travel onto the steered tyre.
+      const straight = state.speed + yawRate * right
+      const lateral = (input.v || 0) + yawRate * forward
+      const along = steer ? straight * cos + lateral * sin : straight
+      const omega = input.wheelSpeeds?.[i] ?? along / radius * lock
+      wheel.rotation.z = (wheel.rotation.z + dt * omega) % TAU
+      wheels[i].poseY = link.position.y = radius + travel[i]
+      if (steer) steer.rotation.y = state.steer
+    }
+    light.update(state)
+    if (low) return
+    if (mats.Glass) mats.Glass.visible = !state.cockpit
+    rig.update(state)
+    dash.update(state, dt)
+    glass?.update(state, dt)
+    // Camera anchors follow the sprung body, independent of world yaw and grade.
+    for (const anchor of [hood, cockpit]) {
+      anchor.fromArray(anchor === hood ? spec.hood : spec.cockpit)
+      anchor.y -= spec.ride
+      anchor.applyQuaternion(suspension.quaternion).add(suspension.position)
+    }
+  }
+  update({}, 0)
+  return {
+    root, body, native, wheels, cockpit, hood, mirrors, setMirrorTexture, update, ground: tyreContact(wheels),
+    headlights: light.spot, controls: rig, screen: dash?.screen, shadow, paint: mats.Paint, glass,
+    wheelbase: spec.wheelbase, width: spec.width, length: spec.length, spec,
+    setPaint(color) { mats.Paint?.color.set(color) },
+    dispose() {
+      root.removeFromParent()
+      dash?.dispose()
+      for (const r of resources) r.dispose()
+    },
+  }
+}
+
+// Source geometry and neutral materials are shared. Lights, body colour,
+// movement, instruments and mirror settings belong to individual instances.
+export function vehicleFactory(prototypes) {
+  separateRiveWheel(prototypes.rive)
+  separateWipers(prototypes.rive)
+  const masks = generatedMasks()
+  function createVehicle(id = 'rive', low = false) {
+    if (Object.hasOwn(trafficSpecs, id)) {
+      return makeCar(trafficSpecs[id], prototypes[id + '_lod'], null, true, masks)
+    }
+    if (!Object.hasOwn(vehicleSpecs, id)) throw new Error('Unknown vehicle ' + id)
+    const source = prototypes[id + (low ? '_lod' : '')]
+    if (!source) throw new Error('Vehicle unavailable in the loaded set: ' + id + (low ? ' LOD' : ''))
+    return makeCar(vehicleSpecs[id], source, prototypes.driver, low, masks, prototypes.rive_cabin)
+  }
+  createVehicle.parked = (rows, options) => parkedVehicles(prototypes, trafficSpecs, masks.ground, rows, options)
+  return createVehicle
+}
+
+export async function loadVehicles({ explore = false } = {}) {
+  const loader = new GLTFLoader()
+  const names = ['rive', 'driver', 'rive_cabin', ...Object.keys(trafficSpecs).map(id => id + '_lod')]
+  if (!explore) names.push('rive_lod', 'hatch', 'super', 'hatch_lod', 'super_lod')
+  const entries = await Promise.all(names.map(async key => {
+    const name = key === 'rive' ? 'Rive37' : 'vehicle_' + key
+    const { scene } = await loader.loadAsync('./assets/' + name + '.glb')
+    return [key, scene]
+  }))
+  return vehicleFactory(Object.fromEntries(entries))
+}

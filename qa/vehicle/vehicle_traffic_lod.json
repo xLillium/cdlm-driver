@@ -1,0 +1,36 @@
+{
+  "file": "vehicle_traffic_lod.glb",
+  "triangles": 6524,
+  "parts": {
+    "Chassis": 2124,
+    "Steer_FL": 0,
+    "Wheel_FL": 0,
+    "Steer_FR": 0,
+    "Wheel_FR": 0,
+    "Wheel_RL": 0,
+    "Wheel_RR": 0,
+    "BodyAnchor": 0,
+    "TrafficBatch": 4400
+  },
+  "baseBounds": [
+    [
+      -2.068774700164795,
+      -1.0338693857192993,
+      0.0
+    ],
+    [
+      1.9759398698806763,
+      1.0338693857192993,
+      1.4838355779647827
+    ]
+  ],
+  "contact": {
+    "Wheel_FL": 0.0,
+    "Wheel_FR": 0.0,
+    "Wheel_RL": 0.0,
+    "Wheel_RR": 0.0
+  },
+  "size": 290304,
+  "materials": 4,
+  "batches": 4
+}

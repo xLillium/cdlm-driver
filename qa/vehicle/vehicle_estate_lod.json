@@ -1,0 +1,36 @@
+{
+  "file": "vehicle_estate_lod.glb",
+  "triangles": 7610,
+  "parts": {
+    "Chassis": 2280,
+    "Steer_FL": 0,
+    "Wheel_FL": 0,
+    "Steer_FR": 0,
+    "Wheel_FR": 0,
+    "Wheel_RL": 0,
+    "Wheel_RR": 0,
+    "BodyAnchor": 0,
+    "TrafficBatch": 5330
+  },
+  "baseBounds": [
+    [
+      -2.252774715423584,
+      -1.0638693571090698,
+      0.0
+    ],
+    [
+      2.361999988555908,
+      1.0638693571090698,
+      1.543624997138977
+    ]
+  ],
+  "contact": {
+    "Wheel_FL": 0.0,
+    "Wheel_FR": 0.0,
+    "Wheel_RL": 0.0,
+    "Wheel_RR": 0.0
+  },
+  "size": 343120,
+  "materials": 4,
+  "batches": 4
+}

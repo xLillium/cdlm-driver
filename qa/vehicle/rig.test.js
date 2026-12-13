@@ -1,0 +1,390 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { Vector3, Color, Matrix4, Texture } from 'three'
+import { vehicleFactory, vehicleSpecs, trafficSpecs } from '../../src/vehicles.js'
+import { Driver, STEP } from '../../src/driving.js'
+
+// This test exercises the rig without needing a GPU. The companion viewer
+// checks the real CanvasTexture, lights, glass and reflections in Chromium.
+const draw = new Proxy({}, {
+  get(_t, name) {
+    if (name === 'createRadialGradient') return () => ({ addColorStop() {} })
+    return () => {}
+  },
+})
+globalThis.document = { createElement: () => ({ getContext: () => draw }) }
+
+const loader = new GLTFLoader()
+const keys = ['rive', 'hatch', 'super', 'driver', 'rive_lod', 'hatch_lod', 'super_lod', 'rive_cabin',
+  ...Object.keys(trafficSpecs).map(id => id + '_lod')]
+const models = {}
+let riveDigest = ''
+for (const key of keys) {
+  const name = key === 'rive' ? 'Rive37' : 'vehicle_' + key
+  const bytes = await readFile(new URL('../../public/assets/' + name + '.glb', import.meta.url))
+  if (key === 'rive') riveDigest = createHash('sha256').update(bytes).digest('hex')
+  const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+  models[key] = (await loader.parseAsync(data, '')).scene
+}
+const make = vehicleFactory(models)
+const near = (a, b, tol = .00001) => assert.ok(Math.abs(a - b) < tol, a + ' expected near ' + b)
+
+test('visual contact follows the true RIVE tyre geometry through lock, roll and pitched roads', () => {
+  const car = make()
+  const check = {
+    height(x,z) { return 53 + .074 * x - .123 * z },
+  }
+  let worst = 0, measuredGap = 0, measuredPenetration = 0
+  for (let k = 0; k < 48; k++) {
+    const t = k * .13, yaw = k * .29
+    const x = t * 1.73, z = t * -.58
+    const pitch = Math.atan(-Math.sin(yaw) * .074 + Math.cos(yaw) * .123)
+    const bank = Math.atan(Math.cos(yaw) * .074 + Math.sin(yaw) * .123)
+    car.root.position.set(x, check.height(x,z) + .006, z)
+    car.root.rotation.set(pitch, yaw, bank, 'YXZ')
+    car.update({
+      steer: Math.sin(t) * .64, pitch: .022 * Math.sin(t), roll: .037 * Math.cos(t),
+      compression: [.021,-.021,.031,-.032], speed: 22,
+    }, STEP)
+    const rotation = car.wheels.map(w => w.wheel.rotation.z)
+    const snap = car.body.getWorldPosition(new Vector3())
+    const rows = car.ground(check, true)
+    assert.deepEqual(rows.map(r => r.key), ['FL','FR','RL','RR'])
+    assert.deepEqual(rows, car.ground(check, true))
+    car.root.updateMatrixWorld(true)
+    near(car.body.getWorldPosition(new Vector3()).distanceTo(snap), 0)
+    for (const [i, row] of rows.entries()) {
+      const w = car.wheels[i]
+      near(w.wheel.getWorldPosition(new Vector3()).distanceTo(row.hub), 0)
+      near(w.wheel.rotation.z, rotation[i])
+      if (w.steer) near(w.steer.rotation.y, Math.sin(t) * .64)
+      let rubber
+      w.wheel.traverse(o => { if (o.material?.name.startsWith('11')) rubber = o })
+      const p = rubber.geometry.attributes.position
+      const pt = new Vector3()
+      let nearest = Infinity
+      for (let j = 0; j < p.count; j++) {
+        pt.fromBufferAttribute(p, j).applyMatrix4(rubber.matrixWorld)
+        nearest = Math.min(nearest, pt.y - check.height(pt.x, pt.z))
+      }
+      worst = Math.max(worst, Math.abs(row.residual))
+      measuredGap = Math.max(measuredGap, nearest)
+      measuredPenetration = Math.max(measuredPenetration, -nearest)
+      assert.equal(row.limited, false)
+    }
+  }
+  console.log('tyre residual, actual mesh gap and penetration (mm)',
+    [worst, measuredGap, measuredPenetration].map(v => +(v * 1000).toFixed(4)))
+  assert.ok(worst < .00004 && measuredGap < .00046 && measuredPenetration < .0001)
+  car.dispose()
+})
+
+test('curb contact, sample-only terrain API and suspension limits remain local to each wheel', () => {
+  const car = make()
+  car.update({ steer: .12, hand: 1, speed: 10 }, .02)
+  const curb = { sample: (x, z) => ({ y: x < -.81 && z < 0 ? .106 : 0 }) }
+  const rows = car.ground(curb, true)
+  near(rows[0].correction, .106)
+  near(rows[0].residual, 0)
+  assert.ok(rows.slice(1).every(row => Math.abs(row.correction) < .000001))
+  const cliff = car.ground({ height: () => -3 }, true)
+  assert.ok(cliff.every(row => row.limited && row.residual > 2.8))
+  assert.ok(cliff.every(row => row.travel >= -.1181 && row.travel <= .1361))
+  assert.ok(car.ground({ height: () => .007 }, true).every(row => Math.abs(row.residual) < .00001))
+  car.dispose()
+})
+const stats = scene => {
+  let triangles = 0, batches = 0
+  scene.traverse(m => {
+    if (!m.isMesh) return
+    const index = m.geometry.index
+    if (index) triangles += index.count / 3
+    else triangles += m.geometry.attributes.position.count / 3
+    batches++
+  })
+  return { triangles, batches }
+}
+
+test('RIVE master is preserved, including all triangles after splitting the wheel', () => {
+  assert.equal(riveDigest, '3ee0a4f8a1c50bffbb5df895ad2a6ef51a4d91fa9015f7899b96386f52cbeb09')
+  const car = make()
+  const original = car.controls.original
+  assert.equal(original.children.length, 4)
+  assert.equal(stats(car.native).triangles, 233144)
+  assert.equal(original.getObjectByName('RIVE_Wheel_10').geometry.index.count / 3, 56 * 8 * 2)
+  assert.ok(original.getObjectByName('RIVE_Wheel_06').geometry.index.count / 3 >= 100)
+  assert.ok(original.getObjectByName('RIVE_Wheel_06').geometry.index.count / 3 < 140)
+  car.dispose()
+})
+
+test('exiting clears the seat and steering-wheel gloves, entering restores them', () => {
+  const car = make()
+  const { driver, head, links, rotor } = car.controls
+  for (const parked of [true, false]) {
+    car.update({ parked, steer: .12 }, .016)
+    assert.equal(driver.visible, !parked)
+    assert.equal(head.visible, !parked)
+    assert.ok(links.every(link => link.glove.visible === !parked))
+    assert.ok(rotor.visible)
+  }
+  car.dispose()
+})
+
+for (const id of Object.keys(trafficSpecs)) {
+  test(id + ' has four batches, independent skeletal motion and no shared paint', () => {
+    const a = make(id, true), b = make(id, true)
+    assert.equal(stats(a.native).batches, 4)
+    assert.equal(stats(a.root).batches, 5)
+    assert.ok(stats(a.native).triangles < 8000)
+    const front = a.wheels[0].link.getWorldPosition(new Vector3())
+    const rear = a.wheels[2].link.getWorldPosition(new Vector3())
+    near(rear.z - front.z, a.wheelbase)
+    const skin = a.native.getObjectByName('TrafficBatch')
+    assert.ok(skin.isSkinnedMesh)
+    assert.equal(skin.skeleton.bones[1], a.wheels[0].wheel)
+    assert.notEqual(skin.skeleton.bones[1], b.wheels[0].wheel)
+    a.update({ speed: 10, steer: .182 }, 1 / 60)
+    near(a.wheels[0].steer.rotation.y, .182)
+    near(b.wheels[0].steer.rotation.y, 0)
+    near(b.wheels[0].wheel.rotation.z, 0)
+    a.setPaint(0x415e93)
+    assert.notEqual(a.paint.color.getHex(), b.paint.color.getHex())
+    a.dispose()
+    b.dispose()
+  })
+}
+
+test('a parked street uses bounded instancing and colour, independent of traffic rigs', () => {
+  const keys = Object.keys(trafficSpecs)
+  const rows = Array.from({ length: 60 }, (_, i) => ({
+    id: keys[i % 4], x: -18 + (i % 12) * 3, z: Math.floor(i / 12) * 5, y: .9, yaw: .194,
+    rack: [false, 'ladder', 'box', 'bars'][i % 4], paint: 0xbb8855,
+  }))
+  const start = performance.now()
+  const park = make.parked(rows)
+  const a = park.update({ x: 0, z: 0 })
+  console.log('parking build', (performance.now() - start).toFixed(2), 'ms, close', { ...a })
+  assert.equal(a.active, rows.length)
+  assert.equal(a.detailed, rows.length)
+  assert.equal(a.calls, 12)
+  assert.ok(a.triangles < 470000)
+  const contact = park.root.getObjectByName('Contact patches')
+  const panels = park.root.getObjectByName('estate / Paint')
+  const m = new Matrix4(), color = new Color()
+  panels.getColorAt(0, color)
+  assert.equal(color.getHex(), 0xbb8855)
+  assert.equal(contact.count, rows.length)
+  contact.getMatrixAt(0, m)
+  near(m.elements[13], .924)
+  const b = park.update({ x: 107, z: 0 })
+  console.log('distant', { ...b })
+  assert.equal(b.active, rows.length)
+  assert.equal(b.detailed, 0)
+  assert.equal(b.calls, 9)
+  assert.ok(b.triangles < 112000)
+  park.root.traverse(o => {
+    if (!o.isMesh) return
+    assert.ok(o.isInstancedMesh)
+    for (const k of Object.keys(o.geometry.attributes)) {
+      assert.ok(o.geometry.getAttribute(k).array.every(Number.isFinite))
+    }
+  })
+  assert.equal(park.update({ x: 430, z: -1300 }).active, 0)
+  assert.equal(park.update({ x: 0, z: 0 }, 0).active, 0)
+  assert.equal(park.update({ x: 0, z: 0 }).active, rows.length)
+  park.dispose()
+})
+
+test('RIVE sweeps the original opposed wipers in rain and parks them when dry', () => {
+  const car = make()
+  assert.equal(car.glass.group.children.length, 3)
+  const blade = car.glass.group.getObjectByName('Blade_10')
+  const position = () => blade.geometry.attributes.position.array
+  const initial = position().slice()
+  car.update({ rain: 1, cockpit: true }, .41)
+  assert.ok(car.glass.swept > .95)
+  assert.ok(position().some((v, i) => Math.abs(v - initial[i]) > .3))
+  assert.ok(position().every(Number.isFinite))
+  car.update({ rain: 0 }, 1)
+  assert.equal(car.glass.swept, 0)
+  assert.deepEqual(position(), initial)
+  car.dispose()
+})
+
+test('the original RIVE tyre surfaces follow the signed contact paths of the 120 Hz driver', () => {
+  const map = {
+    getStart: () => ({ x: 0, z: 0, yaw: 0, y: 0 }),
+    map: { bounds: [-1e4,-1e4,1e4,1e4] }, height: () => 0, nearest: () => null,
+    sample: () => ({ y: 0, asphalt: true, curb: false }), walls: { at: () => [] }, trees: { at: () => [] },
+  }
+  const car = make()
+  const d = new Driver(map)
+  let worst = 0, maxSteer = 0, lockSpeed = 0
+  for (const sign of [-1,1]) {
+    d.place(map.getStart())
+    d.speed = sign * 2.85
+    d.gear = sign
+    car.root.position.set(0,0,0)
+    car.root.rotation.set(0,0,0)
+    car.update(d, 0)
+    car.root.updateMatrixWorld(true)
+    const points = car.wheels.map(w => w.wheel.getWorldPosition(new Vector3()))
+    const travel = [0,0,0,0]
+    for (let frame = 0; frame < 360; frame++) {
+      d.step({ gas: 0, brake: 0, hand: 0, steer: 1 })
+      maxSteer = Math.max(maxSteer, d.steer)
+      const old = car.wheels.map(w => w.wheel.rotation.z)
+      car.root.position.set(d.x, d.y, d.z)
+      car.root.rotation.y = d.yaw
+      car.update(d, STEP)
+      car.root.updateMatrixWorld(true)
+      for (const [i, w] of car.wheels.entries()) {
+        const hub = w.wheel.getWorldPosition(new Vector3())
+        const heading = d.yaw + (i < 2 ? d.steer : 0)
+        const forward = new Vector3(-Math.sin(heading), 0, -Math.cos(heading))
+        const path = hub.clone().sub(points[i]).dot(forward)
+        points[i].copy(hub)
+        const a = w.wheel.rotation.z - old[i]
+        const arc = w.radius * Math.atan2(Math.sin(a), Math.cos(a))
+        worst = Math.max(worst, Math.abs(arc - path))
+        assert.ok(arc * sign > 0)
+        travel[i] += arc
+        if (w.steer) near(w.steer.rotation.y, d.steer)
+        else assert.equal(w.steer, null)
+      }
+      if (frame > 300) lockSpeed = Math.max(lockSpeed, Math.abs(d.speed))
+    }
+    console.log('RIVE wheel travel in metres', sign > 0 ? 'forward' : 'reverse', travel.map(x => +x.toFixed(3)))
+    assert.ok(Math.abs(travel[1]) > Math.abs(travel[0]))
+    assert.ok(Math.abs(travel[3]) > Math.abs(travel[2]))
+    assert.ok(travel.every(m => Math.abs(m) > 4))
+  }
+  console.log('peak tyre projection error per tick (mm)', (worst * 1000).toFixed(4))
+  assert.ok(worst < .00095)
+  assert.ok(maxSteer > .62 && lockSpeed > 1)
+  for (const w of car.wheels) {
+    let rim, rubber
+    w.wheel.traverse(m => {
+      if (!m.isMesh) return
+      if (m.material.name.startsWith('03')) rim = m
+      if (m.material.name.startsWith('11')) rubber = m
+    })
+    assert.ok(rim && rubber)
+    const pos = rubber.geometry.attributes.position
+    let r = 0
+    for (let i=0; i<pos.count; i++) r = Math.max(r, Math.hypot(pos.getX(i), pos.getY(i)))
+    near(r, w.radius, .003)
+  }
+  car.dispose()
+})
+
+test('smooth lock-to-lock motion keeps RIVE cuffs, wrists and elbows continuous', () => {
+  const car = make()
+  const { links, rotor } = car.controls
+  const peak = { glove: 0, upper: 0, fore: 0 }
+  let last = null, maxStretch = 0, previous
+  for (let frame = 0; frame <= 480; frame++) {
+    const steer = -.64 * Math.cos(Math.PI * frame / 240)
+    car.update({ steer, cockpit: true }, STEP)
+    car.root.updateMatrixWorld(true)
+    const now = links.map(arm => ({
+      glove: rotor.quaternion.clone(), upper: arm.upper.quaternion.clone(), fore: arm.fore.quaternion.clone(),
+    }))
+    if (last) for (let i=0; i<links.length; i++) {
+      for (const key of Object.keys(peak)) {
+        peak[key] = Math.max(peak[key], last[i][key].angleTo(now[i][key]))
+      }
+      maxStretch = Math.max(maxStretch, Math.abs(1 - links[i].upper.scale.y), Math.abs(1 - links[i].fore.scale.y))
+    }
+    if (frame === 240 || frame === 480) {
+      assert.ok(Math.abs(rotor.rotation.z - previous) < .0001)
+      assert.ok(Math.abs(rotor.rotation.z) > 1.65)
+    }
+    last = now
+    previous = rotor.rotation.z
+  }
+  console.log('peak angular changes per tick in degrees', Object.fromEntries(
+    Object.entries(peak).map(([k,v]) => [k, +(v * 180 / Math.PI).toFixed(3)])))
+  assert.ok(Math.max(...Object.values(peak)) < .063)
+  assert.ok(maxStretch < .00001)
+  car.dispose()
+})
+
+for (const id of Object.keys(vehicleSpecs)) {
+  test(id + ' has grounded tires, signed rotation, steering and independent suspension travel', () => {
+    const car = make(id)
+    const [fl, fr, rl, rr] = car.wheels
+    car.root.updateMatrixWorld(true)
+    const a = fl.link.getWorldPosition(new Vector3())
+    const b = rl.link.getWorldPosition(new Vector3())
+    near(b.z - a.z, car.wheelbase)
+    near(b.z + a.z, 0)
+    assert.ok(a.x < 0 && b.x < 0)
+    for (const w of car.wheels) near(w.link.getWorldPosition(new Vector3()).y, w.radius)
+    car.update({ speed: 5, steer: .329, compression: [.03, .02, -.01, -.02] }, .1)
+    near(fl.steer.rotation.y, .329)
+    near(fr.steer.rotation.y, .329)
+    near(fl.wheel.rotation.z, .5 / fl.radius)
+    near(rr.wheel.rotation.z, .5 / rr.radius)
+    near(fl.link.position.y, fl.radius + .03)
+    near(rr.link.position.y, rr.radius - .02)
+    car.update({ speed: -5 }, .1)
+    near(rl.wheel.rotation.z, 0)
+    car.dispose()
+  })
+
+  test(id + ' two-link IK closes the wrist chain through both locks', () => {
+    const car = make(id)
+    const { rotor, links, base } = car.controls
+    for (let i = -20; i <= 20; i++) {
+      const steer = i * .034
+      car.update({ steer, cockpit: true, speed: 13, rpm: 4510 }, .02)
+      car.root.updateMatrixWorld(true)
+      assert.ok(Math.sign(rotor.rotation.z) === Math.sign(steer))
+      for (const arm of links) {
+        const joint = arm.upper.localToWorld(new Vector3(0, .234, 0))
+        const cuff = arm.fore.localToWorld(new Vector3(0, .244, 0))
+        const grip = arm.glove.getWorldPosition(new Vector3())
+        const sign = arm.glove.name === 'GripL' ? -1 : 1
+        const destination = arm.glove.localToWorld(new Vector3(.016 * sign, -.024, .061))
+        near(joint.distanceTo(arm.fore.getWorldPosition(new Vector3())), 0)
+        near(cuff.distanceTo(destination), 0)
+        near(grip.distanceTo(base.getWorldPosition(new Vector3())), car.spec.radius)
+        assert.ok(arm.fore.scale.y >= .99 && arm.fore.scale.y < 1.12)
+        assert.ok(arm.upper.scale.y >= .99 && arm.upper.scale.y < 1.12)
+      }
+    }
+    car.dispose()
+  })
+
+  test(id + ' lights, mirrors, cockpit visibility and materials are instance-local', () => {
+    const a = make(id), b = make(id)
+    const texture = new Texture()
+    a.setMirrorTexture(texture)
+    assert.equal(a.mirrors.length, 3)
+    for (const mirror of a.mirrors) assert.equal(mirror.material.map, texture)
+    a.update({ speed: 30, rpm: 7600, brake: 1, lights: true, cockpit: true, gear: 3 }, 1)
+    assert.ok(a.headlights.visible && a.headlights.intensity > 1000)
+    assert.equal(b.headlights.visible, false)
+    assert.equal(a.controls.head.visible, false)
+    assert.ok(b.controls.head.visible)
+    const before = b.paint.color.getHex()
+    a.setPaint(0x1234ef)
+    assert.equal(b.paint.color.getHex(), before)
+    assert.ok(a.screen.material.map.version > 1)
+    a.dispose()
+    b.dispose()
+  })
+
+  test(id + ' traffic version stays under the proxy budget', () => {
+    const car = make(id, true)
+    const { triangles, batches } = stats(car.native)
+    assert.ok(triangles <= 6500)
+    assert.equal(batches, 8)
+    car.update({ speed: 22, steer: .13 }, 1 / 60)
+    car.dispose()
+  })
+}

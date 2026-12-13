@@ -1,0 +1,63 @@
+{
+  "asset": "landmark_gambetta_lod",
+  "triangles": 23928,
+  "vertices": 17940,
+  "minXYZ": [
+    -54.81985092163086,
+    -18.671043395996094,
+    -1.0609999895095825
+  ],
+  "maxXYZ": [
+    53.50844955444336,
+    9.718351364135742,
+    13.458999633789062
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 85,
+  "zeroAreaTriangles": 0,
+  "bytes": 1667376,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "localENU": [
+    100,
+    40,
+    41
+  ],
+  "survey": "Panoramax • atchisson • juin 2026. Volumes et arases IGN BD TOPO / LiDAR HD.",
+  "buildingFaces": 31,
+  "shops": {
+    "patisserie": "Pâtissier · Chocolatier",
+    "rabelais": "Maison de Rabelais",
+    "pignon": "Pignon de la pâtisserie",
+    "cave": "Porte surélevée et cave",
+    "vert": "Ancienne boutique vert sauge",
+    "assurances": "Assurances",
+    "apostrophe": "Apostrophe",
+    "banque": "LCL",
+    "balcon": "Balcon de pierre",
+    "galerie": "Galerie du Château",
+    "robes": "Prêt-à-porter",
+    "divine": "Atelier",
+    "boucher": "Maison De Loof",
+    "porche": "Porte charretière",
+    "cafe": "Café du Château",
+    "fromagerie": "La Vallée des Fromagers",
+    "tourelle": "Retour rue Anne de Bretagne",
+    "vins": "Maison des Vins",
+    "beaute": "Feel Beauty",
+    "beauterive": "Feel Beauty · aile",
+    "onze": "Nº 11",
+    "halles": "Au Coin des Halles",
+    "passage": "Angle des Halles",
+    "pause": "Pause Gourmande",
+    "retour": "Vers les Halles",
+    "boulanger": "Boulangerie",
+    "coiffure": "Duo Coiffure",
+    "roumer": "Rive de la Roumer",
+    "pavillon": "Pavillon",
+    "concierge": "La Conciergerie",
+    "pavillonrue": "Escalier de la Conciergerie"
+  }
+}

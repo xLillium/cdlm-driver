@@ -1,0 +1,34 @@
+{
+  "file": "vehicle_rive_lod.glb",
+  "triangles": 6240,
+  "parts": {
+    "Chassis": 4256,
+    "Steer_FL": 0,
+    "Wheel_FL": 496,
+    "Steer_FR": 0,
+    "Wheel_FR": 496,
+    "Wheel_RL": 496,
+    "Wheel_RR": 496
+  },
+  "baseBounds": [
+    [
+      -2.226794958114624,
+      -1.0608694553375244,
+      0.0
+    ],
+    [
+      2.1907968521118164,
+      1.0608694553375244,
+      1.2684184312820435
+    ]
+  ],
+  "contact": {
+    "Wheel_FL": 0.0,
+    "Wheel_FR": 0.0,
+    "Wheel_RL": 0.0,
+    "Wheel_RR": 0.0
+  },
+  "size": 195844,
+  "materials": 4,
+  "batches": 8
+}

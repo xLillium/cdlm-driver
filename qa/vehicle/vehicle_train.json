@@ -1,0 +1,57 @@
+{
+  "file": "vehicle_train.glb",
+  "triangles": 49054,
+  "parts": {
+    "Chassis": 0,
+    "A": 0,
+    "DoorAL": 0,
+    "DoorAR": 0,
+    "BogieA1": 0,
+    "AxleA1F": 0,
+    "AxleA1R": 0,
+    "BogieA2": 0,
+    "AxleA2F": 0,
+    "AxleA2R": 0,
+    "M": 0,
+    "DoorML": 0,
+    "DoorMR": 0,
+    "BogieM1": 0,
+    "AxleM1F": 0,
+    "AxleM1R": 0,
+    "BogieM2": 0,
+    "AxleM2F": 0,
+    "AxleM2R": 0,
+    "CollectorBase": 0,
+    "CollectorKnee": 0,
+    "CollectorShoe": 0,
+    "B": 0,
+    "DoorBR": 0,
+    "DoorBL": 0,
+    "BogieB2": 0,
+    "AxleB2R": 0,
+    "AxleB2F": 0,
+    "BogieB1": 0,
+    "AxleB1R": 0,
+    "AxleB1F": 0,
+    "BellowsA": 0,
+    "BellowsB": 0,
+    "TrainSurface": 49054
+  },
+  "baseBounds": [
+    [
+      -39.60026931762695,
+      -1.5145000219345093,
+      -0.021999984979629517
+    ],
+    [
+      39.60026931762695,
+      1.5145000219345093,
+      5.549992561340332
+    ]
+  ],
+  "contact": {},
+  "size": 2429076,
+  "materials": 10,
+  "batches": 10,
+  "bones": 32
+}

@@ -1,0 +1,220 @@
+import {Vector3} from 'three'
+import {STEP} from './driving.js'
+import {angle,bearing,clamp,damp,dist,mix,project,random,track} from './math.js'
+
+const base=new Vector3(),view=new Vector3()
+function normalContact(x,z,r,net,y){
+  for(const s of net.walls.at(x,z)){
+    if(s.feature.top!=null&&(s.feature.top<y+.08||s.feature.base>y+1.68))continue
+    const t=project(s,x,z)
+    const dx=x-s.x-t*s.dx,dz=z-s.z-t*s.dz
+    const d=Math.hypot(dx,dz)
+    const full=r+(s.feature.radius||0)
+    if(d<full&&d>.001){
+      x+=dx*(full-d)/d;z+=dz*(full-d)/d
+    }
+  }
+  for(const p of net.trees.at(x,z)){
+    const d=Math.hypot(x-p.x,z-p.z),radius=p.r+r
+    if(d<radius&&d>.001&&Math.abs(y-p.y)<2.7){
+      x+=(x-p.x)*(radius-d)/d;z+=(z-p.z)*(radius-d)/d
+    }
+  }
+  return {x,z}
+}
+function separation(p,car,r=1.19){
+  const u=-Math.sin(car.yaw),v=-Math.cos(car.yaw)
+  const dx=p.x-car.x,dz=p.z-car.z,t=clamp(dx*u+dz*v,-1.34,1.34)
+  const n=dx-t*u,m=dz-t*v,d=Math.hypot(n,m)
+  if(d<r&&d>.001&&Math.abs(p.y-car.y)<2){
+    p.x+=n*(r-d)/d;p.z+=m*(r-d)/d
+  }
+}
+function footHeights(net,actor,p){
+  const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
+  const at=f=>clamp(net.height(p.x+f.x*c+f.z*s,p.z+f.z*c-f.x*s,p.y)-p.y,-.21,.21)
+  return [at(actor.feet[0]),at(actor.feet[1])]
+}
+export class Walk {
+  constructor(stage,net,figure,car,rig,notify){
+    this.stage=stage;this.net=net;this.figure=figure;this.car=car
+    this.rig=rig;this.notify=notify
+    stage.scene.add(figure.root)
+    figure.root.visible=false
+    this.active=false;this.first=false;this.pitch=.16
+  }
+  exit(){
+    const d=this.car
+    if(Math.abs(d.speed)>.75){this.notify('Stop to get out');return false}
+    const s=Math.sin(d.yaw),c=Math.cos(d.yaw)
+    for(const [side,ahead] of [[-1.42,.12],[1.42,.12],[-1.42,-.8],[1.42,-.8],[0,-3.05]]){
+      const x=d.x+side*c-ahead*s,z=d.z-side*s-ahead*c
+      const q=this.net.sample(x,z,d.y)
+      const adjusted=normalContact(x,z,.31,this.net,q.y)
+      if(Math.hypot(adjusted.x-x,adjusted.z-z)>.10||q.wet||Math.abs(q.y-d.y)>.54)continue
+      this.active=true;d.parked=true
+      d.speed=d.v=d.omega=0;d.throttle=d.hand=d.steer=d.brake=0;d.rpm=0
+      this.x=x;this.z=z;this.y=q.y;this.yaw=this.heading=d.yaw;this.viewY=this.y
+      this.speed=this.turn=0;this.road=q.road;this.phase=0;this.first=false;this.pitch=.16
+      this.figure.root.visible=true;this.rig.reset()
+      return true
+    }
+    this.notify('Move away from the wall first')
+    return false
+  }
+  enter(force=false){
+    if(!this.active)return
+    if(!force&&dist(this,this.car)>4.4){this.notify('Move closer to the RIVE or press R to return');return}
+    this.car.parked=false;this.car.rpm=942
+    this.car.prev={x:this.car.x,z:this.car.z,y:this.car.y,yaw:this.car.yaw}
+    this.active=false;this.figure.root.visible=false;this.rig.reset()
+  }
+  look(dx,dy){
+    this.heading=angle(this.heading-dx*.005)
+    this.pitch=clamp(this.pitch+dy*.004,-.82,1.18)
+  }
+  step(input,near){
+    const dt=STEP
+    const longitudinal=input.gas-input.brake-input.moveZ
+    const sideways=input.steer
+    this.heading=angle(this.heading+dt*(input.lookX*2.83+(!input.analog?sideways*2.34:0)))
+    this.pitch=clamp(this.pitch+input.lookY*dt*1.9,-.82,1.18)
+    const axis=input.analog?sideways:0
+    const velocity=clamp(Math.hypot(longitudinal,axis),0,1)*(input.run?4.65:1.75)
+    const theta=this.heading+Math.atan2(axis,longitudinal)
+    this.speed=damp(this.speed,velocity,velocity>this.speed?9:16,dt)
+    this.turn=angle((velocity>.09?theta:this.heading)-this.yaw)*12
+    this.yaw=angle(this.yaw+this.turn*dt)
+    let x=this.x-Math.sin(this.yaw)*this.speed*dt,z=this.z-Math.cos(this.yaw)*this.speed*dt
+    const p=normalContact(x,z,.276,this.net,this.y)
+    p.y=this.y
+    separation(p,this.car,1.245)
+    for(const vehicle of near)if(vehicle.active)separation(p,vehicle,1.25)
+    const [x0,z0,x1,z1]=this.net.map.bounds
+    x=clamp(p.x,x0,x1);z=clamp(p.z,z0,z1)
+    const q=this.net.sample(x,z,this.y)
+    if(!q.wet&&Math.abs(q.y-this.y)<.45){
+      this.x=x;this.z=z;this.y=q.y;this.road=q.road
+    }else this.speed*=.65
+    this.viewY=damp(this.viewY,this.y,18,dt)
+  }
+  draw(dt,moveCamera=true){
+    const {rig,figure,stage}=this
+    const [groundL,groundR]=footHeights(this.net,figure,this)
+    figure.root.visible=!this.first||!moveCamera
+    figure.root.position.set(this.x,this.y+.008,this.z)
+    figure.root.rotation.y=this.yaw
+    figure.update({speed:this.speed,turn:this.turn,groundL,groundR,look:angle(this.heading-this.yaw)},dt)
+    if(!moveCamera)return
+    const cam=stage.camera,yaw=this.heading
+    if(this.first){
+      cam.position.set(this.x,this.viewY+1.66+.013*Math.sin(figure.phase*Math.PI*4)*Math.min(1,this.speed),this.z)
+      cam.rotation.set(-this.pitch,yaw,0,'YXZ')
+      cam.near=.04;cam.fov=71
+    }else{
+      const s=Math.sin(yaw),c=Math.cos(yaw)
+      base.set(this.x,this.viewY+1.39,this.z)
+      const reach=cam.aspect<1?5:3.64
+      view.set(s*Math.cos(this.pitch),Math.sin(this.pitch),c*Math.cos(this.pitch)).multiplyScalar(reach).add(base)
+      view.x+=c*.35;view.z-=s*.35
+      rig.avoid(base,view)
+      cam.position.copy(view)
+      cam.lookAt(base.x-s,base.y-Math.sin(this.pitch),base.z-c)
+      cam.fov=57;cam.near=.07
+    }
+    cam.updateProjectionMatrix()
+  }
+}
+
+export class Residents {
+  constructor(stage,net,player){
+    this.stage=stage;this.net=net;this.player=player
+    this.routes=[];this.pool=[];this.live=new Map()
+    this.guests=(net.map.terraces?.seats??[]).map(seat=>({seat,actor:null}))
+    const rand=random(8354)
+    for(const way of net.map.ways){
+      if(!way.route||way.private||way.ring||way.kind==='service'||way.kind==='primary')continue
+      const length=way.route.length
+      if(length<23)continue
+      const center=way.route.at(length/2)
+      if(!net.hasWalk(way,center.x,center.z))continue
+      const busy=Math.abs(center.x)<365&&Math.abs(center.z)<230
+      const count=Math.ceil(length/(busy?36:116))
+      for(let j=0;j<count;j++){
+        if(rand()>(busy?.88:.51))continue
+        const sign=rand()>.5?1:-1
+        const side=sign*(way.width*.5+.81)
+        const slice=length/count, start=j*slice+4
+        let pts=[]
+        const flush=()=>{
+          if(pts.length>8){
+            const route=track(pts)
+            this.routes.push({path:route,mid:route.at(route.length/2),speed:1.05+rand()*.45,delay:rand()*90})
+          }
+          pts=[]
+        }
+        for(let i=start;i<(j+1)*slice-4;i+=1.35){
+          const p=way.route.at(i,side)
+          const q=net.sample(p.x,p.z,p.y)
+          const adjusted=normalContact(p.x,p.z,.47,net,q.y)
+          if(!q.curb||dist(adjusted,p)>.02||q.wet||pts.length&&Math.abs(q.y-pts.at(-1).y)>.29){
+            flush();continue
+          }
+          pts.push({...p,y:q.y})
+        }
+        flush()
+      }
+    }
+  }
+  update(focus,t,dt,traffic=true){
+    const range=this.stage.quality==='performance'?60:100
+    // The local placement of each occupied chair is part of the Blender
+    // export. Keep the same clothes and face when a guest re-enters view.
+    const patrons=traffic?this.guests.filter(g=>dist(g.seat,focus)<(range*.48))
+      .sort((a,b)=>dist(focus,a.seat)-dist(focus,b.seat)).slice(0,range>65?6:3):[]
+    for(const g of this.guests){
+      const active=patrons.includes(g)
+      if(!active){if(g.actor)g.actor.root.visible=false;continue}
+      const {seat}=g
+      if(!g.actor){
+        g.actor=this.player.createLocal(seat.seed)
+        this.stage.scene.add(g.actor.root)
+        g.actor.root.position.set(seat.x,seat.y,seat.z)
+        g.actor.root.rotation.y=seat.yaw
+      }
+      g.actor.root.visible=true
+      g.actor.update({pose:'seated',seatHeight:.46,tableHeight:.74,look:Math.sin(t*.6+seat.seed)*.071},dt)
+    }
+    const candidates=traffic?this.routes.filter(r=>dist(r.mid,focus)<range+r.path.length*.48)
+      .sort((a,b)=>dist(focus,a.mid)-dist(focus,b.mid)).slice(0,14):[]
+    for(const [r,a] of this.live)if(!candidates.includes(r)){
+      this.live.delete(r);this.pool.push(a);a.root.visible=false
+    }
+    for(const route of candidates){
+      const {path,speed,delay}=route
+      const span=path.length/speed
+      const f=(t+delay)%(2*(span+2.7))
+      const back=f>span+2.7
+      const time=back?f-span-2.7:f
+      const p=path.at((back?span-time:time)*speed)
+      let actor=this.live.get(route)
+      if(!actor){
+        actor=this.pool.pop()||this.player.createLocal(121+this.live.size)
+        this.stage.scene.add(actor.root)
+        this.live.set(route,actor)
+        actor.root.rotation.y=p.yaw+(back?Math.PI:0)
+      }
+      actor.root.visible=dist(p,focus)<range
+      if(!actor.root.visible)continue
+      const turning=smoothTurn((time-span-1.25)/1.21)
+      const v=time<span?speed:0
+      const yaw=p.yaw+(back?Math.PI:0)+turning*Math.PI
+      const turn=angle(yaw-actor.root.rotation.y)
+      actor.root.rotation.y+=turn*(1-Math.exp(-dt*12))
+      actor.root.position.set(p.x,p.y+.006,p.z)
+      const [groundL,groundR]=footHeights(this.net,actor,p)
+      actor.update({speed:v,turn:turn*9,groundL,groundR},dt)
+    }
+  }
+}
+function smoothTurn(x){x=clamp(x,0,1);return x*x*(3-2*x)}

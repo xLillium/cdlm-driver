@@ -1,0 +1,75 @@
+export const TAU = Math.PI * 2
+export const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
+export const mix = (x, y, f) => x + (y - x) * f
+export const damp = (x, y, rate, dt) => mix(x, y, 1 - Math.exp(-rate * dt))
+export const smooth = (a, b, x) => {
+  const t = clamp((x - a) / (b - a), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+export const angle = x => Math.atan2(Math.sin(x), Math.cos(x))
+export const bearing = (dx,dz) => Math.atan2(-dx,-dz)
+export const dist = (a,b) => Math.hypot(a.x - b.x, a.z - b.z)
+export function random(seed=37130) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+}
+export function lineSegment(x,z,u,v,feature) {
+  const dx = u-x, dz = v-z, len = Math.hypot(dx,dz)
+  return {x,z,dx,dz,len,inv:1/(len*len || 1),feature}
+}
+export function project(s,x,z) {
+  return clamp(((x-s.x)*s.dx + (z-s.z)*s.dz)*s.inv,0,1)
+}
+export class Grid {
+  constructor(size=24) { this.size=size;this.buckets=new Map() }
+  key(x,z) { return Math.floor(x/this.size)+65536*Math.floor(z/this.size) }
+  at(x,z) { return this.buckets.get(this.key(x,z)) ?? [] }
+  rect(x0,z0,x1,z1,item,margin=0) {
+    const {size,buckets}=this
+    const a=Math.floor((Math.min(x0,x1)-margin)/size), b=Math.floor((Math.max(x0,x1)+margin)/size)
+    const c=Math.floor((Math.min(z0,z1)-margin)/size), d=Math.floor((Math.max(z0,z1)+margin)/size)
+    for (let j=c;j<=d;j++) for(let i=a;i<=b;i++){
+      const key=i+65536*j
+      let bucket=buckets.get(key)
+      if(!bucket){bucket=[];buckets.set(key,bucket)}
+      bucket.push(item)
+    }
+  }
+  segment(s,margin=0){this.rect(s.x,s.z,s.x+s.dx,s.z+s.dz,s,margin)}
+}
+export function track(samples){
+  const pts=[], edges=[]
+  let length=0
+  for (const sample of samples){
+    const p={...sample}
+    if(pts.length){
+      const q=pts[pts.length-1],s=lineSegment(q.x,q.z,p.x,p.z,q)
+      if(s.len<.01)continue
+      s.start=length;s.i=edges.length
+      edges.push(s)
+      length+=s.len
+    }
+    p.s=length;pts.push(p)
+  }
+  const at=(d,offset=0)=>{
+    d=clamp(d,0,length)
+    let lo=0,hi=edges.length-1
+    while(lo<hi){const m=(lo+hi)>>1; if(edges[m].start+edges[m].len<d)lo=m+1;else hi=m}
+    const e=edges[lo],p=pts[lo],q=pts[lo+1],f=clamp((d-e.start)/e.len,0,1)
+    return {x:p.x+e.dx*f-e.dz*offset/e.len,z:p.z+e.dz*f+e.dx*offset/e.len,y:mix(p.y,q.y,f),yaw:bearing(e.dx,e.dz),way:p.way,s:d,i:lo}
+  }
+  function nearest(x,z,from=0,to=length){
+    let best=Infinity,atS=0,i=0
+    for (const e of edges) {
+      if(e.start+e.len<from)continue
+      if(e.start>to)break
+      const t=project(e,x,z),d=(e.x+e.dx*t-x)**2+(e.z+e.dz*t-z)**2
+      if(d<best){best=d;atS=e.start+e.len*t;i=e.i}
+    }
+    return {s:atS,dist:Math.sqrt(best),i}
+  }
+  if(!edges.length)return null
+  return {pts,edges,length,at,nearest}
+}

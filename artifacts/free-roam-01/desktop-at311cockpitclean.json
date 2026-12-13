@@ -1,0 +1,50 @@
+{
+  "url": "http://127.0.0.1:5188/",
+  "mode": "desktop",
+  "state": "at311cockpitclean",
+  "requestedState": "at311cockpitclean",
+  "appliedState": "at311cockpitclean",
+  "runId": "free-roam-01",
+  "seed": null,
+  "screenshotPath": "artifacts/free-roam-01/desktop-at311cockpitclean.png",
+  "gpu": {
+    "renderer": null,
+    "vendor": null,
+    "softwareRendered": null
+  },
+  "result": {
+    "ok": true,
+    "reason": "nonblank",
+    "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 720
+    },
+    "drawingBuffer": {
+      "width": 1280,
+      "height": 720
+    },
+    "alphaPixels": 4096,
+    "variance": 238,
+    "colorBuckets": 224,
+    "metrics": {
+      "colorBuckets": 304,
+      "colorEntropyBits": 5.47,
+      "edgeDensity": 0.432,
+      "luminance": {
+        "mean": 78.5,
+        "p5": 2.7,
+        "p95": 209.7,
+        "contrast": 206.9
+      },
+      "dominantColorShare": 0.235,
+      "nonBackgroundShare": 0.765
+    },
+    "renderBudget": null
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "consoleErrorCount": 0,
+  "pageErrorCount": 0
+}

@@ -1,0 +1,337 @@
+import {Stage} from './stage.js'
+import {RoadNetwork} from './network.js'
+import {Driver,STEP} from './driving.js'
+import {CameraRig} from './camera.js'
+import {compressed} from './assets.js'
+import {loadVehicles} from './vehicles.js'
+import {loadWalker} from './vehicle_walker.js'
+import {Walk,Residents} from './walk.js'
+import {Controls} from './input.js'
+import {Exploration} from './navigation.js'
+import {Traffic,TrafficModels} from './traffic.js'
+import {Interface,el} from './interface.js'
+import {Observation} from './observation.js'
+import {RailTraffic} from './rail.js'
+import {addAutoroute,throughTraffic} from './autoroute.js'
+import {angle,clamp,dist} from './math.js'
+const options=new URLSearchParams(location.search)
+const prefs='langeais-rive37-v1'
+const qualities=['high','ultra','performance']
+function readPreferences(){
+  let stored
+  try{stored=JSON.parse(localStorage.getItem(prefs)||'{}')}catch{}
+  const settings={mute:false,hud:true,gps:true,traffic:true,quality:matchMedia('(pointer:coarse)').matches?'performance':'high',...stored}
+  if(options.has('quality'))settings.quality=options.get('quality')
+  if(!qualities.includes(settings.quality))settings.quality='high'
+  return settings
+}
+function progress(value,title){
+  el('loadingFill').style.width=value+'%'
+  el('loadingText').textContent=title
+}
+const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+class Langeais {
+  constructor(){
+    this.settings=readPreferences()
+    this.stage=new Stage(el('world'),{webgl:options.has('webgl'),quality:this.settings.quality})
+    this.state='loading';this.weather={rain:0,night:false,dusk:false}
+    this.playTime=0;this.sceneTime=0;this.lightSwitch=null;this.frame=0
+    this.last=0;this.acc=0;this.hold=false;this.fps=0;this.stateTime=0
+    this.notify=s=>this.ui?.notify(s)
+    this.controls=new Controls((k,source)=>this.action(k,source))
+    this.begin=performance.now()
+  }
+  async load(){
+    progress(13,'Tracing the river and streets')
+    const {stage}=this
+    const [map,ground,_,factory,walker]=await Promise.all([
+      compressed('world.json',true),compressed('ground.bin'),stage.init(),loadVehicles({explore:true}),loadWalker()
+    ])
+    const net=this.net=new RoadNetwork(map,ground)
+    const car=this.car=new Driver(net)
+    this.nav=new Exploration(net,car,this.notify)
+    this.cam=new CameraRig(stage.camera,net)
+    this.traffic=new Traffic(net)
+    this.rail=new RailTraffic(net)
+    this.civilians=new TrafficModels(stage,factory)
+    this.model=factory('rive')
+    this.stage.scene.add(this.model.root)
+    this.walk=new Walk(stage,net,walker,car,this.cam,this.notify)
+    this.residents=new Residents(stage,net,walker)
+    progress(44,'Setting the château and bridge in place')
+    const downloadRoad=map.highwayScene?compressed('autoroute.json',true):null
+    const [,,express]=await Promise.all([stage.world(net),this.rail.init(stage.scene),downloadRoad])
+    addAutoroute(net,express)
+    this.through=throughTraffic(net)
+    progress(78,'Preparing the RIVE 37 GT')
+    await tick()
+    this.observation=new Observation(this)
+    this.ui=new Interface(this)
+    this.tour=net.getIntro(true)
+    this.hero=this.tour.at(335)
+    this.lightSwitch=null
+    car.event=(type,power)=>{
+      this.sound?.hit(type,power)
+      if(type==='reset'){
+        this.cam.reset()
+        this.notify(power==='water'?'Back on dry ground':power==='boundary'?'Edge of mapped area':power==='rail'?'Clear of the railway':'Back on the road')
+      }
+    }
+    await tick()
+    progress(90,'Warming up the engine')
+    this.render(0,this.controls.poll(),true)
+    await tick()
+    this.render(0,this.controls.poll(),true)
+    this.change('title')
+    if(options.has('drive')||options.has('place')){
+      this.launch()
+      const place=this.nav.places.find(p=>p.id===options.get('place'))
+      if(place)this.travel(place)
+    }
+    this.install()
+    this.loadMs=performance.now()-this.begin
+    this.last=performance.now()
+    console.info('Langeais ready',stage.backend,Math.round(this.loadMs)+' ms')
+    await stage.renderer.setAnimationLoop(t=>this.loop(t))
+  }
+  get focus(){return this.walk?.active?this.walk:this.car}
+  install(){
+    window.addEventListener('resize',()=>{
+      this.stage.resize()
+      if(this.state==='map')this.ui.atlas.resize()
+    })
+    document.addEventListener('visibilitychange',()=>{
+      this.last=performance.now();this.acc=0
+      if(document.hidden&&this.state==='play'&&!options.has('qa'))this.change('pause')
+    })
+    for(const k of ['pointerdown','keydown'])window.addEventListener(k,()=>this.sound?.start(),{capture:true})
+    const game=this
+    window.__THREE_GAME_DIAGNOSTICS__=()=>game.diagnostics()
+    window.__THREE_GAME_TEST_HOOKS__={
+      setState:async name=>this.setShot(name),
+      setPausedForScreenshot:paused=>{this.hold=!!paused;this.last=performance.now()},
+      getState:()=>this.diagnostics(),getDiagnostics:()=>this.diagnostics()
+    }
+    if(options.has('qa'))window.langeais=game
+  }
+  diagnostics(){
+    const {stage,car,focus,cam}=this
+    return {...stage.stats,renderer:stage.backend,frame:this.frame,frames:this.frame,screen:this.state,
+      state:this.shot||this.state,paused:this.hold,speed:car.speed*3.6,rpm:car.rpm,gear:car.gear,
+      x:focus.x,z:focus.z,y:focus.y,yaw:focus.yaw,street:focus.road?.way.name,car:car.id,
+      camera:this.walk.active?'Walk':cam.names[cam.mode],fps:this.fps,odometer:car.odometer,collisions:car.collisions,
+      time:this.playTime,route:this.nav.goal?.name||null,quality:stage.quality,loadMs:this.loadMs,
+      traffic:this.traffic.near.length,pedestrians:this.residents.live.size,walking:this.walk.active}
+  }
+  change(state){
+    if(state===this.state)return
+    this.state=state;this.stateTime=0;this.acc=0
+    this.controls.clear()
+    this.ui.state(state)
+    if(state==='photo')this.observation.openPhoto()
+    if(state==='play')this.cam.reset()
+    this.sound?.enable(state==='play'&&!this.settings.mute)
+  }
+  launch(){
+    this.started=true
+    this.cam.reset()
+    this.change('play')
+  }
+  travel(p){
+    if(!p)return
+    this.walk.enter(true)
+    if(!this.nav.travel(p))return
+    this.started=true;this.change('play');this.cam.reset()
+    for(const v of this.traffic.cars)if(dist(this.car,v)<12)this.traffic.spawn(v,this.car)
+    this.traffic.frame=0
+  }
+  saveSettings(){
+    try{localStorage.setItem(prefs,JSON.stringify(this.settings))}catch{}
+    this.ui.refresh()
+  }
+  action(k,source='keyboard'){
+    if(this.state==='loading')return
+    this.shot=null
+    const {state,controls,stage,cam,walk,nav,ui,settings,weather,car}=this
+    const atlas=ui.atlas
+    if(document.activeElement===atlas.query&&source==='keyboard')return
+    if(k==='fullscreen'){
+      if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+      else document.documentElement.requestFullscreen?.().catch(()=>this.notify('Full screen unavailable'))
+      return
+    }
+    if(k==='mute'){
+      settings.mute=!settings.mute;this.saveSettings()
+      this.sound?.enable(state==='play'&&!settings.mute)
+      this.notify(settings.mute?'Sound off':'Sound on');return
+    }
+    if(state==='title'){
+      if(k==='accept'||k==='up'){this.launch();return}
+      if(k==='map')this.change('map')
+      if(k==='pause'||k==='controls')this.change(k)
+      return
+    }
+    if(state==='controls'){
+      if(['pause','cancel','accept','controls'].includes(k))this.change('pause')
+      return
+    }
+    if(state==='map'){
+      if(['pause','cancel','map'].includes(k)){atlas.query.blur();this.change(this.started?'play':'title');return}
+      if(k==='down'||k==='up')atlas.shift(k==='down'?1:-1)
+      if(k==='closer'||k==='right')atlas.zoom(1.42)
+      if(k==='farther'||k==='left')atlas.zoom(.70)
+      if(k==='centre')atlas.centre()
+      if(k==='clear'){nav.clear();this.change(this.started?'play':'title')}
+      if(k==='route'||k==='accept'){
+        if(nav.go(atlas.selection)){this.launch();settings.gps=true;this.notify('GPS · '+nav.goal.name)}
+      }
+      if(k==='travel'||k==='camera')this.travel(atlas.selection)
+      return
+    }
+    if(state==='photo'){
+      if(k==='pause'||k==='cancel'||k==='photo')this.change(this.started?'play':'title')
+      if(k==='hud')document.body.classList.toggle('cleanPhoto')
+      if(k==='save'||k==='accept')this.observation.save()
+      if(k==='fovMinus'||k==='fovPlus')this.observation.fov=clamp(this.observation.fov+(k==='fovMinus'?-3:3),22,90)
+      return
+    }
+    if(state==='pause'){
+      if(source!=='menu'&&source!=='pointer'&&ui.menuInput(k))return
+      if(k==='accept'||k==='pause'||k==='cancel'){
+        if(!this.started&&k!=='accept')this.change('title');else this.launch()
+        return
+      }
+      if(k==='traffic'){settings.traffic=!settings.traffic;this.traffic.frame=0;this.saveSettings();return}
+      if(k==='quality'){
+        settings.quality=stage.quality=qualities[(qualities.indexOf(stage.quality)+1)%qualities.length]
+        stage.resize();stage.woodland.lastX=Infinity;this.saveSettings();return
+      }
+    }
+    if(['pause','map','photo','controls'].includes(k)){this.change(k);return}
+    if(k==='time'){
+      const dusk=!weather.dusk&&!weather.night
+      weather.night=weather.dusk;weather.dusk=dusk
+      this.lightSwitch=null;ui.refresh();this.notify(el('lightSetting').textContent);return
+    }
+    if(k==='weather'){
+      weather.rain=weather.rain?0:1;ui.refresh();this.notify(el('weatherSetting').textContent);return
+    }
+    if(state!=='play')return
+    if(k==='lights'){this.lightSwitch=!car.lights;this.notify(this.lightSwitch?'Headlights on':'Headlights off')}
+    if(k==='hud'||k==='gps'){settings[k]=!settings[k];this.saveSettings()}
+    if(k==='reset'){
+      if(walk.active)walk.enter(true)
+      else car.reset()
+    }
+    if(k==='camera'){
+      if(walk.active){walk.first=!walk.first;walk.pitch=walk.first?.04:.16}
+      else this.notify(cam.next())
+    }
+    if(k==='walk')walk.active?walk.enter():walk.exit()
+    if(k==='cancel'&&source!=='pad'&&nav.route){nav.clear();this.notify('GPS cleared')}
+  }
+  loop(now){
+    const raw=Math.max(.00001,(now-this.last)*.001);this.last=now
+    const dt=Math.min(.10,raw)
+    const input=this.controls.poll()
+    if(this.state==='title'&&(input.gas>.1||input.brake>.1)){
+      const down=new Set(this.controls.keys)
+      this.launch();this.controls.keys=down
+    }
+    if(this.hold)return
+    this.fps=this.fps===0?1/raw:this.fps*.94+.06/raw
+    this.stateTime+=dt
+    if(this.state==='play'){
+      this.acc+=dt
+      while(this.acc>=STEP){
+        this.rail.step(this.playTime)
+        this.traffic.step(this.car,this.stage.rain,this.settings.traffic)
+        if(this.walk.active)this.walk.step(input,this.traffic.near)
+        else{
+          this.car.step(input,this.stage.rain,this.traffic.near)
+          this.rail.check(this.car)
+          this.nav.step(STEP)
+        }
+        this.playTime+=STEP;this.acc-=STEP
+      }
+    }
+    if(this.state==='map'||this.state==='controls'){
+      this.ui.draw(dt)
+      return
+    }
+    this.render(dt,input)
+  }
+  render(dt,input,preview=false){
+    const {stage,car,cam,walk,model,traffic,weather,observation,state}=this
+    const title=preview||state==='title'||!this.started&&state==='pause'
+    const live=state==='play'
+    const sim=live?dt:0
+    const pose=title?this.hero:car.interpolate(this.acc/STEP)
+    model.root.position.set(pose.x,pose.y+.006,pose.z)
+    model.root.rotation.set(title?0:car.roadPitch,pose.yaw,title?0:car.roadRoll,'YXZ')
+    car.cockpit=live&&!walk.active&&cam.mode===2
+    car.lights=this.lightSwitch??(stage.hour>.24||stage.rain>.48)
+    car.rain=stage.rain
+    model.update(car,sim)
+    model.ground(this.net)
+    if(walk.active)walk.draw(sim,live||state==='pause')
+    if(title)cam.beauty(model,this.sceneTime)
+    else if(state==='photo')observation.photo(dt,input)
+    else if(!walk.active){
+      observation.input(input,dt)
+      cam.driving(dt,pose,car,model,input)
+    }
+    const focus=walk.active?walk.figure.root.position:model.root.position
+    if(title)this.sceneTime+=dt
+    stage.update(dt,focus,weather)
+    this.civilians.update(sim,this.focus,traffic,this.through(this.playTime,focus,this.settings.traffic))
+    this.rail.draw(focus,stage,sim)
+    this.residents.update(this.focus,this.playTime,sim,!title&&this.settings.traffic)
+    observation.mirrors(dt)
+    stage.draw();this.frame++
+    this.sound?.update(this,dt)
+    this.ui.draw(dt)
+  }
+  async setShot(name){
+    this.hold=true
+    this.walk.enter(true);this.nav.clear();this.cam.mode=0;this.cam.reset()
+    this.car.place(this.net.getStart())
+    this.started=true
+    const {stage,weather}=this
+    weather.rain=stage.rain=name.includes('rain')?1:0
+    weather.night=name.includes('night');weather.dusk=name.includes('dusk')
+    stage.hour=weather.night?1:0;stage.dusk=weather.dusk?1:0
+    this.playTime=14;this.acc=0
+    this.rail.step(this.playTime)
+    this.change('play')
+    if(name==='title'){this.started=false;this.change('title')}
+    const place=this.nav.places.find(p=>name.startsWith(p.id))
+    if(place)this.travel(place)
+    const parts=name.match(/^at(\d+)/)
+    if(parts)this.car.place(this.tour.at(+parts[1]))
+    this.tourShot=name
+    if(name.includes('cockpit'))this.cam.mode=2
+    if(name.includes('hood'))this.cam.mode=1
+    if(name.includes('walk'))this.walk.exit()
+    if(name.includes('photo'))this.change('photo')
+    if(['map','pause','controls'].includes(name))this.change(name)
+    if(name.includes('gps'))this.nav.go(this.nav.places[0])
+    this.settings.hud=!name.includes('clean');this.settings.gps=true
+    this.traffic.frame=0;this.traffic.step(this.car,weather.rain,this.settings.traffic)
+    this.ui.timer=0;this.shot=name
+    for(let i=0;i<5;i++){
+      this.render(1/60,{steer:0,lookX:0,lookY:0,brake:0,gas:0},false)
+      await tick()
+    }
+    return {state:name}
+  }
+}
+function fail(err){
+  console.error(err?.stack||err)
+  window.loadError=err?.message||String(err)
+  progress(100,'Unable to start · '+window.loadError)
+  document.body.dataset.state='loading'
+  el('retry').hidden=false
+  el('retry').onclick=()=>location.reload()
+}
+try{new Langeais().load().catch(fail)}catch(e){fail(e)}

@@ -1,0 +1,50 @@
+{
+  "url": "http://127.0.0.1:5188/",
+  "mode": "desktop",
+  "state": "map",
+  "requestedState": "map",
+  "appliedState": "map",
+  "runId": "free-roam-01",
+  "seed": null,
+  "screenshotPath": "artifacts/free-roam-01/desktop-map.png",
+  "gpu": {
+    "renderer": null,
+    "vendor": null,
+    "softwareRendered": null
+  },
+  "result": {
+    "ok": true,
+    "reason": "nonblank",
+    "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 720
+    },
+    "drawingBuffer": {
+      "width": 1280,
+      "height": 720
+    },
+    "alphaPixels": 4096,
+    "variance": 248,
+    "colorBuckets": 75,
+    "metrics": {
+      "colorBuckets": 119,
+      "colorEntropyBits": 3.69,
+      "edgeDensity": 0.298,
+      "luminance": {
+        "mean": 54.7,
+        "p5": 24,
+        "p95": 153,
+        "contrast": 129
+      },
+      "dominantColorShare": 0.239,
+      "nonBackgroundShare": 0.761
+    },
+    "renderBudget": null
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "consoleErrorCount": 0,
+  "pageErrorCount": 0
+}

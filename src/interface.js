@@ -1,0 +1,153 @@
+import {angle,clamp,smooth,dist} from './math.js'
+import {metres} from './navigation.js'
+import {Atlas} from './cartography.js'
+export const el=id=>document.getElementById(id)
+const keyBindings=[
+ ['Accelerate · reverse / brake','W · S  /  ↑ · ↓'],['Steer left · right','A · D  /  ← · →'],
+ ['Handbrake','Space'],['Look behind','Shift'],['Look around','Drag'],['Cycle cameras','C'],
+ ['Park and get out · get in','F'],['Walk · run','WASD · Shift'],['Recover car · return to car','R'],
+ ['Map · GPS display','M · N'],['Toggle HUD · photo mode','H · J'],
+ ['Headlights · time of day','L · T'],['Wet weather','G'],['Pause · confirm','Esc · Enter']
+]
+const padBindings=[
+ ['Accelerate · brake / reverse','RT · LT'],['Steer · walk','Left stick'],['Look around','Right stick'],
+ ['Handbrake · run','A'],['Look behind','B'],['Change camera','Y'],['Get out or in','LB'],
+ ['Recover · return to car','X'],['Map · pause','View · Menu'],['Choose street','D-pad up / down'],
+ ['GPS · start here','A · Y'],['Photo mode','RB'],['Headlights · toggle HUD','L3 · R3'],['Confirm · back','A · B']
+]
+class Tachometer {
+  constructor(){
+    const fg=el('tach')
+    this.ctx=fg.getContext('2d')
+    const bg=this.bg=document.createElement('canvas')
+    bg.width=fg.width;bg.height=fg.height
+    const c=bg.getContext('2d')
+    const x=295,y=262
+    c.translate(x,y)
+    const v=c.createRadialGradient(0,0,50,0,0,255)
+    v.addColorStop(0,'#000f19ae');v.addColorStop(.7,'#06101763');v.addColorStop(1,'#0c182200')
+    c.fillStyle=v;c.fillRect(-x,-y,bg.width,bg.height)
+    c.lineCap='butt'
+    c.beginPath();c.arc(0,0,226,f(0),f(8));c.lineWidth=7;c.strokeStyle='#f6fbf59a';c.stroke()
+    c.beginPath();c.arc(0,0,226,f(6.86),f(8));c.lineWidth=8;c.strokeStyle='#fe734e';c.stroke()
+    c.font='600 25px Bahnschrift,Arial';c.textAlign='center';c.textBaseline='middle'
+    for(let i=0;i<=40;i++){
+      const n=i/5,theta=f(n),cos=Math.cos(theta),sin=Math.sin(theta),big=i%5===0
+      const color=n>=7?'#ff8b67':'#fffcf3'
+      c.strokeStyle=c.fillStyle=color;c.lineWidth=big?4:2
+      const r=big?199:208
+      c.beginPath();c.moveTo(cos*218,sin*218);c.lineTo(cos*r,sin*r);c.stroke()
+      if(big)c.fillText(String(n),cos*178,sin*178)
+    }
+    c.beginPath();c.arc(0,-128.5,31,0,Math.PI*2);c.strokeStyle='#fff9eaab';c.lineWidth=3;c.stroke()
+    this.speed=el('speed');this.gear=el('gear');this.odometer=el('odo')
+  }
+  draw(car){
+    const c=this.ctx
+    const speed=Math.abs(Math.round(car.speed*3.6))
+    this.speed.textContent=speed
+    this.gear.textContent=car.gear<0?'R':car.gear
+    this.odometer.textContent=(car.odometer/1000).toFixed(1)+' km'
+    el('lamp').classList.toggle('on',!!car.lights)
+    c.clearRect(0,0,this.bg.width,this.bg.height);c.drawImage(this.bg,0,0)
+    const rev=clamp(car.rpm*.001,.01,8)
+    c.save();c.translate(295,262)
+    c.beginPath();c.arc(0,0,226,f(0),f(rev));c.lineWidth=9;c.shadowBlur=14
+    c.strokeStyle=c.shadowColor=rev>6.8?'#ff7149':'#80ead9';c.stroke()
+    c.rotate(f(rev));c.beginPath();c.moveTo(184,0);c.lineTo(241,-5);c.lineTo(241,5);c.closePath()
+    c.fillStyle='#ffcb74';c.fill();c.restore()
+  }
+}
+function f(rpm){return Math.PI*(.848+rpm*.163)}
+export class Interface {
+  constructor(game){
+    this.game=game
+    this.tach=new Tachometer()
+    this.atlas=new Atlas(game.nav,intent=>game.action(intent))
+    this.menu=[...el('menu').children]
+    this.menu.forEach((b,i)=>b.addEventListener('pointerenter',()=>this.focus(i)))
+    this.timer=0;this.lastHud=0
+    this.refresh()
+    for(const button of document.querySelectorAll('[data-do]')){
+      button.addEventListener('click',e=>{
+        if(e.currentTarget.disabled)return
+        e.currentTarget.blur()
+        game.action(button.dataset.do,'pointer')
+      })
+    }
+    this.bindings()
+  }
+  bindings(pad=false){
+    const b=el('bindings');b.replaceChildren()
+    const inputs=pad?padBindings:keyBindings
+    for(const [text,key] of inputs){
+      const row=document.createElement('div')
+      row.className='binding'
+      row.textContent=text
+      const label=document.createElement('b')
+      label.textContent=key;row.appendChild(label);b.appendChild(row)
+    }
+  }
+  refresh(){
+    const {settings,stage,weather}=this.game
+    el('carsSetting').textContent=settings.traffic?'On':'Off'
+    el('weatherSetting').textContent=weather.rain?'Rain':'Clear'
+    el('lightSetting').textContent=weather.night?'Night':weather.dusk?'Golden hour':'Day'
+    el('qualitySetting').textContent=stage.quality[0].toUpperCase()+stage.quality.slice(1)
+    el('device').textContent=stage.backend+'   ·   RIVE 37 GT   ·   120 Hz physics'
+  }
+  focus(i){
+    this.selected=(i+this.menu.length)%this.menu.length
+    this.menu.forEach((btn,j)=>btn.classList.toggle('selected',j===this.selected))
+    this.menu[this.selected].scrollIntoView({block:'nearest'})
+  }
+  menuInput(k){
+    if(k==='down'||k==='up'){this.focus(this.selected+(k==='down'?1:-1));return true}
+    if(k==='accept'||k==='right'||k==='left'){
+      this.game.action(this.menu[this.selected].dataset.do,'menu')
+      return true
+    }
+    return false
+  }
+  notify(s){
+    this.timer=2.6
+    el('toast').textContent=s;el('toast').classList.add('visible')
+  }
+  state(name){
+    document.body.dataset.state=name
+    if(name==='pause')this.focus(0)
+    if(name==='map')this.atlas.open(this.game.focus)
+    if(name==='controls')this.bindings(this.game.controls.gamepad)
+    if(name!=='play')this.timer=0
+    if(name!=='photo')document.body.classList.remove('cleanPhoto')
+  }
+  draw(dt){
+    const {settings,car,walk,nav,focus,cam,controls,playTime,state}=this.game
+    this.timer=Math.max(0,this.timer-dt)
+    if(!this.timer)el('toast').classList.remove('visible')
+    if(state!=='play')return
+    document.body.classList.toggle('nohud',!settings.hud)
+    if(!settings.hud)return
+    this.lastHud+=dt
+    el('controlsHint').style.opacity=clamp(7-playTime,0,1)*(!walk.active&&!controls.gamepad?1:0)
+    el('instruments').hidden=walk.active||cam.mode===2
+    el('mini').hidden=!settings.gps
+    const showNav=nav.route&&settings.gps&&!walk.active
+    el('guidance').hidden=!showNav
+    if(playTime<.16||this.lastHud>.039){
+      const road=focus.road
+      el('street').textContent=road?.way.name||road?.way.ref||'Langeais'
+      el('elevation').textContent=Math.round(focus.y)+' m'
+      if(!walk.active)this.tach.draw(car)
+      if(settings.gps)this.atlas.hud(focus,walk.active?walk.heading:cam.yaw??car.yaw,this.lastHud)
+      if(showNav){
+        const g=nav.guidance
+        el('turn').setAttribute('href',g?(g.left?'#i-left':'#i-right'):'#i-route')
+        el('turnDistance').textContent=metres(g?g.distance:nav.remaining)
+        el('turnName').textContent=g?.name||nav.goal.name
+      }
+      el('walkerHint').textContent=walk.active?(dist(walk,car)<4.4?(controls.gamepad?'LB':'F')+'   ·   Get in':(controls.gamepad?'X':'R')+'   ·   RIVE 37 GT    '+metres(dist(walk,car))):''
+      this.lastHud=0
+    }
+  }
+}

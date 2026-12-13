@@ -1,0 +1,37 @@
+{
+  "asset": "landmark_sports_lod",
+  "triangles": 1144,
+  "vertices": 824,
+  "minXYZ": [
+    -32.15876007080078,
+    -37.404544830322266,
+    -0.3140000104904175
+  ],
+  "maxXYZ": [
+    26.08320426940918,
+    44.974788665771484,
+    7.144499778747559
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 8,
+  "zeroAreaTriangles": 0,
+  "bytes": 81024,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "local_origin_ENU": [
+    140.0,
+    985.0,
+    88.0
+  ],
+  "BD_TOPO_ids": [
+    "batiment.328981",
+    "batiment.328982",
+    "batiment.328629"
+  ],
+  "name": "Société La Joyeuse et courts du Clos Christophe",
+  "orientation": "Blender X east, Y north, Z up, metres",
+  "sources": "BD TOPO, LiDAR HD 2023-02-08, orthophotography, municipal inventory and sports club photographs",
+  "estimates": "Fenestration outside photographs, colours, signage size, detail hardware, net curvature, gate openings, obscured fixtures and markings"
+}

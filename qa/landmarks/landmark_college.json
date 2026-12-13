@@ -1,0 +1,62 @@
+{
+  "asset": "landmark_college",
+  "triangles": 69750,
+  "vertices": 62471,
+  "minXYZ": [
+    -66.32160949707031,
+    -47.219913482666016,
+    -2.5297799110412598
+  ],
+  "maxXYZ": [
+    87.24037170410156,
+    79.03166961669922,
+    12.308500289916992
+  ],
+  "materials": [
+    "Val de Loire | Parement",
+    "Val de Loire | Enrobe",
+    "Val de Loire | Iron",
+    "Val de Loire | Cellules",
+    "Val de Loire | Bacacier",
+    "Val de Loire | Matte",
+    "Val de Loire | Paint",
+    "Val de Loire | Glass",
+    "Val de Loire | Mineral",
+    "Val de Loire | Chene",
+    "Val de Loire | Falun",
+    "Val de Loire | Buis",
+    "Val de Loire | Rameaux"
+  ],
+  "parts": 13,
+  "zeroAreaTriangles": 0,
+  "bytes": 12070036,
+  "draws": 13,
+  "embeddedMaps": 27,
+  "local_origin_ENU": [
+    165.0,
+    719.0,
+    86.2
+  ],
+  "BD_TOPO_ids": [
+    "batiment.328964",
+    "batiment.328965",
+    "batiment.328966",
+    "batiment.328967",
+    "batiment.328968",
+    "batiment.328969",
+    "batiment.328970",
+    "batiment.328971",
+    "batiment.329118",
+    "batiment.329119",
+    "batiment.20062938"
+  ],
+  "name": "Collège Marie-Amélie LE FUR",
+  "studyFrame": [
+    158.22,
+    773.87,
+    0.2546776800311032
+  ],
+  "orientation": "Blender X east, Y north, Z up, metres",
+  "sources": "BD TOPO, LiDAR HD 2023-02-08, orthophotography, municipal bulletins and photographs",
+  "estimates": "Fenestration outside photographs, colours, signage size, detail hardware, field markings"
+}

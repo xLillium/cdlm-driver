@@ -1,0 +1,55 @@
+{
+  "asset": "landmark_mairie",
+  "triangles": 38538,
+  "vertices": 27426,
+  "minXYZ": [
+    -27.033859252929688,
+    -24.788541793823242,
+    -1.090000033378601
+  ],
+  "maxXYZ": [
+    19.98344612121582,
+    26.84859848022461,
+    16.285472869873047
+  ],
+  "materials": [
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Mineral",
+    "Val de Loire | Glass",
+    "Val de Loire | Paint",
+    "Val de Loire | Iron",
+    "Val de Loire | Buis",
+    "Val de Loire | Rameaux",
+    "Val de Loire | Matte",
+    "Val de Loire | Chene",
+    "Val de Loire | Bronze",
+    "Val de Loire | Ardoise",
+    "Val de Loire | Brique",
+    "Val de Loire | Tuile"
+  ],
+  "parts": 8,
+  "zeroAreaTriangles": 0,
+  "bytes": 10713984,
+  "draws": 13,
+  "embeddedMaps": 24,
+  "nom": "Mairie · Place du 14 Juillet",
+  "originLocalENU": [
+    188.2,
+    0.5,
+    40.7
+  ],
+  "yaw": 0.0,
+  "axis_rad": 2.2211000517429897,
+  "BD_TOPO_ids": [
+    "batiment.327767",
+    "batiment.327663",
+    "batiment.327672",
+    "batiment.327673"
+  ],
+  "stairs_EN": [
+    196.58878549010964,
+    6.881212894185985
+  ],
+  "landing_NGF": 43.366,
+  "estimates": "Rear windows, plaster, emblem, flower beds, civic flag and service roof intersection"
+}

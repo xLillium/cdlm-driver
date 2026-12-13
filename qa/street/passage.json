@@ -1,0 +1,12 @@
+{
+  "asset": "passage",
+  "triangles": 4540,
+  "draws": 8,
+  "parts": {
+    "BrakeHousing": 476,
+    "CrossArm": 1292,
+    "CrossSignal": 2556,
+    "CrossLight": 216
+  },
+  "bytes": 277028
+}

@@ -1,0 +1,126 @@
+{
+  "assets": {
+    "landmark_approach.glb": {
+      "sha256": "49269dab5446b84db0b80e197dd0398d8672e7435b7877fe31e9a85ee8e2ca47",
+      "triangles": 22164,
+      "bytes": 4914868
+    },
+    "landmark_approach_lod.glb": {
+      "sha256": "fb6d509aad5a5d7640cc38799fa40742f01d6eeacf48fc9536cb731ac23acec5",
+      "triangles": 2732,
+      "bytes": 191616
+    },
+    "landmark_bridge.glb": {
+      "sha256": "6e4c49e5050d34e11a2341680de9fe77b4476b02b2c588dfbfecb29b273426d4",
+      "triangles": 206896,
+      "bytes": 20235724
+    },
+    "landmark_bridge_lod.glb": {
+      "sha256": "980c1645cecc5e13fc8b098021cbce00c901c69637bb50ac7e77da9958dee0f9",
+      "triangles": 25524,
+      "bytes": 1261236
+    },
+    "landmark_chateau.glb": {
+      "sha256": "d2d25a5a459cbaaf06c796329a20d4033eaf25f46afd850dc13c9e0c4ea279c4",
+      "triangles": 140112,
+      "bytes": 20098360
+    },
+    "landmark_chateau_lod.glb": {
+      "sha256": "535e6f971a453b7a832ceffe94f45b63a7fbd06ae404b7d4b0626210a2b35669",
+      "triangles": 23312,
+      "bytes": 1200032
+    },
+    "landmark_college.glb": {
+      "sha256": "1be9ff62fc981ff653ee3b1d23d241a25f05b90a09cd80f414f82f6029e7bad7",
+      "triangles": 69750,
+      "bytes": 12070036
+    },
+    "landmark_college_lod.glb": {
+      "sha256": "20fe2058361bc9df9a7b8a8250b33da39b1d6996268d4d7a1cbe7f22f84ff626",
+      "triangles": 4876,
+      "bytes": 286028
+    },
+    "landmark_eglise.glb": {
+      "sha256": "03170e0287c0f4742d8c90c2eef3658f4bf38b3fd6038e2a141c95a3b50a53c8",
+      "triangles": 91962,
+      "bytes": 12006176
+    },
+    "landmark_eglise_lod.glb": {
+      "sha256": "99c74395d7cb5640cb3b800278ad76ad7259dd9adb86e866fcfd303d418f4504",
+      "triangles": 9848,
+      "bytes": 598232
+    },
+    "landmark_gare.glb": {
+      "sha256": "ba66fae4238a92d1bd13631c18dfffe213c847be214aab48a51934665f4b4a82",
+      "triangles": 49380,
+      "bytes": 8537368
+    },
+    "landmark_gare_lod.glb": {
+      "sha256": "a335816f48707c38f2cb062e1e655669cf8abf5e9d26a9bca284e4f9b2812e39",
+      "triangles": 6364,
+      "bytes": 413040
+    },
+    "landmark_gymnase.glb": {
+      "sha256": "fa4174a4c5cec1da3f38c7f2b7762988e1d5b073228d4c97ae47038e8805dea0",
+      "triangles": 43146,
+      "bytes": 8810292
+    },
+    "landmark_gymnase_lod.glb": {
+      "sha256": "2cdc79078b1f69e992518fef4335647adaaeca55eb3bd269924d80b98aa09207",
+      "triangles": 3458,
+      "bytes": 237036
+    },
+    "landmark_jardins.glb": {
+      "sha256": "80a32b724ee3ef564b9d515358fd7358e6e40f078a1d15dcefbd35cacb5ca2fa",
+      "triangles": 115418,
+      "bytes": 18448320
+    },
+    "landmark_jardins_lod.glb": {
+      "sha256": "1558eb4a810d8b29e44b66d752aa11dc5531698aadd06942167419d223bb5c3b",
+      "triangles": 10414,
+      "bytes": 629112
+    },
+    "landmark_mairie.glb": {
+      "sha256": "dab1693165a2960cda7fa1321cb50d0052e84c355af038744d5d7bc25c37ebfd",
+      "triangles": 38538,
+      "bytes": 10713984
+    },
+    "landmark_mairie_lod.glb": {
+      "sha256": "e4409be75d9e8736b42c5b3a46dc4225877e77b10b934a789d39ec54738601d1",
+      "triangles": 4154,
+      "bytes": 290840
+    },
+    "landmark_saint_laurent.glb": {
+      "sha256": "34bd4af67510b1cf7db29215e420b6750ed1531b3ece8c71b41c4838737b3429",
+      "triangles": 81312,
+      "bytes": 17380212
+    },
+    "landmark_saint_laurent_lod.glb": {
+      "sha256": "74d4cf0415b194906f507f1d72335c4c1ab491ead8420b584795015f0bdb3ad1",
+      "triangles": 6948,
+      "bytes": 419000
+    },
+    "landmark_sports.glb": {
+      "sha256": "cab42a9526428907dece7a40adb33906af2d4ce12bc5a04a10e6b2b6f25e33cd",
+      "triangles": 20170,
+      "bytes": 4629356
+    },
+    "landmark_sports_lod.glb": {
+      "sha256": "79736b9e76363bc306fd725ba65f511414353c7341563fc73d7ef7fe005cc6ee",
+      "triangles": 1144,
+      "bytes": 81024
+    },
+    "landmark_stade.glb": {
+      "sha256": "e7670970c01a4e9ad1b73ca6053c286218a68a8ef14aeefdc67ab9f9ea18a279",
+      "triangles": 83290,
+      "bytes": 12666304
+    },
+    "landmark_stade_lod.glb": {
+      "sha256": "4ecc7fe05b0314df7b9bd80954ebe548ed9e7ea327011e49836036a935468ca9",
+      "triangles": 4448,
+      "bytes": 285788
+    }
+  },
+  "differences": [],
+  "blender": "Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 02:50:58)"
+}

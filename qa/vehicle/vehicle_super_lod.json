@@ -1,0 +1,34 @@
+{
+  "file": "vehicle_super_lod.glb",
+  "triangles": 5684,
+  "parts": {
+    "Chassis": 3684,
+    "Steer_FL": 0,
+    "Wheel_FL": 500,
+    "Steer_FR": 0,
+    "Wheel_FR": 500,
+    "Wheel_RL": 500,
+    "Wheel_RR": 500
+  },
+  "baseBounds": [
+    [
+      -2.342724084854126,
+      -1.1548693180084229,
+      0.0
+    ],
+    [
+      2.301499843597412,
+      1.1548693180084229,
+      1.1963495016098022
+    ]
+  ],
+  "contact": {
+    "Wheel_FL": 0.0,
+    "Wheel_FR": 0.0,
+    "Wheel_RL": 0.0,
+    "Wheel_RR": 0.0
+  },
+  "size": 184636,
+  "materials": 4,
+  "batches": 8
+}

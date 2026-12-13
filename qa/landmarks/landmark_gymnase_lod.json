@@ -1,0 +1,45 @@
+{
+  "asset": "landmark_gymnase_lod",
+  "triangles": 3458,
+  "vertices": 2469,
+  "minXYZ": [
+    -104.04721069335938,
+    -88.68409729003906,
+    -0.2660874128341675
+  ],
+  "maxXYZ": [
+    49.8828010559082,
+    72.04377746582031,
+    12.024999618530273
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 11,
+  "zeroAreaTriangles": 0,
+  "bytes": 237036,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "local_origin_ENU": [
+    150.0,
+    867.0,
+    86.28
+  ],
+  "BD_TOPO_ids": [
+    "batiment.328463",
+    "batiment.328464",
+    "batiment.328465",
+    "batiment.328466",
+    "batiment.328467",
+    "batiment.328633"
+  ],
+  "name": "COSEC · gymnase des Mistrais",
+  "studyFrame": [
+    158.22,
+    773.87,
+    0.2546776800311032
+  ],
+  "orientation": "Blender X east, Y north, Z up, metres",
+  "sources": "BD TOPO, LiDAR HD 2023-02-08, orthophotography, municipal bulletins and photographs",
+  "estimates": "Fenestration outside photographs, colours, signage size, detail hardware, field markings"
+}

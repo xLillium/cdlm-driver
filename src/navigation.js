@@ -1,0 +1,178 @@
+import {angle,bearing,clamp,dist} from './math.js'
+import {laneOffset} from './network.js'
+
+// Each bookmark refers to a real OSM way and a point along that way in metres.
+// Moving between bookmarks never unlocks or hides roads.
+const PLACES=[
+ ['chateau','Château de Langeais',89117684,27,-1],
+ ['motte','Allée du Champ de la Motte',109834634,92,1],
+ ['college','Collège Marie-Amélie Le Fur',403144751,233,-1],
+ ['cosec','COSEC du Champ de la Motte',109834635,287,-1],
+ ['mistrais','Avenue des Mistrais',75914261,207,-1],
+ ['gambetta','Rue Gambetta',109508029,36,1],
+ ['anne','Rue Anne de Bretagne',171599802,94,1],
+ ['eglise','Place Saint-Jean',1173984517,5,1],
+ ['gare','Gare de Langeais',171603657,62,1],
+ ['bridge','Pont suspendu',23453430,260,-1],
+ ['south','Route de Lignières',171234697,160,1],
+ ['tours','Rue de Tours',39195804,71,-1],
+ ['lake','Allée du Lac',222773727,69,1],
+ ['hills','Rue de Saint-Laurent',170084113,39,-1],
+ ['river','La Roumer',345784973,45,1],
+ ['rabelais','Rue Rabelais',89117667,292,1],
+ ['chemin','Chemin de la Motte',109834633,31,1],
+ ['loire','Route de Nantes',170450261,11,1]
+]
+export function metres(d){
+  return d>=1000?(d/1000).toFixed(2)+' km':Math.max(0,Math.round(d))+' m'
+}
+export function normalize(s){
+  return s.toLowerCase().replaceAll('œ','oe').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()
+}
+
+function turns(path){
+  const result=[]
+  for(let s=5;s<path.length-4;s+=2){
+    const l=path.at(s-6),p=path.at(s),r=path.at(s+6)
+    const change=angle(bearing(r.x-p.x,r.z-p.z)-bearing(p.x-l.x,p.z-l.z))
+    if(Math.abs(change)<.38)continue
+    let row=result[result.length-1]
+    if(row&&s-row.s<20){
+      if(Math.abs(change)>Math.abs(row.change)){row.change=change;row.s=s;row.to=path.at(s+11).way}
+    }else result.push({s,change,to:path.at(s+11).way})
+  }
+  return result
+}
+export class Exploration {
+  constructor(map,car,notify=()=>{}){
+    this.net=map;this.car=car;this.notify=notify
+    this.totalTime=0;this.nextRoute=0
+    this.places=PLACES.map(([id,name,key,s,direction])=>this.place(id,name,map.byId.get(key),s,direction))
+    const byName=new Map()
+    for(const w of map.map.ways){
+      if(!w.route||!w.name||w.private||w.local&&!w.langeais)continue
+      if(byName.has(w.name)&&byName.get(w.name).route.length>w.route.length)continue
+      byName.set(w.name,w)
+    }
+    this.streets=[...byName.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr')).map(w=>this.place('w'+w.id,w.name,w,w.route.length*.5))
+    this.addresses=(map.map.addresses??[]).map(([x,z,n,street,key,s],i)=>{
+      const way=map.byId.get(key)
+      if(!way?.route)return null
+      const access=this.place('gate'+i,way.name||street,way,s)
+      const name=n+' '+street
+      // The physical address and the public drop-off point need not coincide.
+      // Route the car to the street, keep the map marker at the real entrance.
+      const point={...access,x,z,id:'a'+i,name,n,street,access,search:normalize(name)}
+      point.onFoot=[access,point]
+      return point
+    }).filter(Boolean)
+    this.clear()
+  }
+  search(query){
+    let q=normalize(query)
+    if(!q||['37130','langeais','langeais 37130','37130 langeais'].includes(q))return this.places
+    // Allow a house number at either end. Protect dates and route references
+    // such as "14 Juillet", "11 Novembre", "D 952" from the number parser.
+    q=q.replace(/\b(?:37130|france)\b/g,' ').trim().replace(/ +/g,' ')
+    if(!q.endsWith('de langeais'))q=q.replace(/^langeais | langeais$/g,'')
+    const replace={r:'rue',rte:'route',av:'avenue',ave:'avenue',pl:'place',che:'chemin',ch:'chemin',
+      all:'allee',imp:'impasse',st:'saint',ste:'sainte',bd:'boulevard'}
+    q=q.replace(/\b([dcr])(\d{1,4}[a-z]?)\b/g,'$1 $2').replace(/\b([a-z]+)\b/g,(a,at,s)=>{
+      if(a==='r'&&/^ \d/.test(s.slice(at+1)))return a
+      return Object.hasOwn(replace,a)?replace[a]:a
+    })
+    q=q.replace(/(\d+) *(bis|ter|quater)\b/g,'$1 $2')
+    const regular=[...this.places,...this.streets].filter(a=>a.search.includes(q))
+    if(!q)return this.places
+    const parts=q.split(' ')
+    const numIndex=parts.findIndex((t,i)=>{
+      if(!/^\d+[a-z]?$/.test(t)||/^[dcr]$/.test(parts[i-1]))return false
+      return !/^(?:14 jui\w*|11 nov\w*|3 roi\w*|4 ven\w*)$/.test(t+' '+parts[i+1])
+    })
+    const suffix=numIndex!==-1&&/^(?:bis|ter|quater|[a-z])$/.test(parts[numIndex+1])
+    const number=numIndex===-1?'':parts[numIndex]+(suffix?parts[numIndex+1]:'')
+    const words=parts.filter((t,i)=>i!==numIndex&&!(suffix&&i===numIndex+1))
+    const matches=this.addresses.filter(a=>{
+      const n=a.n.replaceAll(' ','')
+      if(number&&n!==number&&a.n.split(' ')[0]!==number)return false
+      return words.every(t=>a.search.includes(t))
+    })
+    if(number){
+      matches.sort((a,b)=>Number(b.n.replaceAll(' ','')===number)-Number(a.n.replaceAll(' ','')===number))
+      if(words.length&&matches.length)return [...matches,...regular].slice(0,100)
+    }else if(!regular.length){
+      for(const row of [...this.places,...this.streets])if(words.every(t=>row.search.includes(t)))regular.push(row)
+    }
+    return [...regular,...matches].slice(0,100)
+  }
+  place(id,name,way,s,dir=1){
+    const p=way.route.at(clamp(s,0,way.route.length))
+    const edge=way.route.edges[p.i]
+    const point={...p,id,name,dir:way.one?1:dir,search:normalize(name+' '+way.name),k:edge.k}
+    if(id==='college')point.search+=' college champ de la motte college le champ de la motte cdlm'
+    if(id==='cosec')point.search+=' gymnase sport stade piste'
+    // OSM maps the only drive in via Place Archambault Boisaubert as
+    // motor_vehicle=private. Keep the actual street pinned beyond the entrance.
+    if(way.id===1074562940){
+      const street=this.net.byId.get(164840808),gate=street.ns.indexOf(1033793116)
+      const plaza=this.net.byId.get(314445002)
+      point.access=this.place('racan-entrance',street.name,street,street.route.pts[street.idx[gate]].s,-1)
+      point.onFoot=plaza.route.pts.slice(0,plaza.idx[2]+1).concat(p)
+    }
+    return point
+  }
+  pin(x,z){
+    let best=Infinity,at
+    for(const w of this.net.map.ways){
+      if(!w.route||w.private)continue
+      const p=w.route.nearest(x,z)
+      if(p.dist<best){best=p.dist;at=this.place('pin',w.name||w.ref||'Langeais',w,p.s)}
+    }
+    return best<140?at:null
+  }
+  clear(){
+    this.route=null;this.goal=null;this.progress=0;this.remaining=0
+    this.turns=[];this.guidance=null;this.off=0
+  }
+  go(target){
+    if(!target)return false
+    const path=this.net.routeTo(this.car,target)
+    if(!path||path.length<9){
+      this.notify(dist(target,this.car)<15?'Already here':'No connected public road')
+      return false
+    }
+    this.clear();this.goal=target;this.setRoute(path);return true
+  }
+  setRoute(path){
+    this.route=path;this.progress=0;this.remaining=path.length
+    this.turns=turns(path);this.guidance=null;this.off=0
+  }
+  travel(target){
+    if(!target)return false
+    this.clear()
+    const {way,dir,s}=target.access??target
+    const p=way.route.at(s,dir*laneOffset(way))
+    if(dir<0)p.yaw=angle(p.yaw+Math.PI)
+    this.car.place(p)
+    this.notify(target.access?target.name+' · Continue on foot':target.name)
+    return true
+  }
+  step(dt){
+    this.totalTime+=dt
+    if(!this.route)return
+    let n=this.route.nearest(this.car.x,this.car.z,Math.max(0,this.progress-70),this.progress+110)
+    if(n.dist>14)n=this.route.nearest(this.car.x,this.car.z)
+    this.progress=n.s;this.remaining=this.route.length-n.s+n.dist;this.off=n.dist
+    const t=this.turns.find(t=>t.s>n.s-3)
+    this.guidance=t&&t.s-n.s<200?{distance:Math.max(0,t.s-n.s),left:t.change>0,name:t.to.name,angle:t.change}:null
+    if(this.remaining<15){
+      const name=this.goal.name+(this.goal.access?' · Continue on foot':'')
+      this.clear();this.notify(name);return
+    }
+    if(n.dist>13&&this.totalTime>this.nextRoute&&this.car.road?.edge<1){
+      this.nextRoute=this.totalTime+2.6
+      const reroute=this.net.routeTo(this.car,this.goal)
+      if(reroute)this.setRoute(reroute)
+    }
+  }
+}

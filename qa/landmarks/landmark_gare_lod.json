@@ -1,0 +1,54 @@
+{
+  "asset": "landmark_gare_lod",
+  "triangles": 6364,
+  "vertices": 3892,
+  "minXYZ": [
+    -27.639310836791992,
+    -16.693523406982422,
+    -1.621999979019165
+  ],
+  "maxXYZ": [
+    16.031652450561523,
+    10.319869995117188,
+    11.359000205993652
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 6,
+  "zeroAreaTriangles": 0,
+  "bytes": 413040,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "nom": "Gare de Langeais",
+  "originLocalENU": [
+    354.5,
+    -62.3,
+    43.85
+  ],
+  "yaw": 0.0,
+  "facade_angle_rad": 0.41577077684403385,
+  "wagon_offset": [
+    -25.753,
+    -3.002,
+    0.147
+  ],
+  "wagon_footprint_EN": [
+    [
+      328.45,
+      -78.81
+    ],
+    [
+      336.97,
+      -75.04
+    ],
+    [
+      335.67,
+      -72.08
+    ],
+    [
+      327.14,
+      -75.84
+    ]
+  ]
+}

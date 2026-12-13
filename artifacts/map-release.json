@@ -1,0 +1,50 @@
+{
+  "world.json.gz": {
+    "sha256": "cbd5e27caf50ac622ea3f303f610b250af024f4b61714dff67a6fae50f565395",
+    "bytes": 2727944
+  },
+  "ground.bin.gz": {
+    "sha256": "9eb628be134aa9b282c29829df919438a0347dc5fef02b1e1e485508b9f3db03",
+    "bytes": 9392701
+  },
+  "land.bin.gz": {
+    "sha256": "16fc587505d8889308a0c69ab2e04d8e8ac49deedc5c6ffa1c725a8700264208",
+    "bytes": 30203080
+  },
+  "houses.bin.gz": {
+    "sha256": "acfe53d7dcfab8656f9ea10bcea4b9baccc4ab48008e0581661314afe60084db",
+    "bytes": 21782408
+  },
+  "roadwork.bin.gz": {
+    "sha256": "8a8109328fb0095e9f20fb0e774e46c14376b9dbf8c033a9941445212a54b761",
+    "bytes": 5585661
+  },
+  "grass.bin.gz": {
+    "sha256": "c63ca115d1fdb950c48c719ace588949cb343d11d41312a78242c94356a97564",
+    "bytes": 4535054
+  },
+  "valley.bin.gz": {
+    "sha256": "50c7378af47249efadd276b12f182c8b26714fd7914ea62296d932f05c8fe426",
+    "bytes": 2885845
+  },
+  "railway.bin.gz": {
+    "sha256": "dfe61c35722c16a3ef40bcd399ef97feaf5086ad8c7bef52e792a74c0ace7dd6",
+    "bytes": 5026105
+  },
+  "autoroute.bin.gz": {
+    "sha256": "f690a16b5a2c8db8ceac558bbc19abd46d44911ea18560e7878558c9b0cd9820",
+    "bytes": 2372581
+  },
+  "autoroute.json.gz": {
+    "sha256": "180732f432c475302c713fabb0b0ab2f264f3782e79320b632d16a5f31a79451",
+    "bytes": 66609
+  },
+  "planting.bin.gz": {
+    "sha256": "9583e5298cb5e6eefc7aeb4c5dc328dbcf429f91efc88ab89f002ca618b5cc4e",
+    "bytes": 811004
+  },
+  "enclosures.bin.gz": {
+    "sha256": "d1d9ad46e0d3a8e8805b31ed7ced94fbf694cfa736c9feb0fd37798e1e3b632d",
+    "bytes": 6718750
+  }
+}

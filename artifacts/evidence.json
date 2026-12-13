@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "runId": "free-roam-01",
+  "captures": [
+    {
+      "mode": "desktop",
+      "state": "title",
+      "report": "artifacts/free-roam-01/desktop-title.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "at335gps",
+      "report": "artifacts/free-roam-01/desktop-at335gps.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "at311cockpitclean",
+      "report": "artifacts/free-roam-01/desktop-at311cockpitclean.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "at1498clean",
+      "report": "artifacts/free-roam-01/desktop-at1498clean.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "motte",
+      "report": "artifacts/free-roam-01/desktop-motte.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "map",
+      "report": "artifacts/free-roam-01/desktop-map.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "at335gps",
+      "report": "artifacts/free-roam-01/mobile-at335gps.json"
+    }
+  ],
+  "artifacts": [
+    "public/assets/Rive37.glb",
+    "artifacts/streets.json",
+    "artifacts/map-release.json"
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "samples": 16016,
+  "rows": [
+    {
+      "side": "south",
+      "offset": -2.81,
+      "maxStep": 0.0015036987444503325,
+      "maxDelta": 0.00009491880450696044,
+      "uncovered": 0,
+      "misplaced": []
+    },
+    {
+      "side": "south",
+      "offset": -2.14,
+      "maxStep": 0.0015036596479873765,
+      "maxDelta": 0.00009494878484872515,
+      "uncovered": 0,
+      "misplaced": []
+    },
+    {
+      "side": "south",
+      "offset": -1.12,
+      "maxStep": 0.0015036896592448556,
+      "maxDelta": 0.00009499307721938521,
+      "uncovered": 0,
+      "misplaced": []
+    },
+    {
+      "side": "south",
+      "offset": -0.1,
+      "maxStep": 0.0015036318500278867,
+      "maxDelta": 0.00009496896161209634,
+      "uncovered": 0,
+      "misplaced": []
+    },
+    {
+      "side": "south",
+      "offset": 0.1,
+      "maxStep": 0.001503620514888837,
+      "maxDelta": 0.00009498022225784553,
+      "uncovered": 0,
+      "misplaced": []
+    },
+    {
+      "side": "south",
+      "offset": 1.12,
+      "maxStep": 0.0015044190999304874,
+      "maxDelta": 0.00009491824130236637,
+      "uncovered": 0,
+      "misplaced": []
+    },
+    {
+      "side": "south",
+      "offset": 2.14,
+      "maxStep": 0.0015042363733073216,
+      "maxDelta": 0.00009500209957735706,
+      "uncovered": 0,
+      "misplaced": []
+    },
+    {
+      "side": "south",
+      "offset": 2.81,
+      "maxStep": 0.0015037538904820735,
+      "maxDelta": 0.00009497782849621217,
+      "uncovered": 0,
+      "misplaced": []
+    },
+    {
+      "side": "north",
+      "offset": -2.81,
+      "maxStep": 0.001785884840010965,
+      "maxDelta": 0.00008993687783487303,
+      "uncovered": 0,
+      "misplaced": []
+    },
+    {
+      "side": "north",
+      "offset": -2.14,
+      "maxStep": 0.0017867963350326477,
+      "maxDelta": 0.00008981858501044826,
+      "uncovered": 0,
+      "misplaced": []
+    },
+    {
+      "side": "north",
+      "offset": -1.12,
+      "maxStep": 0.001788183984174907,
+      "maxDelta": 0.00008985951480866561,
+      "uncovered": 0,
+      "misplaced": []
+    },
+    {
+      "side": "north",
+      "offset": -0.1,
+      "maxStep": 0.0017871978890511286,
+      "maxDelta": 0.0000897452794603737,
+      "uncovered": 0,
+      "misplaced": []
+    },
+    {
+      "side": "north",
+      "offset": 0.1,
+      "maxStep": 0.001786943123306628,
+      "maxDelta": 0.00008976653758452358,
+      "uncovered": 0,
+      "misplaced": []
+    },
+    {
+      "side": "north",
+      "offset": 1.12,
+      "maxStep": 0.0017861242785883746,
+      "maxDelta": 0.00008990828186483668,
+      "uncovered": 0,
+      "misplaced": []
+    },
+    {
+      "side": "north",
+      "offset": 2.14,
+      "maxStep": 0.0017874998573716994,
+      "maxDelta": 0.0000897963008270608,
+      "uncovered": 0,
+      "misplaced": []
+    },
+    {
+      "side": "north",
+      "offset": 2.81,
+      "maxStep": 0.0017884034238093705,
+      "maxDelta": 0.00008983877408041963,
+      "uncovered": 0,
+      "misplaced": []
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "file": "vehicle_hatch_lod.glb",
+  "triangles": 6024,
+  "parts": {
+    "Chassis": 4024,
+    "Steer_FL": 0,
+    "Wheel_FL": 500,
+    "Steer_FR": 0,
+    "Wheel_FR": 500,
+    "Wheel_RL": 500,
+    "Wheel_RR": 500
+  },
+  "baseBounds": [
+    [
+      -2.0679376125335693,
+      -1.1028693914413452,
+      0.0
+    ],
+    [
+      2.0150301456451416,
+      1.1028693914413452,
+      1.540621280670166
+    ]
+  ],
+  "contact": {
+    "Wheel_FL": 0.0,
+    "Wheel_FR": 0.0,
+    "Wheel_RL": 0.0,
+    "Wheel_RR": 0.0
+  },
+  "size": 200352,
+  "materials": 4,
+  "batches": 8
+}

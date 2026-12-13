@@ -1,0 +1,50 @@
+{
+  "url": "http://127.0.0.1:5188/",
+  "mode": "desktop",
+  "state": "title",
+  "requestedState": "title",
+  "appliedState": "title",
+  "runId": "free-roam-01",
+  "seed": null,
+  "screenshotPath": "artifacts/free-roam-01/desktop-title.png",
+  "gpu": {
+    "renderer": null,
+    "vendor": null,
+    "softwareRendered": null
+  },
+  "result": {
+    "ok": true,
+    "reason": "nonblank",
+    "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 720
+    },
+    "drawingBuffer": {
+      "width": 1280,
+      "height": 720
+    },
+    "alphaPixels": 4096,
+    "variance": 254,
+    "colorBuckets": 185,
+    "metrics": {
+      "colorBuckets": 231,
+      "colorEntropyBits": 6.05,
+      "edgeDensity": 0.359,
+      "luminance": {
+        "mean": 108.7,
+        "p5": 22.8,
+        "p95": 218.4,
+        "contrast": 195.5
+      },
+      "dominantColorShare": 0.053,
+      "nonBackgroundShare": 0.947
+    },
+    "renderBudget": null
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "consoleErrorCount": 0,
+  "pageErrorCount": 0
+}

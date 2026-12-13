@@ -1,0 +1,50 @@
+{
+  "url": "http://127.0.0.1:5188/",
+  "mode": "desktop",
+  "state": "motte",
+  "requestedState": "motte",
+  "appliedState": "motte",
+  "runId": "free-roam-01",
+  "seed": null,
+  "screenshotPath": "artifacts/free-roam-01/desktop-motte.png",
+  "gpu": {
+    "renderer": null,
+    "vendor": null,
+    "softwareRendered": null
+  },
+  "result": {
+    "ok": true,
+    "reason": "nonblank",
+    "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 720
+    },
+    "drawingBuffer": {
+      "width": 1280,
+      "height": 720
+    },
+    "alphaPixels": 4096,
+    "variance": 255,
+    "colorBuckets": 210,
+    "metrics": {
+      "colorBuckets": 311,
+      "colorEntropyBits": 6.33,
+      "edgeDensity": 0.413,
+      "luminance": {
+        "mean": 117.2,
+        "p5": 19.7,
+        "p95": 219.5,
+        "contrast": 199.9
+      },
+      "dominantColorShare": 0.057,
+      "nonBackgroundShare": 0.943
+    },
+    "renderBudget": null
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "consoleErrorCount": 0,
+  "pageErrorCount": 0
+}

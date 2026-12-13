@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#071719">
+  <title>Langeais · RIVE 37 GT</title>
+  <link rel="icon" href="./mark.svg">
+  <link rel="stylesheet" href="./src/game.css">
+</head>
+<body data-state="loading">
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M2.5 5.2 9 2.8l6 2.6L21.5 3v15.8L15 21.2l-6-2.6L2.5 21zM9 3v15.6m6-13.2v15.8"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M3.5 9V3.5H9M15 3.5h5.5V9m0 6v5.5H15m-6 0H3.5V15"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M20 12H3m7-7-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M4 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="i-enter" viewBox="0 0 24 24"><path d="M20.5 5v9h-17m5-5-5 5 5 5"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4.3"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><path d="M4 12 21 3l-8 18-2-7z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22c3-4 8-8.8 8-13a8 8 0 1 0-16 0c0 4.2 5 9 8 13z"/><circle cx="12" cy="9" r="3"/></symbol>
+  <symbol id="i-joystick" viewBox="0 0 24 24"><path d="M4 6q1-2 4-1l4 1 4-1q3-1 4 1l2 10q0 5-4 2l-3-3H9l-3 3q-4 3-4-2zM8 8v5m-2.5-2.5h5m5-.5h.2m2.3 2h.2"/></symbol>
+</svg>
+<main id="game">
+  <canvas id="world" aria-label="Langeais driving and walking simulation"></canvas>
+  <div id="vignette"></div>
+  <section id="loader" class="screen" aria-live="polite">
+    <img alt="" src="./mark.svg">
+    <div><h1>Langeais</h1><p id="loadingText">Preparing the Loire valley</p></div>
+    <div class="track"><i id="loadingFill"></i></div>
+    <button class="basic" id="retry" hidden>Reload</button>
+  </section>
+  <section id="welcome" class="screen">
+    <div class="brand"><img src="./mark.svg" alt=""><span>RIVE <b>37 GT</b></span></div>
+    <div class="title">
+      <div class="eyebrow"><span class="tricolor"></span> VAL DE LOIRE <i></i> FRANCE</div>
+      <h1>Langeais</h1>
+      <div class="intro-buttons">
+        <button data-do="accept" class="primary" id="start"><span>Drive</span><kbd><svg><use href="#i-enter"/></svg></kbd></button>
+        <button data-do="map" class="basic"><svg><use href="#i-map"/></svg> Map <kbd>M</kbd></button>
+      </div>
+    </div>
+  </section>
+  <div id="utility">
+    <button data-do="fullscreen" class="icon" title="Full screen" aria-label="Full screen"><svg><use href="#i-full"/></svg></button>
+    <button data-do="map" class="icon" title="Map (M)" aria-label="Map"><svg><use href="#i-map"/></svg></button>
+    <button data-do="pause" class="icon" title="Pause (Esc)" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+  </div>
+  <div id="hud">
+    <div id="location"><span class="tricolor"></span><span id="street"></span><small id="elevation"></small></div>
+    <div id="guidance"><svg><use id="turn" href="#i-right"/></svg><div><b id="turnDistance"></b><span id="turnName"></span></div></div>
+    <button id="mini" aria-label="Open map" data-do="map"><canvas id="compass" width="430" height="430"></canvas></button>
+    <div id="instruments">
+      <canvas id="tach" width="590" height="448"></canvas>
+      <div id="speed">0</div><div class="unit">KM/H</div><div id="gear">1</div>
+      <div id="driveInfo"><span id="lamp"></span><span id="odo">0.0 km</span></div>
+    </div>
+    <div id="walkerHint"></div>
+    <div id="controlsHint"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</span><span><kbd>C</kbd> Camera</span><span><kbd>F</kbd> Walk</span><span><kbd>M</kbd> Map</span><span><kbd>Esc</kbd> Menu</span></div>
+  </div>
+  <div id="toast" role="status"></div>
+  <aside id="pause" class="screen overlay">
+    <div class="panel">
+      <div class="eyebrow"><span class="tricolor"></span> TOURAINE <i></i> 37</div>
+      <h2>Langeais</h2>
+      <nav id="menu">
+        <button data-do="accept">Resume <kbd>Esc</kbd></button>
+        <button data-do="map">Explore the map <kbd>M</kbd></button>
+        <button data-do="photo">Photo mode <kbd>J</kbd></button>
+        <button data-do="time">Time of day <span id="lightSetting">Day</span></button>
+        <button data-do="weather">Weather <span id="weatherSetting">Clear</span></button>
+        <button data-do="traffic">Traffic <span id="carsSetting">On</span></button>
+        <button data-do="quality">Graphics <span id="qualitySetting">High</span></button>
+        <button data-do="controls">Controls <kbd>K</kbd></button>
+      </nav>
+      <small id="device"></small>
+    </div>
+  </aside>
+  <section id="controls" class="screen overlay">
+    <div class="panel">
+      <button class="basic" data-do="pause"><svg><use href="#i-left"/></svg> Back</button>
+      <h2>Controls</h2>
+      <div id="bindings"></div>
+    </div>
+  </section>
+  <section id="atlas" class="screen">
+    <canvas id="mapView" aria-label="Map of Langeais, select a street to set GPS or move the RIVE there"></canvas>
+    <div class="mapPanel">
+      <div class="mapHead"><button data-do="pause" class="icon" title="Back (Esc)" aria-label="Back"><svg><use href="#i-left"/></svg></button><h2>Langeais</h2></div>
+      <div class="search"><svg><use href="#i-search"/></svg><input id="query" type="search" placeholder="Find an address or landmark" aria-label="Find an address or landmark" autocomplete="off" spellcheck="false"></div>
+      <div id="places"></div>
+      <div class="destination">
+        <div id="placeName"></div>
+        <div id="placeDetail"></div>
+        <div class="actions">
+          <button data-do="route" class="basic"><svg><use href="#i-route"/></svg> Set GPS</button>
+          <button data-do="travel" class="primary">Start here <svg><use href="#i-right"/></svg></button>
+        </div>
+        <button id="clear" data-do="clear" class="clear" hidden>Clear GPS</button>
+      </div>
+    </div>
+    <div id="zoom">
+      <button class="icon" data-do="closer" aria-label="Zoom in">+</button>
+      <button class="icon" data-do="farther" aria-label="Zoom out">−</button>
+      <button class="icon" data-do="centre" aria-label="Centre on me"><svg><use href="#i-route"/></svg></button>
+    </div>
+    <div class="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://geoservices.ign.fr/" target="_blank" rel="noopener">© IGN</a> · <a href="https://adresse.data.gouv.fr/" target="_blank" rel="noopener">BAN</a> · Lambert-93</div>
+  </section>
+  <div id="photoStrip">
+    <button class="basic" data-do="pause"><svg><use href="#i-left"/></svg> Back</button>
+    <span>Drag to orbit · Scroll to zoom · H hides controls</span>
+    <button class="primary" data-do="save"><svg><use href="#i-camera"/></svg> Save photo</button>
+  </div>
+  <div id="touch">
+    <div>
+      <button data-hold="Left" aria-label="Left"><svg><use href="#i-left"/></svg></button>
+      <button data-hold="Right" aria-label="Right"><svg><use href="#i-right"/></svg></button>
+    </div>
+    <div>
+      <button data-do="walk" id="touchWalk">F</button>
+      <button data-do="camera" aria-label="Camera"><svg><use href="#i-camera"/></svg></button>
+      <button data-do="reset" aria-label="Reset">R</button>
+    </div>
+    <div>
+      <button data-hold="Hand" id="touchHand" aria-label="Handbrake">P</button>
+      <button data-hold="Brake" class="pedal" aria-label="Brake or Reverse"></button>
+      <button data-hold="Gas" class="pedal gas" aria-label="Accelerate"></button>
+    </div>
+  </div>
+</main>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{
+  "file": "vehicle_van_lod.glb",
+  "triangles": 7132,
+  "parts": {
+    "Chassis": 2256,
+    "Steer_FL": 0,
+    "Wheel_FL": 0,
+    "Steer_FR": 0,
+    "Wheel_FR": 0,
+    "Wheel_RL": 0,
+    "Wheel_RR": 0,
+    "BodyAnchor": 0,
+    "TrafficBatch": 4876
+  },
+  "baseBounds": [
+    [
+      -2.3188319206237793,
+      -1.1218693256378174,
+      0.0
+    ],
+    [
+      2.236999988555908,
+      1.1218693256378174,
+      1.9663523435592651
+    ]
+  ],
+  "contact": {
+    "Wheel_FL": 0.0,
+    "Wheel_FR": 0.0,
+    "Wheel_RL": 0.0,
+    "Wheel_RR": 0.0
+  },
+  "size": 317196,
+  "materials": 4,
+  "batches": 4
+}

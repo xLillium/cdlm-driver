@@ -1,0 +1,21 @@
+# Only the Vite app and its runtime files are deployed.
+.git
+.t3
+.venv
+.vercel
+node_modules
+dist
+artifacts
+assets/icon.svg
+blender_out
+blender_src
+data
+docs
+qa
+scripts
+README.md
+**/*.blend
+**/*.log
+**/.env*
+public/assets/vehicle_hatch*.glb
+public/assets/vehicle_super*.glb

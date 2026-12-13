@@ -1,0 +1,53 @@
+{
+  "asset": "landmark_bridge",
+  "triangles": 206896,
+  "vertices": 143710,
+  "minXYZ": [
+    -8.260078430175781,
+    -19.930038452148438,
+    -14.507776260375977
+  ],
+  "maxXYZ": [
+    8.263517379760742,
+    371.70050048828125,
+    17.909378051757812
+  ],
+  "materials": [
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Mineral",
+    "Val de Loire | Paint",
+    "Val de Loire | Matte",
+    "Val de Loire | Iron",
+    "Val de Loire | Moellon"
+  ],
+  "parts": 77,
+  "zeroAreaTriangles": 0,
+  "bytes": 20235724,
+  "draws": 6,
+  "embeddedMaps": 9,
+  "nom": "Pont suspendu de Langeais",
+  "originLocalENU": [
+    -35.3853,
+    -736.5387,
+    46.2101
+  ],
+  "northLocalENU": [
+    -201.65865,
+    -417.28144,
+    46.2436
+  ],
+  "axis": "Blender +Y to the north abutment. glTF -Z along the same vector.",
+  "stations_m": [
+    0.0,
+    44.893,
+    134.958,
+    224.978,
+    315.068,
+    359.961
+  ],
+  "curb_offset_m": 3.0,
+  "guard_offset_m": 4.0,
+  "deck_local_Z": "2.6722*t - 2.6387*t*t, t=s/359.961",
+  "hangers_per_side": 70,
+  "road_mesh_in_game": true
+}

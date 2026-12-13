@@ -1,0 +1,50 @@
+{
+  "asset": "landmark_jardins",
+  "triangles": 115418,
+  "vertices": 127767,
+  "minXYZ": [
+    -124.70417022705078,
+    -103.1464614868164,
+    -1.0499999523162842
+  ],
+  "maxXYZ": [
+    -3.2067742347717285,
+    27.060169219970703,
+    30.89022445678711
+  ],
+  "materials": [
+    "Val de Loire | Falun",
+    "Val de Loire | Buis",
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Mineral",
+    "Val de Loire | Paint",
+    "Val de Loire | Prairie",
+    "Val de Loire | Moellon",
+    "Val de Loire | Matte",
+    "Val de Loire | Iron",
+    "Val de Loire | Chene",
+    "Val de Loire | Glass",
+    "Val de Loire | Rameaux"
+  ],
+  "parts": 10,
+  "zeroAreaTriangles": 0,
+  "bytes": 18448320,
+  "draws": 12,
+  "embeddedMaps": 24,
+  "nom": "Château de Langeais · Parc et donjon",
+  "originLocalENU": [
+    30.4,
+    17.1,
+    42.4
+  ],
+  "yaw": 0.0,
+  "axis_rad": 0.7167605829538511,
+  "keep_EN": [
+    -57.2523147930986,
+    -41.72222798874715
+  ],
+  "garden_EN": [
+    -25.2,
+    -20.4
+  ]
+}

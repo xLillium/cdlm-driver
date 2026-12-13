@@ -1,0 +1,392 @@
+{
+  "models": {
+    "bridge": {
+      "hero": {
+        "pivotENU": [
+          -35.3853,
+          -736.5387,
+          46.2101
+        ],
+        "triangles": 206896,
+        "primitives": 6,
+        "verticesInGLB": 340350,
+        "packedTextures": 9,
+        "bytes": 20235724,
+        "minTriangleSquareMetres": 3.8438e-06
+      },
+      "lod": {
+        "pivotENU": [
+          -35.3853,
+          -736.5387,
+          46.2101
+        ],
+        "triangles": 25524,
+        "primitives": 1,
+        "verticesInGLB": 34590,
+        "packedTextures": 0,
+        "bytes": 1261236,
+        "minTriangleSquareMetres": 3.0564e-05
+      },
+      "maxBoundChangeMetres": 0.0215
+    },
+    "approach": {
+      "hero": {
+        "pivotENU": [
+          -201.65865,
+          -417.28144,
+          46.2436
+        ],
+        "triangles": 22164,
+        "primitives": 5,
+        "verticesInGLB": 38490,
+        "packedTextures": 6,
+        "bytes": 4914868,
+        "minTriangleSquareMetres": 1.6774e-05
+      },
+      "lod": {
+        "pivotENU": [
+          -201.65865,
+          -417.28144,
+          46.2436
+        ],
+        "triangles": 2732,
+        "primitives": 1,
+        "verticesInGLB": 5438,
+        "packedTextures": 0,
+        "bytes": 191616,
+        "minTriangleSquareMetres": 0.00042899
+      },
+      "maxBoundChangeMetres": 0.1104
+    },
+    "chateau": {
+      "hero": {
+        "pivotENU": [
+          30.4,
+          17.1,
+          42.4
+        ],
+        "triangles": 140112,
+        "primitives": 13,
+        "verticesInGLB": 213037,
+        "packedTextures": 27,
+        "bytes": 20098360,
+        "minTriangleSquareMetres": 9.976e-07
+      },
+      "lod": {
+        "pivotENU": [
+          30.4,
+          17.1,
+          42.4
+        ],
+        "triangles": 23312,
+        "primitives": 1,
+        "verticesInGLB": 33092,
+        "packedTextures": 0,
+        "bytes": 1200032,
+        "minTriangleSquareMetres": 7.9688e-06
+      },
+      "maxBoundChangeMetres": 0.0221
+    },
+    "jardins": {
+      "hero": {
+        "pivotENU": [
+          30.4,
+          17.1,
+          42.4
+        ],
+        "triangles": 115418,
+        "primitives": 12,
+        "verticesInGLB": 181009,
+        "packedTextures": 24,
+        "bytes": 18448320,
+        "minTriangleSquareMetres": 4.6363e-05
+      },
+      "lod": {
+        "pivotENU": [
+          30.4,
+          17.1,
+          42.4
+        ],
+        "triangles": 10414,
+        "primitives": 1,
+        "verticesInGLB": 17669,
+        "packedTextures": 0,
+        "bytes": 629112,
+        "minTriangleSquareMetres": 0.00031794
+      },
+      "maxBoundChangeMetres": 0.1392
+    },
+    "eglise": {
+      "hero": {
+        "pivotENU": [
+          13.0,
+          167.0,
+          43.6
+        ],
+        "triangles": 91962,
+        "primitives": 9,
+        "verticesInGLB": 160249,
+        "packedTextures": 12,
+        "bytes": 12006176,
+        "minTriangleSquareMetres": 7.4545e-06
+      },
+      "lod": {
+        "pivotENU": [
+          13.0,
+          167.0,
+          43.6
+        ],
+        "triangles": 9848,
+        "primitives": 1,
+        "verticesInGLB": 16810,
+        "packedTextures": 0,
+        "bytes": 598232,
+        "minTriangleSquareMetres": 1.5587e-05
+      },
+      "maxBoundChangeMetres": 0.0737
+    },
+    "gare": {
+      "hero": {
+        "pivotENU": [
+          354.5,
+          -62.3,
+          43.85
+        ],
+        "triangles": 49380,
+        "primitives": 9,
+        "verticesInGLB": 89072,
+        "packedTextures": 12,
+        "bytes": 8537368,
+        "minTriangleSquareMetres": 1.3479e-05
+      },
+      "lod": {
+        "pivotENU": [
+          354.5,
+          -62.3,
+          43.85
+        ],
+        "triangles": 6364,
+        "primitives": 1,
+        "verticesInGLB": 11676,
+        "packedTextures": 0,
+        "bytes": 413040,
+        "minTriangleSquareMetres": 0.0011002
+      },
+      "maxBoundChangeMetres": 0.0776
+    },
+    "mairie": {
+      "hero": {
+        "pivotENU": [
+          188.2,
+          0.5,
+          40.7
+        ],
+        "triangles": 38538,
+        "primitives": 13,
+        "verticesInGLB": 64585,
+        "packedTextures": 24,
+        "bytes": 10713984,
+        "minTriangleSquareMetres": 1.4128e-05
+      },
+      "lod": {
+        "pivotENU": [
+          188.2,
+          0.5,
+          40.7
+        ],
+        "triangles": 4154,
+        "primitives": 1,
+        "verticesInGLB": 8272,
+        "packedTextures": 0,
+        "bytes": 290840,
+        "minTriangleSquareMetres": 0.00064802
+      },
+      "maxBoundChangeMetres": 0.0745
+    },
+    "saint_laurent": {
+      "hero": {
+        "pivotENU": [
+          -528.0,
+          365.0,
+          43.4
+        ],
+        "triangles": 81312,
+        "primitives": 16,
+        "verticesInGLB": 136325,
+        "packedTextures": 36,
+        "bytes": 17380212,
+        "minTriangleSquareMetres": 2.9204e-06
+      },
+      "lod": {
+        "pivotENU": [
+          -528.0,
+          365.0,
+          43.4
+        ],
+        "triangles": 6948,
+        "primitives": 1,
+        "verticesInGLB": 11752,
+        "packedTextures": 0,
+        "bytes": 419000,
+        "minTriangleSquareMetres": 2.3088e-05
+      },
+      "maxBoundChangeMetres": 0.2815
+    },
+    "college": {
+      "hero": {
+        "pivotENU": [
+          165.0,
+          719.0,
+          86.2
+        ],
+        "triangles": 69750,
+        "primitives": 13,
+        "verticesInGLB": 117908,
+        "packedTextures": 27,
+        "bytes": 12070036,
+        "minTriangleSquareMetres": 3.4091e-05
+      },
+      "lod": {
+        "pivotENU": [
+          165.0,
+          719.0,
+          86.2
+        ],
+        "triangles": 4876,
+        "primitives": 1,
+        "verticesInGLB": 7986,
+        "packedTextures": 0,
+        "bytes": 286028,
+        "minTriangleSquareMetres": 0.0016574
+      },
+      "maxBoundChangeMetres": 0.0182
+    },
+    "gymnase": {
+      "hero": {
+        "pivotENU": [
+          150.0,
+          867.0,
+          86.28
+        ],
+        "triangles": 43146,
+        "primitives": 10,
+        "verticesInGLB": 80591,
+        "packedTextures": 18,
+        "bytes": 8810292,
+        "minTriangleSquareMetres": 3.1965e-05
+      },
+      "lod": {
+        "pivotENU": [
+          150.0,
+          867.0,
+          86.28
+        ],
+        "triangles": 3458,
+        "primitives": 1,
+        "verticesInGLB": 6720,
+        "packedTextures": 0,
+        "bytes": 237036,
+        "minTriangleSquareMetres": 0.0012004
+      },
+      "maxBoundChangeMetres": 0.484
+    },
+    "sports": {
+      "hero": {
+        "pivotENU": [
+          140.0,
+          985.0,
+          88.0
+        ],
+        "triangles": 20170,
+        "primitives": 9,
+        "verticesInGLB": 32077,
+        "packedTextures": 15,
+        "bytes": 4629356,
+        "minTriangleSquareMetres": 1.2109e-05
+      },
+      "lod": {
+        "pivotENU": [
+          140.0,
+          985.0,
+          88.0
+        ],
+        "triangles": 1144,
+        "primitives": 1,
+        "verticesInGLB": 2280,
+        "packedTextures": 0,
+        "bytes": 81024,
+        "minTriangleSquareMetres": 0.000672
+      },
+      "maxBoundChangeMetres": 0.0473
+    },
+    "stade": {
+      "hero": {
+        "pivotENU": [
+          546.0,
+          124.0,
+          39.0
+        ],
+        "triangles": 83290,
+        "primitives": 11,
+        "verticesInGLB": 99669,
+        "packedTextures": 21,
+        "bytes": 12666304,
+        "minTriangleSquareMetres": 3.0725e-05
+      },
+      "lod": {
+        "pivotENU": [
+          546.0,
+          124.0,
+          39.0
+        ],
+        "triangles": 4448,
+        "primitives": 1,
+        "verticesInGLB": 8058,
+        "packedTextures": 0,
+        "bytes": 285788,
+        "minTriangleSquareMetres": 0.0012001
+      },
+      "maxBoundChangeMetres": 0.0514
+    }
+  },
+  "ground": {
+    "landmarks_grounds.json": {
+      "clear": 8,
+      "solids": 132,
+      "floors": 134,
+      "stamps": 0
+    },
+    "landmarks_school_grounds.json": {
+      "clear": 8,
+      "solids": 85,
+      "floors": 8,
+      "stamps": 8
+    },
+    "landmarks_approach_grounds.json": {
+      "clear": 108,
+      "solids": 115,
+      "floors": 3,
+      "stamps": 31
+    },
+    "landmarks_sports_grounds.json": {
+      "clear": 11,
+      "solids": 86,
+      "floors": 9,
+      "stamps": 9
+    }
+  },
+  "totals": {
+    "hero": {
+      "triangles": 962138,
+      "primitives": 126,
+      "packedTextures": 231,
+      "bytes": 150511000
+    },
+    "lod": {
+      "triangles": 103222,
+      "primitives": 12,
+      "packedTextures": 0,
+      "bytes": 5892984
+    }
+  }
+}

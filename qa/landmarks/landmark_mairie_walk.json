@@ -1,0 +1,59 @@
+{
+  "left": {
+    "length": 5.4,
+    "points": 108,
+    "contacts": [],
+    "maxDelta": 0.026,
+    "low": 41.571,
+    "high": 43.366,
+    "neighbours": {
+      "walls": [],
+      "trunks": []
+    },
+    "localX": -0.94,
+    "meshContacts": 0,
+    "meshFloorSamples": 74,
+    "maxRampMeshDifference": 0.1748
+  },
+  "right": {
+    "length": 5.4,
+    "points": 108,
+    "contacts": [],
+    "maxDelta": 0.026,
+    "low": 41.595,
+    "high": 43.366,
+    "neighbours": {
+      "walls": [],
+      "trunks": []
+    },
+    "localX": 0.94,
+    "meshContacts": 0,
+    "meshFloorSamples": 74,
+    "maxRampMeshDifference": 0.1748
+  },
+  "divider": {
+    "length": 5.4,
+    "points": 108,
+    "contacts": [
+      [
+        "Mairie · mains courantes centrales",
+        1.35,
+        [
+          196.856,
+          7.085
+        ]
+      ]
+    ],
+    "maxDelta": 0.026,
+    "low": 41.579,
+    "high": 43.366,
+    "neighbours": {
+      "walls": [],
+      "trunks": []
+    },
+    "localX": 0.0,
+    "meshContacts": 79,
+    "meshFloorSamples": 0,
+    "maxRampMeshDifference": 0.0
+  }
+}

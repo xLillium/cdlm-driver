@@ -1,0 +1,18 @@
+* text=auto
+*.js text eol=lf
+*.mjs text eol=lf
+*.json text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.blend binary
+*.glb binary
+*.npz binary
+*.npy binary
+*.h16 binary
+*.bin binary
+*.gz binary
+*.webp binary
+*.jpg binary
+*.png binary

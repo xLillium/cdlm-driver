@@ -1,0 +1,875 @@
+[
+  {
+    "key": "villon",
+    "id": "da752615-832a-4b7a-96f0-0f47c9398c37",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:23:44.254000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/da/75/26/15/832a-4b7a-96f0-0f47c9398c37/sd.jpg"
+  },
+  {
+    "key": "ron",
+    "id": "204d029e-664b-4452-a038-88d7abdfe0b6",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:22:08.736000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/20/4d/02/9e/664b-4452-a038-88d7abdfe0b6/sd.jpg"
+  },
+  {
+    "key": "gare",
+    "id": "47428886-d70a-4f89-b434-d74eb834d3b5",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:26:15.730000+00:00",
+    "collection": "20718a26-09fe-4caf-b0c6-d36df3315ec0",
+    "url": "https://panoramax.openstreetmap.fr/derivates/47/42/88/86/d70a-4f89-b434-d74eb834d3b5/sd.jpg"
+  },
+  {
+    "key": "falloux",
+    "id": "d38d3dc6-d451-406e-9698-cf13e3cc3478",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:21:23.244000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/d3/8d/3d/c6/d451-406e-9698-cf13e3cc3478/sd.jpg"
+  },
+  {
+    "key": "juillet",
+    "id": "ca5c6f3a-cd9e-4472-9856-3348982f0dc1",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:34.245000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/ca/5c/6f/3a/cd9e-4472-9856-3348982f0dc1/sd.jpg"
+  },
+  {
+    "key": "gambetta1",
+    "id": "ca361491-ccc6-451b-8111-9c1a7d9c023e",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:43.244000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/ca/36/14/91/ccc6-451b-8111-9c1a7d9c023e/sd.jpg"
+  },
+  {
+    "key": "gambetta2",
+    "id": "06a3f0a5-f9c9-47e5-b4f3-6df926379ddb",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:53.742000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/06/a3/f0/a5/f9c9-47e5-b4f3-6df926379ddb/sd.jpg"
+  },
+  {
+    "key": "gambetta3",
+    "id": "f3c305e5-1af4-4dbe-b302-ec67f61e62f7",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:01.741000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/f3/c3/05/e5/1af4-4dbe-b302-ec67f61e62f7/sd.jpg"
+  },
+  {
+    "key": "place",
+    "id": "ad4d67cc-2b75-48e0-92aa-5338416940b6",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:12.239000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/ad/4d/67/cc/2b75-48e0-92aa-5338416940b6/sd.jpg"
+  },
+  {
+    "key": "charles1",
+    "id": "00820b00-2e29-41ad-9682-e832b22c9b0b",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:21.238000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/00/82/0b/00/2e29-41ad-9682-e832b22c9b0b/sd.jpg"
+  },
+  {
+    "key": "charles2",
+    "id": "0590d138-c8c9-456a-af7a-3663be9fc77c",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:38.735000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/05/90/d1/38/c8c9-456a-af7a-3663be9fc77c/sd.jpg"
+  },
+  {
+    "key": "jeanne",
+    "id": "fea3a098-8303-4b19-beb3-6507861b4486",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:58.232000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/fe/a3/a0/98/8303-4b19-beb3-6507861b4486/sd.jpg"
+  },
+  {
+    "key": "anne1",
+    "id": "cc09d164-1601-4579-ae48-2f13a76d8baf",
+    "by": "motocultrice",
+    "license": "CC-BY-SA-4.0",
+    "date": "2016-12-29T09:36:14.201000+00:00",
+    "collection": "d3ea8308-7539-4422-90e3-a4ffd5658345",
+    "url": "https://panoramax.openstreetmap.fr/derivates/cc/09/d1/64/1601-4579-ae48-2f13a76d8baf/sd.jpg"
+  },
+  {
+    "key": "anne2",
+    "id": "979e2214-d953-4bc5-bd7f-d8b7f7b91f34",
+    "by": "motocultrice",
+    "license": "CC-BY-SA-4.0",
+    "date": "2016-12-29T09:36:39.066000+00:00",
+    "collection": "d3ea8308-7539-4422-90e3-a4ffd5658345",
+    "url": "https://panoramax.openstreetmap.fr/derivates/97/9e/22/14/d953-4bc5-bd7f-d8b7f7b91f34/sd.jpg"
+  },
+  {
+    "key": "moulin",
+    "id": "9dc2f461-e478-4004-98cb-6217f9c69f95",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:24:24.748000+00:00",
+    "collection": "feddd8a2-9659-4a8b-82cc-94c3528fee7b",
+    "url": "https://panoramax.openstreetmap.fr/derivates/9d/c2/f4/61/e478-4004-98cb-6217f9c69f95/sd.jpg"
+  },
+  {
+    "key": "loire2",
+    "id": "0a4b541d-e67b-471d-9f4b-d03eef17aa9a",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:33:19.751000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/0a/4b/54/1d/e67b-471d-9f4b-d03eef17aa9a/sd.jpg"
+  },
+  {
+    "key": "loire3",
+    "id": "658eaef5-0297-41db-a012-d8f7fee2bafc",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:33:09.752000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/65/8e/ae/f5/0297-41db-a012-d8f7fee2bafc/sd.jpg"
+  },
+  {
+    "key": "loire4",
+    "id": "0b82d04b-b716-47d1-9c9d-e79d2071f84a",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:33:00.254000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/0b/82/d0/4b/b716-47d1-9c9d-e79d2071f84a/sd.jpg"
+  },
+  {
+    "key": "loire5",
+    "id": "a032c2c1-9ba0-4213-9148-0c84aa05d797",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:16:25.226000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/a0/32/c2/c1/9ba0-4213-9148-0c84aa05d797/sd.jpg"
+  },
+  {
+    "key": "mistrais3",
+    "id": "f322b9f9-c282-460e-9e9a-fbafe923d01a",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:08:54.756000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/f3/22/b9/f9/c282-460e-9e9a-fbafe923d01a/sd.jpg"
+  },
+  {
+    "key": "rabelais1",
+    "id": "0c514f50-af68-409c-a855-033febc6417d",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:28:59.736000+00:00",
+    "collection": "e104b54b-3e34-47df-90fa-45a8c1f807cc",
+    "url": "https://panoramax.openstreetmap.fr/derivates/0c/51/4f/50/af68-409c-a855-033febc6417d/sd.jpg"
+  },
+  {
+    "key": "rabelais2",
+    "id": "350d43d6-6fec-4b91-9484-46cbdd8bca8b",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:29:31.231000+00:00",
+    "collection": "e104b54b-3e34-47df-90fa-45a8c1f807cc",
+    "url": "https://panoramax.openstreetmap.fr/derivates/35/0d/43/d6/6fec-4b91-9484-46cbdd8bca8b/sd.jpg"
+  },
+  {
+    "key": "rabelais3",
+    "id": "d6a37473-0c7c-42b4-9c3c-5f30a8481759",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:29:59.227000+00:00",
+    "collection": "e104b54b-3e34-47df-90fa-45a8c1f807cc",
+    "url": "https://panoramax.openstreetmap.fr/derivates/d6/a3/74/73/0c7c-42b4-9c3c-5f30a8481759/sd.jpg"
+  },
+  {
+    "key": "tours1",
+    "id": "a95dd72e-6bbc-4538-bf5b-b06a78be1905",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:19:58.258000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/a9/5d/d7/2e/6bbc-4538-bf5b-b06a78be1905/sd.jpg"
+  },
+  {
+    "key": "tours2",
+    "id": "8a9ca432-749c-486b-8256-0c860a6b2be7",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:19:14.232000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/8a/9c/a4/32/749c-486b-8256-0c860a6b2be7/sd.jpg"
+  },
+  {
+    "key": "eppstein",
+    "id": "b1bb6955-1561-4a2d-915a-8c07b0bc28c2",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-10-02T14:33:49.747000+00:00",
+    "collection": "4bf70013-e392-4e48-a5c0-918e9e6637db",
+    "url": "https://panoramax.openstreetmap.fr/derivates/b1/bb/69/55/1561-4a2d-915a-8c07b0bc28c2/sd.jpg"
+  },
+  {
+    "key": "saintlaurent",
+    "id": "bbf59d26-9628-46ec-815b-0f502a58b9a3",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:10:26.241000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/bb/f5/9d/26/9628-46ec-815b-0f502a58b9a3/sd.jpg"
+  },
+  {
+    "key": "culée",
+    "id": "a4ca3ad2-fe46-4e30-be71-95581043ad08",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:33:15.751000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/a4/ca/3a/d2/fe46-4e30-be71-95581043ad08/sd.jpg"
+  },
+  {
+    "key": "pile1",
+    "id": "a9e3d08b-e23c-4ed3-9667-6bf030cbe6e2",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:16:02.729000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/a9/e3/d0/8b/e23c-4ed3-9667-6bf030cbe6e2/sd.jpg"
+  },
+  {
+    "key": "pile2",
+    "id": "543f53a9-4cf6-4169-9721-77e6186ffcd3",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:16:07.729000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/54/3f/53/a9/4cf6-4169-9721-77e6186ffcd3/sd.jpg"
+  },
+  {
+    "key": "pile4",
+    "id": "8845ca48-499e-4555-b2b3-2c0e829fe188",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:32:51.755000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/88/45/ca/48/499e-4555-b2b3-2c0e829fe188/sd.jpg"
+  },
+  {
+    "key": "nord",
+    "id": "f5a09233-399c-4e72-aafd-beb47c590669",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:32:49.256000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/f5/a0/92/33/399c-4e72-aafd-beb47c590669/sd.jpg"
+  },
+  {
+    "key": "giratoire",
+    "id": "e7047398-7315-4704-a448-f07276e1e959",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-10-02T14:36:18.756000+00:00",
+    "collection": "4bf70013-e392-4e48-a5c0-918e9e6637db",
+    "url": "https://panoramax.openstreetmap.fr/derivates/e7/04/73/98/7315-4704-a448-f07276e1e959/sd.jpg"
+  },
+  {
+    "key": "sortie",
+    "id": "a84da0ad-c193-4766-be97-fa65c1e815da",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-04T18:08:00.735000+00:00",
+    "collection": "cd511647-e7ef-4858-9dd9-54abefdfb468",
+    "url": "https://panoramax.openstreetmap.fr/derivates/a8/4d/a0/ad/c193-4766-be97-fa65c1e815da/sd.jpg"
+  },
+  {
+    "key": "levee1",
+    "id": "01344d72-b7e5-482d-ab94-c46989c6bf22",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-10-02T14:36:10.257000+00:00",
+    "collection": "4bf70013-e392-4e48-a5c0-918e9e6637db",
+    "url": "https://panoramax.openstreetmap.fr/derivates/01/34/4d/72/b7e5-482d-ab94-c46989c6bf22/sd.jpg"
+  },
+  {
+    "key": "levee2",
+    "id": "de17ddbd-5996-45e0-ac20-715cb85b86c0",
+    "by": "PanierAvide",
+    "license": "CC-BY-SA-4.0",
+    "date": "2023-08-08T14:13:39+00:00",
+    "collection": "21ff205b-c851-43b4-95cb-b5431e4a91ef",
+    "url": "https://panoramax.openstreetmap.fr/derivates/de/17/dd/bd/5996-45e0-ac20-715cb85b86c0/sd.jpg"
+  },
+  {
+    "key": "levee3",
+    "id": "e95bcf67-be62-4a8e-b050-3edce5794981",
+    "by": "PanierAvide",
+    "license": "CC-BY-SA-4.0",
+    "date": "2023-08-08T14:13:43+00:00",
+    "collection": "21ff205b-c851-43b4-95cb-b5431e4a91ef",
+    "url": "https://panoramax.openstreetmap.fr/derivates/e9/5b/cf/67/be62-4a8e-b050-3edce5794981/sd.jpg"
+  },
+  {
+    "key": "tourne",
+    "id": "e9ac0c63-1223-48ae-bf9f-28c13b71ec80",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-10-02T14:35:58.726000+00:00",
+    "collection": "4bf70013-e392-4e48-a5c0-918e9e6637db",
+    "url": "https://panoramax.openstreetmap.fr/derivates/e9/ac/0c/63/1223-48ae-bf9f-28c13b71ec80/sd.jpg"
+  },
+  {
+    "key": "passage1",
+    "id": "600f8248-be98-4a31-a65e-6118308c68f3",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:23:48.254000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/60/0f/82/48/be98-4a31-a65e-6118308c68f3/sd.jpg"
+  },
+  {
+    "key": "passage2",
+    "id": "d0cad7d2-0ead-412c-86b1-37d515cfed09",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:23:39.755000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/d0/ca/d7/d2/0ead-412c-86b1-37d515cfed09/sd.jpg"
+  },
+  {
+    "key": "ronsard1",
+    "id": "4691562a-fcff-472e-81da-0c025c9674b2",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:22:18.735000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/46/91/56/2a/fcff-472e-81da-0c025c9674b2/sd.jpg"
+  },
+  {
+    "key": "ronsard2",
+    "id": "57469814-f647-432b-8742-d7dda9010e4d",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:21:57.238000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/57/46/98/14/f647-432b-8742-d7dda9010e4d/sd.jpg"
+  },
+  {
+    "key": "ronsard3",
+    "id": "43768738-d6c5-4bb4-9a96-a0634080d10a",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:21:49.740000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/43/76/87/38/d6c5-4bb4-9a96-a0634080d10a/sd.jpg"
+  },
+  {
+    "key": "falloux2",
+    "id": "d38d3dc6-d451-406e-9698-cf13e3cc3478",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:21:23.244000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/d3/8d/3d/c6/d451-406e-9698-cf13e3cc3478/sd.jpg"
+  },
+  {
+    "key": "falloux3",
+    "id": "706ec035-927d-4a2f-9d85-1a98c58c8754",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:21:19.245000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/70/6e/c0/35/927d-4a2f-9d85-1a98c58c8754/sd.jpg"
+  },
+  {
+    "key": "gare2",
+    "id": "794efab2-6a98-4be7-a040-a2e947db9e33",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:26:23.728000+00:00",
+    "collection": "20718a26-09fe-4caf-b0c6-d36df3315ec0",
+    "url": "https://panoramax.openstreetmap.fr/derivates/79/4e/fa/b2/6a98-4be7-a040-a2e947db9e33/sd.jpg"
+  },
+  {
+    "key": "gare3",
+    "id": "47428886-d70a-4f89-b434-d74eb834d3b5",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:26:15.730000+00:00",
+    "collection": "20718a26-09fe-4caf-b0c6-d36df3315ec0",
+    "url": "https://panoramax.openstreetmap.fr/derivates/47/42/88/86/d70a-4f89-b434-d74eb834d3b5/sd.jpg"
+  },
+  {
+    "key": "saint1",
+    "id": "1874dd6b-1133-40ec-a7b7-1d98d0260c70",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:10:29.740000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/18/74/dd/6b/1133-40ec-a7b7-1d98d0260c70/sd.jpg"
+  },
+  {
+    "key": "saint2",
+    "id": "a33db2fe-b3c8-4e30-af8a-e77ce799c33f",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:10:37.739000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/a3/3d/b2/fe/b3c8-4e30-af8a-e77ce799c33f/sd.jpg"
+  },
+  {
+    "key": "tuffeau",
+    "id": "372d87de-ae76-4544-a6f4-e7aae51120b9",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:52.233000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/37/2d/87/de/ae76-4544-a6f4-e7aae51120b9/sd.jpg"
+  },
+  {
+    "key": "chardon",
+    "id": "f25799f5-9617-4b34-9a3f-1a06f2f3b766",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:08:09.230000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/f2/57/99/f5/9617-4b34-9a3f-1a06f2f3b766/sd.jpg"
+  },
+  {
+    "key": "pontRabelais",
+    "id": "1e093fce-4d9d-4a0e-881d-a0ffb385b697",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:23.747000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/1e/09/3f/ce/4d9d-4a0e-881d-a0ffb385b697/sd.jpg"
+  },
+  {
+    "key": "clermont",
+    "id": "4b229ec1-e685-4fc9-b788-976ba56acb68",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:30:06.725000+00:00",
+    "collection": "e104b54b-3e34-47df-90fa-45a8c1f807cc",
+    "url": "https://panoramax.openstreetmap.fr/derivates/4b/22/9e/c1/e685-4fc9-b788-976ba56acb68/sd.jpg"
+  },
+  {
+    "key": "fort",
+    "id": "55402209-b334-4437-b76a-588799253948",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:24.237000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/55/40/22/09/b334-4437-b76a-588799253948/sd.jpg"
+  },
+  {
+    "key": "roumer",
+    "id": "4f46afda-cfef-4b8e-9238-da4cf2777dce",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:28.736000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/4f/46/af/da/cfef-4b8e-9238-da4cf2777dce/sd.jpg"
+  },
+  {
+    "key": "thiers1",
+    "id": "1e093fce-4d9d-4a0e-881d-a0ffb385b697",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:23.747000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/1e/09/3f/ce/4d9d-4a0e-881d-a0ffb385b697/sd.jpg"
+  },
+  {
+    "key": "thiers2",
+    "id": "ede7f0cb-599f-4e60-8189-0178a71e6d56",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:21:10.246000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/ed/e7/f0/cb/599f-4e60-8189-0178a71e6d56/sd.jpg"
+  },
+  {
+    "key": "mairie",
+    "id": "b40f3097-fd3f-4641-a7bf-f2a5abfd35f1",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-05T14:21:15.245000+00:00",
+    "collection": "7202e33e-52f1-4c1e-a279-4a99b4fa5a52",
+    "url": "https://panoramax.openstreetmap.fr/derivates/b4/0f/30/97/fd3f-4641-a7bf-f2a5abfd35f1/sd.jpg"
+  },
+  {
+    "key": "boutique1",
+    "id": "a9828296-bed5-428e-8ebf-7ed1c9efcd89",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:46.743000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/a9/82/82/96/bed5-428e-8ebf-7ed1c9efcd89/sd.jpg"
+  },
+  {
+    "key": "boutique2",
+    "id": "5360a3fc-d2cb-41e1-bc9a-ea704aea7b18",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:49.743000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/53/60/a3/fc/d2cb-41e1-bc9a-ea704aea7b18/sd.jpg"
+  },
+  {
+    "key": "boutique3",
+    "id": "7b779d6d-bf57-489c-b18f-af53a851df28",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:55.742000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/7b/77/9d/6d/bf57-489c-b18f-af53a851df28/sd.jpg"
+  },
+  {
+    "key": "boutique4",
+    "id": "a6fdfdc2-0720-440c-9b75-f582338296e5",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:58.741000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/a6/fd/fd/c2/0720-440c-9b75-f582338296e5/sd.jpg"
+  },
+  {
+    "key": "boutique5",
+    "id": "e5611559-30c4-4e4f-934a-8f41dd963a39",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:06.740000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/e5/61/15/59/30c4-4e4f-934a-8f41dd963a39/sd.jpg"
+  },
+  {
+    "key": "tour",
+    "id": "3b744ebb-c787-4cc0-93f2-888a211f514f",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:15.239000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/3b/74/4e/bb/c787-4cc0-93f2-888a211f514f/sd.jpg"
+  },
+  {
+    "key": "pn2",
+    "id": "2d50f503-183d-4f41-b773-e4704489e743",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:32:36.258000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/2d/50/f5/03/183d-4f41-b773-e4704489e743/sd.jpg"
+  },
+  {
+    "key": "viaduc",
+    "id": "8eab4538-bc6d-4877-a140-ac35a57aed87",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:03:23.743000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/8e/ab/45/38/bc6d-4877-a140-ac35a57aed87/sd.jpg"
+  },
+  {
+    "key": "viaducE",
+    "id": "e3c1e75c-9462-409f-9db3-e1c3f8c619ca",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:03:19.244000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/e3/c1/e7/5c/9462-409f-9db3-e1c3f8c619ca/sd.jpg"
+  },
+  {
+    "key": "viaducW",
+    "id": "551e3359-f5b7-4af7-a019-1a9812d62f29",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:03:27.742000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/55/1e/33/59/f5b7-4af7-a019-1a9812d62f29/sd.jpg"
+  },
+  {
+    "key": "rueToursEst",
+    "id": "a8013b15-7064-45ed-86e1-477708eddc58",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-10-02T14:32:44.757000+00:00",
+    "collection": "4bf70013-e392-4e48-a5c0-918e9e6637db",
+    "url": "https://panoramax.openstreetmap.fr/derivates/a8/01/3b/15/7064-45ed-86e1-477708eddc58/sd.jpg"
+  },
+  {
+    "key": "nantes",
+    "id": "243c9e4b-c826-4f44-b7be-ffafbe86834c",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-07-04T18:05:43.757000+00:00",
+    "collection": "cd511647-e7ef-4858-9dd9-54abefdfb468",
+    "url": "https://panoramax.openstreetmap.fr/derivates/24/3c/9e/4b/c826-4f44-b7be-ffafbe86834c/sd.jpg"
+  },
+  {
+    "key": "rue047",
+    "id": "a0153282-3f6e-44f6-aca3-15f284472b4f",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:10.739000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/a0/15/32/82/3f6e-44f6-aca3-15f284472b4f/sd.jpg"
+  },
+  {
+    "key": "rue050",
+    "id": "e2bcd10d-6828-41d4-818d-ab78c6247847",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:08.740000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/e2/bc/d1/0d/6828-41d4-818d-ab78c6247847/sd.jpg"
+  },
+  {
+    "key": "rue054",
+    "id": "e5611559-30c4-4e4f-934a-8f41dd963a39",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:06.740000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/e5/61/15/59/30c4-4e4f-934a-8f41dd963a39/sd.jpg"
+  },
+  {
+    "key": "rue058",
+    "id": "4f920a10-614a-4972-8415-e2212cc081c7",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:04.740000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/4f/92/0a/10/614a-4972-8415-e2212cc081c7/sd.jpg"
+  },
+  {
+    "key": "rue061",
+    "id": "36a38e4b-f371-4882-8a7c-657c03e389ae",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:03.241000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/36/a3/8e/4b/f371-4882-8a7c-657c03e389ae/sd.jpg"
+  },
+  {
+    "key": "rue066",
+    "id": "f3c305e5-1af4-4dbe-b302-ec67f61e62f7",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:01.741000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/f3/c3/05/e5/1af4-4dbe-b302-ec67f61e62f7/sd.jpg"
+  },
+  {
+    "key": "rue070",
+    "id": "91d3a321-af61-4a99-8908-99eb5bddc5ee",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:07:00.741000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/91/d3/a3/21/af61-4a99-8908-99eb5bddc5ee/sd.jpg"
+  },
+  {
+    "key": "rue074",
+    "id": "4bfc83a9-f358-4c61-909c-4a7e9153dddf",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:59.741000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/4b/fc/83/a9/f358-4c61-909c-4a7e9153dddf/sd.jpg"
+  },
+  {
+    "key": "rue079",
+    "id": "a6fdfdc2-0720-440c-9b75-f582338296e5",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:58.741000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/a6/fd/fd/c2/0720-440c-9b75-f582338296e5/sd.jpg"
+  },
+  {
+    "key": "rue084",
+    "id": "d237ac1d-60ef-4696-afcb-cb58e8929688",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:57.741000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/d2/37/ac/1d/60ef-4696-afcb-cb58e8929688/sd.jpg"
+  },
+  {
+    "key": "rue089",
+    "id": "be34b221-d312-4974-8164-12a33ba0ae41",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:56.742000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/be/34/b2/21/d312-4974-8164-12a33ba0ae41/sd.jpg"
+  },
+  {
+    "key": "rue094",
+    "id": "7b779d6d-bf57-489c-b18f-af53a851df28",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:55.742000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/7b/77/9d/6d/bf57-489c-b18f-af53a851df28/sd.jpg"
+  },
+  {
+    "key": "rue099",
+    "id": "84f41ab0-04e5-4ad9-adad-97dbf1bf9a3b",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:54.742000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/84/f4/1a/b0/04e5-4ad9-adad-97dbf1bf9a3b/sd.jpg"
+  },
+  {
+    "key": "rue103",
+    "id": "06a3f0a5-f9c9-47e5-b4f3-6df926379ddb",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:53.742000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/06/a3/f0/a5/f9c9-47e5-b4f3-6df926379ddb/sd.jpg"
+  },
+  {
+    "key": "rue107",
+    "id": "1ccc86c7-5bae-42d8-a41e-77cc4b57822c",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:52.742000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/1c/cc/86/c7/5bae-42d8-a41e-77cc4b57822c/sd.jpg"
+  },
+  {
+    "key": "rue111",
+    "id": "4fad23ef-18f2-4360-9c5d-756f3f66ac33",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:51.742000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/4f/ad/23/ef/18f2-4360-9c5d-756f3f66ac33/sd.jpg"
+  },
+  {
+    "key": "rue115",
+    "id": "b9b64c3f-9602-4ddd-8b0a-5cdf14806815",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:50.743000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/b9/b6/4c/3f/9602-4ddd-8b0a-5cdf14806815/sd.jpg"
+  },
+  {
+    "key": "rue120",
+    "id": "5360a3fc-d2cb-41e1-bc9a-ea704aea7b18",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:49.743000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/53/60/a3/fc/d2cb-41e1-bc9a-ea704aea7b18/sd.jpg"
+  },
+  {
+    "key": "rue125",
+    "id": "69758916-b46a-43d2-8c28-d78dbc031a48",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:48.743000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/69/75/89/16/b46a-43d2-8c28-d78dbc031a48/sd.jpg"
+  },
+  {
+    "key": "rue129",
+    "id": "b5744461-55b4-447e-b53c-95cccfe46ebf",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:47.743000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/b5/74/44/61/55b4-447e-b53c-95cccfe46ebf/sd.jpg"
+  },
+  {
+    "key": "rue134",
+    "id": "a9828296-bed5-428e-8ebf-7ed1c9efcd89",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:46.743000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/a9/82/82/96/bed5-428e-8ebf-7ed1c9efcd89/sd.jpg"
+  },
+  {
+    "key": "rue138",
+    "id": "11a40a07-a212-45fc-923f-b8df964bb10c",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:45.743000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/11/a4/0a/07/a212-45fc-923f-b8df964bb10c/sd.jpg"
+  },
+  {
+    "key": "rue142",
+    "id": "49b03885-655c-4f74-b036-5947b40017ca",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:44.744000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/49/b0/38/85/655c-4f74-b036-5947b40017ca/sd.jpg"
+  },
+  {
+    "key": "rue147",
+    "id": "ca361491-ccc6-451b-8111-9c1a7d9c023e",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:43.244000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/ca/36/14/91/ccc6-451b-8111-9c1a7d9c023e/sd.jpg"
+  },
+  {
+    "key": "rue152",
+    "id": "fd7a3428-d7a0-4981-a902-a15a92db4590",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:41.744000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/fd/7a/34/28/d7a0-4981-a902-a15a92db4590/sd.jpg"
+  },
+  {
+    "key": "rue157",
+    "id": "fb84c611-7796-42d0-98f1-85046b1c626b",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:40.244000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/fb/84/c6/11/7796-42d0-98f1-85046b1c626b/sd.jpg"
+  },
+  {
+    "key": "rue162",
+    "id": "af230b32-c1c1-4d98-9a1b-c7f353690ec8",
+    "by": "atchisson",
+    "license": "CC-BY-SA-4.0",
+    "date": "2026-06-27T14:06:38.745000+00:00",
+    "collection": "bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281",
+    "url": "https://panoramax.openstreetmap.fr/derivates/af/23/0b/32/c1c1-4d98-9a1b-c7f353690ec8/sd.jpg"
+  }
+]

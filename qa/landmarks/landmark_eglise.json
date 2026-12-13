@@ -1,0 +1,45 @@
+{
+  "asset": "landmark_eglise",
+  "triangles": 91962,
+  "vertices": 53689,
+  "minXYZ": [
+    -23.190662384033203,
+    -15.130884170532227,
+    -2.6584999561309814
+  ],
+  "maxXYZ": [
+    21.929603576660156,
+    22.689016342163086,
+    57.275001525878906
+  ],
+  "materials": [
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Mineral",
+    "Val de Loire | Matte",
+    "Val de Loire | Paint",
+    "Val de Loire | Glass",
+    "Val de Loire | Chene",
+    "Val de Loire | Iron",
+    "Val de Loire | Bronze",
+    "Val de Loire | Ardoise"
+  ],
+  "parts": 7,
+  "zeroAreaTriangles": 0,
+  "bytes": 12006176,
+  "draws": 9,
+  "embeddedMaps": 12,
+  "nom": "Église Saint-Jean-Baptiste",
+  "originLocalENU": [
+    13.0,
+    167.0,
+    43.6
+  ],
+  "yaw": 0.0,
+  "facade_angle_rad": 0.4398425828157362,
+  "spire_foot_EN": [
+    -4.15,
+    160.11
+  ],
+  "spire_stone_top_NGF": 97.92,
+  "finial_top_NGF_estimate": 100.875
+}

@@ -1,0 +1,63 @@
+{
+  "input": "landmark_chateau.glb, landmark_jardins.glb",
+  "samples": 4050,
+  "length": 198.45,
+  "maxGroundError": 0.197,
+  "lowestCeiling": 2.9,
+  "segments": [
+    {
+      "length": 15,
+      "minMaxZTriangleAbovePlane": [
+        -0.0571,
+        0.1591
+      ],
+      "p95AbsoluteError": 0.1348,
+      "largestDeviationAtENU": [
+        36.1696,
+        37.9239,
+        45.3411
+      ]
+    },
+    {
+      "length": 15,
+      "minMaxZTriangleAbovePlane": [
+        -0.0422,
+        0.1812
+      ],
+      "p95AbsoluteError": 0.1512,
+      "largestDeviationAtENU": [
+        19.6494,
+        31.855,
+        49.323
+      ]
+    },
+    {
+      "length": 125,
+      "minMaxZTriangleAbovePlane": [
+        -0.0184,
+        0.1685
+      ],
+      "p95AbsoluteError": 0.0267,
+      "largestDeviationAtENU": [
+        -0.6546,
+        -16.8122,
+        51.2464
+      ]
+    },
+    {
+      "length": 43.47,
+      "minMaxZTriangleAbovePlane": [
+        -0.0535,
+        0.1973
+      ],
+      "p95AbsoluteError": 0.1718,
+      "largestDeviationAtENU": [
+        -58.857,
+        -48.2526,
+        64.1955
+      ]
+    }
+  ],
+  "missingFloorSegments": [],
+  "contactSegments": []
+}

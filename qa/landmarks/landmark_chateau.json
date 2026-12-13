@@ -1,0 +1,74 @@
+{
+  "asset": "landmark_chateau",
+  "triangles": 140112,
+  "vertices": 85197,
+  "minXYZ": [
+    -22.582901000976562,
+    -36.203311920166016,
+    -4.081999778747559
+  ],
+  "maxXYZ": [
+    11.234089851379395,
+    34.283226013183594,
+    39.810001373291016
+  ],
+  "materials": [
+    "Val de Loire | Soubassement",
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Plomb",
+    "Val de Loire | Mineral",
+    "Val de Loire | Paint",
+    "Val de Loire | Iron",
+    "Val de Loire | Matte",
+    "Val de Loire | Ardoise",
+    "Val de Loire | Moellon",
+    "Val de Loire | Chene",
+    "Val de Loire | Bronze",
+    "Val de Loire | Brique",
+    "Val de Loire | Prairie"
+  ],
+  "parts": 36,
+  "zeroAreaTriangles": 0,
+  "bytes": 20098360,
+  "draws": 13,
+  "embeddedMaps": 27,
+  "nom": "Château de Langeais",
+  "originLocalENU": [
+    30.4,
+    17.1,
+    42.4
+  ],
+  "yaw": 0.0,
+  "facade_angle_rad": 1.965587446494658,
+  "towers_local": [
+    [
+      -19.198,
+      1.07,
+      4.117,
+      3.396,
+      75.335,
+      76.25
+    ],
+    [
+      11.275,
+      -1.205,
+      4.159,
+      3.411,
+      75.01,
+      77.4
+    ],
+    [
+      28.757,
+      -4.088,
+      5.447,
+      4.477,
+      79.261,
+      82.21
+    ]
+  ],
+  "main_gate_EN": [
+    27.175384615384612,
+    34.17307692307693
+  ],
+  "threshold_NGF": 47.049
+}

@@ -1,0 +1,20 @@
+{
+  "asset": "palissage",
+  "triangles": 4608,
+  "draws": 12,
+  "parts": {
+    "TroeneFoliage": 1148,
+    "TroeneCore": 76,
+    "TroeneDistant": 20,
+    "CharmilleFoliage": 1148,
+    "CharmilleCore": 76,
+    "CharmilleDistant": 20,
+    "LaurierFoliage": 660,
+    "LaurierCore": 348,
+    "LaurierDistant": 52,
+    "AbeliaFoliage": 660,
+    "AbeliaCore": 348,
+    "AbeliaDistant": 52
+  },
+  "bytes": 2337108
+}

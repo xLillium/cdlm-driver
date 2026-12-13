@@ -1,0 +1,62 @@
+{
+  "asset": "landmark_approach",
+  "triangles": 22164,
+  "vertices": 12968,
+  "minXYZ": [
+    -54.12950134277344,
+    -10.143233299255371,
+    -7.801599979400635
+  ],
+  "maxXYZ": [
+    143.13792419433594,
+    75.34566497802734,
+    0.9233999848365784
+  ],
+  "materials": [
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Mineral",
+    "Val de Loire | Paint",
+    "Val de Loire | Matte",
+    "Val de Loire | Iron"
+  ],
+  "parts": 7,
+  "zeroAreaTriangles": 0,
+  "bytes": 4914868,
+  "draws": 5,
+  "embeddedMaps": 6,
+  "nom": "Culée nord · Levée de la Loire · Piste du pont",
+  "originLocalENU": [
+    -201.65865,
+    -417.28144,
+    46.2436
+  ],
+  "yaw": 0.0,
+  "axis_rad": 0.4801590808794554,
+  "stair_EN": [
+    [
+      -209.25362980435372,
+      -359.03144691605115
+    ],
+    [
+      -215.14067519167747,
+      -355.6864300838678
+    ]
+  ],
+  "stair_NGF": [
+    44.613,
+    40.942
+  ],
+  "stairSurveyUpper_NGF": 45.274,
+  "steps": 24,
+  "eastParapet_EN": [
+    [
+      -179.83759253144737,
+      -393.19408840307
+    ],
+    [
+      -58.654802791730305,
+      -345.41444869221067
+    ]
+  ],
+  "estimates": "Step count, coping dimensions, concealed bank foundations, railing section and wear"
+}

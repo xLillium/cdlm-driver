@@ -1,0 +1,84 @@
+{
+  "underpasses": [
+    {
+      "name": "Rue François Villon",
+      "mode": "Chase",
+      "h": 0.6143651821719445,
+      "wall": 4.291036473489426,
+      "samples": 207
+    },
+    {
+      "name": "Rue François Villon",
+      "mode": "Wide chase",
+      "h": 0.3400000000000034,
+      "wall": 4.287554375319709,
+      "samples": 207
+    },
+    {
+      "name": "Rue du Général Meunier",
+      "mode": "Chase",
+      "h": 0.4873329579578538,
+      "wall": 1.8071532044622876,
+      "samples": 207
+    },
+    {
+      "name": "Rue du Général Meunier",
+      "mode": "Wide chase",
+      "h": 0.3400000000000034,
+      "wall": 1.8154011004201094,
+      "samples": 207
+    }
+  ],
+  "crossings": [
+    {
+      "id": 22745032,
+      "minGap": 11.59139280380704,
+      "stopped": true,
+      "maxWait": 10.716666666666699,
+      "passed": true
+    },
+    {
+      "id": 39195764,
+      "minGap": 11.724679123854074,
+      "stopped": true,
+      "maxWait": 10.675000000000034,
+      "passed": true
+    }
+  ],
+  "arrivals": [
+    {
+      "time": 100,
+      "x": 404.7445760431212,
+      "z": 50.269690764290026,
+      "y": 43.762,
+      "yaw": -1.1393667510241552,
+      "s": 4003.547,
+      "i": 4003,
+      "destination": "Tours",
+      "doors": true
+    },
+    {
+      "time": 431,
+      "x": 406.2942582812096,
+      "z": 53.64767845644755,
+      "y": 43.762,
+      "yaw": -1.139366751024125,
+      "s": 4003.547,
+      "i": 4003,
+      "destination": "Saumur",
+      "doors": true
+    }
+  ],
+  "collision": [
+    {
+      "id": 22745032,
+      "hit": true,
+      "distance": 11.261603269881014
+    },
+    {
+      "id": 39195764,
+      "hit": true,
+      "distance": 11.261106250775661
+    }
+  ]
+}

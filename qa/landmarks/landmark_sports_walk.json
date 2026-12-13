@@ -1,0 +1,243 @@
+{
+  "coverage": {
+    "La Joyeuse · seuil": {
+      "points": 543,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    },
+    "Tennis · accès": {
+      "points": 331,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    },
+    "Tennis · courts": {
+      "points": 21676,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    },
+    "Pichard-Goujon · terrain stabilisé": {
+      "points": 25714,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    },
+    "Pichard-Goujon · entraînement": {
+      "points": 94454,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    },
+    "Pichard-Goujon · honneur": {
+      "points": 131742,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    },
+    "Pichard-Goujon · tribune": {
+      "points": 3548,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    },
+    "Rivery Santerre · rugby": {
+      "points": 155180,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    },
+    "Tribune · gradins et escaliers": {
+      "points": 1908,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    },
+    "Collège · cour et préau": {
+      "points": 65927,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    },
+    "Collège · stationnement intérieur": {
+      "points": 14386,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    },
+    "Collège · parvis": {
+      "points": 3103,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    },
+    "Mistrais · plateau sportif": {
+      "points": 21735,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    },
+    "Mistrais · city stade": {
+      "points": 6216,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    },
+    "Mistrais · piste et terrain": {
+      "points": 88915,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    },
+    "Mistrais · ligne droite": {
+      "points": 4953,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    },
+    "Mistrais · entrée du COSEC": {
+      "points": 9270,
+      "terrainAboveSurface": 0,
+      "maxIntrusion": 0.0
+    }
+  },
+  "traces": {
+    "collège · parvis": {
+      "length": 13.208,
+      "points": 265,
+      "contacts": [],
+      "maxDelta": 0.054,
+      "low": 86.968,
+      "high": 87.211
+    },
+    "collège · préau": {
+      "length": 21.5,
+      "points": 430,
+      "contacts": [],
+      "maxDelta": 0.0,
+      "low": 87.138,
+      "high": 87.211
+    },
+    "Mistrais · tour de piste": {
+      "length": 249.167,
+      "points": 4984,
+      "contacts": [],
+      "maxDelta": 0.0,
+      "low": 86.941,
+      "high": 87.013
+    },
+    "Mistrais · ligne droite": {
+      "length": 54.3,
+      "points": 1086,
+      "contacts": [],
+      "maxDelta": 0.0,
+      "low": 86.961,
+      "high": 86.997
+    },
+    "Mistrais · plateaux": {
+      "length": 90.189,
+      "points": 1804,
+      "contacts": [],
+      "maxDelta": 0.053,
+      "low": 86.213,
+      "high": 86.546
+    },
+    "Mistrais · accès COSEC": {
+      "length": 47.825,
+      "points": 957,
+      "contacts": [],
+      "maxDelta": 0.053,
+      "low": 86.964,
+      "high": 87.326
+    },
+    "Mistrais · arceaux à vélos": {
+      "length": 13.198,
+      "points": 264,
+      "contacts": [],
+      "maxDelta": 0.127,
+      "low": 87.186,
+      "high": 87.337
+    },
+    "La Joyeuse": {
+      "length": 8.326,
+      "points": 167,
+      "contacts": [],
+      "maxDelta": 0.052,
+      "low": 88.533,
+      "high": 89.072
+    },
+    "court ouest": {
+      "length": 50.08,
+      "points": 1002,
+      "contacts": [],
+      "maxDelta": 0.036,
+      "low": 89.116,
+      "high": 89.185
+    },
+    "court est": {
+      "length": 46.858,
+      "points": 938,
+      "contacts": [],
+      "maxDelta": 0.003,
+      "low": 89.116,
+      "high": 89.185
+    },
+    "Pichard-Goujon · gauche": {
+      "length": 26.222,
+      "points": 525,
+      "contacts": [],
+      "maxDelta": 0.039,
+      "low": 39.331,
+      "high": 41.084
+    },
+    "Pichard-Goujon · droite": {
+      "length": 23.93,
+      "points": 479,
+      "contacts": [],
+      "maxDelta": 0.053,
+      "low": 39.336,
+      "high": 41.098
+    },
+    "honneur · depuis la tribune": {
+      "length": 111.881,
+      "points": 2238,
+      "contacts": [],
+      "maxDelta": 0.094,
+      "low": 39.397,
+      "high": 39.614
+    },
+    "honneur · ouverture nord": {
+      "length": 36.363,
+      "points": 728,
+      "contacts": [],
+      "maxDelta": 0.07,
+      "low": 38.8,
+      "high": 39.557
+    },
+    "entraînement": {
+      "length": 104.687,
+      "points": 2094,
+      "contacts": [],
+      "maxDelta": 0.053,
+      "low": 39.451,
+      "high": 39.521
+    },
+    "Rivery Santerre · côté ouest": {
+      "length": 140.676,
+      "points": 2814,
+      "contacts": [],
+      "maxDelta": 0.053,
+      "low": 39.039,
+      "high": 39.365
+    },
+    "Rivery Santerre · en-but": {
+      "length": 121.225,
+      "points": 2425,
+      "contacts": [],
+      "maxDelta": 0.053,
+      "low": 39.205,
+      "high": 39.332
+    },
+    "voie publique au dos de la tribune": {
+      "length": 195.774,
+      "points": 3916,
+      "contacts": [],
+      "maxDelta": 0.001,
+      "low": 39.269,
+      "high": 39.542
+    },
+    "chemin vers les vestiaires": {
+      "length": 77.707,
+      "points": 1555,
+      "contacts": [],
+      "maxDelta": 0.017,
+      "low": 39.413,
+      "high": 43.725
+    }
+  }
+}

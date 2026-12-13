@@ -1,0 +1,50 @@
+{
+  "url": "http://127.0.0.1:5188/",
+  "mode": "desktop",
+  "state": "at335gps",
+  "requestedState": "at335gps",
+  "appliedState": "at335gps",
+  "runId": "free-roam-01",
+  "seed": null,
+  "screenshotPath": "artifacts/free-roam-01/desktop-at335gps.png",
+  "gpu": {
+    "renderer": null,
+    "vendor": null,
+    "softwareRendered": null
+  },
+  "result": {
+    "ok": true,
+    "reason": "nonblank",
+    "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 720
+    },
+    "drawingBuffer": {
+      "width": 1280,
+      "height": 720
+    },
+    "alphaPixels": 4096,
+    "variance": 255,
+    "colorBuckets": 220,
+    "metrics": {
+      "colorBuckets": 296,
+      "colorEntropyBits": 6.57,
+      "edgeDensity": 0.483,
+      "luminance": {
+        "mean": 123.5,
+        "p5": 22.8,
+        "p95": 211.8,
+        "contrast": 189
+      },
+      "dominantColorShare": 0.058,
+      "nonBackgroundShare": 0.942
+    },
+    "renderBudget": null
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "consoleErrorCount": 0,
+  "pageErrorCount": 0
+}

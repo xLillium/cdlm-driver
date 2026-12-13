@@ -1,0 +1,48 @@
+{
+  "file": "vehicle_local_c.glb",
+  "triangles": 50016,
+  "parts": {
+    "Chassis": 0,
+    "Hips": 0,
+    "Spine": 0,
+    "Chest": 0,
+    "Neck": 0,
+    "Head": 0,
+    "ThighL": 0,
+    "CalfL": 0,
+    "FootL": 0,
+    "ClavicleL": 0,
+    "UpperL": 0,
+    "ForeL": 0,
+    "HandL": 0,
+    "BlinkL": 0,
+    "ThighR": 0,
+    "CalfR": 0,
+    "FootR": 0,
+    "ClavicleR": 0,
+    "UpperR": 0,
+    "ForeR": 0,
+    "HandR": 0,
+    "BlinkR": 0,
+    "HumanSurface": 50016
+  },
+  "baseBounds": [
+    [
+      -0.17937716841697693,
+      -0.2572322487831116,
+      0.001999996602535248
+    ],
+    [
+      0.1310013085603714,
+      0.2573201060295105,
+      1.7416399717330933
+    ]
+  ],
+  "contact": {},
+  "size": 1872804,
+  "materials": 1,
+  "batches": 1,
+  "lodTriangles": 5706,
+  "bones": 21,
+  "minAO": 0.24800100922584534
+}

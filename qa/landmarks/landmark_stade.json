@@ -1,0 +1,46 @@
+{
+  "asset": "landmark_stade",
+  "triangles": 83290,
+  "vertices": 50210,
+  "minXYZ": [
+    -155.45965576171875,
+    -96.40481567382812,
+    -0.04993381351232529
+  ],
+  "maxXYZ": [
+    171.83766174316406,
+    117.4422378540039,
+    16.908000946044922
+  ],
+  "materials": [
+    "Val de Loire | Prairie",
+    "Val de Loire | Mineral",
+    "Val de Loire | Iron",
+    "Val de Loire | Glass",
+    "Val de Loire | Paint",
+    "Val de Loire | Mailles",
+    "Val de Loire | Matte",
+    "Val de Loire | Parement",
+    "Val de Loire | Enduit",
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Ardoise"
+  ],
+  "parts": 26,
+  "zeroAreaTriangles": 0,
+  "bytes": 12666304,
+  "draws": 11,
+  "embeddedMaps": 21,
+  "local_origin_ENU": [
+    546.0,
+    124.0,
+    39.0
+  ],
+  "BD_TOPO_ids": [
+    "batiment.11231798",
+    "batiment.327525"
+  ],
+  "name": "Stades Pichard-Goujon et Rivery Santerre",
+  "orientation": "Blender X east, Y north, Z up, metres",
+  "sources": "BD TOPO, LiDAR HD 2023-02-08, orthophotography, municipal inventory and sports club photographs",
+  "estimates": "Fenestration outside photographs, colours, signage size, detail hardware, net curvature, gate openings, obscured fixtures and markings"
+}

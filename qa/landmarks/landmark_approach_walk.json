@@ -1,0 +1,36 @@
+{
+  "rive droite": {
+    "length": 35.064,
+    "points": 702,
+    "contacts": [],
+    "maxDelta": 0.003,
+    "low": 39.541,
+    "high": 39.741
+  },
+  "rive gauche": {
+    "length": 29.9,
+    "points": 599,
+    "contacts": [],
+    "maxDelta": 0.002,
+    "low": 39.37,
+    "high": 39.432
+  },
+  "escalier": {
+    "length": 27.441,
+    "points": 549,
+    "contacts": [],
+    "maxDelta": 0.051,
+    "low": 40.522,
+    "high": 44.613,
+    "maxTerrainAboveStair": 0.0,
+    "width": 2.72
+  },
+  "lacets": {
+    "length": 107.052,
+    "points": 2142,
+    "contacts": [],
+    "maxDelta": 0.014,
+    "low": 40.523,
+    "high": 44.743
+  }
+}

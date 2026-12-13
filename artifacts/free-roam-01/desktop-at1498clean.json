@@ -1,0 +1,50 @@
+{
+  "url": "http://127.0.0.1:5188/",
+  "mode": "desktop",
+  "state": "at1498clean",
+  "requestedState": "at1498clean",
+  "appliedState": "at1498clean",
+  "runId": "free-roam-01",
+  "seed": null,
+  "screenshotPath": "artifacts/free-roam-01/desktop-at1498clean.png",
+  "gpu": {
+    "renderer": null,
+    "vendor": null,
+    "softwareRendered": null
+  },
+  "result": {
+    "ok": true,
+    "reason": "nonblank",
+    "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 720
+    },
+    "drawingBuffer": {
+      "width": 1280,
+      "height": 720
+    },
+    "alphaPixels": 4096,
+    "variance": 255,
+    "colorBuckets": 201,
+    "metrics": {
+      "colorBuckets": 291,
+      "colorEntropyBits": 6.28,
+      "edgeDensity": 0.631,
+      "luminance": {
+        "mean": 105.7,
+        "p5": 16.6,
+        "p95": 190.2,
+        "contrast": 173.6
+      },
+      "dominantColorShare": 0.042,
+      "nonBackgroundShare": 0.958
+    },
+    "renderBudget": null
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "consoleErrorCount": 0,
+  "pageErrorCount": 0
+}

@@ -1,0 +1,163 @@
+import {angle,clamp,damp,dist,random,track} from './math.js'
+import {STEP} from './driving.js'
+import {approach} from './priority.js'
+
+const palette=[0x8e3030,0x26374d,0xcac7b7,0x355649,0x8c979b,0x47372f,0x606974,0xdedbcf,0x667857,0x272d32,0xc09b4e,0x426078]
+// Waypoints chosen on the actual map. All intermediate links are computed
+// through the directed graph and retain the correct side of the road.
+const centres=[
+ [136,1060],[-924,596],[1310,-92],[978,-649],[-541,-339],[148,-47],
+ [346,42],[-231,231],[43,-32],[586,-357],[860,-224],[-216,377],
+ [-610,-625],[453,-475],[252,72],[-430,361],[299,-187]
+]
+const itineraries=[[0,2],[2,0],[1,2],[2,1],[0,4],[4,0],[3,7],[7,3],[6,0],[11,5],[1,4],[4,6],[3,8],[6,7],[12,3],[3,1],[16,8],[8,14],[10,15],[15,9]]
+export class Traffic {
+  constructor(net,seed=37130){
+    this.net=net
+    this.rng=random(seed)
+    this.cars=[]
+    this.near=[]
+    this.routes=[]
+    const nodes=this.nodes=centres.map(a=>net.closestNode(...a,n=>n.out.length&&n.incoming.length))
+    for(const [a,b] of itineraries){
+      const links=net.find(nodes[a],nodes[b])
+      const path=net.path(links,true)
+      if(!path||path.length<100)continue
+      path.last=links.at(-1)
+      this.routes.push(path)
+    }
+    const add=(route,s,manual=false)=>{
+      const p=route.at(s)
+      if(!manual&&this.cars.some(q=>dist(p,q)<20))return
+      if(!manual&&dist(p,net.getStart())<90)return
+      const shade=this.rng()
+      const type=shade<.21?'van':shade<.48?'city':shade<.71?'estate':'traffic'
+      const row={...p,route,id:type,paint:type==='van'?0xe1e0d8:palette[Math.floor(this.rng()*palette.length)],
+        active:true,accel:0,speed:9+this.rng()*4,steer:0,waiting:0,stop:0,brake:0,obstacle:false,
+        caution:.8+this.rng()*.19,hit(power){this.speed*=.42;this.stop=clamp(power*.12,.7,3.8)}}
+      this.cars.push(row)
+    }
+    for(const route of this.routes){
+      const n=Math.max(1,Math.floor(route.length/620))
+      for(let i=0;i<n;i++)add(route,(i+.23+this.rng()*.54)*route.length/n)
+    }
+    // A guaranteed oncoming vehicle helps establish the width of the crossing.
+    const reverse=this.routes[1]
+    if(reverse){const n=reverse.nearest(-176,470);add(reverse,n.s,true)}
+    this.frame=0
+  }
+  continueRoute(car,player){
+    const route=car.route
+    const inbound=route.last
+    if(!inbound)return this.spawn(car,player)
+    for(let i=0;i<8;i++){
+      const destination=this.nodes[Math.floor(this.rng()*this.nodes.length)]
+      const links=this.net.find(inbound.end,destination,inbound)
+      if(!links?.length)continue
+      const onward=this.net.path(links,true)
+      if(!onward||onward.length<260)continue
+      const tail=[route.at(car.s),route.at(Math.min(car.s+2,route.length))]
+      const continuation=track([...tail,...onward.pts])
+      continuation.last=links.at(-1)
+      car.route=continuation;car.s=0
+      return
+    }
+    if(dist(car,player)>120)this.spawn(car,player)
+    else {car.active=false;car.speed=0}
+  }
+  spawn(row,player){
+    for(let i=0;i<32;i++){
+      const route=this.routes[Math.floor(this.rng()*this.routes.length)]
+      const s=this.rng()*Math.min(130,route.length*.32)
+      const p=route.at(s)
+      if(dist(p,player)<250||this.cars.some(q=>q!==row&&dist(q,p)<20))continue
+      Object.assign(row,p,{s,route,active:true,stop:0,speed:7,waiting:0,brake:0})
+      return
+    }
+    row.active=false
+  }
+  step(player,wet=0,enabled=true){
+    if(!enabled){this.near=[];return}
+    const tick=this.frame++%8===0
+    if(tick){this.near=[];this.observers=[player,...this.cars]}
+    for(const car of this.cars){
+      if(!car.active){if(tick)this.spawn(car,player);continue}
+      const path=car.route
+      if(car.s>path.length-4){
+        this.continueRoute(car,player)
+        if(tick&&dist(player,car)<225)this.near.push(car)
+        continue
+      }
+      if(tick){
+        const distance=dist(player,car)
+        const now=path.at(car.s),ahead=path.at(car.s+Math.max(9,car.speed*1.26))
+        const near=path.at(car.s+4.8)
+        const turn=Math.abs(angle(ahead.yaw-now.yaw))
+        const vmax=clamp(now.way.limit/3.6,6,21)*car.caution*(1-.18*wet)
+        let desired=Math.min(vmax,Math.sqrt(4.5*Math.max(5,car.speed*1.1)/(turn+.02)))
+        if(now.way.ring)desired=Math.min(desired,5.8)
+        if(now.way.width<4.2)desired=Math.min(desired,8.2)
+        const dx=-Math.sin(car.yaw),dz=-Math.cos(car.yaw)
+        const test=q=>{
+          if(q===car||!q.active&&q!==player||Math.abs(q.x-car.x)>32||Math.abs(q.z-car.z)>32||Math.abs(q.y-car.y)>2.6)return
+          const x=q.x-car.x,z=q.z-car.z
+          const along=x*dx+z*dz,lateral=x*dz-z*dx
+          if(along<.5||along>31||Math.abs(lateral)>1.78)return
+          const cos=Math.cos(q.yaw-car.yaw)
+          if(cos<-.65&&Math.abs(lateral)>1.28)return
+          if(cos<.54&&along>8)return
+          const speed=Math.max(0,cos*q.speed)
+          desired=Math.min(desired,Math.max(0,speed+(along-6.1-car.speed*.64)*.96))
+        }
+        test(player)
+        for(const q of this.cars)test(q)
+        desired=approach(path,car.s,car,this.observers,this.frame*STEP,8*STEP,desired)
+        if(this.net.railTraffic)desired=this.net.railTraffic.limit(car,desired)
+        if(car.stop>0)desired=0
+        car.accel=clamp((desired-car.speed)*2.12,-6.8,2.1)
+        car.brake=car.accel<-.8?1:0
+        car.steer=clamp(angle(near.yaw-now.yaw)*.57,-.6,.6)
+        if(distance<225)this.near.push(car)
+        if(car.waiting>25&&distance>245){this.spawn(car,player);continue}
+      }
+      car.stop=Math.max(0,car.stop-STEP)
+      car.speed=clamp(car.speed+car.accel*STEP,0,23)
+      car.waiting=car.speed<.5?car.waiting+STEP:0
+      car.s+=car.speed*STEP
+      const p=path.at(car.s)
+      car.x=p.x;car.z=p.z;car.y=p.y
+      car.yaw+=angle(p.yaw-car.yaw)*(1-Math.exp(-STEP*14))
+      car.pitch=Math.atan2(path.at(car.s+1.6).y-path.at(car.s-1.6).y,3.2)
+    }
+  }
+}
+
+export class TrafficModels {
+  constructor(stage,factory){
+    this.stage=stage;this.factory=factory
+    this.active=new Map();this.pools={}
+  }
+  update(dt,player,traffic,extra=[]){
+    const list=traffic.near.filter(q=>q.active&&dist(q,player)<195)
+    list.push(...extra)
+    const world=this.stage.scene
+    for(const [agent,model] of this.active){
+      if(list.includes(agent))continue
+      world.remove(model.root)
+      const bin=this.pools[agent.id]??=[]
+      bin.push(model);this.active.delete(agent)
+    }
+    for(const agent of list){
+      let model=this.active.get(agent)
+      if(!model){
+        model=this.pools[agent.id]?.pop()||this.factory(agent.id,true)
+        if(agent.paint)model.setPaint(agent.paint)
+        this.active.set(agent,model);world.add(model.root)
+      }
+      model.root.position.set(agent.x,agent.y+.014,agent.z)
+      model.root.rotation.set(agent.pitch||0,agent.yaw,0,'YXZ')
+      agent.lights=this.stage.hour>.23||this.stage.rain>.42
+      model.update(agent,dt)
+    }
+  }
+}

@@ -1,0 +1,381 @@
+import {Grid, bearing, clamp, dist, lineSegment, mix, project, track} from './math.js'
+import {indexControls} from './priority.js'
+
+// All navigation, collision queries, vehicle spawns and traffic use the same ways.
+// Three.js axes are (Lambert easting, NGF elevation, negative Lambert northing).
+export class RoadNetwork {
+  constructor(map,ground){
+    this.map=map
+    this.nodes=new Map()
+    this.roads=new Grid(12)
+    this.walls=new Grid(12)
+    this.floors=new Grid(8)
+    this.ceilings=new Grid(12)
+    for(const obj of map.railway?.underpasses??[]){
+      const xs=obj.ring.map(v=>v[0]),zs=obj.ring.map(v=>v[1])
+      this.ceilings.rect(Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs),obj,7)
+    }
+    this.trees=new Grid(20)
+    this.links=[]
+    this.byId=new Map()
+    this.turns=new Map()
+    const [west,north,east,south]=this.extent=map.extent??[-1500,-1500,1500,1500]
+    this.width=(east-west)/2;this.depth=(south-north)/2
+    this.ox=west+.5;this.oz=north+.5
+    const count=this.width*this.depth
+    if(ground.byteLength!==count*4)throw Error('Mismatched terrain and map. Reload after the build completes.')
+    this.ground=new Int16Array(ground,0,count)
+    this.water=new Uint8Array(ground,count*2,count)
+    this.surface=new Uint8Array(ground,count*3,count)
+    for (const [from,via,to,rule] of map.rules){
+      let r=this.turns.get(via)
+      if(!r)this.turns.set(via,r=[])
+      r.push({from,to,only:rule.startsWith('only_')})
+    }
+    for (const w of map.ways){
+      this.byId.set(w.id,w)
+      w.route=track(w.p.map(([x,z,y])=>({x,z,y,way:w})))
+      if(!w.route)continue
+      let k=1
+      for (let i=0;i<w.ns.length;i++){
+        const key=w.ns[i],p=w.p[w.idx[i]]
+        const centre=map.forks?.[key]??p
+        if(!this.nodes.has(key))this.nodes.set(key,{id:key,x:centre[0],z:centre[1],y:p[2],out:[],incoming:[]})
+      }
+      w.forward=[];w.reverse=[]
+      for(let j=1;j<w.ns.length;j++){
+        const a=this.nodes.get(w.ns[j-1]),b=this.nodes.get(w.ns[j])
+        const from=w.route.pts[w.idx[j-1]]?.s??0, to=w.route.pts[w.idx[j]]?.s??w.route.length
+        if(to-from<.005)continue
+        const link=(start,end,direction)=>{
+          const e={start,end,direction,way:w,len:to-from,from:direction===1?from:to,to:direction===1?to:from,id:this.links.length}
+          e.yaw=bearing(end.x-start.x,end.z-start.z)
+          this.links.push(e)
+          if(!w.private){start.out.push(e);end.incoming.push(e)}
+          return e
+        }
+        w.forward[j]=link(a,b,1)
+        if(!w.one)w.reverse[j]=link(b,a,-1)
+      }
+      for(const seg of w.route.edges){
+        while(k+1<w.ns.length && seg.i>=w.idx[k])k++
+        seg.way=w;seg.k=k
+        this.roads.segment(seg,13)
+        if(w.deck){
+          const radius=w.width*.5+w.deck.walk
+          const y=w.route.pts[seg.i].y
+          const feature={id:'parapet',base:y-.2,top:y+1.05,way:w.id}
+          for(const sign of [-1,1]){
+            const x=seg.x-sign*seg.dz*radius/seg.len,z=seg.z+sign*seg.dx*radius/seg.len
+            this.walls.segment(lineSegment(x,z,x+seg.dx,z+seg.dz,feature),3.8)
+          }
+        }
+      }
+    }
+    for (const b of map.buildings) {
+      if(map.grounds&&b.id==='batiment.327502')continue
+      for(const p of b.walls??[b.pts])for(let i=1;i<p.length;i++){
+        const s=lineSegment(p[i-1][0],p[i-1][1],p[i][0],p[i][1],b)
+        if(s.len>.02)this.walls.segment(s,3.8)
+      }
+    }
+    // Measured projecting drawbridge and stair footprint outside the main walls.
+    const stair=[[36.8,29.95],[39.25,30.97],[39.29,36.46],[37.42,41.2],[32.95,39.45],[32.31,40.86],
+      [29.31,39.61],[29.68,38.47],[26.46,37.12],[28.28,32.47],[31.25,33.7],[31.73,32.88],[36.11,34.86]]
+    if(!map.grounds)for(let i=0;i<stair.length;i++){
+      const a=stair[i],b=stair[(i+1)%stair.length]
+      this.walls.segment(lineSegment(a[0],-a[1],b[0],-b[1],{id:'drawbridge'}),3.8)
+    }
+    for(const obj of [...(map.grounds?.solids??[]),...(map.terraces?.solids??[])]){
+      const {ring}=obj
+      obj.id=obj.name
+      for(let i=0;i<ring.length;i++){
+        const a=ring[i],b=ring[(i+1)%ring.length]
+        this.walls.segment(lineSegment(...a,...b,obj),3.8)
+      }
+    }
+    for(const [x,z,u,v,radius,base,top,type] of map.enclosures?.segments??[]){
+      const segment=lineSegment(x,z,u,v,{id:['Mur','Clôture','Haie'][type],base,top,radius})
+      this.walls.segment(segment,3.8+radius)
+    }
+    for(const obj of map.grounds?.floors??[]){
+      const xx=obj.ring.map(v=>v[0]),zz=obj.ring.map(v=>v[1])
+      this.floors.rect(Math.min(...xx),Math.min(...zz),Math.max(...xx),Math.max(...zz),obj)
+    }
+    for (const [x,z,y,h,r] of map.trees){
+      const size=clamp(r*.059,.10,.46)
+      this.trees.rect(x,z,x,z,{x,z,y,h,r:size},3.7)
+    }
+    const {bridge}=map
+    this.deck=lineSegment(...bridge.start,...bridge.end,bridge)
+    for(const side of [-1,1]){
+      const {x,z,dx,dz,len}=this.deck
+      const u=x-dz*side*3.93/len,v=z+dx*side*3.93/len
+      const wall=lineSegment(u-dx*10/len,v-dz*10/len,u+dx*1.03,v+dz*1.03,{id:'bridge',base:45.14,top:47.99})
+      this.walls.segment(wall,4)
+      // Circular stone collars on the four pairs of suspension pylons.
+      // The broadest course is at upper-body height above the walkway.
+      for(const mid of [44.893,134.958,224.978,315.068]){
+        const tube={id:'pylon',base:45.68,top:58}
+        let a
+        for(let i=-5;i<=5;i++){
+          const arc=i*.092
+          const s=mid+1.7774*Math.sin(arc),o=side*(5.55-1.7774*Math.cos(arc))
+          const b=[x+(dx*s-dz*o)/len,z+(dz*s+dx*o)/len]
+          if(a)this.walls.segment(lineSegment(...a,...b,tube),3.7)
+          a=b
+        }
+      }
+    }
+    this.junctions=Array.from(this.nodes.values()).filter(n=>n.out.length||n.incoming.length)
+    indexControls(this)
+    const b=this.deck
+    const ring=[[-1,-4.55],[b.len+1,-4.55],[b.len+1,4.55],[-1,4.55]].map(([s,d])=>
+      [b.x+(b.dx*s-b.dz*d)/b.len,b.z+(b.dz*s+b.dx*d)/b.len])
+    this.ceilings.rect(b.x,b.z,b.x+b.dx,b.z+b.dz,{ring,ceiling:45.05},8)
+  }
+  deckAt(x,z,height=null) {
+    if(height!=null&&height<43.7)return null
+    const b=this.deck,t=((x-b.x)*b.dx+(z-b.z)*b.dz)*b.inv
+    const off=((z-b.z)*b.dx-(x-b.x)*b.dz)/b.len
+    if(t<-.04/b.len||t>1+.04/b.len||Math.abs(off)>4.4)return null
+    return {y:46.2101+2.6722*t-2.6387*t*t,t:clamp(t,0,1),off}
+  }
+  groundAt(x,z) {
+    const w=this.width,a=clamp((x-this.ox)*.5,0,w-1.001),b=clamp((z-this.oz)*.5,0,this.depth-1.001)
+    const i=a|0,j=b|0,d=i+w*j,tx=a-i,tz=b-j,h=this.ground
+    return mix(mix(h[d],h[d+1],tx),mix(h[d+w],h[d+w+1],tx),tz)*.01
+  }
+  floorAt(x,z,h){
+    for(const obj of this.floors.at(x,z)){
+      const p=obj.ring
+      let inside=false
+      for(let i=0,j=p.length-1;i<p.length;j=i++){
+        const a=p[i],b=p[j]
+        if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside
+      }
+      if(inside){
+        const [u,v,w]=obj.plane
+        h=Math.max(h,u*x+v*z+w)
+      }
+    }
+    return h
+  }
+  // Return the underside of an overhead structure only for a camera whose
+  // target is on the lower level. Feather a little before the portal.
+  headroom(x,z,h){
+    let limit=Infinity
+    for(const obj of this.ceilings.at(x,z)){
+      if(h>=obj.ceiling)continue
+      const p=obj.ring
+      let out=0
+      for(let j=0;j<4;j++){
+        const [u,v]=p[j],a=p[(j+1)%4][0]-u,b=p[(j+1)%4][1]-v
+        out=Math.max(out,((x-u)*b-(z-v)*a)/Math.hypot(a,b))
+      }
+      if(out<7)limit=Math.min(limit,obj.ceiling-.34+out*out*.10)
+    }
+    return limit
+  }
+  index(x,z) {return clamp(Math.round((x-this.ox)*.5),0,this.width-1)+this.width*clamp(Math.round((z-this.oz)*.5),0,this.depth-1)}
+  nearest(x,z,options=null,height=null) {
+    const segments=this.roads.at(x,z)
+    let e=null,best=Infinity,t=0
+    for(const s of segments){
+      const w=s.way
+      if(options?.publicOnly && w.private)continue
+      if(options?.main && w.kind==='service')continue
+      const f=project(s,x,z)
+      let d=(s.x+s.dx*f-x)**2+(s.z+s.dz*f-z)**2
+      if(height!=null && d<450){
+        const h=w.route.pts[s.i].y
+        if(Math.abs(height-h)>2.35)continue
+      }
+      if(options?.byEdge)d=Math.max(0,Math.sqrt(d)-w.width*.5)+.001*d
+      if(d<best){best=d;e=s;t=f}
+    }
+    if(!e)return null
+    const w=e.way,px=e.x+e.dx*t,pz=e.z+e.dz*t
+    const d=Math.hypot(x-px,z-pz)
+    const a=w.route.pts[e.i],b=w.route.pts[e.i+1]
+    return {x:px,z:pz,d,y:mix(a.y,b.y,t),s:e.start+t*e.len,way:w,k:e.k,
+      lateral:((z-pz)*e.dx-(x-px)*e.dz)/e.len,yaw:bearing(e.dx,e.dz),edge:d-w.width/2}
+  }
+  sample(x,z,height=null) {
+    const deck=this.deckAt(x,z,height)
+    const n=this.nearest(x,z,EDGE,height)
+    if(this.contact){
+      const hit=this.contact.lookup(x,z,height)
+      const idx=this.index(x,z)
+      if(deck){
+        const curb=Math.abs(deck.off)>3.005
+        return {y:deck.y+(curb?.141:0),curb,road:n,asphalt:!curb,wet:false,gravel:false,bridge:true}
+      }
+      if(hit){
+        const {code}=hit,curb=code===4
+        const on=code===2||code===5||code===8
+        const bridge=!!n?.way.deck&&n.edge<n.way.deck.walk+.3
+        return {y:this.floorAt(x,z,hit.y),curb,road:n,asphalt:on&&(n?.way.paved??true),wet:!on&&!bridge&&!curb&&this.water[idx]>0,
+          gravel:code===3||code===6||!on&&this.surface[idx]===2,bridge}
+      }
+    }
+    const on=n && n.edge<=.025
+    const over=n?.way.deck
+    const curb=!!(n && n.edge>.025 && n.edge<(deck?1:over?.walk??1.55) && (deck||over||this.hasWalk(n.way,n.x,n.z)))
+    let y=deck?deck.y:this.groundAt(x,z)
+    if(over&&n.edge<over.walk+.2)y=n.y
+    else if(!deck && n && n.edge<1.6){
+      const f=clamp((n.edge+.6)/2.2,0,1)
+      y=mix(n.y,y,f)
+    }
+    const idx=this.index(x,z)
+    return {y:this.floorAt(x,z,y+(curb?(deck?.141:.108):0)),curb,road:n,asphalt:on && n.way.paved,
+      wet:!on&&!deck&&!curb&&this.water[idx]>0,gravel:!on&&this.surface[idx]===2,bridge:!!(deck||over)}
+  }
+  hasWalk(w,x,z){
+    return w.kind!=='primary' && w.kind!=='service' && w.kind!=='track' && z<380 && z>-900 && x>-880 && x<1220
+  }
+  height(x,z,height=null) {return this.sample(x,z,height).y}
+  closestNode(x,z,filter=null) {
+    let best=Infinity,ret=null
+    for(const n of this.junctions){
+      const d=(n.x-x)**2+(n.z-z)**2
+      if(d<best&&(!filter||filter(n))){best=d;ret=n}
+    }
+    return ret
+  }
+  allowed(e,q) {
+    if(q.end===e.start && e.end.out.length>1)return false
+    const rules=this.turns.get(e.end.id)
+    if(rules)for(const r of rules)if(e.way.id===r.from && (r.only ? q.way.id!==r.to:q.way.id===r.to))return false
+    return true
+  }
+  // Edge states retain the incoming way so OSM no-turn and only-turn relations
+  // are enforced even when multiple legal approaches share the same node.
+  find(start,end,incoming=null,options={}) {
+    if(!start||!end)return null
+    if(start===end)return []
+    const costs=new Map(),prev=new Map(),open=new MinHeap()
+    const consider=(q,p,base)=>{
+      if(p&&!this.allowed(p,q))return
+      if(options.avoid===q.way.id)return
+      const w=q.way
+      const penalty=w.kind==='service'?2.35:w.kind==='residential'?1.09:1
+      const cost=base+q.len*penalty+(p&&p.way!==w&&p.way.name!==w.name?2:0)
+      if(costs.has(q)&&costs.get(q)<=cost)return
+      costs.set(q,cost);prev.set(q,p===incoming?null:p)
+      open.push(q,cost+dist(q.end,end),cost)
+    }
+    for(const e of start.out)consider(e,incoming,0)
+    while(open.items.length){
+      const {item:e,cost}=open.pop()
+      if(cost!==costs.get(e))continue
+      if(e.end===end&&(!options.next||this.allowed(e,options.next))){
+        const path=[]
+        for(let q=e;q;q=prev.get(q))path.push(q)
+        return path.reverse()
+      }
+      for(const q of e.end.out)consider(q,e,cost)
+    }
+    return null
+  }
+  path(linkList,offset=false) {
+    if(!linkList?.length)return null
+    let points=[]
+    for(const e of linkList){
+      const n=Math.max(1,Math.ceil(e.len/1.8))
+      const half=offset?laneOffset(e.way)*e.direction:0
+      for(let j=0;j<=n;j++){
+        const p=e.way.route.at(mix(e.from,e.to,j/n),half)
+        if(j===0&&points.length && offset){
+          const q=points.pop()
+          p.x=(p.x+q.x)/2;p.z=(p.z+q.z)/2
+        }
+        points.push(p)
+      }
+    }
+    if(offset)for(let k=0;k<2;k++)points=points.map((p,i)=>{
+      if(i===0||i===points.length-1)return p
+      const a=points[i-1],b=points[i+1]
+      return {...p,x:(a.x+2*p.x+b.x)*.25,z:(a.z+2*p.z+b.z)*.25}
+    })
+    return track(points)
+  }
+  navigate(position,destination,lane=false){
+    const end=destination.id!==undefined?destination:this.closestNode(destination.x,destination.z,n=>n.incoming.length)
+    const near=this.nearest(position.x,position.z,{publicOnly:true},position.y)
+    if(near && near.d<12){
+      const choices=[]
+      for(const e of [near.way.forward[near.k],near.way.reverse[near.k]]){
+        if(!e)continue
+        const rest=this.find(e.end,end,e)
+        if(!rest)continue
+        const first={...e,from:near.s,len:Math.abs(e.to-near.s)}
+        const path=this.path([first,...rest],lane)
+        if(!path)continue
+        const turnCost=position.yaw!=null&&Math.cos(position.yaw-e.yaw)<-.35?26:0
+        choices.push([path.length+turnCost,path])
+      }
+      if(choices.length)return choices.sort((a,b)=>a[0]-b[0])[0][1]
+    }
+    return this.path(this.find(this.closestNode(position.x,position.z,n=>n.out.length),end),lane)
+  }
+  // Route to the point selected on the map, including a partial first and last
+  // segment. This matters for long ways, particularly the 360 m bridge deck.
+  routeTo(position,target,lane=true){
+    position=position.access??position
+    target=target.access??target
+    const a=this.nearest(position.x,position.z,{publicOnly:true},position.y)
+    const b=target.way&&target.k?target:this.nearest(target.x,target.z,{publicOnly:true},target.y)
+    if(!b)return null
+    const starts=a?[a.way.forward[a.k],a.way.reverse[a.k]].filter(Boolean):[null]
+    const ends=[b.way.forward[b.k],b.way.reverse[b.k]].filter(Boolean)
+    let best=null,score=Infinity
+    for(const first of starts)for(const last of ends){
+      const start=first?.end??this.closestNode(position.x,position.z,n=>n.out.length)
+      const destination=last.start
+      const legs=[]
+      if(first===last && (b.s-a.s)*first.direction>=0){
+        legs.push({...first,from:a.s,to:b.s,len:Math.abs(b.s-a.s)})
+      }else{
+        if(start===destination&&first&&!this.allowed(first,last))continue
+        const mid=this.find(start,destination,first,{next:last})
+        if(!mid)continue
+        if(first)legs.push({...first,from:a.s,len:Math.abs(first.to-a.s)})
+        legs.push(...mid,{...last,to:b.s,len:Math.abs(b.s-last.from)})
+      }
+      const cost=legs.reduce((s,e)=>s+e.len,0)+(first&&position.yaw!=null&&Math.cos(position.yaw-first.yaw)<-.35?36:0)
+      if(cost>=score)continue
+      const path=this.path(legs.filter(e=>e.len>.014),lane)
+      if(path){best=path;score=cost}
+    }
+    return best
+  }
+  getStart() {
+    const w=this.byId.get(171234697)
+    return w.route.at(160,laneOffset(w))
+  }
+  get introDestination(){return this.closestNode(24,-56)}
+  getIntro(lane=false){return this.navigate(this.getStart(),this.introDestination,lane)}
+}
+const EDGE={byEdge:true}
+export const laneOffset=w=>w.one||w.ring||w.width<4.2?0:Math.min(1.7,w.width*.236)
+class MinHeap {
+  items=[]
+  push(item,score,cost){
+    const a=this.items;let i=a.length
+    while(i>0){const parent=(i-1)>>1;if(a[parent].score<=score)break;a[i]=a[parent];i=parent}
+    a[i]={item,score,cost}
+  }
+  pop(){
+    const a=this.items,ret=a[0],last=a.pop()
+    if(a.length){let i=0
+      while(i*2+1<a.length){let j=i*2+1;if(j+1<a.length&&a[j+1].score<a[j].score)j++
+        if(last.score<=a[j].score)break
+        a[i]=a[j];i=j
+      }
+      a[i]=last
+    }
+    return ret
+  }
+}
