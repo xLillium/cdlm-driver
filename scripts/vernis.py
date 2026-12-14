@@ -4,10 +4,14 @@ The small caps stick to the panel. The separate, much sparser population of
 merged drops leaves tapered tracks as it falls. Each layer stores two signed
 slopes, area coverage and a deposition threshold premultiplied by coverage.
 """
+import hashlib
+import json
 import struct
 import numpy as np
 from scipy.ndimage import gaussian_filter
-from geo import zipdata
+from embreex.rtcore_scene import EmbreeScene
+from embreex.mesh_construction import TriangleMesh
+from geo import ROOT, zipdata
 from materials import TEX
 
 
@@ -83,6 +87,55 @@ def layer(rng, size, pitch, populations, running=False):
     return data.round().astype('u1').tobytes()
 
 
+def exposure():
+    """Trace the upward hemisphere of the actual painted shell, including
+    window glass as shelter. Preserve the accessor's vertex order."""
+    raw = (ROOT / 'public/assets/Rive37.glb').read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    assert digest == '3ee0a4f8a1c50bffbb5df895ad2a6ef51a4d91fa9015f7899b96386f52cbeb09'
+    length, = struct.unpack_from('<I', raw, 12)
+    header = json.loads(raw[20:20+length])
+
+    def read(key):
+        a = header['accessors'][key]
+        b = header['bufferViews'][a['bufferView']]
+        off = 28+length+b.get('byteOffset', 0)+a.get('byteOffset', 0)
+        dt = {5123:'<u2', 5125:'<u4', 5126:'<f4'}[a['componentType']]
+        dim = 3 if a['type'] == 'VEC3' else 1
+        assert 'byteStride' not in b
+        return np.frombuffer(raw, dt, a['count']*dim, off).reshape(-1, dim)
+
+    blocks = []
+    for part in header['meshes'][0]['primitives']:
+        kind = header['materials'][part['material']]['name'][:2]
+        if kind in ('02', '04', '25'):
+            continue  # The painted graphics sit on top of the enamel.
+        pos = read(part['attributes']['POSITION'])
+        blocks.append(pos[read(part['indices']).reshape(-1, 3)])
+        if kind == '01':
+            points = pos
+            normals = read(part['attributes']['NORMAL'])
+    scene = EmbreeScene()
+    TriangleMesh(scene, np.ascontiguousarray(np.concatenate(blocks), dtype='f4'))
+    # A shallow angle lets rain reach doors and the front valance. Measure
+    # the exposed solid angle, then allow for water spreading along a panel.
+    visible = np.zeros(len(points), 'i4')
+    origin = np.ascontiguousarray(points+normals*.0018, 'f4')
+    n = 64
+    for i in range(n):
+        y = (i+.5) / n
+        r = np.sqrt(1-y*y)
+        phi = i * 2.3999632297
+        direction = np.array([r*np.cos(phi), y, r*np.sin(phi)], 'f4')
+        rays = np.broadcast_to(direction, origin.shape).copy()
+        hit = scene.run(origin, rays, query='DISTANCE')
+        visible += (hit > 6) & (np.sum(normals*rays, axis=1) > .035)
+    weight = np.clip((visible-3)/12, 0, 1)
+    weights = (weight*weight*(3-2*weight)*255).round().astype('u1')
+    print(len(weights), 'vertices,', (weights == 0).sum(), 'fully sheltered')
+    return weights.tobytes()
+
+
 def build():
     rng = np.random.default_rng(370339)
     a, b = 768, 512
@@ -90,9 +143,10 @@ def build():
     base = layer(rng, a, width, [(63, 2.84, 4.65), (396, 1.49, 2.77),
                                  (1890, .66, 1.37), (4920, .24, .65)])
     runs = layer(rng, b, length, [(41, 2.55, 4.42), (35, 1.55, 2.55)], True)
-    header = struct.pack('<4s4I', b'RVE1', a, b, width, length)
+    mask = exposure()
+    header = struct.pack('<4s5I', b'RVE2', a, b, width, length, len(mask))
     dest = TEX / 'vernis.bin.gz'
-    zipdata(dest, header+base+runs)
+    zipdata(dest, header+base+runs+mask)
     print(dest, dest.stat().st_size, 'bytes')
 
 

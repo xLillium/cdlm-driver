@@ -17,6 +17,7 @@ const views={
   orbit:[780,17.29,[-21.4,24.3,32.7],[0,.85,.39],12],
   lamps:[1466,20.07,[-1.76,1.16,2.95],[-.06,.77,1.45],29],
   hood:[780,null],
+  cockpit:[1180,null],
   street:[1466,null],
   dry:[780,17.29,[-2.94,1.08,4.78],[0,.82,.38],29]
 }
@@ -31,7 +32,7 @@ await inspect('vernis',async({page,out,shot,log})=>{
   for(const name of requested.length?requested:Object.keys(views)){
     const view=views[name]
     assert.ok(view,'Unknown camera '+name)
-    await shot('at'+view[0]+(name==='hood'?'hood':'')+(name==='dry'?'':'rain'))
+    await shot('at'+view[0]+(['hood','cockpit'].includes(name)?name:'')+(name==='dry'?'':'rain'))
     const report=await page.evaluate(async({name,view})=>{
       const [m,utc,eye,aim,fov]=view
       const g=window.langeais,{stage,model,weather}=g,{camera,canvas,paintRain}=stage
@@ -75,17 +76,22 @@ await inspect('vernis',async({page,out,shot,log})=>{
         return {jpg,bytes:ctx.getImageData(0,0,w,h).data,calls,tris,programs}
       }
       const a=await capture(false),b=await capture(true),still=await capture(true)
-      let changed=0,visible=0,delta=0,unstable=0,maxDelta=0
+      let changed=0,visible=0,delta=0,unstable=0,maxDelta=0,ceiling=0,cluster=0
       for(let i=0;i<b.bytes.length;i+=4){
         let diff=0
         for(let j=i;j<i+3;j++){
           diff=Math.max(diff,Math.abs(a.bytes[j]-b.bytes[j]))
           unstable+=Math.abs(b.bytes[j]-still.bytes[j])>1
         }
+        if(name==='cockpit'&&diff>4){
+          const x=(i/4%w)/w,y=Math.floor(i/(4*w))/h
+          ceiling+=x>.41&&y<.086
+          cluster+=x>.36&&x<.86&&y>.82
+        }
         changed+=diff>0;visible+=diff>4;delta+=diff
         maxDelta=Math.max(maxDelta,diff)
       }
-      return {name,view,width:w,height:h,quality:stage.quality,changed,visible,maxDelta,
+      return {name,view,width:w,height:h,quality:stage.quality,ceiling,cluster,changed,visible,maxDelta,
         meanDelta:delta/(w*h),unstable,draws:[a.calls,b.calls],triangles:[a.tris,b.tris],
         programs:[a.programs,b.programs],retained:paintRain.amount,before:a.jpg,after:b.jpg}
     },{name,view})
@@ -99,6 +105,7 @@ await inspect('vernis',async({page,out,shot,log})=>{
     assert.equal(report.triangles[0],report.triangles[1])
     assert.equal(report.programs[0],report.programs[1])
     assert.equal(report.unstable,0)
+    if(name==='cockpit')assert.equal(report.ceiling+report.cluster,0)
     // Repeat submissions of the same view can differ by one 8-bit step.
     if(name==='dry')assert.ok(report.retained===0&&report.maxDelta<=1)
     else assert.ok(report.visible>24)

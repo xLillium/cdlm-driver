@@ -38,6 +38,11 @@ test('The periodic water fields retain signed slopes and filter premultiplied co
     assert.ok(coverage/(255*n)>lo&&coverage/(255*n)<hi)
     assert.equal(excess,0)
   }
+  assert.equal(data.exposure.count,16538)
+  const weight=data.exposure.array
+  assert.ok(weight.every(v=>v>=0&&v<=1))
+  assert.ok(weight.filter(v=>v===0).length>5000)
+  assert.ok(weight.filter(v=>v===1).length>7500)
   assert.equal(data.spacing,.312)
   assert.equal(data.stride,.406)
 })

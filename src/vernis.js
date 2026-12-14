@@ -1,12 +1,13 @@
 import * as T from 'three/webgpu'
-import {Fn,If,uniform,float,vec2,vec3,vec4,dot,attribute,positionGeometry,normalGeometry,
+import {Fn,If,uniform,frontFacing,vec2,vec3,vec4,dot,attribute,positionGeometry,normalGeometry,
   highpModelViewMatrix,normalViewGeometry,negateOnBackSide,materialRoughness,materialClearcoat,
   materialClearcoatRoughness,texture,dFdx,dFdy,mix,smoothstep} from 'three/tsl'
 
 export function paintTextures(raw){
-  if(raw.byteLength<20)throw Error('Missing water on paint')
-  const [signature,a,b,p,q]=new Uint32Array(raw,0,5)
-  if(signature!==0x31455652||!a||!b||!p||!q||20+4*(a*a+b*b)!==raw.byteLength)
+  if(raw.byteLength<24)throw Error('Missing water on paint')
+  const [signature,a,b,p,q,n]=new Uint32Array(raw,0,6)
+  const offset=24+4*(a*a+b*b)
+  if(signature!==0x32455652||!a||!b||!p||!q||!n||offset+n!==raw.byteLength)
     throw Error('Invalid water on paint')
   const field=(size,start,name)=>{
     const map=new T.DataTexture(new Uint8Array(raw,start,4*size*size),size,size)
@@ -19,8 +20,9 @@ export function paintTextures(raw){
     map.needsUpdate=true
     return map
   }
-  return {caps:field(a,20,'RIVE · perles'),tracks:field(b,20+4*a*a,'RIVE · filets'),
-    spacing:p/1000,stride:q/1000}
+  const exposure=Float32Array.from(new Uint8Array(raw,offset,n),v=>v/255)
+  return {caps:field(a,24,'RIVE · perles'),tracks:field(b,24+4*a*a,'RIVE · filets'),
+    spacing:p/1000,stride:q/1000,exposure:new T.BufferAttribute(exposure,1)}
 }
 
 // Use the survey at the car itself. A camera on the other side of a portal
@@ -87,9 +89,11 @@ function drops(data,water,flow,cycle,wet){
   })()
 }
 
-function varnish(material,paint,mixed){
+function varnish(material,paint){
   const {water,flow,data}=paint
-  const wet=water.x.mul(mixed?attribute('enamel','float'):float(1))
+  // Some panels are single double-sided sheets. A sky-facing roof is wet
+  // on the outside only, even when its underside fills the cockpit view.
+  const wet=frontFacing.select(water.x.mul(attribute('enamel','float')),0)
   const field=drops(data,water,flow,paint.cycle,wet)
   // Rotate only the perturbation. Translating the world position through
   // a kilometre-scale scene here would introduce visible swimming.
@@ -128,10 +132,15 @@ export class PaintRain {
       const original=mesh.material
       const trim=original.name.startsWith('RIVE · metal')
       if(!trim&&!original.name.startsWith('01 '))return
+      if(!trim){
+        const {exposure}=this.data
+        if(mesh.geometry.attributes.position.count!==exposure.count)throw Error('RIVE paint exposure mismatch')
+        mesh.geometry.setAttribute('enamel',exposure)
+      }
       if(!materials.has(original)){
         const node=stage.renderer.library.fromMaterial(original)
         if(!node)return
-        varnish(node,this,trim)
+        varnish(node,this)
         materials.set(original,node)
       }
       mesh.material=materials.get(original)
