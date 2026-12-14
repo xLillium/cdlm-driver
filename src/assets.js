@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {meadowMaterial} from './terrain.js'
 import {geometryParts,SurfaceIndex} from './contact.js'
 
@@ -16,7 +17,30 @@ export async function compressed(file,json=false,folder){
     await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():raw
   return json?JSON.parse(decoder.decode(value)):value
 }
-const models=new GLTFLoader()
+// Each Blender archive still works on a plain file server. Vite also serves
+// a compressed version whose immutable map URLs are shared by all buildings.
+// Reuse a single decode, with a texture view per colour space and channel.
+const sources=new Map()
+const models=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+models.register(parser=>({
+  name:'LangeaisMaterialLibrary',
+  loadTexture(i){
+    const t=parser.json.textures[i]
+    const uri=parser.json.images[t.source]?.uri
+    if(!uri?.startsWith('maps/'))return null
+    const key=uri+JSON.stringify(parser.json.samplers?.[t.sampler]??{})
+    if(!sources.has(key)){
+      const job=parser.loadTexture(i).then(image=>{
+        if(!image)throw Error('Missing material map '+uri)
+        image.name=key
+        image.anisotropy=4
+        return image
+      }).catch(e=>{sources.delete(key);throw e})
+      sources.set(key,job)
+    }
+    return sources.get(key).then(image=>image.clone())
+  }
+}))
 const sharedLandmarkTextures=new Map()
 export async function loadModel(name){
   const {scene}=await models.loadAsync(url('assets/'+name+'.glb'))
