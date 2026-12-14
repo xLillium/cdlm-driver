@@ -4,8 +4,16 @@ import {REVISION} from 'three'
 // render state. Their indices are already in paint order. Keep a single
 // immutable copy on the device and submit only visible contiguous runs.
 export class IndexRuns {
-  constructor(surface){
+  constructor(surface,shared){
     this.count=0
+    if(shared){
+      // Keep independent range lists and draw ranges per camera layer.
+      // Only the immutable indices themselves are shared.
+      surface.geometry.setIndex(shared.geometry.index)
+      this.starts=new Int32Array(shared.runs.starts.length)
+      this.counts=new Int32Array(shared.runs.counts.length)
+      return
+    }
     const a=surface.geometry.index.array
     let write=0,capacity=0
     for(const tile of surface.tiles){
@@ -66,6 +74,11 @@ export function installRuns(backend,surfaces){
       buffer.renderMultiDraw(runs.starts,runs.counts,runs.count)
     }
   }else return false
-  for(const mesh of surfaces)mesh.runs=new IndexRuns(mesh)
+  const layouts=new Map()
+  for(const mesh of surfaces){
+    const shared=layouts.get(mesh.tiles)
+    mesh.runs=new IndexRuns(mesh,shared)
+    if(!shared)layouts.set(mesh.tiles,mesh)
+  }
   return true
 }

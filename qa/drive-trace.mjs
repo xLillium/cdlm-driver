@@ -3,7 +3,7 @@
 // Timings are inclusive. Do not sum a pass and its children.
 export function instrumentDrive(game){
   const {stage,car,ui,traffic,residents,civilians,rail,model,observation}=game
-  const {renderer,visibility,surfaces,architecture,water,optics}=stage
+  const {renderer,visibility,surfaces,views,water,optics}=stage
   const {backend}=renderer
   const labels=[],restore=[]
   const rows=[]
@@ -49,7 +49,7 @@ export function instrumentDrive(game){
   time('attributes',backend,'updateAttribute')
   time('textures',backend,'updateTexture')
   const sources=new Map()
-  for(const s of [...surfaces,...architecture]){
+  for(const s of [...surfaces,...views]){
     sources.set(s.geometry.index,s.name)
   }
   const bytes=field('bytes'),uploads=field('uploads'),survey=field('surveyBytes'),others=field('otherBytes')

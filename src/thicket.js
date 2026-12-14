@@ -4,8 +4,8 @@ import {Fn,attribute,cameraPosition,positionGeometry,uniform,vec2,vec3,smoothste
 
 // Far crowns have a fixed geographic anchor. Only the horizontal axis turns
 // toward the viewing camera, including the cockpit mirror and river reflection.
-// One draw per view. Rebuild only the visible cell indices, leaving the
-// vertices and surveyed anchors untouched as the camera moves.
+// Select the visible cells for each view. Index and vertex data stay in
+// place when the camera moves or the rear view replaces the river view.
 const CHUNK=240
 export function crownTiles(stage,trees,map,palette){
   const groups=new Map()

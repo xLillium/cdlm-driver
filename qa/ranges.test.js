@@ -92,3 +92,23 @@ test('unknown backends retain the packed path',()=>{
   assert.equal(installRuns({_draw(){}},[mesh]),false)
   assert.equal(mesh.runs,undefined)
 })
+
+test('street and reflection cameras reuse the same data but keep independent draw order',()=>{
+  const front=make(),rear=make(),other=make()
+  rear.tiles=front.tiles
+  const gl={_draw(){},isWebGLBackend:true}
+  assert.equal(installRuns(gl,[front,rear,other]),true)
+  assert.equal(front.geometry.index,rear.geometry.index)
+  assert.notEqual(other.geometry.index,front.geometry.index)
+  const [a,b,c,d]=front.tiles
+  submit(front,[a,b.chunks[1],d])
+  submit(rear,[b,c])
+  assert.deepEqual(front.geometry.drawRange,{start:0,count:9})
+  assert.deepEqual(rear.geometry.drawRange,{start:9,count:111})
+  assert.equal(front.runs.count,3)
+  assert.equal(rear.runs.count,1)
+  assert.deepEqual([...front.runs.starts].slice(0,3),[0,72,480])
+  assert.deepEqual([...front.runs.counts].slice(0,3),[9,12,63])
+  submit(rear,[])
+  assert.equal(front.runs.count,3)
+})

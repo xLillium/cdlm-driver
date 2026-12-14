@@ -4,8 +4,8 @@ import {SUN_LAYER} from './shadows.js'
 export const STREET_LAYER=2, CAPTURE_LAYER=3
 
 // Each terrain or building tile owns a slice of the shared vertex stream.
-// The main camera selects resident ranges. Shadows, auxiliary views and
-// the generic fallback update just the changed tail of a packed index.
+// The main and auxiliary cameras select immutable ranges. The generic
+// fallback updates just the changed tail of a packed index.
 export class SurveySurface extends T.Mesh {
   constructor(name,material,tiles,streams,layer){
     const geometry=new T.BufferGeometry()

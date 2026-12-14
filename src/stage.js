@@ -12,7 +12,7 @@ import {Wind} from './wind.js'
 import {Woodland} from './woodland.js'
 import {cloudField} from './atmosphere.js'
 import {SUN_LAYER,alignSun,prepareLandmark,solarCasters} from './shadows.js'
-import {STREET_LAYER,assembleSurvey} from './survey.js'
+import {STREET_LAYER,SurveySurface,assembleSurvey} from './survey.js'
 import {assembleArchitecture} from './architecture.js'
 import {streetLights} from './lamplight.js'
 import {lightField,Skylight} from './skylight.js'
@@ -121,8 +121,10 @@ export class Stage {
     this.surfaces=assembleSurvey(this.survey,this.batches)
     this.architecture=assembleArchitecture(this.survey,this.landmarks)
     this.visibility=new StreetVisibility(this)
-    this.resident=this.resident&&installRuns(this.renderer.backend,
-      [...this.surfaces,...this.architecture].filter(o=>o.layers.isEnabled(STREET_LAYER)))
+    // Mirror, river and street select different triangles but can all
+    // reuse the same surveyed index buffers, including the distant crowns.
+    this.views=this.survey.children.filter(o=>o instanceof SurveySurface&&!o.castShadow)
+    this.resident=this.resident&&installRuns(this.renderer.backend,this.views)
     if(this.resident&&this.sunSurvey!=='off')this.solar=solarSurvey(this,this.sunSurvey==='inspect')
     if(this.resident&&proxies)this.coach=new Coachwork(this,proxies)
     this.water.ready()
