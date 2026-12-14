@@ -58,7 +58,7 @@ class Langeais {
     this.evening=new EveningDrive()
     if(options.has('evening')){
       this.evening.begin(this.weather,GOLD)
-    }
+    }else if(options.has('night'))this.weather.night=true
     // Shared drives can start in a settled shower. This never changes the
     // player's stored preferences. G still clears the rain normally.
     if(options.has('rain')){
