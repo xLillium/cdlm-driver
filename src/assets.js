@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {meadowMaterial} from './terrain.js'
+import {archiveBytes} from './archive.js'
 import {geometryParts,SurfaceIndex} from './contact.js'
 
 export const url=path=>import.meta.env.BASE_URL+path
@@ -10,11 +11,7 @@ export async function compressed(file,json=false,folder){
   const wide=import.meta.env.DEV&&new URLSearchParams(location.search).has('wide')
   const res=await fetch(url((folder??(wide?'data/wide/release/':'map/'))+file+'.gz'))
   if(!res.ok)throw new Error(file+' returned '+res.status)
-  const raw=await res.arrayBuffer()
-  const data=new Uint8Array(raw)
-  // Either a plain file server or an HTTP server that auto-decodes gzip is OK.
-  const value=data[0]===31&&data[1]===139?
-    await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():raw
+  const value=await archiveBytes(res)
   return json?JSON.parse(decoder.decode(value)):value
 }
 // Each Blender archive still works on a plain file server. Vite also serves
@@ -157,10 +154,31 @@ export async function materials(gardens=false){
     sidewalk,parking,cobbles,gravel,stripe,kerb,repair,island,cycle,concrete,ballast,galvanised,railhead,
     gables,capping,gutter,sheet}
 }
-export async function readBatches(name,palette,net){
-  const [data,mats]=await Promise.all([compressed(name+'.bin'),palette])
-  const groups=geometryParts(data)
-  if(net&&name==='land')net.contact=new SurfaceIndex(groups,net.extent)
+export async function landSurvey(mapJob){
+  const [archive,map]=await Promise.all([compressed('land.bin'),mapJob])
+  const extent=map.extent??[-1500,-1500,1500,1500]
+  let worker
+  try{
+    worker=new Worker(new URL('./contact-worker.js',import.meta.url),{type:'module'})
+    const result=await new Promise((resolve,reject)=>{
+      worker.onerror=e=>{e.preventDefault();reject(e.error||Error(e.message))}
+      worker.onmessageerror=reject
+      worker.onmessage=({data})=>resolve(data)
+      worker.postMessage({archive,extent},[archive])
+    })
+    if(result.error)throw Error(result.error)
+    result.contact=Object.assign(Object.create(SurfaceIndex.prototype),result.contact)
+    return result
+  }catch{
+    // Worker scripts can be blocked on embedded or restricted browsers.
+    const groups=geometryParts(archive.byteLength?archive:await compressed('land.bin'))
+    return {groups,contact:new SurfaceIndex(groups,extent)}
+  }finally{worker?.terminate()}
+}
+export async function readBatches(name,palette,net,archive=compressed(name+'.bin')){
+  const [data,mats]=await Promise.all([archive,palette])
+  const groups=data.groups??geometryParts(data)
+  if(net&&name==='land')net.contact=data.contact??new SurfaceIndex(groups,net.extent)
   const batch=[]
   for(const part of groups){
     const {g,pos}=part

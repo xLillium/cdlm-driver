@@ -11,7 +11,7 @@ import {RoadNetwork} from './network.js'
 import {Driver,STEP} from './driving.js'
 import {CameraRig} from './camera.js'
 import {Promenade} from './promenade.js'
-import {compressed} from './assets.js'
+import {compressed,landSurvey} from './assets.js'
 import {loadVehicles,trafficSpecs} from './vehicles.js'
 import {parkOnMap} from './stationnement.js'
 import {loadWalker} from './vehicle_walker.js'
@@ -61,11 +61,11 @@ class Langeais {
     this.controls=new Controls((k,source)=>this.action(k,source))
     this.begin=performance.now()
   }
-  async load(){
+  async buildWorld(mapJob,early){
     progress(13,'Tracing the river and streets')
     const {stage}=this
     const [map,ground,_,factory,walker]=await Promise.all([
-      compressed('world.json',true),compressed('ground.bin'),stage.init(),loadVehicles({explore:true}),loadWalker()
+      mapJob,compressed('ground.bin'),stage.init(),loadVehicles({explore:true}),loadWalker()
     ])
     const net=this.net=new RoadNetwork(map,ground)
     const car=this.car=new Driver(net)
@@ -85,7 +85,7 @@ class Langeais {
     this.residents=new Residents(stage,net,walker)
     progress(44,'Setting the château and bridge in place')
     const downloadRoad=map.highwayScene?compressed('autoroute.json',true):null
-    const [,,express]=await Promise.all([stage.world(net),this.rail.init(stage.scene),downloadRoad])
+    const [,,express]=await Promise.all([stage.world(net,early),this.rail.init(stage.scene),downloadRoad])
     addAutoroute(net,express)
     if(map.parked?.length){
       const rows=parkOnMap(net,map.parked,trafficSpecs)
@@ -94,6 +94,15 @@ class Langeais {
     }
     stage.cullInstances=instanceViews(stage)
     this.through=throughTraffic(net)
+  }
+  async load(){
+    // The two large survey archives are independent of device setup,
+    // the car and traffic. Subscribe to failures immediately and hand the
+    // same buffers to world assembly as soon as the palette is available.
+    const map=compressed('world.json',true)
+    const early={land:landSurvey(map),houses:compressed('houses.bin')}
+    await Promise.all([this.buildWorld(map,early),early.land,early.houses])
+    const {stage,car,net}=this
     progress(78,'Preparing the RIVE 37 GT')
     await tick()
     this.observation=new Observation(this)

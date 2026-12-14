@@ -112,9 +112,9 @@ export class Stage {
     this.mist=new Mist(this)
     return this.mats
   }
-  async world(net){
+  async world(net,early={}){
     const palette=this.palette(net)
-    const load=async file=>this.batches.push(...await readBatches(file,palette,net))
+    const load=async file=>this.batches.push(...await readBatches(file,palette,net,early[file]))
     this.wind=new Wind()
     this.woodland=new Woodland(this,net)
     if(net.map.enclosures)this.plants=new Planting(this)
