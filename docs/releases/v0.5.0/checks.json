@@ -1,0 +1,5088 @@
+{
+  "version": "v0.5.0",
+  "runtime": "1ebf62df76db7f113a1c695c9973d722cae1c974",
+  "conditions": "Local production builds. RTX 2080 Ti, Ryzen 7 3800X, 1920x1080 High with adaptive scene size, Chromium, car audio and traffic on. Three 375 m crossings and a 170 m cockpit approach to the castle per renderer and version. Include every measured callback interval, with the first interval indexed 1. Separate GPU timer runs with fixed cameras.",
+  "unitTests": 155,
+  "driving": [
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 210,
+        "to": 585,
+        "seconds": 84,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/time,14/weather,20/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2779,
+      "seconds": 19.37,
+      "avgFps": 143.43,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7,
+      "p99": 7.1,
+      "worst": 13.9,
+      "cpu50": 4.6,
+      "cpu95": 7.2,
+      "cpuMax": 13.3,
+      "build": "v0.4.3",
+      "route": "bridge",
+      "timingFile": "timings/WebGPU-zBridge043AGPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.654,
+      "maxOffRoute": 0.0,
+      "reachedActions": [
+        "4/time",
+        "14/weather"
+      ],
+      "scaleCounts": {
+        "1": 2779
+      },
+      "scaleChanges": 0,
+      "lateFrames": [],
+      "longestLateSequence": 0
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 210,
+        "to": 585,
+        "seconds": 84,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/time,14/weather,20/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2552,
+      "seconds": 19.36,
+      "avgFps": 131.81,
+      "late": 10,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 27.8,
+      "cpu50": 5.1,
+      "cpu95": 8.2,
+      "cpuMax": 14.1,
+      "build": "v0.4.3",
+      "route": "bridge",
+      "timingFile": "timings/WebGL2-zBridge043Awebgl.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.654,
+      "maxOffRoute": 0.0,
+      "reachedActions": [
+        "4/time",
+        "14/weather"
+      ],
+      "scaleCounts": {
+        "1": 2552
+      },
+      "scaleChanges": 0,
+      "lateFrames": [
+        {
+          "frameIndex": 107,
+          "metres": 212.72,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 14.1,
+          "gapBetweenUpdatesMs": 0.4,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 513,
+          "metres": 267.46,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 7.6,
+          "gapBetweenUpdatesMs": 12,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 524,
+          "metres": 270.04,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 9.8,
+          "gapBetweenUpdatesMs": 7.1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 531,
+          "metres": 272.07,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 4.6,
+          "gapBetweenUpdatesMs": 11.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 773,
+          "metres": 316.85,
+          "intervalMs": 27.8,
+          "priorUpdateMs": 10,
+          "gapBetweenUpdatesMs": 18.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 774,
+          "metres": 317.41,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 7.7,
+          "gapBetweenUpdatesMs": 11.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 781,
+          "metres": 319.25,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 8.1,
+          "gapBetweenUpdatesMs": 6.2,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 794,
+          "metres": 322.38,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 5.6,
+          "gapBetweenUpdatesMs": 10.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1558,
+          "metres": 446.26,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 8.9,
+          "gapBetweenUpdatesMs": 10,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 2183,
+          "metres": 541.95,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 8,
+          "gapBetweenUpdatesMs": 9.9,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 2
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 210,
+        "to": 585,
+        "seconds": 84,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/time,14/weather,20/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2785,
+      "seconds": 19.37,
+      "avgFps": 143.74,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7.1,
+      "p99": 7.1,
+      "worst": 13.9,
+      "cpu50": 4.4,
+      "cpu95": 6.5,
+      "cpuMax": 11.2,
+      "build": "v0.5.0",
+      "route": "bridge",
+      "timingFile": "timings/WebGPU-zBridge050AGPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.654,
+      "maxOffRoute": 0.0,
+      "reachedActions": [
+        "4/time",
+        "14/weather"
+      ],
+      "scaleCounts": {
+        "1": 2785
+      },
+      "scaleChanges": 0,
+      "lateFrames": [],
+      "longestLateSequence": 0
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 210,
+        "to": 585,
+        "seconds": 84,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/time,14/weather,20/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2732,
+      "seconds": 19.37,
+      "avgFps": 141.01,
+      "late": 1,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7.1,
+      "p99": 13.9,
+      "worst": 20.8,
+      "cpu50": 4.5,
+      "cpu95": 6.9,
+      "cpuMax": 10.1,
+      "build": "v0.5.0",
+      "route": "bridge",
+      "timingFile": "timings/WebGL2-zBridge050Awebgl.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.654,
+      "maxOffRoute": 0.0,
+      "reachedActions": [
+        "4/time",
+        "14/weather"
+      ],
+      "scaleCounts": {
+        "1": 2732
+      },
+      "scaleChanges": 0,
+      "lateFrames": [
+        {
+          "frameIndex": 136,
+          "metres": 214.69,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 6.7,
+          "gapBetweenUpdatesMs": 8.8,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 210,
+        "to": 585,
+        "seconds": 84,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/time,14/weather,20/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2777,
+      "seconds": 19.37,
+      "avgFps": 143.38,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7.1,
+      "p99": 7.1,
+      "worst": 13.9,
+      "cpu50": 4.4,
+      "cpu95": 6.6,
+      "cpuMax": 11.7,
+      "build": "v0.5.0",
+      "route": "bridge",
+      "timingFile": "timings/WebGPU-zBridge050BGPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.654,
+      "maxOffRoute": 0.0,
+      "reachedActions": [
+        "4/time",
+        "14/weather"
+      ],
+      "scaleCounts": {
+        "1": 2777
+      },
+      "scaleChanges": 0,
+      "lateFrames": [],
+      "longestLateSequence": 0
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 210,
+        "to": 585,
+        "seconds": 84,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/time,14/weather,20/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2615,
+      "seconds": 19.38,
+      "avgFps": 134.92,
+      "late": 2,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 13.8,
+      "p99": 13.9,
+      "worst": 20.9,
+      "cpu50": 4.9,
+      "cpu95": 8.1,
+      "cpuMax": 12.7,
+      "build": "v0.5.0",
+      "route": "bridge",
+      "timingFile": "timings/WebGL2-zBridge050Bwebgl.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.654,
+      "maxOffRoute": 0.0,
+      "reachedActions": [
+        "4/time",
+        "14/weather"
+      ],
+      "scaleCounts": {
+        "1": 2615
+      },
+      "scaleChanges": 0,
+      "lateFrames": [
+        {
+          "frameIndex": 1991,
+          "metres": 491.99,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 9.3,
+          "gapBetweenUpdatesMs": 6.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 2512,
+          "metres": 573.08,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 8.2,
+          "gapBetweenUpdatesMs": 5.2,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 210,
+        "to": 585,
+        "seconds": 84,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/time,14/weather,20/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2664,
+      "seconds": 19.36,
+      "avgFps": 137.6,
+      "late": 4,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7.1,
+      "p99": 13.9,
+      "worst": 20.9,
+      "cpu50": 4.9,
+      "cpu95": 8.9,
+      "cpuMax": 14.6,
+      "build": "v0.4.3",
+      "route": "bridge",
+      "timingFile": "timings/WebGPU-zBridge043BGPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.654,
+      "maxOffRoute": 0.0,
+      "reachedActions": [
+        "4/time",
+        "14/weather"
+      ],
+      "scaleCounts": {
+        "1": 2664
+      },
+      "scaleChanges": 0,
+      "lateFrames": [
+        {
+          "frameIndex": 2090,
+          "metres": 503.61,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 12.2,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 2101,
+          "metres": 505.74,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 7.5,
+          "gapBetweenUpdatesMs": 10.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 2192,
+          "metres": 522.84,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 14.4,
+          "gapBetweenUpdatesMs": 1.2,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 2318,
+          "metres": 544.78,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 10,
+          "gapBetweenUpdatesMs": 6.7,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 210,
+        "to": 585,
+        "seconds": 84,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/time,14/weather,20/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2422,
+      "seconds": 19.35,
+      "avgFps": 125.19,
+      "late": 31,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 20.8,
+      "worst": 27.8,
+      "cpu50": 5.3,
+      "cpu95": 8.8,
+      "cpuMax": 12.2,
+      "build": "v0.4.3",
+      "route": "bridge",
+      "timingFile": "timings/WebGL2-zBridge043Bwebgl.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.654,
+      "maxOffRoute": 0.0,
+      "reachedActions": [
+        "4/time",
+        "14/weather"
+      ],
+      "scaleCounts": {
+        "1": 1356,
+        "0.875": 560,
+        "0.75": 506
+      },
+      "scaleChanges": 4,
+      "lateFrames": [
+        {
+          "frameIndex": 25,
+          "metres": 210.19,
+          "intervalMs": 20.6,
+          "priorUpdateMs": 5.9,
+          "gapBetweenUpdatesMs": 16.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 49,
+          "metres": 211.03,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 5.9,
+          "gapBetweenUpdatesMs": 15.2,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 53,
+          "metres": 211.24,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 6,
+          "gapBetweenUpdatesMs": 9.3,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 60,
+          "metres": 211.64,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 5.2,
+          "gapBetweenUpdatesMs": 10.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 63,
+          "metres": 211.91,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 5.9,
+          "gapBetweenUpdatesMs": 15.5,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 66,
+          "metres": 212.14,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 5.6,
+          "gapBetweenUpdatesMs": 12,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 76,
+          "metres": 213,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 6.6,
+          "gapBetweenUpdatesMs": 10.6,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 78,
+          "metres": 213.17,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 7.5,
+          "gapBetweenUpdatesMs": 9,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 79,
+          "metres": 213.36,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 7.2,
+          "gapBetweenUpdatesMs": 12.4,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 81,
+          "metres": 213.54,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 5.9,
+          "gapBetweenUpdatesMs": 10.2,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 83,
+          "metres": 213.73,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 8.1,
+          "gapBetweenUpdatesMs": 7.3,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 91,
+          "metres": 214.62,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 6.6,
+          "gapBetweenUpdatesMs": 14.4,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 94,
+          "metres": 214.91,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 6,
+          "gapBetweenUpdatesMs": 10.8,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 106,
+          "metres": 216.26,
+          "intervalMs": 20.6,
+          "priorUpdateMs": 5.8,
+          "gapBetweenUpdatesMs": 17,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 107,
+          "metres": 216.51,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 9.6,
+          "gapBetweenUpdatesMs": 7,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 115,
+          "metres": 217.67,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 7.6,
+          "gapBetweenUpdatesMs": 7.8,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 118,
+          "metres": 218.04,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 8.1,
+          "gapBetweenUpdatesMs": 11.4,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 212,
+          "metres": 230.71,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 10.1,
+          "gapBetweenUpdatesMs": 6,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 227,
+          "metres": 233.71,
+          "intervalMs": 27.8,
+          "priorUpdateMs": 7.7,
+          "gapBetweenUpdatesMs": 18.2,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 242,
+          "metres": 237.53,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 8.1,
+          "gapBetweenUpdatesMs": 10.5,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 244,
+          "metres": 238.05,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 5.5,
+          "gapBetweenUpdatesMs": 12,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 247,
+          "metres": 238.92,
+          "intervalMs": 21,
+          "priorUpdateMs": 6.5,
+          "gapBetweenUpdatesMs": 9.4,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 248,
+          "metres": 239.45,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 11.6,
+          "gapBetweenUpdatesMs": 8.2,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 255,
+          "metres": 241.22,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 8.4,
+          "gapBetweenUpdatesMs": 9,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 257,
+          "metres": 242.12,
+          "intervalMs": 27.7,
+          "priorUpdateMs": 9.5,
+          "gapBetweenUpdatesMs": 17.9,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 259,
+          "metres": 243.03,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 5.6,
+          "gapBetweenUpdatesMs": 14.1,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 260,
+          "metres": 243.39,
+          "intervalMs": 27.8,
+          "priorUpdateMs": 9.3,
+          "gapBetweenUpdatesMs": 19.4,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 261,
+          "metres": 243.93,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 7.7,
+          "gapBetweenUpdatesMs": 11.2,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 389,
+          "metres": 271.15,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 11.6,
+          "gapBetweenUpdatesMs": 8.1,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 709,
+          "metres": 324.97,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 8,
+          "gapBetweenUpdatesMs": 7.5,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 713,
+          "metres": 326.26,
+          "intervalMs": 27.8,
+          "priorUpdateMs": 10.1,
+          "gapBetweenUpdatesMs": 15.3,
+          "submittedScale": 0.875
+        }
+      ],
+      "longestLateSequence": 3
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 210,
+        "to": 585,
+        "seconds": 84,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/time,14/weather,20/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2776,
+      "seconds": 19.35,
+      "avgFps": 143.43,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7,
+      "p99": 7.1,
+      "worst": 14,
+      "cpu50": 4.9,
+      "cpu95": 7.4,
+      "cpuMax": 11,
+      "build": "v0.4.3",
+      "route": "bridge",
+      "timingFile": "timings/WebGPU-zBridge043CGPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.654,
+      "maxOffRoute": 0.0,
+      "reachedActions": [
+        "4/time",
+        "14/weather"
+      ],
+      "scaleCounts": {
+        "1": 2776
+      },
+      "scaleChanges": 0,
+      "lateFrames": [],
+      "longestLateSequence": 0
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 210,
+        "to": 585,
+        "seconds": 84,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/time,14/weather,20/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2612,
+      "seconds": 19.37,
+      "avgFps": 134.81,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.8,
+      "p99": 13.9,
+      "worst": 14.1,
+      "cpu50": 4.9,
+      "cpu95": 8.2,
+      "cpuMax": 12.5,
+      "build": "v0.4.3",
+      "route": "bridge",
+      "timingFile": "timings/WebGL2-zBridge043Cwebgl.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.654,
+      "maxOffRoute": 0.0,
+      "reachedActions": [
+        "4/time",
+        "14/weather"
+      ],
+      "scaleCounts": {
+        "1": 2612
+      },
+      "scaleChanges": 0,
+      "lateFrames": [],
+      "longestLateSequence": 0
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 210,
+        "to": 585,
+        "seconds": 84,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/time,14/weather,20/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2786,
+      "seconds": 19.37,
+      "avgFps": 143.8,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7,
+      "p99": 7.1,
+      "worst": 15.8,
+      "cpu50": 4.4,
+      "cpu95": 6.6,
+      "cpuMax": 10.8,
+      "build": "v0.5.0",
+      "route": "bridge",
+      "timingFile": "timings/WebGPU-zBridge050CGPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.654,
+      "maxOffRoute": 0.0,
+      "reachedActions": [
+        "4/time",
+        "14/weather"
+      ],
+      "scaleCounts": {
+        "1": 2786
+      },
+      "scaleChanges": 0,
+      "lateFrames": [],
+      "longestLateSequence": 0
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 210,
+        "to": 585,
+        "seconds": 84,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/time,14/weather,20/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2641,
+      "seconds": 19.37,
+      "avgFps": 136.36,
+      "late": 5,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 13.8,
+      "p99": 13.9,
+      "worst": 21,
+      "cpu50": 4.7,
+      "cpu95": 7.6,
+      "cpuMax": 13.7,
+      "build": "v0.5.0",
+      "route": "bridge",
+      "timingFile": "timings/WebGL2-zBridge050Cwebgl.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.654,
+      "maxOffRoute": 0.0,
+      "reachedActions": [
+        "4/time",
+        "14/weather"
+      ],
+      "scaleCounts": {
+        "1": 2641
+      },
+      "scaleChanges": 0,
+      "lateFrames": [
+        {
+          "frameIndex": 1,
+          "metres": 210,
+          "intervalMs": 20.8,
+          "priorUpdateMs": null,
+          "gapBetweenUpdatesMs": 7.4,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 5,
+          "metres": 210.01,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 8.3,
+          "gapBetweenUpdatesMs": 7.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 7,
+          "metres": 210.02,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 5.8,
+          "gapBetweenUpdatesMs": 12,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 8,
+          "metres": 210.03,
+          "intervalMs": 21,
+          "priorUpdateMs": 9.4,
+          "gapBetweenUpdatesMs": 11.2,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 61,
+          "metres": 211.32,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 5.6,
+          "gapBetweenUpdatesMs": 10.6,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 2
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Place du 14 Juillet",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1360,
+        "to": 1530,
+        "seconds": 84,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "dusk",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "6/weather,14/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 1,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 3499,
+      "seconds": 26.44,
+      "avgFps": 132.35,
+      "late": 3,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 21,
+      "cpu50": 6.4,
+      "cpu95": 10.2,
+      "cpuMax": 16.2,
+      "build": "v0.5.0",
+      "route": "castle",
+      "timingFile": "timings/WebGPU-zTown050AGPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.253,
+      "maxOffRoute": 0.949,
+      "reachedActions": [
+        "6/weather",
+        "14/time"
+      ],
+      "scaleCounts": {
+        "1": 3499
+      },
+      "scaleChanges": 0,
+      "lateFrames": [
+        {
+          "frameIndex": 818,
+          "metres": 1413.73,
+          "intervalMs": 21,
+          "priorUpdateMs": 13.6,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 2457,
+          "metres": 1478.44,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 14.1,
+          "gapBetweenUpdatesMs": 1.3,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 2682,
+          "metres": 1490.06,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 16.2,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Place du 14 Juillet",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1360,
+        "to": 1530,
+        "seconds": 84,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "dusk",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "6/weather,14/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 1,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2965,
+      "seconds": 26.35,
+      "avgFps": 112.51,
+      "late": 25,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 27.7,
+      "cpu50": 6.3,
+      "cpu95": 11,
+      "cpuMax": 19.1,
+      "build": "v0.5.0",
+      "route": "castle",
+      "timingFile": "timings/WebGL2-zTown050Awebgl.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.289,
+      "maxOffRoute": 0.948,
+      "reachedActions": [
+        "6/weather",
+        "14/time"
+      ],
+      "scaleCounts": {
+        "1": 2268,
+        "0.875": 697
+      },
+      "scaleChanges": 4,
+      "lateFrames": [
+        {
+          "frameIndex": 2,
+          "metres": 1360,
+          "intervalMs": 27.7,
+          "priorUpdateMs": 12.4,
+          "gapBetweenUpdatesMs": 10.5,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 5,
+          "metres": 1360.02,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 11.7,
+          "gapBetweenUpdatesMs": 8.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 6,
+          "metres": 1360.03,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 8.8,
+          "gapBetweenUpdatesMs": 12.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 7,
+          "metres": 1360.04,
+          "intervalMs": 27.7,
+          "priorUpdateMs": 8,
+          "gapBetweenUpdatesMs": 20.1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 8,
+          "metres": 1360.06,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 11.6,
+          "gapBetweenUpdatesMs": 8.5,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 9,
+          "metres": 1360.09,
+          "intervalMs": 27.7,
+          "priorUpdateMs": 7.4,
+          "gapBetweenUpdatesMs": 17.3,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 10,
+          "metres": 1360.12,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 13,
+          "gapBetweenUpdatesMs": 9.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 11,
+          "metres": 1360.16,
+          "intervalMs": 27.7,
+          "priorUpdateMs": 5.6,
+          "gapBetweenUpdatesMs": 20.1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 23,
+          "metres": 1360.51,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 6.7,
+          "gapBetweenUpdatesMs": 8.8,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 387,
+          "metres": 1386.03,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 4.7,
+          "gapBetweenUpdatesMs": 11,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 430,
+          "metres": 1391.47,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 5.7,
+          "gapBetweenUpdatesMs": 8.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 483,
+          "metres": 1399.4,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 5.4,
+          "gapBetweenUpdatesMs": 10.2,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 649,
+          "metres": 1413.88,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 11.2,
+          "gapBetweenUpdatesMs": 6.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 969,
+          "metres": 1415.71,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 11.9,
+          "gapBetweenUpdatesMs": 6.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 970,
+          "metres": 1415.79,
+          "intervalMs": 21,
+          "priorUpdateMs": 13.2,
+          "gapBetweenUpdatesMs": 6.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 977,
+          "metres": 1416.07,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 17.3,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1117,
+          "metres": 1423.36,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 4.4,
+          "gapBetweenUpdatesMs": 9.9,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 1349,
+          "metres": 1436.52,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 8.6,
+          "gapBetweenUpdatesMs": 7.2,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1351,
+          "metres": 1436.69,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 12.4,
+          "gapBetweenUpdatesMs": 1.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1540,
+          "metres": 1448.39,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 11.6,
+          "gapBetweenUpdatesMs": 6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1593,
+          "metres": 1451.77,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.9,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1743,
+          "metres": 1461.07,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 16.2,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1746,
+          "metres": 1461.34,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 19.1,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1813,
+          "metres": 1465.82,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 11.7,
+          "gapBetweenUpdatesMs": 7.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1822,
+          "metres": 1466.49,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.9,
+          "gapBetweenUpdatesMs": 4.7,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 7
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Place du 14 Juillet",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1360,
+        "to": 1530,
+        "seconds": 84,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "dusk",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "6/weather,14/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 3634,
+      "seconds": 26.45,
+      "avgFps": 137.39,
+      "late": 2,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7.2,
+      "p99": 13.9,
+      "worst": 20.8,
+      "cpu50": 5.8,
+      "cpu95": 9.3,
+      "cpuMax": 16.4,
+      "build": "v0.4.3",
+      "route": "castle",
+      "timingFile": "timings/WebGPU-zTown043AGPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.204,
+      "maxOffRoute": 0.929,
+      "reachedActions": [
+        "6/weather",
+        "14/time"
+      ],
+      "scaleCounts": {
+        "1": 3634
+      },
+      "scaleChanges": 0,
+      "lateFrames": [
+        {
+          "frameIndex": 2075,
+          "metres": 1453.24,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15,
+          "gapBetweenUpdatesMs": 0.5,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 3540,
+          "metres": 1524.88,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.6,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Place du 14 Juillet",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1360,
+        "to": 1530,
+        "seconds": 84,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "dusk",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "6/weather,14/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 3067,
+      "seconds": 26.44,
+      "avgFps": 116.01,
+      "late": 15,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 21,
+      "cpu50": 5.7,
+      "cpu95": 10,
+      "cpuMax": 18.6,
+      "build": "v0.4.3",
+      "route": "castle",
+      "timingFile": "timings/WebGL2-zTown043Awebgl.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.248,
+      "maxOffRoute": 0.928,
+      "reachedActions": [
+        "6/weather",
+        "14/time"
+      ],
+      "scaleCounts": {
+        "1": 2576,
+        "0.875": 491
+      },
+      "scaleChanges": 2,
+      "lateFrames": [
+        {
+          "frameIndex": 4,
+          "metres": 1360,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 12.2,
+          "gapBetweenUpdatesMs": 8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 13,
+          "metres": 1360.05,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 11.6,
+          "gapBetweenUpdatesMs": 7.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 17,
+          "metres": 1360.1,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 12.7,
+          "gapBetweenUpdatesMs": 4.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 34,
+          "metres": 1360.56,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 5.3,
+          "gapBetweenUpdatesMs": 10.4,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 91,
+          "metres": 1363.72,
+          "intervalMs": 21,
+          "priorUpdateMs": 7.8,
+          "gapBetweenUpdatesMs": 9.3,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 173,
+          "metres": 1370.24,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 8.5,
+          "gapBetweenUpdatesMs": 7,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 182,
+          "metres": 1371.26,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 6.9,
+          "gapBetweenUpdatesMs": 8.3,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 1557,
+          "metres": 1446.93,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 18.6,
+          "gapBetweenUpdatesMs": 0.4,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1569,
+          "metres": 1447.65,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 10,
+          "gapBetweenUpdatesMs": 6.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1577,
+          "metres": 1448.15,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 8.7,
+          "gapBetweenUpdatesMs": 7.4,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1652,
+          "metres": 1453.07,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.5,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1861,
+          "metres": 1466.3,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 8.9,
+          "gapBetweenUpdatesMs": 12.1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1862,
+          "metres": 1466.41,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.3,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 2521,
+          "metres": 1499.94,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 14.3,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 2899,
+          "metres": 1520.34,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 9.1,
+          "gapBetweenUpdatesMs": 5.6,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 2
+    }
+  ],
+  "prior": {
+    "version": "v0.4.3",
+    "commit": "895b249d7c4adfbfe12b49eeab379062d3062ff8"
+  },
+  "mapChecks": "npm run check:map passed",
+  "metadata": {
+    "method": "Earlier versus current game loops run in alternating order. GPU timestamps and screenshots run in separate sessions. No discarded warm-up intervals during a drive.",
+    "sceneScale": "Fraction of the image width and height rendered in the 3D scene at the current submission. An incoming callback gap can include earlier work and scheduling.",
+    "actions": "Only actions reached before the end of the drive apply. The planned second time switch on the bridge is beyond the finish.",
+    "colour": "The 8-bit test target is linear, with a known black surface. Fraction is the simulated proportion of light replaced by air along the view ray. The light estimates are artistic, the ridge is sampled on the game terrain.",
+    "gallery": "Open stills/light.html in the release ZIP for an offline comparison."
+  },
+  "pairedGallery": {
+    "backend": "WebGPU",
+    "views": [
+      {
+        "id": "rive-day",
+        "name": "at364",
+        "location": [
+          -96.04498421326792,
+          47.961711041832196,
+          612.4557819060744
+        ],
+        "quaternion": [
+          -0.010125729202732662,
+          0.46788254695993176,
+          0.005361054795473738,
+          0.8837163860367646
+        ],
+        "fov": 36,
+        "utc": 9.333333333333334,
+        "altitude": 40.211086028499125,
+        "sky": 0.8798729952021396,
+        "ridge": 1,
+        "reflected": true
+      },
+      {
+        "id": "rive-gold",
+        "name": "at364",
+        "location": [
+          -96.04498421326792,
+          47.961711041832196,
+          612.4557819060744
+        ],
+        "quaternion": [
+          -0.010125729202732662,
+          0.46788254695993176,
+          0.005361054795473738,
+          0.8837163860367646
+        ],
+        "fov": 36,
+        "utc": 17.666666666666668,
+        "altitude": 11.190875978089327,
+        "sky": 0.8942682876185047,
+        "ridge": 1,
+        "reflected": true
+      },
+      {
+        "id": "rive-sundown",
+        "name": "at364",
+        "location": [
+          -96.04498421326792,
+          47.961711041832196,
+          612.4557819060744
+        ],
+        "quaternion": [
+          -0.010125729202732662,
+          0.46788254695993176,
+          0.005361054795473738,
+          0.8837163860367646
+        ],
+        "fov": 36,
+        "utc": 18.5,
+        "altitude": 2.7992019811834754,
+        "sky": 0.8996981908691828,
+        "ridge": 0.5299975575485253,
+        "reflected": true
+      },
+      {
+        "id": "rive-blue",
+        "name": "at364",
+        "location": [
+          -96.04498421326792,
+          47.961711041832196,
+          612.4557819060744
+        ],
+        "quaternion": [
+          -0.010125729202732662,
+          0.46788254695993176,
+          0.005361054795473738,
+          0.8837163860367646
+        ],
+        "fov": 36,
+        "utc": 19.333333333333332,
+        "altitude": -5.29862900620771,
+        "sky": 0.908718089279013,
+        "ridge": 0,
+        "reflected": true
+      },
+      {
+        "id": "rive-rain",
+        "name": "at364rain",
+        "location": [
+          -96.04498421326792,
+          47.961711041832196,
+          612.4557819060744
+        ],
+        "quaternion": [
+          -0.010125729202732662,
+          0.46788254695993176,
+          0.005361054795473738,
+          0.8837163860367646
+        ],
+        "fov": 36,
+        "utc": 9.333333333333334,
+        "altitude": 40.211086028499125,
+        "sky": 1,
+        "ridge": 1,
+        "reflected": true
+      },
+      {
+        "id": "west-day",
+        "name": "at520",
+        "location": [
+          -168.67198414853866,
+          49.45355572592082,
+          473.87297157904527
+        ],
+        "quaternion": [
+          0.042375935588139554,
+          0.7237743227884755,
+          -0.044625621364091504,
+          0.6872871042533697
+        ],
+        "fov": 48,
+        "utc": 9.333333333333334,
+        "altitude": 40.211086028499125,
+        "sky": 0.9830452452194565,
+        "ridge": 1,
+        "reflected": true
+      },
+      {
+        "id": "west-gold",
+        "name": "at520",
+        "location": [
+          -168.67198414853866,
+          49.45355572592082,
+          473.87297157904527
+        ],
+        "quaternion": [
+          0.042375935588139554,
+          0.7237743227884755,
+          -0.044625621364091504,
+          0.6872871042533697
+        ],
+        "fov": 48,
+        "utc": 17.666666666666668,
+        "altitude": 11.190875978089327,
+        "sky": 0.9929114162341227,
+        "ridge": 1,
+        "reflected": true
+      },
+      {
+        "id": "west-sundown",
+        "name": "at520",
+        "location": [
+          -168.67198414853866,
+          49.45355572592082,
+          473.87297157904527
+        ],
+        "quaternion": [
+          0.042375935588139554,
+          0.7237743227884755,
+          -0.044625621364091504,
+          0.6872871042533697
+        ],
+        "fov": 48,
+        "utc": 18.5,
+        "altitude": 2.7992019811834754,
+        "sky": 0.9714589189986511,
+        "ridge": 0.2693367530532168,
+        "reflected": true
+      },
+      {
+        "id": "west-blue",
+        "name": "at520",
+        "location": [
+          -168.67198414853866,
+          49.45355572592082,
+          473.87297157904527
+        ],
+        "quaternion": [
+          0.042375935588139554,
+          0.7237743227884755,
+          -0.044625621364091504,
+          0.6872871042533697
+        ],
+        "fov": 48,
+        "utc": 19.333333333333332,
+        "altitude": -5.29862900620771,
+        "sky": 0.9337055255661778,
+        "ridge": 0,
+        "reflected": true
+      },
+      {
+        "id": "west-rain",
+        "name": "at520rain",
+        "location": [
+          -168.67198414853866,
+          49.45355572592082,
+          473.87297157904527
+        ],
+        "quaternion": [
+          0.042375935588139554,
+          0.7237743227884755,
+          -0.044625621364091504,
+          0.6872871042533697
+        ],
+        "fov": 48,
+        "utc": 9.333333333333334,
+        "altitude": 40.211086028499125,
+        "sky": 1,
+        "ridge": 1,
+        "reflected": true
+      },
+      {
+        "id": "north-day",
+        "name": "at335",
+        "location": [
+          -83.87463134961327,
+          49.02283655851634,
+          640.3705928627046
+        ],
+        "quaternion": [
+          -0.0524814825798759,
+          0.23740967790222184,
+          0.012846207873829445,
+          0.9699058272677012
+        ],
+        "fov": 54,
+        "utc": 9.333333333333334,
+        "altitude": 40.211086028499125,
+        "sky": 0.9996490303448832,
+        "ridge": 1,
+        "reflected": true
+      },
+      {
+        "id": "north-gold",
+        "name": "at335",
+        "location": [
+          -83.87463134961327,
+          49.02283655851634,
+          640.3705928627046
+        ],
+        "quaternion": [
+          -0.0524814825798759,
+          0.23740967790222184,
+          0.012846207873829445,
+          0.9699058272677012
+        ],
+        "fov": 54,
+        "utc": 17.666666666666668,
+        "altitude": 11.190875978089327,
+        "sky": 0.9639011447211545,
+        "ridge": 1,
+        "reflected": true
+      },
+      {
+        "id": "north-sundown",
+        "name": "at335",
+        "location": [
+          -83.87463134961327,
+          49.02283655851634,
+          640.3705928627046
+        ],
+        "quaternion": [
+          -0.0524814825798759,
+          0.23740967790222184,
+          0.012846207873829445,
+          0.9699058272677012
+        ],
+        "fov": 54,
+        "utc": 18.5,
+        "altitude": 2.7992019811834754,
+        "sky": 0.962460956913219,
+        "ridge": 0.5962029488502685,
+        "reflected": true
+      },
+      {
+        "id": "north-blue",
+        "name": "at335",
+        "location": [
+          -83.87463134961327,
+          49.02283655851634,
+          640.3705928627046
+        ],
+        "quaternion": [
+          -0.0524814825798759,
+          0.23740967790222184,
+          0.012846207873829445,
+          0.9699058272677012
+        ],
+        "fov": 54,
+        "utc": 19.333333333333332,
+        "altitude": -5.29862900620771,
+        "sky": 0.9541834004794032,
+        "ridge": 0,
+        "reflected": true
+      },
+      {
+        "id": "north-rain",
+        "name": "at335rain",
+        "location": [
+          -83.87463134961327,
+          49.02283655851634,
+          640.3705928627046
+        ],
+        "quaternion": [
+          -0.0524814825798759,
+          0.23740967790222184,
+          0.012846207873829445,
+          0.9699058272677012
+        ],
+        "fov": 54,
+        "utc": 9.333333333333334,
+        "altitude": 40.211086028499125,
+        "sky": 1,
+        "ridge": 1,
+        "reflected": true
+      },
+      {
+        "id": "towers-day",
+        "name": "at1466",
+        "location": [
+          129.7088033498437,
+          42.11214977122793,
+          -43.56273984897543
+        ],
+        "quaternion": [
+          0.0021000855688329888,
+          0.7661708247435527,
+          -0.002503816598452249,
+          0.6426286547103461
+        ],
+        "fov": 37,
+        "utc": 9.333333333333334,
+        "altitude": 40.211086028499125,
+        "sky": 0.730823519839031,
+        "ridge": 1,
+        "reflected": false
+      },
+      {
+        "id": "towers-gold",
+        "name": "at1466",
+        "location": [
+          129.7088033498437,
+          42.11214977122793,
+          -43.56273984897543
+        ],
+        "quaternion": [
+          0.0021000855688329888,
+          0.7661708247435527,
+          -0.002503816598452249,
+          0.6426286547103461
+        ],
+        "fov": 37,
+        "utc": 17.666666666666668,
+        "altitude": 11.190875978089327,
+        "sky": 0.1684935864169086,
+        "ridge": 1,
+        "reflected": false
+      },
+      {
+        "id": "towers-sundown",
+        "name": "at1466",
+        "location": [
+          129.7088033498437,
+          42.11214977122793,
+          -43.56273984897543
+        ],
+        "quaternion": [
+          0.0021000855688329888,
+          0.7661708247435527,
+          -0.002503816598452249,
+          0.6426286547103461
+        ],
+        "fov": 37,
+        "utc": 18.5,
+        "altitude": 2.7992019811834754,
+        "sky": 0.21026951103549052,
+        "ridge": 0.907391435518253,
+        "reflected": false
+      },
+      {
+        "id": "towers-blue",
+        "name": "at1466",
+        "location": [
+          129.7088033498437,
+          42.11214977122793,
+          -43.56273984897543
+        ],
+        "quaternion": [
+          0.0021000855688329888,
+          0.7661708247435527,
+          -0.002503816598452249,
+          0.6426286547103461
+        ],
+        "fov": 37,
+        "utc": 19.333333333333332,
+        "altitude": -5.29862900620771,
+        "sky": 0.33517979181621227,
+        "ridge": 0,
+        "reflected": false
+      },
+      {
+        "id": "towers-rain",
+        "name": "at1466rain",
+        "location": [
+          129.7088033498437,
+          42.11214977122793,
+          -43.56273984897543
+        ],
+        "quaternion": [
+          0.0021000855688329888,
+          0.7661708247435527,
+          -0.002503816598452249,
+          0.6426286547103461
+        ],
+        "fov": 37,
+        "utc": 9.333333333333334,
+        "altitude": 40.211086028499125,
+        "sky": 1,
+        "ridge": 1,
+        "reflected": false
+      },
+      {
+        "id": "heights-day",
+        "name": "motte",
+        "location": [
+          215,
+          127,
+          -558
+        ],
+        "quaternion": [
+          -0.007430288115900715,
+          0.9887829948927537,
+          0.05263630910125961,
+          0.1395793637814269
+        ],
+        "fov": 34,
+        "utc": 9.333333333333334,
+        "altitude": 40.211086028499125,
+        "sky": 1,
+        "ridge": 1,
+        "reflected": false
+      },
+      {
+        "id": "heights-gold",
+        "name": "motte",
+        "location": [
+          215,
+          127,
+          -558
+        ],
+        "quaternion": [
+          -0.007430288115900715,
+          0.9887829948927537,
+          0.05263630910125961,
+          0.1395793637814269
+        ],
+        "fov": 34,
+        "utc": 17.666666666666668,
+        "altitude": 11.190875978089327,
+        "sky": 1,
+        "ridge": 1,
+        "reflected": false
+      },
+      {
+        "id": "heights-sundown",
+        "name": "motte",
+        "location": [
+          215,
+          127,
+          -558
+        ],
+        "quaternion": [
+          -0.007430288115900715,
+          0.9887829948927537,
+          0.05263630910125961,
+          0.1395793637814269
+        ],
+        "fov": 34,
+        "utc": 18.5,
+        "altitude": 2.7992019811834754,
+        "sky": 1,
+        "ridge": 1,
+        "reflected": false
+      },
+      {
+        "id": "heights-blue",
+        "name": "motte",
+        "location": [
+          215,
+          127,
+          -558
+        ],
+        "quaternion": [
+          -0.007430288115900715,
+          0.9887829948927537,
+          0.05263630910125961,
+          0.1395793637814269
+        ],
+        "fov": 34,
+        "utc": 19.333333333333332,
+        "altitude": -5.29862900620771,
+        "sky": 1,
+        "ridge": 0,
+        "reflected": false
+      },
+      {
+        "id": "heights-rain",
+        "name": "motterain",
+        "location": [
+          215,
+          127,
+          -558
+        ],
+        "quaternion": [
+          -0.007430288115900715,
+          0.9887829948927537,
+          0.05263630910125961,
+          0.1395793637814269
+        ],
+        "fov": 34,
+        "utc": 9.333333333333334,
+        "altitude": 40.211086028499125,
+        "sky": 1,
+        "ridge": 1,
+        "reflected": false
+      },
+      {
+        "id": "wheel-day",
+        "name": "at335cockpit",
+        "location": [
+          -87.10075518751562,
+          47.83574878554478,
+          634.918100028365
+        ],
+        "quaternion": [
+          -0.02536457939073323,
+          0.23767589793912616,
+          0.006208591487783831,
+          0.9709934392378247
+        ],
+        "fov": 73,
+        "utc": 9.333333333333334,
+        "altitude": 40.211086028499125,
+        "sky": 0.9825927351911525,
+        "ridge": 1,
+        "reflected": true
+      },
+      {
+        "id": "wheel-gold",
+        "name": "at335cockpit",
+        "location": [
+          -87.10075518751562,
+          47.83574878554478,
+          634.918100028365
+        ],
+        "quaternion": [
+          -0.02536457939073323,
+          0.23767589793912616,
+          0.006208591487783831,
+          0.9709934392378247
+        ],
+        "fov": 73,
+        "utc": 17.666666666666668,
+        "altitude": 11.190875978089327,
+        "sky": 0.9551474106513729,
+        "ridge": 1,
+        "reflected": true
+      },
+      {
+        "id": "wheel-sundown",
+        "name": "at335cockpit",
+        "location": [
+          -87.10075518751562,
+          47.83574878554478,
+          634.918100028365
+        ],
+        "quaternion": [
+          -0.02536457939073323,
+          0.23767589793912616,
+          0.006208591487783831,
+          0.9709934392378247
+        ],
+        "fov": 73,
+        "utc": 18.5,
+        "altitude": 2.7992019811834754,
+        "sky": 0.9471581445133788,
+        "ridge": 0.5633764619380275,
+        "reflected": true
+      },
+      {
+        "id": "wheel-blue",
+        "name": "at335cockpit",
+        "location": [
+          -87.10075518751562,
+          47.83574878554478,
+          634.918100028365
+        ],
+        "quaternion": [
+          -0.02536457939073323,
+          0.23767589793912616,
+          0.006208591487783831,
+          0.9709934392378247
+        ],
+        "fov": 73,
+        "utc": 19.333333333333332,
+        "altitude": -5.29862900620771,
+        "sky": 0.9224028180616443,
+        "ridge": 0,
+        "reflected": true
+      },
+      {
+        "id": "wheel-rain",
+        "name": "at335cockpitrain",
+        "location": [
+          -87.10075518751562,
+          47.83574878554478,
+          634.918100028365
+        ],
+        "quaternion": [
+          -0.02536457939073323,
+          0.23767589793912616,
+          0.006208591487783831,
+          0.9709934392378247
+        ],
+        "fov": 73,
+        "utc": 9.333333333333334,
+        "altitude": 40.211086028499125,
+        "sky": 1,
+        "ridge": 1,
+        "reflected": true
+      }
+    ],
+    "exactMatch": [
+      "name",
+      "location",
+      "quaternion",
+      "fov",
+      "utc",
+      "altitude",
+      "reflected"
+    ]
+  },
+  "renderers": {
+    "WebGPU": {
+      "matchedDrivingViews": [
+        "at250",
+        "at335",
+        "at335dusk",
+        "at402",
+        "at402rain",
+        "at487",
+        "at576",
+        "at520nightraincockpit",
+        "at335duskhood",
+        "at335duskcockpit",
+        "at1466",
+        "at1466dusk",
+        "at1466rain",
+        "at1466nightrain",
+        "hillsdusk",
+        "motte",
+        "mottedusk",
+        "chemindusk",
+        "mistraisdusk",
+        "rabelaisdusk",
+        "collegedusk",
+        "loiredusk"
+      ],
+      "lightCalibration": [
+        {
+          "name": "at335dusk",
+          "loss": [
+            0.000138,
+            0.001477,
+            2.6e-07
+          ],
+          "paths": [
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                47,
+                520
+              ],
+              "to": [
+                0,
+                47,
+                509
+              ],
+              "length": 11,
+              "column": 0.41983682342138423,
+              "fraction": 0,
+              "expected": [
+                0,
+                0,
+                0
+              ],
+              "read": [
+                0,
+                0,
+                0,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                47,
+                520
+              ],
+              "to": [
+                0,
+                47,
+                502
+              ],
+              "length": 18,
+              "column": 0.41983682342138423,
+              "fraction": 0,
+              "expected": [
+                0,
+                0,
+                0
+              ],
+              "read": [
+                0,
+                0,
+                0,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "rear",
+              "from": [
+                44,
+                41,
+                20
+              ],
+              "to": [
+                132,
+                42,
+                38
+              ],
+              "length": 89.82761268117949,
+              "column": 0.6105863583401885,
+              "fraction": 0.059824637245746826,
+              "expected": [
+                12,
+                6,
+                2
+              ],
+              "read": [
+                12,
+                6,
+                2,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.7055999999999897,
+              "fraction": 0.4017032914868483,
+              "expected": [
+                82,
+                42,
+                13
+              ],
+              "read": [
+                82,
+                42,
+                13,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                89.59,
+                600
+              ],
+              "to": [
+                0,
+                89.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.07839999999999052,
+              "fraction": 0.13334882603960124,
+              "expected": [
+                27,
+                14,
+                4
+              ],
+              "read": [
+                27,
+                14,
+                4,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                89.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 403.11288741492746,
+              "column": 0.23519999831252644,
+              "fraction": 0.21173198363550902,
+              "expected": [
+                43,
+                22,
+                7
+              ],
+              "read": [
+                43,
+                22,
+                7,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                200
+              ],
+              "to": [
+                0,
+                89.59,
+                600
+              ],
+              "length": 403.11288741492746,
+              "column": 0.23519999831252544,
+              "fraction": 0.21173198363550855,
+              "expected": [
+                43,
+                22,
+                7
+              ],
+              "read": [
+                43,
+                22,
+                7,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "river",
+              "from": [
+                -118,
+                23,
+                575
+              ],
+              "to": [
+                363,
+                52,
+                218
+              ],
+              "length": 338.6914459313665,
+              "column": 0.5632601489559579,
+              "fraction": 0.30116027979062016,
+              "expected": [
+                61,
+                31,
+                10
+              ],
+              "read": [
+                61,
+                31,
+                10,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "rear",
+              "from": [
+                13,
+                43,
+                20
+              ],
+              "to": [
+                -110,
+                44,
+                13
+              ],
+              "length": 123.20308437697493,
+              "column": 0.5271979798033102,
+              "fraction": 0.10594681580698827,
+              "expected": [
+                22,
+                11,
+                4
+              ],
+              "read": [
+                22,
+                11,
+                3,
+                255
+              ],
+              "error": 1
+            },
+            {
+              "camera": "channel",
+              "from": [
+                -188,
+                35,
+                111
+              ],
+              "to": [
+                47,
+                51,
+                89
+              ],
+              "length": 175.9483638963787,
+              "column": 0.4934908690290652,
+              "fraction": 0.14834708398909766,
+              "expected": [
+                30,
+                16,
+                5
+              ],
+              "read": [
+                30,
+                16,
+                5,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "river",
+              "from": [
+                201,
+                22,
+                575
+              ],
+              "to": [
+                -167,
+                42,
+                314
+              ],
+              "length": 145.12387695752597,
+              "column": 0.7645134688775088,
+              "fraction": 0.17252372808883074,
+              "expected": [
+                35,
+                18,
+                6
+              ],
+              "read": [
+                35,
+                18,
+                6,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.7055999999999897,
+              "fraction": 0.4017032914868483,
+              "expected": [
+                82,
+                42,
+                13
+              ],
+              "read": [
+                82,
+                42,
+                13,
+                255
+              ],
+              "error": 0
+            }
+          ]
+        },
+        {
+          "name": "at520nightrain",
+          "loss": [
+            0.000738,
+            0.0027229999999999997,
+            1.26e-06
+          ],
+          "paths": [
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                47,
+                520
+              ],
+              "to": [
+                0,
+                47,
+                509
+              ],
+              "length": 11,
+              "column": 0.41983682342138423,
+              "fraction": 0,
+              "expected": [
+                0,
+                0,
+                0
+              ],
+              "read": [
+                0,
+                0,
+                0,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                47,
+                520
+              ],
+              "to": [
+                0,
+                47,
+                502
+              ],
+              "length": 18,
+              "column": 0.41983682342138423,
+              "fraction": 0,
+              "expected": [
+                0,
+                0,
+                0
+              ],
+              "read": [
+                0,
+                0,
+                0,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "rear",
+              "from": [
+                44,
+                41,
+                20
+              ],
+              "to": [
+                132,
+                42,
+                38
+              ],
+              "length": 89.82761268117949,
+              "column": 0.6105863583401885,
+              "fraction": 0.13571885016547142,
+              "expected": [
+                28,
+                14,
+                4
+              ],
+              "read": [
+                28,
+                14,
+                4,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.7055999999999897,
+              "fraction": 0.7178565134797377,
+              "expected": [
+                146,
+                75,
+                24
+              ],
+              "read": [
+                146,
+                75,
+                24,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                89.59,
+                600
+              ],
+              "to": [
+                0,
+                89.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.07839999999999052,
+              "fraction": 0.4413283016188769,
+              "expected": [
+                90,
+                46,
+                15
+              ],
+              "read": [
+                90,
+                46,
+                15,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                89.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 403.11288741492746,
+              "column": 0.23519999831252644,
+              "fraction": 0.5325303240146608,
+              "expected": [
+                109,
+                56,
+                18
+              ],
+              "read": [
+                109,
+                56,
+                18,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                200
+              ],
+              "to": [
+                0,
+                89.59,
+                600
+              ],
+              "length": 403.11288741492746,
+              "column": 0.23519999831252544,
+              "fraction": 0.5325303240146604,
+              "expected": [
+                109,
+                56,
+                18
+              ],
+              "read": [
+                109,
+                56,
+                18,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "river",
+              "from": [
+                -118,
+                23,
+                575
+              ],
+              "to": [
+                363,
+                52,
+                218
+              ],
+              "length": 338.6914459313665,
+              "column": 0.5632601489559579,
+              "fraction": 0.5990673344566485,
+              "expected": [
+                122,
+                63,
+                20
+              ],
+              "read": [
+                122,
+                63,
+                20,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "rear",
+              "from": [
+                13,
+                43,
+                20
+              ],
+              "to": [
+                -110,
+                44,
+                13
+              ],
+              "length": 123.20308437697493,
+              "column": 0.5271979798033102,
+              "fraction": 0.24035440502024463,
+              "expected": [
+                49,
+                25,
+                8
+              ],
+              "read": [
+                49,
+                25,
+                8,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "channel",
+              "from": [
+                -188,
+                35,
+                111
+              ],
+              "to": [
+                47,
+                51,
+                89
+              ],
+              "length": 175.9483638963787,
+              "column": 0.4934908690290652,
+              "fraction": 0.33321783721307,
+              "expected": [
+                68,
+                35,
+                11
+              ],
+              "read": [
+                68,
+                35,
+                11,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "river",
+              "from": [
+                201,
+                22,
+                575
+              ],
+              "to": [
+                -167,
+                42,
+                314
+              ],
+              "length": 145.12387695752597,
+              "column": 0.7645134688775088,
+              "fraction": 0.35322238712695025,
+              "expected": [
+                72,
+                37,
+                12
+              ],
+              "read": [
+                72,
+                37,
+                12,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.7055999999999897,
+              "fraction": 0.7178565134797377,
+              "expected": [
+                146,
+                75,
+                24
+              ],
+              "read": [
+                146,
+                75,
+                24,
+                255
+              ],
+              "error": 0
+            }
+          ]
+        },
+        {
+          "name": "motte",
+          "loss": [
+            0.000138,
+            0.000693,
+            2.6e-07
+          ],
+          "paths": [
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                47,
+                520
+              ],
+              "to": [
+                0,
+                47,
+                509
+              ],
+              "length": 11,
+              "column": 0.41983682342138423,
+              "fraction": 0,
+              "expected": [
+                0,
+                0,
+                0
+              ],
+              "read": [
+                0,
+                0,
+                0,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                47,
+                520
+              ],
+              "to": [
+                0,
+                47,
+                502
+              ],
+              "length": 18,
+              "column": 0.41983682342138423,
+              "fraction": 0,
+              "expected": [
+                0,
+                0,
+                0
+              ],
+              "read": [
+                0,
+                0,
+                0,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "rear",
+              "from": [
+                44,
+                41,
+                20
+              ],
+              "to": [
+                132,
+                42,
+                38
+              ],
+              "length": 89.82761268117949,
+              "column": 0.6105863583401885,
+              "fraction": 0.03334495879117271,
+              "expected": [
+                7,
+                3,
+                1
+              ],
+              "read": [
+                7,
+                3,
+                1,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.7055999999999897,
+              "fraction": 0.2535243787967555,
+              "expected": [
+                52,
+                27,
+                8
+              ],
+              "read": [
+                52,
+                26,
+                8,
+                255
+              ],
+              "error": 1
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                89.59,
+                600
+              ],
+              "to": [
+                0,
+                89.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.07839999999999052,
+              "fraction": 0.11177703429364001,
+              "expected": [
+                23,
+                12,
+                4
+              ],
+              "read": [
+                23,
+                12,
+                4,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                89.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 403.11288741492746,
+              "column": 0.23519999831252644,
+              "fraction": 0.15090516653802288,
+              "expected": [
+                31,
+                16,
+                5
+              ],
+              "read": [
+                31,
+                16,
+                5,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                200
+              ],
+              "to": [
+                0,
+                89.59,
+                600
+              ],
+              "length": 403.11288741492746,
+              "column": 0.23519999831252544,
+              "fraction": 0.15090516653802266,
+              "expected": [
+                31,
+                16,
+                5
+              ],
+              "read": [
+                31,
+                16,
+                5,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "river",
+              "from": [
+                -118,
+                23,
+                575
+              ],
+              "to": [
+                363,
+                52,
+                218
+              ],
+              "length": 338.6914459313665,
+              "column": 0.5632601489559579,
+              "fraction": 0.18841738232996547,
+              "expected": [
+                38,
+                20,
+                6
+              ],
+              "read": [
+                38,
+                20,
+                6,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "rear",
+              "from": [
+                13,
+                43,
+                20
+              ],
+              "to": [
+                -110,
+                44,
+                13
+              ],
+              "length": 123.20308437697493,
+              "column": 0.5271979798033102,
+              "fraction": 0.06124352448981989,
+              "expected": [
+                12,
+                6,
+                2
+              ],
+              "read": [
+                12,
+                6,
+                2,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "channel",
+              "from": [
+                -188,
+                35,
+                111
+              ],
+              "to": [
+                47,
+                51,
+                89
+              ],
+              "length": 175.9483638963787,
+              "column": 0.4934908690290652,
+              "fraction": 0.0883529263947296,
+              "expected": [
+                18,
+                9,
+                3
+              ],
+              "read": [
+                18,
+                9,
+                3,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "river",
+              "from": [
+                201,
+                22,
+                575
+              ],
+              "to": [
+                -167,
+                42,
+                314
+              ],
+              "length": 145.12387695752597,
+              "column": 0.7645134688775088,
+              "fraction": 0.0973231986922174,
+              "expected": [
+                20,
+                10,
+                3
+              ],
+              "read": [
+                20,
+                10,
+                3,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.7055999999999897,
+              "fraction": 0.2535243787967555,
+              "expected": [
+                52,
+                27,
+                8
+              ],
+              "read": [
+                52,
+                26,
+                8,
+                255
+              ],
+              "error": 1
+            }
+          ]
+        }
+      ],
+      "bindingCheck": {
+        "views": 14,
+        "errors": 0
+      },
+      "sky": {
+        "views": 48,
+        "rays": [
+          {
+            "name": "star-11767",
+            "peak": 82.66666666666667,
+            "count": 29,
+            "energy": 590,
+            "error": 0.0634506289701164
+          },
+          {
+            "name": "star-69673",
+            "peak": 176,
+            "count": 81,
+            "energy": 2778.3333333333344,
+            "error": 0.019741248634578924
+          },
+          {
+            "name": "star-91262",
+            "peak": 176.33333333333334,
+            "count": 80,
+            "energy": 2651.9999999999995,
+            "error": 0.013840318970302534
+          },
+          {
+            "name": "star-97649",
+            "peak": 132,
+            "count": 57,
+            "energy": 1624.6666666666672,
+            "error": 0.037501290535688965
+          },
+          {
+            "name": "star-102098",
+            "peak": 117,
+            "count": 40,
+            "energy": 1072.3333333333333,
+            "error": 0.04403146242191695
+          },
+          {
+            "name": "moon-20.5",
+            "peak": 235,
+            "count": 616,
+            "energy": 107870.99999999999,
+            "error": 0.18908353087979907
+          },
+          {
+            "name": "moon-21.5",
+            "peak": 237.33333333333334,
+            "count": 616,
+            "energy": 109137.66666666679,
+            "error": 0.18502079886169728
+          },
+          {
+            "name": "moon-22",
+            "peak": 237.33333333333334,
+            "count": 616,
+            "energy": 109923.33333333321,
+            "error": 0.19325716486744235
+          },
+          {
+            "name": "overcast",
+            "peak": 0,
+            "count": 0,
+            "energy": 0,
+            "error": null
+          }
+        ]
+      },
+      "water": {
+        "views": 157,
+        "rejected": 75,
+        "peakChangedPixels": 0
+      },
+      "gpuTimingsMs": {
+        "at250": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 2.4823,
+            "p95": 2.8863
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 2.5804,
+            "p95": 2.7036
+          }
+        },
+        "at335dusk": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 2.2027,
+            "p95": 2.3299
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 2.276,
+            "p95": 2.4151
+          }
+        },
+        "at402rain": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 2.3347,
+            "p95": 2.457
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 2.4069,
+            "p95": 2.5353
+          }
+        },
+        "at487": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 2.0999,
+            "p95": 2.2114
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 2.1796,
+            "p95": 2.3007
+          }
+        },
+        "at576": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 2.345,
+            "p95": 2.4468
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 2.4601,
+            "p95": 2.5623
+          }
+        },
+        "at520nightraincockpit": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 2.5915,
+            "p95": 2.7261
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 2.682,
+            "p95": 2.809
+          }
+        },
+        "at1466": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 2.7664,
+            "p95": 2.8369
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 2.8749,
+            "p95": 3.2344
+          }
+        },
+        "at1466dusk": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 2.9199,
+            "p95": 3.351
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 3.01,
+            "p95": 3.082
+          }
+        },
+        "motte": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 2.574,
+            "p95": 2.6132
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 2.6888,
+            "p95": 2.7182
+          }
+        }
+      }
+    },
+    "WebGL2": {
+      "matchedDrivingViews": [
+        "at250",
+        "at335",
+        "at335dusk",
+        "at402",
+        "at402rain",
+        "at487",
+        "at576",
+        "at520nightraincockpit",
+        "at335duskhood",
+        "at335duskcockpit",
+        "at1466",
+        "at1466dusk",
+        "at1466rain",
+        "at1466nightrain",
+        "hillsdusk",
+        "motte",
+        "mottedusk",
+        "chemindusk",
+        "mistraisdusk",
+        "rabelaisdusk",
+        "collegedusk",
+        "loiredusk"
+      ],
+      "lightCalibration": [
+        {
+          "name": "at335dusk",
+          "loss": [
+            0.000138,
+            0.001477,
+            2.6e-07
+          ],
+          "paths": [
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                47,
+                520
+              ],
+              "to": [
+                0,
+                47,
+                509
+              ],
+              "length": 11,
+              "column": 0.41983682342138423,
+              "fraction": 0,
+              "expected": [
+                0,
+                0,
+                0
+              ],
+              "read": [
+                0,
+                0,
+                0,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                47,
+                520
+              ],
+              "to": [
+                0,
+                47,
+                502
+              ],
+              "length": 18,
+              "column": 0.41983682342138423,
+              "fraction": 0,
+              "expected": [
+                0,
+                0,
+                0
+              ],
+              "read": [
+                0,
+                0,
+                0,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "rear",
+              "from": [
+                44,
+                41,
+                20
+              ],
+              "to": [
+                132,
+                42,
+                38
+              ],
+              "length": 89.82761268117949,
+              "column": 0.6105863583401885,
+              "fraction": 0.059824637245746826,
+              "expected": [
+                12,
+                6,
+                2
+              ],
+              "read": [
+                12,
+                6,
+                2,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.7055999999999897,
+              "fraction": 0.4017032914868483,
+              "expected": [
+                82,
+                42,
+                13
+              ],
+              "read": [
+                82,
+                42,
+                13,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                89.59,
+                600
+              ],
+              "to": [
+                0,
+                89.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.07839999999999052,
+              "fraction": 0.13334882603960124,
+              "expected": [
+                27,
+                14,
+                4
+              ],
+              "read": [
+                27,
+                14,
+                4,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                89.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 403.11288741492746,
+              "column": 0.23519999831252644,
+              "fraction": 0.21173198363550902,
+              "expected": [
+                43,
+                22,
+                7
+              ],
+              "read": [
+                43,
+                22,
+                7,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                200
+              ],
+              "to": [
+                0,
+                89.59,
+                600
+              ],
+              "length": 403.11288741492746,
+              "column": 0.23519999831252544,
+              "fraction": 0.21173198363550855,
+              "expected": [
+                43,
+                22,
+                7
+              ],
+              "read": [
+                43,
+                22,
+                7,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "river",
+              "from": [
+                -118,
+                23,
+                575
+              ],
+              "to": [
+                363,
+                52,
+                218
+              ],
+              "length": 338.6914459313665,
+              "column": 0.5632601489559579,
+              "fraction": 0.30116027979062016,
+              "expected": [
+                61,
+                31,
+                10
+              ],
+              "read": [
+                61,
+                31,
+                10,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "rear",
+              "from": [
+                13,
+                43,
+                20
+              ],
+              "to": [
+                -110,
+                44,
+                13
+              ],
+              "length": 123.20308437697493,
+              "column": 0.5271979798033102,
+              "fraction": 0.10594681580698827,
+              "expected": [
+                22,
+                11,
+                4
+              ],
+              "read": [
+                22,
+                11,
+                3,
+                255
+              ],
+              "error": 1
+            },
+            {
+              "camera": "channel",
+              "from": [
+                -188,
+                35,
+                111
+              ],
+              "to": [
+                47,
+                51,
+                89
+              ],
+              "length": 175.9483638963787,
+              "column": 0.4934908690290652,
+              "fraction": 0.14834708398909766,
+              "expected": [
+                30,
+                16,
+                5
+              ],
+              "read": [
+                30,
+                16,
+                5,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "river",
+              "from": [
+                201,
+                22,
+                575
+              ],
+              "to": [
+                -167,
+                42,
+                314
+              ],
+              "length": 145.12387695752597,
+              "column": 0.7645134688775088,
+              "fraction": 0.17252372808883074,
+              "expected": [
+                35,
+                18,
+                6
+              ],
+              "read": [
+                35,
+                18,
+                6,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.7055999999999897,
+              "fraction": 0.4017032914868483,
+              "expected": [
+                82,
+                42,
+                13
+              ],
+              "read": [
+                82,
+                42,
+                13,
+                255
+              ],
+              "error": 0
+            }
+          ]
+        },
+        {
+          "name": "at520nightrain",
+          "loss": [
+            0.000738,
+            0.0027229999999999997,
+            1.26e-06
+          ],
+          "paths": [
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                47,
+                520
+              ],
+              "to": [
+                0,
+                47,
+                509
+              ],
+              "length": 11,
+              "column": 0.41983682342138423,
+              "fraction": 0,
+              "expected": [
+                0,
+                0,
+                0
+              ],
+              "read": [
+                0,
+                0,
+                0,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                47,
+                520
+              ],
+              "to": [
+                0,
+                47,
+                502
+              ],
+              "length": 18,
+              "column": 0.41983682342138423,
+              "fraction": 0,
+              "expected": [
+                0,
+                0,
+                0
+              ],
+              "read": [
+                0,
+                0,
+                0,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "rear",
+              "from": [
+                44,
+                41,
+                20
+              ],
+              "to": [
+                132,
+                42,
+                38
+              ],
+              "length": 89.82761268117949,
+              "column": 0.6105863583401885,
+              "fraction": 0.13571885016547142,
+              "expected": [
+                28,
+                14,
+                4
+              ],
+              "read": [
+                28,
+                14,
+                4,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.7055999999999897,
+              "fraction": 0.7178565134797377,
+              "expected": [
+                146,
+                75,
+                24
+              ],
+              "read": [
+                146,
+                75,
+                24,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                89.59,
+                600
+              ],
+              "to": [
+                0,
+                89.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.07839999999999052,
+              "fraction": 0.4413283016188769,
+              "expected": [
+                90,
+                46,
+                15
+              ],
+              "read": [
+                90,
+                46,
+                15,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                89.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 403.11288741492746,
+              "column": 0.23519999831252644,
+              "fraction": 0.5325303240146608,
+              "expected": [
+                109,
+                56,
+                18
+              ],
+              "read": [
+                109,
+                56,
+                18,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                200
+              ],
+              "to": [
+                0,
+                89.59,
+                600
+              ],
+              "length": 403.11288741492746,
+              "column": 0.23519999831252544,
+              "fraction": 0.5325303240146604,
+              "expected": [
+                109,
+                56,
+                18
+              ],
+              "read": [
+                109,
+                56,
+                18,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "river",
+              "from": [
+                -118,
+                23,
+                575
+              ],
+              "to": [
+                363,
+                52,
+                218
+              ],
+              "length": 338.6914459313665,
+              "column": 0.5632601489559579,
+              "fraction": 0.5990673344566485,
+              "expected": [
+                122,
+                63,
+                20
+              ],
+              "read": [
+                122,
+                63,
+                20,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "rear",
+              "from": [
+                13,
+                43,
+                20
+              ],
+              "to": [
+                -110,
+                44,
+                13
+              ],
+              "length": 123.20308437697493,
+              "column": 0.5271979798033102,
+              "fraction": 0.24035440502024463,
+              "expected": [
+                49,
+                25,
+                8
+              ],
+              "read": [
+                49,
+                25,
+                8,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "channel",
+              "from": [
+                -188,
+                35,
+                111
+              ],
+              "to": [
+                47,
+                51,
+                89
+              ],
+              "length": 175.9483638963787,
+              "column": 0.4934908690290652,
+              "fraction": 0.33321783721307,
+              "expected": [
+                68,
+                35,
+                11
+              ],
+              "read": [
+                68,
+                35,
+                11,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "river",
+              "from": [
+                201,
+                22,
+                575
+              ],
+              "to": [
+                -167,
+                42,
+                314
+              ],
+              "length": 145.12387695752597,
+              "column": 0.7645134688775088,
+              "fraction": 0.35322238712695025,
+              "expected": [
+                72,
+                37,
+                12
+              ],
+              "read": [
+                72,
+                37,
+                12,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.7055999999999897,
+              "fraction": 0.7178565134797377,
+              "expected": [
+                146,
+                75,
+                24
+              ],
+              "read": [
+                146,
+                75,
+                24,
+                255
+              ],
+              "error": 0
+            }
+          ]
+        },
+        {
+          "name": "motte",
+          "loss": [
+            0.000138,
+            0.000693,
+            2.6e-07
+          ],
+          "paths": [
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                47,
+                520
+              ],
+              "to": [
+                0,
+                47,
+                509
+              ],
+              "length": 11,
+              "column": 0.41983682342138423,
+              "fraction": 0,
+              "expected": [
+                0,
+                0,
+                0
+              ],
+              "read": [
+                0,
+                0,
+                0,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                47,
+                520
+              ],
+              "to": [
+                0,
+                47,
+                502
+              ],
+              "length": 18,
+              "column": 0.41983682342138423,
+              "fraction": 0,
+              "expected": [
+                0,
+                0,
+                0
+              ],
+              "read": [
+                0,
+                0,
+                0,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "rear",
+              "from": [
+                44,
+                41,
+                20
+              ],
+              "to": [
+                132,
+                42,
+                38
+              ],
+              "length": 89.82761268117949,
+              "column": 0.6105863583401885,
+              "fraction": 0.03334495879117271,
+              "expected": [
+                7,
+                3,
+                1
+              ],
+              "read": [
+                7,
+                3,
+                1,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.7055999999999897,
+              "fraction": 0.2535243787967555,
+              "expected": [
+                52,
+                27,
+                8
+              ],
+              "read": [
+                52,
+                26,
+                8,
+                255
+              ],
+              "error": 1
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                89.59,
+                600
+              ],
+              "to": [
+                0,
+                89.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.07839999999999052,
+              "fraction": 0.11177703429364001,
+              "expected": [
+                23,
+                12,
+                4
+              ],
+              "read": [
+                23,
+                12,
+                4,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                89.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 403.11288741492746,
+              "column": 0.23519999831252644,
+              "fraction": 0.15090516653802288,
+              "expected": [
+                31,
+                16,
+                5
+              ],
+              "read": [
+                31,
+                16,
+                5,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                200
+              ],
+              "to": [
+                0,
+                89.59,
+                600
+              ],
+              "length": 403.11288741492746,
+              "column": 0.23519999831252544,
+              "fraction": 0.15090516653802266,
+              "expected": [
+                31,
+                16,
+                5
+              ],
+              "read": [
+                31,
+                16,
+                5,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "river",
+              "from": [
+                -118,
+                23,
+                575
+              ],
+              "to": [
+                363,
+                52,
+                218
+              ],
+              "length": 338.6914459313665,
+              "column": 0.5632601489559579,
+              "fraction": 0.18841738232996547,
+              "expected": [
+                38,
+                20,
+                6
+              ],
+              "read": [
+                38,
+                20,
+                6,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "rear",
+              "from": [
+                13,
+                43,
+                20
+              ],
+              "to": [
+                -110,
+                44,
+                13
+              ],
+              "length": 123.20308437697493,
+              "column": 0.5271979798033102,
+              "fraction": 0.06124352448981989,
+              "expected": [
+                12,
+                6,
+                2
+              ],
+              "read": [
+                12,
+                6,
+                2,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "channel",
+              "from": [
+                -188,
+                35,
+                111
+              ],
+              "to": [
+                47,
+                51,
+                89
+              ],
+              "length": 175.9483638963787,
+              "column": 0.4934908690290652,
+              "fraction": 0.0883529263947296,
+              "expected": [
+                18,
+                9,
+                3
+              ],
+              "read": [
+                18,
+                9,
+                3,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "river",
+              "from": [
+                201,
+                22,
+                575
+              ],
+              "to": [
+                -167,
+                42,
+                314
+              ],
+              "length": 145.12387695752597,
+              "column": 0.7645134688775088,
+              "fraction": 0.0973231986922174,
+              "expected": [
+                20,
+                10,
+                3
+              ],
+              "read": [
+                20,
+                10,
+                3,
+                255
+              ],
+              "error": 0
+            },
+            {
+              "camera": "driving",
+              "from": [
+                0,
+                39.59,
+                600
+              ],
+              "to": [
+                0,
+                39.59,
+                200
+              ],
+              "length": 400,
+              "column": 0.7055999999999897,
+              "fraction": 0.2535243787967555,
+              "expected": [
+                52,
+                27,
+                8
+              ],
+              "read": [
+                52,
+                26,
+                8,
+                255
+              ],
+              "error": 1
+            }
+          ]
+        }
+      ],
+      "bindingCheck": {
+        "views": 14,
+        "errors": 0
+      },
+      "sky": {
+        "views": 48,
+        "rays": [
+          {
+            "name": "star-11767",
+            "peak": 82.66666666666667,
+            "count": 29,
+            "energy": 590,
+            "error": 0.0634506289701164
+          },
+          {
+            "name": "star-69673",
+            "peak": 176,
+            "count": 81,
+            "energy": 2778.666666666668,
+            "error": 0.01968248013627035
+          },
+          {
+            "name": "star-91262",
+            "peak": 176.33333333333334,
+            "count": 80,
+            "energy": 2651.9999999999995,
+            "error": 0.013840318970302534
+          },
+          {
+            "name": "star-97649",
+            "peak": 132,
+            "count": 57,
+            "energy": 1624.6666666666672,
+            "error": 0.037501290535688965
+          },
+          {
+            "name": "star-102098",
+            "peak": 117,
+            "count": 40,
+            "energy": 1072.3333333333333,
+            "error": 0.04403146242191695
+          },
+          {
+            "name": "moon-20.5",
+            "peak": 235,
+            "count": 616,
+            "energy": 107878.99999999996,
+            "error": 0.1889296952114783
+          },
+          {
+            "name": "moon-21.5",
+            "peak": 237.33333333333334,
+            "count": 616,
+            "energy": 109143.33333333343,
+            "error": 0.1849935325159256
+          },
+          {
+            "name": "moon-22",
+            "peak": 237.33333333333334,
+            "count": 616,
+            "energy": 109932.9999999999,
+            "error": 0.193541383469719
+          },
+          {
+            "name": "overcast",
+            "peak": 0,
+            "count": 0,
+            "energy": 0,
+            "error": null
+          }
+        ]
+      },
+      "water": {
+        "views": 157,
+        "rejected": 75,
+        "peakChangedPixels": 0
+      },
+      "gpuTimingsMs": {
+        "at250": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 5.7704,
+            "p95": 8.324
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 5.9179,
+            "p95": 7.4716
+          }
+        },
+        "at335dusk": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 5.317,
+            "p95": 7.5436
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 5.5391,
+            "p95": 7.4968
+          }
+        },
+        "at402rain": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 5.53,
+            "p95": 7.7196
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 5.4003,
+            "p95": 8.033
+          }
+        },
+        "at487": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 5.445,
+            "p95": 7.5877
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 5.3568,
+            "p95": 7.4146
+          }
+        },
+        "at576": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 5.6206,
+            "p95": 7.1994
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 5.5292,
+            "p95": 7.0788
+          }
+        },
+        "at520nightraincockpit": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 5.8853,
+            "p95": 8.8544
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 5.9422,
+            "p95": 8.7029
+          }
+        },
+        "at1466": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 6.0974,
+            "p95": 7.4994
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 6.6853,
+            "p95": 8.7897
+          }
+        },
+        "at1466dusk": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 6.2059,
+            "p95": 9.1279
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 6.4446,
+            "p95": 7.5623
+          }
+        },
+        "motte": {
+          "v0.4.3": {
+            "count": 120,
+            "median": 5.9342,
+            "p95": 7.7473
+          },
+          "v0.5.0": {
+            "count": 120,
+            "median": 5.6793,
+            "p95": 7.7332
+          }
+        }
+      }
+    }
+  },
+  "junctionReplay": {
+    "versions": [
+      "v0.4.3",
+      "v0.5.0"
+    ],
+    "equalResults": true,
+    "note": "Separate 120 Hz traffic simulation with the same initial conditions across production builds and recorded presentation intervals. The lead is the number of traffic ticks before the RIVE is placed at 1360 m. The seeded contact with crossing traffic occurs on both releases at zero lead.",
+    "eachBuild": [
+      {
+        "name": "zTown043AGPU",
+        "lead": 0,
+        "contact": {
+          "id": "city",
+          "metres": 1414.6730936100828,
+          "seconds": 6.266666666666667,
+          "closing": 1.8103447600954177,
+          "heading": 1.1410736343869572
+        },
+        "collisions": 1,
+        "distance": 1414.6730936100828
+      },
+      {
+        "name": "zTown043AGPU",
+        "lead": 15,
+        "collisions": 0,
+        "distance": 1425.1870577959817
+      },
+      {
+        "name": "zTown043AGPU",
+        "lead": 30,
+        "collisions": 0,
+        "distance": 1425.9288890538858
+      },
+      {
+        "name": "zTown043Awebgl",
+        "lead": 0,
+        "contact": {
+          "id": "city",
+          "metres": 1414.6795063338539,
+          "seconds": 6.266666666666667,
+          "closing": 1.7973636702968454,
+          "heading": 1.140711700611867
+        },
+        "collisions": 1,
+        "distance": 1414.6795063338539
+      },
+      {
+        "name": "zTown043Awebgl",
+        "lead": 15,
+        "collisions": 0,
+        "distance": 1425.191064740255
+      },
+      {
+        "name": "zTown043Awebgl",
+        "lead": 30,
+        "collisions": 0,
+        "distance": 1425.9214324233164
+      },
+      {
+        "name": "zTown050AGPU",
+        "lead": 0,
+        "contact": {
+          "id": "city",
+          "metres": 1414.6845798306163,
+          "seconds": 6.266666666666667,
+          "closing": 1.7976483148955644,
+          "heading": 1.14003326508436
+        },
+        "collisions": 1,
+        "distance": 1414.6845798306163
+      },
+      {
+        "name": "zTown050AGPU",
+        "lead": 15,
+        "collisions": 0,
+        "distance": 1425.182149407986
+      },
+      {
+        "name": "zTown050AGPU",
+        "lead": 30,
+        "collisions": 0,
+        "distance": 1425.9250403949065
+      },
+      {
+        "name": "zTown050Awebgl",
+        "lead": 0,
+        "contact": {
+          "id": "city",
+          "metres": 1414.6582683664915,
+          "seconds": 6.266666666666667,
+          "closing": 1.7982122910005156,
+          "heading": 1.1398519378464311
+        },
+        "collisions": 1,
+        "distance": 1414.6729309105942
+      },
+      {
+        "name": "zTown050Awebgl",
+        "lead": 15,
+        "collisions": 0,
+        "distance": 1425.1856670163002
+      },
+      {
+        "name": "zTown050Awebgl",
+        "lead": 30,
+        "collisions": 0,
+        "distance": 1425.9282998530566
+      }
+    ]
+  }
+}
