@@ -71,10 +71,17 @@ try{
       const revision=new URL(response.url()).searchParams.get('v')
       const expected=hash(readFileSync(join('public',f))).slice(0,16)
       assert.equal(revision,expected,f)
-      const digest=hash(await response.body())
+      // Loading a whole town can evict early responses from the remote
+      // inspector. Re-read the exact URL inside the tab and verify that
+      // the browser can still serve those bytes without a transfer.
+      const resource=f+'?v='+revision
+      assert.equal(response.status(),200)
+      const cached=(await read([resource]))[resource]
+      assert.equal(cached.transfer,0,resource)
+      const digest=cached.hash
       assert.equal(digest,hash(readFileSync(join('dist',f))),f)
       console.log(f,revision,digest.slice(0,12),digest!==previous[f]?.hash?'changed':'same')
-      result[f]={revision,digest}
+      result[f]={revision,digest,transfer:cached.transfer}
     }
     assert.notEqual(result[files[0]].digest,previous[files[0]].hash)
     await page.screenshot({path:join(folder,'drive.jpg'),quality:90})
