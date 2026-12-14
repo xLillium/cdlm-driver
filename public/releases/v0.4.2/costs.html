@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Langeais · What changed in a frame</title>
+<style>
+:root{color-scheme:dark;--bg:#0b171c;--fg:#f9f4e9;--d:#abc1c3;--dim:#859fa4;--line:#35494d;--green:#92ebc8;--gold:#ffcb84;font:16px/1.48 'Segoe UI',system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-variant-numeric:tabular-nums}
+main{width:min(94%,1472px);margin:0 auto 2.8rem}
+h1,h2,p,figure{margin:0}
+a{color:inherit;text-underline-offset:.24em;text-decoration-color:#629a90}
+button{color:inherit;font:inherit;cursor:pointer;background:transparent;border:none}
+button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button:hover,a:hover{color:white}
+header,.brand,.switch,.bar,footer{display:flex;align-items:center}
+header,footer,.bar{justify-content:space-between}
+header{padding:1.55rem 0 1.65rem;gap:1rem}
+.brand{font-weight:750;letter-spacing:.18em;gap:.78em;font-size:.96rem}
+.brand:before{content:'';width:1.5em;height:.72em;transform:skew(-19deg);background:linear-gradient(to right,#4087c1 33%,#fff5de 33% 66%,#e86545 66%)}
+.version{color:var(--d);font-weight:500;letter-spacing:.04em}
+.switch{border:1px solid var(--line);border-radius:8px;overflow:hidden;padding:.21rem}
+.switch button{padding:.35rem 1rem;border-radius:5px;font-weight:650;font-size:.91rem;color:var(--d)}
+.switch button[aria-pressed=true]{color:#102a29;background:var(--green)}
+.switch button:focus-visible{outline-offset:-3px}
+.lead{display:grid;grid-template-columns:1.17fr 1fr;border-block:1px solid var(--line);gap:clamp(22px,3vw,60px)}
+.photo{position:relative;min-height:320px;overflow:hidden;isolation:isolate}
+.photo img,.photo:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.photo:after{content:'';background:linear-gradient(transparent 46%,#07171c1f 53%,#06141ce8 100%)}
+.photo figcaption{position:absolute;bottom:1.52rem;left:2.2rem;right:2rem;z-index:1;text-shadow:0 2px 6px #0007}
+.eyebrow{font-size:.77rem;letter-spacing:.15em;font-weight:720;text-transform:uppercase;color:var(--green)}
+h1{font:400 clamp(2.1rem,3.55vw,3.8rem)/1.07 Georgia,serif;letter-spacing:-.03em;margin:.28rem 0}
+#weather{color:#e4eeec;font-size:.97rem}
+.detail{padding:1.9rem 0 2rem;align-self:center}
+h2{font-size:clamp(1.38rem,2.1vw,1.98rem);letter-spacing:-.027em;font-weight:620;line-height:1.2}
+.detail h2{margin:.45rem 0 1.5rem}
+.bar{margin-top:1.5rem;gap:.4rem;font-size:1.04rem;font-weight:630}
+.bar b{font-weight:650;color:var(--green);font-size:1.17rem}
+.scale{display:grid;grid-template-columns:4.85em 1fr 6em;gap:.42rem;align-items:center;margin:.39em 0;font-size:.92em;color:var(--d)}
+.scale span:last-child{text-align:right;font-weight:620}
+.scale.after{color:var(--green)}
+.scale i{height:.63rem;border-radius:2px;background:#23343b;position:relative}
+.scale i:after{content:'';display:block;width:var(--amount);background:currentColor;height:100%;border-radius:2px}
+.note{color:var(--d);font-size:.91rem;line-height:1.51}
+#preps,#writes{margin-top:.62rem}
+nav{display:grid;grid-template-columns:repeat(5,1fr);margin:0 0 2.2rem;border-bottom:1px solid var(--line)}
+nav button{display:flex;align-items:center;justify-content:center;gap:.7em;color:var(--d);font-size:1rem;font-weight:600;min-height:3.85rem;padding:.4em;border-top:3px solid transparent}
+nav button small{color:var(--dim);font-weight:480}
+nav button[aria-pressed=true]{border-color:var(--green);color:var(--green);background:#12272d}
+.route{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1.28fr);gap:clamp(1rem,3vw,60px);align-items:center}
+.route h2{margin:.34em 0}
+#streak{padding-top:.7rem;font-size:.92em;color:var(--gold)}
+table{width:100%;border-collapse:collapse;line-height:1.4;text-align:right}
+td,th{padding:.68rem .25rem;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:.88rem;font-weight:550;color:var(--d)}
+td{font-weight:620}
+th:first-child,td:first-child{text-align:left}
+tr:last-child td{color:var(--green)}
+tr:last-child .miss{color:var(--gold)}
+footer{margin-top:2rem;border-top:1px solid var(--line);padding-top:1rem;gap:1rem;flex-wrap:wrap}
+footer a{color:var(--fg);margin-left:1rem}
+#context{color:var(--d);font-size:.9rem}
+@media(max-width:980px){
+ .lead{grid-template-columns:1fr 1fr}
+ .route{grid-template-columns:1fr}nav button{font-size:.88rem}nav button small{display:none}
+ .bar{font-size:.93rem}.bar b{font-size:1.02rem}
+ .photo figcaption{bottom:1.6rem;left:1.6rem}
+}
+@media(max-width:760px){
+ main{width:91%}.lead{display:flex;flex-direction:column;gap:0;border-bottom:0}
+ .photo{min-height:0;aspect-ratio:1.6}
+ .photo figcaption{bottom:1.05rem;left:1.15rem;right:.4rem}
+ .detail{padding:1.2rem 0 1.5rem;width:100%}
+ .detail h2,.bar{margin:.52rem 0}.bar:nth-of-type(3){margin-top:1.32rem}
+ .brand{font-size:.8rem;letter-spacing:.1em;gap:.45rem}.version{display:none}
+ header{gap:.4rem;padding:1.1rem 0}
+ .switch button{padding:.31rem .62rem;font-size:.79rem}
+ .eyebrow{font-size:.68rem}
+ nav{order:-1;gap:.25rem;margin-bottom:1.5rem;grid-template-columns:repeat(3,1fr);padding-bottom:.6rem}
+ nav button{min-height:2.6rem;border:1px solid var(--line);border-radius:4px;padding:.3rem}
+ td,th{padding:.55rem .04rem;font-size:clamp(.65rem,2.9vw,.87rem)}
+ footer a{margin:0 1em 0 0}
+ h1{font-size:clamp(1.65rem,6.6vw,2.5rem)}
+ #weather{font-size:.8rem}
+ .note{font-size:.85rem}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="brand">LANGEAIS <span class="version" id="version"></span></div>
+ <div class="switch" aria-label="Renderer" role="group">
+  <button data-api="WebGPU">WebGPU</button><button data-api="WebGL2">WebGL2</button>
+ </div>
+</header>
+<section class="lead">
+ <figure class="photo">
+  <img id="scene" alt="">
+  <figcaption aria-live="polite">
+   <p class="eyebrow" id="index"></p>
+   <h1 id="where"></h1><p id="weather"></p>
+  </figcaption>
+ </figure>
+ <section class="detail" aria-live="polite">
+  <p class="eyebrow" id="method"></p>
+  <h2>What changed in a frame?</h2>
+  <div class="bar">Fixed scenery shaders <b id="factor"></b></div>
+  <div id="prepBars"></div>
+  <p class="note" id="preps"></p>
+  <div class="bar">Sending vehicle light data <b id="lampFactor"></b></div>
+  <div id="writeBars"></div>
+  <p class="note" id="writes"></p>
+ </section>
+</section>
+<nav id="views" aria-label="Scenery test locations"></nav>
+<section class="route">
+ <div>
+  <p class="eyebrow">On the road &nbsp; / &nbsp; 183 m &nbsp; / &nbsp; Night rain</p>
+  <h2>The cockpit drive on <span id="api"></span></h2>
+  <p class="note" id="samples"></p><p id="streak"></p>
+ </div>
+ <table aria-label="Cockpit driving measurements">
+  <thead><tr><th>Build</th><th>CPU P95</th><th>FPS</th><th>Over 16.67 ms</th><th>Worst</th></tr></thead>
+  <tbody id="drives"></tbody>
+ </table>
+</section>
+<footer>
+ <div id="context"></div>
+ <div><a href="comparison.jpg">Route chart</a><a href="https://cdlm-driver.vercel.app/?place=falloux&amp;night&amp;rain&amp;cockpit">Drive Rue Falloux ↗</a></div>
+</footer>
+</main>
+<script type="application/json" id="data">{"before":"v0.4.1","after":"v0.4.2","places":[{"id":"bridge","key":"at335","short":"Bridge","name":"Pont suspendu","weather":"Daylight · Chase camera","alt":"Crossing the Loire on the suspension bridge","number":"01"},{"id":"falloux","key":"at1180nightraincockpit","short":"Falloux","name":"Rue Falloux","weather":"Night rain · Cockpit","alt":"Looking through the windscreen in the rain near Rue Falloux","number":"02"},{"id":"centre","key":"at1420nightraincockpit","short":"Gambetta","name":"Rue Gambetta","weather":"Night rain · Cockpit","alt":"Driving through the old town at night","number":"03"},{"id":"castle","key":"at1466","short":"Château","name":"Château de Langeais","weather":"Rue Gambetta · Daylight","alt":"Looking towards the château from the RIVE","number":"04"},{"id":"thiers","key":"thiers","short":"Thiers","name":"Rue Thiers","weather":"Daylight · Chase camera","alt":"The RIVE in the historic centre of Langeais","number":"05"}],"renderers":{"WebGPU":{"runs":5,"road":[{"version":"v0.4.1","cpu95":9.1,"late":10,"frames":8385,"avgFps":138.16,"worst":20.9},{"version":"v0.4.2","cpu95":10,"late":44,"frames":8122,"avgFps":133.73,"worst":27.8}],"views":{"at335":{"name":"at335","api":"WebGPU","draws":25,"calls":[990,9],"otherCalls":[2103,2152.66667],"prepUs":[133.88888,23.33334],"otherPrepUs":[367.77777,345.55555],"prepSessionsUs":[[113.33334,143.88889,133.88888],[23.33333,23.33334,32.22222]],"otherPrepSessionsUs":[[320.55556,367.77777,378.88889],[337.22222,345.55555,382.22221]],"allDrawsInLightTest":131,"receivers":92,"lampUs":[4.49438,0.875],"lampSessionsUs":[[5.05618,4.49438,4.49438],[0.875,0.75,1.125]],"writes":[9,2],"vertexWritesAfter":0,"bytes":[3456,768],"mainLayouts":[9,9]},"at1180nightraincockpit":{"name":"at1180nightraincockpit","api":"WebGPU","draws":96,"calls":[3291,14],"otherCalls":[1737.33333,1768.83333],"prepUs":[417.77779,89.44444],"otherPrepUs":[418.33333,442.77778],"prepSessionsUs":[[374.99999,441.66667,417.77779],[67.22222,92.77778,89.44444]],"otherPrepSessionsUs":[[356.11112,418.33333,478.33334],[418.33332,464.44444,442.77778]],"allDrawsInLightTest":225,"receivers":144,"lampUs":[7.47664,1.75],"lampSessionsUs":[[7.47664,8.41122,6.54206],[1.75,1.75,1.75]],"writes":[15,4],"vertexWritesAfter":2,"bytes":[5760,1536],"mainLayouts":[14,14]},"at1420nightraincockpit":{"name":"at1420nightraincockpit","api":"WebGPU","draws":81,"calls":[2837,29.33333],"otherCalls":[2034.16667,2070.66667],"prepUs":[406.11112,103.88889],"otherPrepUs":[421.11112,463.88888],"prepSessionsUs":[[380.55555,406.11112,424.44444],[86.11111,103.88889,103.88889]],"otherPrepSessionsUs":[[395,421.11112,448.33332],[431.66666,463.88888,522.22223]],"allDrawsInLightTest":182,"receivers":98,"lampUs":[3.93258,1.31086],"lampSessionsUs":[[3.93258,3.93258,5.05618],[1.31086,1.31086,1.49813]],"writes":[9,3],"vertexWritesAfter":2,"bytes":[3456,1152],"mainLayouts":[14,14]},"at1466":{"name":"at1466","api":"WebGPU","draws":70,"calls":[2633,13],"otherCalls":[1750,1784],"prepUs":[341.66667,57.77778],"otherPrepUs":[414.44444,396.66666],"prepSessionsUs":[[292.77778,341.66667,418.88889],[57.77778,55,71.66667]],"otherPrepSessionsUs":[[362.77776,414.44444,538.88888],[396.66666,386.66667,551.66668]],"allDrawsInLightTest":161,"receivers":97,"lampUs":[3.49345,0.5],"lampSessionsUs":[[3.93013,3.05677,3.49345],[0.5,0.5,0.5]],"writes":[7,1],"vertexWritesAfter":0,"bytes":[2688,384],"mainLayouts":[11,11]},"thiers":{"name":"thiers","api":"WebGPU","draws":88,"calls":[3062,13],"otherCalls":[1609,1642],"prepUs":[350.55556,80],"otherPrepUs":[322.77779,385.55555],"prepSessionsUs":[[336.11112,350.55556,380],[69.44444,83.33333,80]],"otherPrepSessionsUs":[[303.33333,322.77779,350.00001],[363.33333,400.55556,385.55555]],"allDrawsInLightTest":170,"receivers":107,"lampUs":[3.93013,0.4375],"lampSessionsUs":[[3.93013,3.93013,3.05677],[0.4375,0.4375,0.4375]],"writes":[7,1],"vertexWritesAfter":0,"bytes":[2688,384],"mainLayouts":[11,11]}},"span":90.3,"min":85.81,"max":141.74},"WebGL2":{"runs":5,"road":[{"version":"v0.4.1","cpu95":13.2,"late":579,"frames":5853,"avgFps":100.15,"worst":34.7},{"version":"v0.4.2","cpu95":10.8,"late":563,"frames":6133,"avgFps":104.65,"worst":34.9}],"views":{"at335":{"name":"at335","api":"WebGL2","draws":25,"calls":[1360,9],"otherCalls":[2837.33333,2887],"prepUs":[302.22223,27.22222],"otherPrepUs":[599.99999,639.44446],"prepSessionsUs":[[318.8889,302.22223,251.1111],[27.22222,33.88889,26.11111]],"otherPrepSessionsUs":[[602.77778,599.99999,571.66668],[720,639.44446,536.11111]],"allDrawsInLightTest":131,"receivers":92,"lampUs":[12.5,0.625],"lampSessionsUs":[[10.41667,12.5,12.5],[0.625,0.875,0.625]],"writes":[34,2],"vertexWritesAfter":0,"bytes":[13056,768],"mainLayouts":[28,9]},"at1180nightraincockpit":{"name":"at1180nightraincockpit","api":"WebGL2","draws":96,"calls":[4443,14],"otherCalls":[2274.16667,2305.66667],"prepUs":[755.55557,75.55556],"otherPrepUs":[576.11111,585.55557],"prepSessionsUs":[[727.22222,755.55557,805.55555],[75.55556,85.55555,71.11111]],"otherPrepSessionsUs":[[535.55556,576.11111,601.11111],[585.55557,595.55555,575.55555]],"allDrawsInLightTest":225,"receivers":144,"lampUs":[22.22222,1.25],"lampSessionsUs":[[18.51852,22.22222,22.22222],[1.25,1.75,1.25]],"writes":[60,4],"vertexWritesAfter":2,"bytes":[23040,1536],"mainLayouts":[46,14]},"at1420nightraincockpit":{"name":"at1420nightraincockpit","api":"WebGL2","draws":81,"calls":[3850,29.33333],"otherCalls":[2642.33333,2678.83333],"prepUs":[751.66667,90],"otherPrepUs":[628.33332,621.66667],"prepSessionsUs":[[751.66667,747.77777,779.44446],[88.88889,96.11111,90]],"otherPrepSessionsUs":[[593.88889,628.33332,659.44445],[667.22222,621.66667,617.22223]],"allDrawsInLightTest":182,"receivers":98,"lampUs":[16.21622,1.1236],"lampSessionsUs":[[16.21622,16.21621,16.21622],[1.1236,1.31086,0.93633]],"writes":[44,3],"vertexWritesAfter":2,"bytes":[16896,1152],"mainLayouts":[49,14]},"at1466":{"name":"at1466","api":"WebGL2","draws":70,"calls":[3587,13],"otherCalls":[2300,2334],"prepUs":[702.77778,53.88889],"otherPrepUs":[641.66667,558.88888],"prepSessionsUs":[[823.88888,695.55554,702.77778],[70.55556,53.88889,50]],"otherPrepSessionsUs":[[688.88887,591.66666,641.66667],[650,558.33332,558.88888]],"allDrawsInLightTest":161,"receivers":97,"lampUs":[15,0.3125],"lampSessionsUs":[[12.5,15,15],[0.3125,0.375,0.3125]],"writes":[41,1],"vertexWritesAfter":0,"bytes":[15744,384],"mainLayouts":[45,11]},"thiers":{"name":"thiers","api":"WebGL2","draws":88,"calls":[4142,13],"otherCalls":[2138,2171],"prepUs":[898.33334,68.88889],"otherPrepUs":[638.33334,551.66668],"prepSessionsUs":[[898.33334,966.11111,726.1111],[81.11111,68.88889,53.88889]],"otherPrepSessionsUs":[[643.88889,638.33334,537.22222],[626.66666,551.66668,505.55556]],"allDrawsInLightTest":170,"receivers":107,"lampUs":[15.38462,0.3125],"lampSessionsUs":[[15.38462,17.94872,15.38462],[0.3125,0.4375,0.25]],"writes":[42,1],"vertexWritesAfter":0,"bytes":[16128,384],"mainLayouts":[46,11]}},"span":2534.7,"min":44.01,"max":116}},"hardware":"RTX 2080 Ti  ·  1920 × 1080  ·  High  ·  Chromium 160"}</script>
+<script>
+const el=id=>document.getElementById(id)
+const data=JSON.parse(el('data').textContent)
+const fmt=n=>Math.round(n).toLocaleString('en-US')
+el('version').textContent=data.after
+el('context').textContent=data.hardware
+const buttons=[...document.querySelectorAll('[data-api]')]
+for(const s of data.places){
+ const b=document.createElement('button')
+ b.dataset.id=s.id
+ b.innerHTML='<small>'+s.number+'</small>'+s.short
+ el('views').appendChild(b)
+}
+const nav=[...el('views').children]
+function show(){
+ const [choice,id]=location.hash.slice(1).split('/')
+ const api=choice==='webgpu'?'WebGPU':'WebGL2'
+ const place=data.places.find(p=>p.id===id)||data.places.find(p=>p.id==='castle')
+ const d=data.renderers[api],v=d.views[place.key]
+ const set=(id,txt)=>el(id).textContent=txt
+ set('index',place.number+' / 05   ·   '+api)
+ set('where',place.name)
+ set('weather',place.weather+'   ·   RIVE 37 GT')
+ set('method','Scene tests   /   CPU time   /   '+api)
+ el('scene').src=api+'-'+place.key+'.jpg'
+ el('scene').alt=place.alt
+ for(const b of nav){
+  b.setAttribute('aria-pressed',String(b.dataset.id===place.id))
+  b.onclick=()=>location.hash=api.toLowerCase()+'/'+b.dataset.id
+ }
+ for(const b of buttons){
+  b.setAttribute('aria-pressed',String(b.dataset.api===api))
+  b.onclick=()=>location.hash=b.dataset.api.toLowerCase()+'/'+place.id
+ }
+ const bars=(id,ratio,values,format)=>{
+  const peak=Math.max(...values)
+  set(ratio,values[1]<values[0]?(values[0]/values[1]).toFixed(1)+'× faster':'+'+Math.round(100*(values[1]/values[0]-1))+'% time')
+  el(id).innerHTML=values.map((v,i)=>'<div class="scale '+(i?'after':'')+'"><span>'+(i?data.after:data.before)+'</span><i style="--amount:'+(100*v/peak)+'%"></i><span>'+format(v)+'</span></div>').join('')
+ }
+ bars('prepBars','factor',v.prepUs,n=>(n/1000).toFixed(3)+' ms')
+ bars('writeBars','lampFactor',v.lampUs,n=>n.toFixed(2)+' µs')
+ set('preps','For the same '+fmt(v.draws)+' draws, shader update calls fell from '+fmt(v.calls[0])+' to '+fmt(v.calls[1])+' per frame. Only CPU preparation is timed.')
+ set('writes',fmt(v.writes[0])+' writes fell to '+fmt(v.writes[1])+'. Replaying those uploads saved '+((v.lampUs[0]-v.lampUs[1])/1000).toFixed(4)+' ms in CPU submission per frame.')
+ set('api',api)
+ set('samples','Each build ran '+d.runs+' times from Rue Pierre de Ronsard to Rue Falloux. CPU P95 and average fps are medians across drives. Every late interval counts.')
+ const span=d.span<1000?d.span.toFixed(1)+'\u00a0ms':(d.span/1000).toFixed(2)+'\u00a0s'
+ set('streak',data.after+' averaged '+d.min.toFixed(1)+'–'+d.max.toFixed(1)+' fps across drives. '+(d.span?'Longest stretch of late frames lasted '+span+'.':'Every interval stayed within budget.'))
+ el('drives').innerHTML=d.road.map(r=>'<tr><td>'+r.version+'</td><td>'+r.cpu95.toFixed(1)+' ms</td><td>'+r.avgFps.toFixed(1)+'</td><td class="'+(r.late?'miss':'')+'">'+fmt(r.late)+' / '+fmt(r.frames)+'</td><td>'+r.worst.toFixed(1)+' ms</td></tr>').join('')
+}
+addEventListener('hashchange',show)
+show()
+</script>
+</body>
+</html>

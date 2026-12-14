@@ -1,0 +1,3552 @@
+{
+  "version": "v0.4.2",
+  "runtime": "bcb7f2d598eba295c6f38ca121c7b7e2383c37a3",
+  "conditions": "1920 x 1080 High on GeForce RTX 2080 Ti and Ryzen 7 3800X. Clean production drives at night in the rain with sound, traffic and cockpit mirrors enabled. Separate diagnostic captures for CPU costs.",
+  "unitTests": 141,
+  "driving": [
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1377,
+      "seconds": 12.85,
+      "avgFps": 107.13,
+      "late": 9,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 14,
+      "p99": 14,
+      "worst": 20.9,
+      "cpu50": 8.3,
+      "cpu95": 13.3,
+      "cpuMax": 19.1,
+      "version": "v0.4.1",
+      "pair": 1,
+      "timingFile": "timings/WebGPU-xBase1GPU.csv",
+      "lateWithCpuOverBudget": 4,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": 1.13,
+      "firstMetreLate": 1,
+      "longestLateStreak": 2,
+      "longestLateSpanMs": 41.8,
+      "longestLateSpan": {
+        "firstIndex": 964,
+        "lastIndex": 965,
+        "fromMetres": 1189.19,
+        "toMetres": 1189.48,
+        "count": 2
+      }
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 617,
+      "seconds": 12.83,
+      "avgFps": 48.08,
+      "late": 500,
+      "overTwo": 1,
+      "median": 20.8,
+      "p95": 27.8,
+      "p99": 27.9,
+      "worst": 34.7,
+      "cpu50": 9.9,
+      "cpu95": 14.7,
+      "cpuMax": 21.6,
+      "version": "v0.4.1",
+      "pair": 1,
+      "timingFile": "timings/WebGL2-xBase1webgl.csv",
+      "lateWithCpuOverBudget": 12,
+      "firstIntervalLate": true,
+      "meanGapOnLateFramesMs": 11.63,
+      "firstMetreLate": 24,
+      "longestLateStreak": 83,
+      "longestLateSpanMs": 1986.1,
+      "longestLateSpan": {
+        "firstIndex": 22,
+        "lastIndex": 104,
+        "fromMetres": 1066.53,
+        "toMetres": 1082.33,
+        "count": 83
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1103,
+      "seconds": 12.85,
+      "avgFps": 85.81,
+      "late": 44,
+      "overTwo": 0,
+      "median": 13.8,
+      "p95": 14.1,
+      "p99": 20.9,
+      "worst": 27.8,
+      "cpu50": 8.4,
+      "cpu95": 14.6,
+      "cpuMax": 29.4,
+      "version": "v0.4.2",
+      "pair": 1,
+      "timingFile": "timings/WebGPU-xChange1GPU.csv",
+      "lateWithCpuOverBudget": 22,
+      "firstIntervalLate": true,
+      "meanGapOnLateFramesMs": 2.58,
+      "firstMetreLate": 2,
+      "longestLateStreak": 4,
+      "longestLateSpanMs": 90.3,
+      "longestLateSpan": {
+        "firstIndex": 380,
+        "lastIndex": 383,
+        "fromMetres": 1113.81,
+        "toMetres": 1114.81,
+        "count": 4
+      }
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 566,
+      "seconds": 12.86,
+      "avgFps": 44.01,
+      "late": 510,
+      "overTwo": 8,
+      "median": 20.9,
+      "p95": 27.9,
+      "p99": 34.7,
+      "worst": 34.9,
+      "cpu50": 9.5,
+      "cpu95": 14.9,
+      "cpuMax": 19.2,
+      "version": "v0.4.2",
+      "pair": 1,
+      "timingFile": "timings/WebGL2-xChange1webgl.csv",
+      "lateWithCpuOverBudget": 5,
+      "firstIntervalLate": true,
+      "meanGapOnLateFramesMs": 13.58,
+      "firstMetreLate": 22,
+      "longestLateStreak": 103,
+      "longestLateSpanMs": 2534.7,
+      "longestLateSpan": {
+        "firstIndex": 315,
+        "lastIndex": 417,
+        "fromMetres": 1160.85,
+        "toMetres": 1204.17,
+        "count": 103
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1820,
+      "seconds": 12.84,
+      "avgFps": 141.74,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7,
+      "p99": 13.9,
+      "worst": 14,
+      "cpu50": 5.7,
+      "cpu95": 8.4,
+      "cpuMax": 13.3,
+      "version": "v0.4.2",
+      "pair": 2,
+      "timingFile": "timings/WebGPU-xChange2GPU.csv",
+      "lateWithCpuOverBudget": 0,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": null,
+      "firstMetreLate": 0,
+      "longestLateStreak": 0,
+      "longestLateSpanMs": 0,
+      "longestLateSpan": null
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1271,
+      "seconds": 12.85,
+      "avgFps": 98.93,
+      "late": 26,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 14,
+      "p99": 20.8,
+      "worst": 27.8,
+      "cpu50": 7.4,
+      "cpu95": 12.1,
+      "cpuMax": 17.7,
+      "version": "v0.4.2",
+      "pair": 2,
+      "timingFile": "timings/WebGL2-xChange2webgl.csv",
+      "lateWithCpuOverBudget": 0,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": 8.68,
+      "firstMetreLate": 5,
+      "longestLateStreak": 4,
+      "longestLateSpanMs": 83.4,
+      "longestLateSpan": {
+        "firstIndex": 68,
+        "lastIndex": 71,
+        "fromMetres": 1067.79,
+        "toMetres": 1068.06,
+        "count": 4
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1774,
+      "seconds": 12.84,
+      "avgFps": 138.16,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7.1,
+      "p99": 13.9,
+      "worst": 14,
+      "cpu50": 6.2,
+      "cpu95": 9.1,
+      "cpuMax": 16.1,
+      "version": "v0.4.1",
+      "pair": 2,
+      "timingFile": "timings/WebGPU-xBase2GPU.csv",
+      "lateWithCpuOverBudget": 0,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": null,
+      "firstMetreLate": 0,
+      "longestLateStreak": 0,
+      "longestLateSpanMs": 0,
+      "longestLateSpan": null
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1309,
+      "seconds": 12.85,
+      "avgFps": 101.89,
+      "late": 22,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 14,
+      "p99": 20.8,
+      "worst": 21,
+      "cpu50": 7.9,
+      "cpu95": 13,
+      "cpuMax": 18.9,
+      "version": "v0.4.1",
+      "pair": 2,
+      "timingFile": "timings/WebGL2-xBase2webgl.csv",
+      "lateWithCpuOverBudget": 2,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": 4.8,
+      "firstMetreLate": 6,
+      "longestLateStreak": 2,
+      "longestLateSpanMs": 41.7,
+      "longestLateSpan": {
+        "firstIndex": 33,
+        "lastIndex": 34,
+        "fromMetres": 1066.3,
+        "toMetres": 1066.33,
+        "count": 2
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1790,
+      "seconds": 12.85,
+      "avgFps": 139.33,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7.1,
+      "p99": 13.9,
+      "worst": 14,
+      "cpu50": 6.1,
+      "cpu95": 8.8,
+      "cpuMax": 15.6,
+      "version": "v0.4.1",
+      "pair": 3,
+      "timingFile": "timings/WebGPU-xBase3GPU.csv",
+      "lateWithCpuOverBudget": 0,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": null,
+      "firstMetreLate": 0,
+      "longestLateStreak": 0,
+      "longestLateSpanMs": 0,
+      "longestLateSpan": null
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1409,
+      "seconds": 12.85,
+      "avgFps": 109.62,
+      "late": 10,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.8,
+      "cpu50": 7,
+      "cpu95": 10.8,
+      "cpuMax": 17.4,
+      "version": "v0.4.1",
+      "pair": 3,
+      "timingFile": "timings/WebGL2-xBase3webgl.csv",
+      "lateWithCpuOverBudget": 0,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": 6.89,
+      "firstMetreLate": 2,
+      "longestLateStreak": 2,
+      "longestLateSpanMs": 41.6,
+      "longestLateSpan": {
+        "firstIndex": 1268,
+        "lastIndex": 1269,
+        "fromMetres": 1232.99,
+        "toMetres": 1233.18,
+        "count": 2
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1718,
+      "seconds": 12.85,
+      "avgFps": 133.73,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 14.1,
+      "cpu50": 6.3,
+      "cpu95": 10,
+      "cpuMax": 14.2,
+      "version": "v0.4.2",
+      "pair": 3,
+      "timingFile": "timings/WebGPU-xChange3GPU.csv",
+      "lateWithCpuOverBudget": 0,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": null,
+      "firstMetreLate": 0,
+      "longestLateStreak": 0,
+      "longestLateSpanMs": 0,
+      "longestLateSpan": null
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1491,
+      "seconds": 12.85,
+      "avgFps": 116,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 14,
+      "cpu50": 5.6,
+      "cpu95": 8.7,
+      "cpuMax": 13,
+      "version": "v0.4.2",
+      "pair": 3,
+      "timingFile": "timings/WebGL2-xChange3webgl.csv",
+      "lateWithCpuOverBudget": 0,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": null,
+      "firstMetreLate": 0,
+      "longestLateStreak": 0,
+      "longestLateSpanMs": 0,
+      "longestLateSpan": null
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1668,
+      "seconds": 12.86,
+      "avgFps": 129.69,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 14.1,
+      "cpu50": 6.6,
+      "cpu95": 10.2,
+      "cpuMax": 16.4,
+      "version": "v0.4.2",
+      "pair": 4,
+      "timingFile": "timings/WebGPU-xChange4GPU.csv",
+      "lateWithCpuOverBudget": 0,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": null,
+      "firstMetreLate": 0,
+      "longestLateStreak": 0,
+      "longestLateSpanMs": 0,
+      "longestLateSpan": null
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1462,
+      "seconds": 12.84,
+      "avgFps": 113.86,
+      "late": 4,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.9,
+      "cpu50": 5.9,
+      "cpu95": 9.1,
+      "cpuMax": 16.7,
+      "version": "v0.4.2",
+      "pair": 4,
+      "timingFile": "timings/WebGL2-xChange4webgl.csv",
+      "lateWithCpuOverBudget": 0,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": 8.9,
+      "firstMetreLate": 3,
+      "longestLateStreak": 1,
+      "longestLateSpanMs": 20.9,
+      "longestLateSpan": {
+        "firstIndex": 17,
+        "lastIndex": 17,
+        "fromMetres": 1066.07,
+        "toMetres": 1066.07,
+        "count": 1
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1633,
+      "seconds": 12.85,
+      "avgFps": 127.11,
+      "late": 1,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.9,
+      "cpu50": 6.7,
+      "cpu95": 10.5,
+      "cpuMax": 16.4,
+      "version": "v0.4.1",
+      "pair": 4,
+      "timingFile": "timings/WebGPU-xBase4GPU.csv",
+      "lateWithCpuOverBudget": 0,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": 0.7,
+      "firstMetreLate": 0,
+      "longestLateStreak": 1,
+      "longestLateSpanMs": 20.9,
+      "longestLateSpan": {
+        "firstIndex": 454,
+        "lastIndex": 454,
+        "fromMetres": 1107.19,
+        "toMetres": 1107.19,
+        "count": 1
+      }
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1288,
+      "seconds": 12.86,
+      "avgFps": 100.15,
+      "late": 21,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 14,
+      "p99": 20.8,
+      "worst": 20.9,
+      "cpu50": 8.2,
+      "cpu95": 13.2,
+      "cpuMax": 19.3,
+      "version": "v0.4.1",
+      "pair": 4,
+      "timingFile": "timings/WebGL2-xBase4webgl.csv",
+      "lateWithCpuOverBudget": 1,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": 4.67,
+      "firstMetreLate": 0,
+      "longestLateStreak": 1,
+      "longestLateSpanMs": 20.9,
+      "longestLateSpan": {
+        "firstIndex": 126,
+        "lastIndex": 126,
+        "fromMetres": 1069.93,
+        "toMetres": 1069.93,
+        "count": 1
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1811,
+      "seconds": 12.84,
+      "avgFps": 141.04,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7,
+      "p99": 13.9,
+      "worst": 14,
+      "cpu50": 5.9,
+      "cpu95": 8.6,
+      "cpuMax": 13.5,
+      "version": "v0.4.1",
+      "pair": 5,
+      "timingFile": "timings/WebGPU-xBase5GPU.csv",
+      "lateWithCpuOverBudget": 0,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": null,
+      "firstMetreLate": 0,
+      "longestLateStreak": 0,
+      "longestLateSpanMs": 0,
+      "longestLateSpan": null
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1230,
+      "seconds": 12.82,
+      "avgFps": 95.95,
+      "late": 26,
+      "overTwo": 0,
+      "median": 7.1,
+      "p95": 14,
+      "p99": 20.8,
+      "worst": 21,
+      "cpu50": 8.5,
+      "cpu95": 13.6,
+      "cpuMax": 20.3,
+      "version": "v0.4.1",
+      "pair": 5,
+      "timingFile": "timings/WebGL2-xBase5webgl.csv",
+      "lateWithCpuOverBudget": 5,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": 5.72,
+      "firstMetreLate": 8,
+      "longestLateStreak": 3,
+      "longestLateSpanMs": 62.5,
+      "longestLateSpan": {
+        "firstIndex": 2,
+        "lastIndex": 4,
+        "fromMetres": 1066,
+        "toMetres": 1066.01,
+        "count": 3
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1813,
+      "seconds": 12.87,
+      "avgFps": 140.89,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7.1,
+      "p99": 13.9,
+      "worst": 14,
+      "cpu50": 5.9,
+      "cpu95": 8.6,
+      "cpuMax": 15.2,
+      "version": "v0.4.2",
+      "pair": 5,
+      "timingFile": "timings/WebGPU-xChange5GPU.csv",
+      "lateWithCpuOverBudget": 0,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": null,
+      "firstMetreLate": 0,
+      "longestLateStreak": 0,
+      "longestLateSpanMs": 0,
+      "longestLateSpan": null
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1343,
+      "seconds": 12.83,
+      "avgFps": 104.65,
+      "late": 23,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 14,
+      "p99": 20.8,
+      "worst": 20.9,
+      "cpu50": 6.4,
+      "cpu95": 10.8,
+      "cpuMax": 18.3,
+      "version": "v0.4.2",
+      "pair": 5,
+      "timingFile": "timings/WebGL2-xChange5webgl.csv",
+      "lateWithCpuOverBudget": 1,
+      "firstIntervalLate": false,
+      "meanGapOnLateFramesMs": 8.41,
+      "firstMetreLate": 6,
+      "longestLateStreak": 3,
+      "longestLateSpanMs": 62.4,
+      "longestLateSpan": {
+        "firstIndex": 7,
+        "lastIndex": 9,
+        "fromMetres": 1066.02,
+        "toMetres": 1066.04,
+        "count": 3
+      }
+    }
+  ],
+  "baseline": {
+    "version": "v0.4.1",
+    "commit": "c6e68c9c98a7c1b3bad8f2e4d70b0d62a93946ce"
+  },
+  "observation": "The first pair ran during a period of elevated GPU use. Immediately after the first baseline pair exited, device utilization was 48 percent, followed by 38 percent. Other jobs were not controlled. All samples count, including the slowest pair.",
+  "comparison": [
+    {
+      "api": "WebGPU",
+      "before": {
+        "version": "v0.4.1",
+        "repeats": 5,
+        "frames": 8385,
+        "late": 10,
+        "overTwo": 0,
+        "worst": 20.9,
+        "cpuMax": 19.1,
+        "cpu50": 6.2,
+        "cpu95": 9.1,
+        "p99": 13.9,
+        "avgFps": 138.16,
+        "per10m": [
+          10.3,
+          9.2,
+          9.5,
+          10,
+          8.3,
+          8.7,
+          7.9,
+          9,
+          8.1,
+          7.9,
+          8.4,
+          8.1,
+          10,
+          8.6,
+          8,
+          8.4,
+          8.8,
+          9.6,
+          11.2
+        ]
+      },
+      "after": {
+        "version": "v0.4.2",
+        "repeats": 5,
+        "frames": 8122,
+        "late": 44,
+        "overTwo": 0,
+        "worst": 27.8,
+        "cpuMax": 29.4,
+        "cpu50": 6.3,
+        "cpu95": 10,
+        "p99": 14,
+        "avgFps": 133.73,
+        "per10m": [
+          8.7,
+          8.4,
+          9.1,
+          8.3,
+          10.3,
+          10,
+          8.9,
+          8.4,
+          8.5,
+          9.4,
+          8,
+          8.8,
+          8.9,
+          9.6,
+          9.9,
+          11.6,
+          10.2,
+          9.4,
+          7.9
+        ]
+      },
+      "cpuChange": 9.89
+    },
+    {
+      "api": "WebGL2",
+      "before": {
+        "version": "v0.4.1",
+        "repeats": 5,
+        "frames": 5853,
+        "late": 579,
+        "overTwo": 1,
+        "worst": 34.7,
+        "cpuMax": 21.6,
+        "cpu50": 8.2,
+        "cpu95": 13.2,
+        "p99": 20.8,
+        "avgFps": 100.15,
+        "per10m": [
+          12.1,
+          11.3,
+          11.3,
+          12.4,
+          10.1,
+          12.1,
+          12.1,
+          12.2,
+          13.8,
+          12.5,
+          12.3,
+          13.9,
+          12.7,
+          13.3,
+          11.7,
+          12,
+          12.3,
+          13,
+          12.2
+        ]
+      },
+      "after": {
+        "version": "v0.4.2",
+        "repeats": 5,
+        "frames": 6133,
+        "late": 563,
+        "overTwo": 8,
+        "worst": 34.9,
+        "cpuMax": 19.2,
+        "cpu50": 6.4,
+        "cpu95": 10.8,
+        "p99": 20.8,
+        "avgFps": 104.65,
+        "per10m": [
+          11.5,
+          10,
+          11.2,
+          10.7,
+          8.6,
+          8.6,
+          10.7,
+          11.3,
+          9.2,
+          8.6,
+          9.3,
+          8.7,
+          8.6,
+          9.8,
+          10,
+          11.2,
+          8.7,
+          8.2,
+          8.1
+        ]
+      },
+      "cpuChange": -18.18
+    }
+  ],
+  "method": "Uninstrumented camera loops from 1066 to 1249 metres on the bridge approach, cockpit view. The summary uses medians of session averages or percentiles, sums of all late intervals and the maximum of the worst intervals. The complete CSVs include every interval.",
+  "instrumentation": {
+    "preparation": "Game draw calls using already resident material data. CPU time within NodeManager.updateForRender, averaged over 180 frames after 32 warm-up frames. Counts come from 12 further frames. Clock quantization and instrumentation overhead remain. Moving draws and GPU execution are excluded.",
+    "transfers": "Real uniform buffer writes captured in one frame per camera, including spray and secondary views. Median of 25 timed batches after nine warmups, normalized per frame. Each batch replays about 1600 writes on the original device buffers. CPU submission only. No drawing or GPU wait time included.",
+    "order": [
+      "v0.4.1",
+      "v0.4.2"
+    ],
+    "note": "For each view use the median across diagnostic sessions for that version. Each view is equally weighted. Do not add these readings to the drive figures."
+  },
+  "diagnostics": [
+    {
+      "name": "at335",
+      "api": "WebGPU",
+      "draws": 25,
+      "calls": [
+        990,
+        9
+      ],
+      "otherCalls": [
+        2103,
+        2152.66667
+      ],
+      "prepUs": [
+        133.88888,
+        23.33334
+      ],
+      "otherPrepUs": [
+        367.77777,
+        345.55555
+      ],
+      "prepSessionsUs": [
+        [
+          113.33334,
+          143.88889,
+          133.88888
+        ],
+        [
+          23.33333,
+          23.33334,
+          32.22222
+        ]
+      ],
+      "otherPrepSessionsUs": [
+        [
+          320.55556,
+          367.77777,
+          378.88889
+        ],
+        [
+          337.22222,
+          345.55555,
+          382.22221
+        ]
+      ],
+      "allDrawsInLightTest": 131,
+      "receivers": 92,
+      "lampUs": [
+        4.49438,
+        0.875
+      ],
+      "lampSessionsUs": [
+        [
+          5.05618,
+          4.49438,
+          4.49438
+        ],
+        [
+          0.875,
+          0.75,
+          1.125
+        ]
+      ],
+      "writes": [
+        9,
+        2
+      ],
+      "vertexWritesAfter": 0,
+      "bytes": [
+        3456,
+        768
+      ],
+      "mainLayouts": [
+        9,
+        9
+      ]
+    },
+    {
+      "name": "at1180nightraincockpit",
+      "api": "WebGPU",
+      "draws": 96,
+      "calls": [
+        3291,
+        14
+      ],
+      "otherCalls": [
+        1737.33333,
+        1768.83333
+      ],
+      "prepUs": [
+        417.77779,
+        89.44444
+      ],
+      "otherPrepUs": [
+        418.33333,
+        442.77778
+      ],
+      "prepSessionsUs": [
+        [
+          374.99999,
+          441.66667,
+          417.77779
+        ],
+        [
+          67.22222,
+          92.77778,
+          89.44444
+        ]
+      ],
+      "otherPrepSessionsUs": [
+        [
+          356.11112,
+          418.33333,
+          478.33334
+        ],
+        [
+          418.33332,
+          464.44444,
+          442.77778
+        ]
+      ],
+      "allDrawsInLightTest": 225,
+      "receivers": 144,
+      "lampUs": [
+        7.47664,
+        1.75
+      ],
+      "lampSessionsUs": [
+        [
+          7.47664,
+          8.41122,
+          6.54206
+        ],
+        [
+          1.75,
+          1.75,
+          1.75
+        ]
+      ],
+      "writes": [
+        15,
+        4
+      ],
+      "vertexWritesAfter": 2,
+      "bytes": [
+        5760,
+        1536
+      ],
+      "mainLayouts": [
+        14,
+        14
+      ]
+    },
+    {
+      "name": "at1420nightraincockpit",
+      "api": "WebGPU",
+      "draws": 81,
+      "calls": [
+        2837,
+        29.33333
+      ],
+      "otherCalls": [
+        2034.16667,
+        2070.66667
+      ],
+      "prepUs": [
+        406.11112,
+        103.88889
+      ],
+      "otherPrepUs": [
+        421.11112,
+        463.88888
+      ],
+      "prepSessionsUs": [
+        [
+          380.55555,
+          406.11112,
+          424.44444
+        ],
+        [
+          86.11111,
+          103.88889,
+          103.88889
+        ]
+      ],
+      "otherPrepSessionsUs": [
+        [
+          395.0,
+          421.11112,
+          448.33332
+        ],
+        [
+          431.66666,
+          463.88888,
+          522.22223
+        ]
+      ],
+      "allDrawsInLightTest": 182,
+      "receivers": 98,
+      "lampUs": [
+        3.93258,
+        1.31086
+      ],
+      "lampSessionsUs": [
+        [
+          3.93258,
+          3.93258,
+          5.05618
+        ],
+        [
+          1.31086,
+          1.31086,
+          1.49813
+        ]
+      ],
+      "writes": [
+        9,
+        3
+      ],
+      "vertexWritesAfter": 2,
+      "bytes": [
+        3456,
+        1152
+      ],
+      "mainLayouts": [
+        14,
+        14
+      ]
+    },
+    {
+      "name": "at1466",
+      "api": "WebGPU",
+      "draws": 70,
+      "calls": [
+        2633,
+        13
+      ],
+      "otherCalls": [
+        1750,
+        1784
+      ],
+      "prepUs": [
+        341.66667,
+        57.77778
+      ],
+      "otherPrepUs": [
+        414.44444,
+        396.66666
+      ],
+      "prepSessionsUs": [
+        [
+          292.77778,
+          341.66667,
+          418.88889
+        ],
+        [
+          57.77778,
+          55.0,
+          71.66667
+        ]
+      ],
+      "otherPrepSessionsUs": [
+        [
+          362.77776,
+          414.44444,
+          538.88888
+        ],
+        [
+          396.66666,
+          386.66667,
+          551.66668
+        ]
+      ],
+      "allDrawsInLightTest": 161,
+      "receivers": 97,
+      "lampUs": [
+        3.49345,
+        0.5
+      ],
+      "lampSessionsUs": [
+        [
+          3.93013,
+          3.05677,
+          3.49345
+        ],
+        [
+          0.5,
+          0.5,
+          0.5
+        ]
+      ],
+      "writes": [
+        7,
+        1
+      ],
+      "vertexWritesAfter": 0,
+      "bytes": [
+        2688,
+        384
+      ],
+      "mainLayouts": [
+        11,
+        11
+      ]
+    },
+    {
+      "name": "thiers",
+      "api": "WebGPU",
+      "draws": 88,
+      "calls": [
+        3062,
+        13
+      ],
+      "otherCalls": [
+        1609,
+        1642
+      ],
+      "prepUs": [
+        350.55556,
+        80.0
+      ],
+      "otherPrepUs": [
+        322.77779,
+        385.55555
+      ],
+      "prepSessionsUs": [
+        [
+          336.11112,
+          350.55556,
+          380.0
+        ],
+        [
+          69.44444,
+          83.33333,
+          80.0
+        ]
+      ],
+      "otherPrepSessionsUs": [
+        [
+          303.33333,
+          322.77779,
+          350.00001
+        ],
+        [
+          363.33333,
+          400.55556,
+          385.55555
+        ]
+      ],
+      "allDrawsInLightTest": 170,
+      "receivers": 107,
+      "lampUs": [
+        3.93013,
+        0.4375
+      ],
+      "lampSessionsUs": [
+        [
+          3.93013,
+          3.93013,
+          3.05677
+        ],
+        [
+          0.4375,
+          0.4375,
+          0.4375
+        ]
+      ],
+      "writes": [
+        7,
+        1
+      ],
+      "vertexWritesAfter": 0,
+      "bytes": [
+        2688,
+        384
+      ],
+      "mainLayouts": [
+        11,
+        11
+      ]
+    },
+    {
+      "name": "at335",
+      "api": "WebGL2",
+      "draws": 25,
+      "calls": [
+        1360,
+        9
+      ],
+      "otherCalls": [
+        2837.33333,
+        2887
+      ],
+      "prepUs": [
+        302.22223,
+        27.22222
+      ],
+      "otherPrepUs": [
+        599.99999,
+        639.44446
+      ],
+      "prepSessionsUs": [
+        [
+          318.8889,
+          302.22223,
+          251.1111
+        ],
+        [
+          27.22222,
+          33.88889,
+          26.11111
+        ]
+      ],
+      "otherPrepSessionsUs": [
+        [
+          602.77778,
+          599.99999,
+          571.66668
+        ],
+        [
+          720.0,
+          639.44446,
+          536.11111
+        ]
+      ],
+      "allDrawsInLightTest": 131,
+      "receivers": 92,
+      "lampUs": [
+        12.5,
+        0.625
+      ],
+      "lampSessionsUs": [
+        [
+          10.41667,
+          12.5,
+          12.5
+        ],
+        [
+          0.625,
+          0.875,
+          0.625
+        ]
+      ],
+      "writes": [
+        34,
+        2
+      ],
+      "vertexWritesAfter": 0,
+      "bytes": [
+        13056,
+        768
+      ],
+      "mainLayouts": [
+        28,
+        9
+      ]
+    },
+    {
+      "name": "at1180nightraincockpit",
+      "api": "WebGL2",
+      "draws": 96,
+      "calls": [
+        4443,
+        14
+      ],
+      "otherCalls": [
+        2274.16667,
+        2305.66667
+      ],
+      "prepUs": [
+        755.55557,
+        75.55556
+      ],
+      "otherPrepUs": [
+        576.11111,
+        585.55557
+      ],
+      "prepSessionsUs": [
+        [
+          727.22222,
+          755.55557,
+          805.55555
+        ],
+        [
+          75.55556,
+          85.55555,
+          71.11111
+        ]
+      ],
+      "otherPrepSessionsUs": [
+        [
+          535.55556,
+          576.11111,
+          601.11111
+        ],
+        [
+          585.55557,
+          595.55555,
+          575.55555
+        ]
+      ],
+      "allDrawsInLightTest": 225,
+      "receivers": 144,
+      "lampUs": [
+        22.22222,
+        1.25
+      ],
+      "lampSessionsUs": [
+        [
+          18.51852,
+          22.22222,
+          22.22222
+        ],
+        [
+          1.25,
+          1.75,
+          1.25
+        ]
+      ],
+      "writes": [
+        60,
+        4
+      ],
+      "vertexWritesAfter": 2,
+      "bytes": [
+        23040,
+        1536
+      ],
+      "mainLayouts": [
+        46,
+        14
+      ]
+    },
+    {
+      "name": "at1420nightraincockpit",
+      "api": "WebGL2",
+      "draws": 81,
+      "calls": [
+        3850,
+        29.33333
+      ],
+      "otherCalls": [
+        2642.33333,
+        2678.83333
+      ],
+      "prepUs": [
+        751.66667,
+        90.0
+      ],
+      "otherPrepUs": [
+        628.33332,
+        621.66667
+      ],
+      "prepSessionsUs": [
+        [
+          751.66667,
+          747.77777,
+          779.44446
+        ],
+        [
+          88.88889,
+          96.11111,
+          90.0
+        ]
+      ],
+      "otherPrepSessionsUs": [
+        [
+          593.88889,
+          628.33332,
+          659.44445
+        ],
+        [
+          667.22222,
+          621.66667,
+          617.22223
+        ]
+      ],
+      "allDrawsInLightTest": 182,
+      "receivers": 98,
+      "lampUs": [
+        16.21622,
+        1.1236
+      ],
+      "lampSessionsUs": [
+        [
+          16.21622,
+          16.21621,
+          16.21622
+        ],
+        [
+          1.1236,
+          1.31086,
+          0.93633
+        ]
+      ],
+      "writes": [
+        44,
+        3
+      ],
+      "vertexWritesAfter": 2,
+      "bytes": [
+        16896,
+        1152
+      ],
+      "mainLayouts": [
+        49,
+        14
+      ]
+    },
+    {
+      "name": "at1466",
+      "api": "WebGL2",
+      "draws": 70,
+      "calls": [
+        3587,
+        13
+      ],
+      "otherCalls": [
+        2300,
+        2334
+      ],
+      "prepUs": [
+        702.77778,
+        53.88889
+      ],
+      "otherPrepUs": [
+        641.66667,
+        558.88888
+      ],
+      "prepSessionsUs": [
+        [
+          823.88888,
+          695.55554,
+          702.77778
+        ],
+        [
+          70.55556,
+          53.88889,
+          50.0
+        ]
+      ],
+      "otherPrepSessionsUs": [
+        [
+          688.88887,
+          591.66666,
+          641.66667
+        ],
+        [
+          650.0,
+          558.33332,
+          558.88888
+        ]
+      ],
+      "allDrawsInLightTest": 161,
+      "receivers": 97,
+      "lampUs": [
+        15.0,
+        0.3125
+      ],
+      "lampSessionsUs": [
+        [
+          12.5,
+          15.0,
+          15.0
+        ],
+        [
+          0.3125,
+          0.375,
+          0.3125
+        ]
+      ],
+      "writes": [
+        41,
+        1
+      ],
+      "vertexWritesAfter": 0,
+      "bytes": [
+        15744,
+        384
+      ],
+      "mainLayouts": [
+        45,
+        11
+      ]
+    },
+    {
+      "name": "thiers",
+      "api": "WebGL2",
+      "draws": 88,
+      "calls": [
+        4142,
+        13
+      ],
+      "otherCalls": [
+        2138,
+        2171
+      ],
+      "prepUs": [
+        898.33334,
+        68.88889
+      ],
+      "otherPrepUs": [
+        638.33334,
+        551.66668
+      ],
+      "prepSessionsUs": [
+        [
+          898.33334,
+          966.11111,
+          726.1111
+        ],
+        [
+          81.11111,
+          68.88889,
+          53.88889
+        ]
+      ],
+      "otherPrepSessionsUs": [
+        [
+          643.88889,
+          638.33334,
+          537.22222
+        ],
+        [
+          626.66666,
+          551.66668,
+          505.55556
+        ]
+      ],
+      "allDrawsInLightTest": 170,
+      "receivers": 107,
+      "lampUs": [
+        15.38462,
+        0.3125
+      ],
+      "lampSessionsUs": [
+        [
+          15.38462,
+          17.94872,
+          15.38462
+        ],
+        [
+          0.3125,
+          0.4375,
+          0.25
+        ]
+      ],
+      "writes": [
+        42,
+        1
+      ],
+      "vertexWritesAfter": 0,
+      "bytes": [
+        16128,
+        384
+      ],
+      "mainLayouts": [
+        46,
+        11
+      ]
+    }
+  ],
+  "framesCompared": [
+    {
+      "renderer": "WebGPU",
+      "views": 18,
+      "pixels": 37324800,
+      "changed": 163,
+      "pixelsOverThreeLevels": 0,
+      "peak": 1,
+      "shots": [
+        {
+          "name": "at402nightrainhood",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at937nightraincockpit",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at1066nightrain",
+          "pixels": 2073600,
+          "changed": 5,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1097night",
+          "pixels": 2073600,
+          "changed": 5,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1121nightrain",
+          "pixels": 2073600,
+          "changed": 8,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1140nightrain",
+          "pixels": 2073600,
+          "changed": 5,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1154nightraincockpit",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at1170nightraincockpit",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at1189night",
+          "pixels": 2073600,
+          "changed": 11,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1207cockpitnightrain",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at1227nightrain",
+          "pixels": 2073600,
+          "changed": 10,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1245nightrain",
+          "pixels": 2073600,
+          "changed": 5,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1306nightrain",
+          "pixels": 2073600,
+          "changed": 7,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1363nightrain",
+          "pixels": 2073600,
+          "changed": 11,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1466",
+          "pixels": 2073600,
+          "changed": 27,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1466dusk",
+          "pixels": 2073600,
+          "changed": 22,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "mairie",
+          "pixels": 2073600,
+          "changed": 15,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "motte",
+          "pixels": 2073600,
+          "changed": 32,
+          "overThreeLevels": 0,
+          "peak": 1
+        }
+      ]
+    },
+    {
+      "renderer": "WebGL2",
+      "views": 18,
+      "pixels": 37324800,
+      "changed": 1820,
+      "pixelsOverThreeLevels": 0,
+      "peak": 1,
+      "shots": [
+        {
+          "name": "at402nightrainhood",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at937nightraincockpit",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at1066nightrain",
+          "pixels": 2073600,
+          "changed": 6,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1097night",
+          "pixels": 2073600,
+          "changed": 6,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1121nightrain",
+          "pixels": 2073600,
+          "changed": 8,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1140nightrain",
+          "pixels": 2073600,
+          "changed": 6,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1154nightraincockpit",
+          "pixels": 2073600,
+          "changed": 201,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1170nightraincockpit",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at1189night",
+          "pixels": 2073600,
+          "changed": 8,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1207cockpitnightrain",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at1227nightrain",
+          "pixels": 2073600,
+          "changed": 288,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1245nightrain",
+          "pixels": 2073600,
+          "changed": 405,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1306nightrain",
+          "pixels": 2073600,
+          "changed": 10,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1363nightrain",
+          "pixels": 2073600,
+          "changed": 11,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1466",
+          "pixels": 2073600,
+          "changed": 44,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1466dusk",
+          "pixels": 2073600,
+          "changed": 24,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "mairie",
+          "pixels": 2073600,
+          "changed": 24,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "motte",
+          "pixels": 2073600,
+          "changed": 779,
+          "overThreeLevels": 0,
+          "peak": 1
+        }
+      ]
+    }
+  ],
+  "siteValidation": [
+    {
+      "api": "WebGPU",
+      "objects": 112,
+      "views": 14,
+      "reused": 21619,
+      "instances": 8149,
+      "shadows": 2219,
+      "identical": 1215,
+      "divergent": 0
+    },
+    {
+      "api": "WebGL2",
+      "objects": 112,
+      "views": 14,
+      "reused": 21619,
+      "instances": 8149,
+      "shadows": 2219,
+      "identical": 1215,
+      "divergent": 0
+    }
+  ],
+  "lampScenes": [
+    {
+      "renderer": "WebGPU",
+      "views": [
+        {
+          "name": "bridge",
+          "state": "at402nightrainhood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              16.29,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              60.79,
+              true,
+              false,
+              0.37,
+              0.107
+            ]
+          ],
+          "visible": 364297,
+          "unstable": 0,
+          "peak": 178,
+          "brighter": 200331,
+          "dimmer": 30002,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            220,
+            220
+          ],
+          "tris": [
+            1335885,
+            1335885
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "interior",
+          "state": "at397nightcockpit",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              21.14,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              55.71,
+              true,
+              false,
+              0.736,
+              0.213
+            ]
+          ],
+          "visible": 203561,
+          "unstable": 0,
+          "peak": 179,
+          "brighter": 46699,
+          "dimmer": 16152,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            221,
+            221
+          ],
+          "tris": [
+            1344770,
+            1344770
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "dry",
+          "state": "at397night",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              21.05,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              55.63,
+              true,
+              false,
+              0.981,
+              0.284
+            ]
+          ],
+          "visible": 236648,
+          "unstable": 0,
+          "peak": 143,
+          "brighter": 68826,
+          "dimmer": 13435,
+          "redder": 2,
+          "quality": "high",
+          "draws": [
+            217,
+            217
+          ],
+          "tris": [
+            1263018,
+            1263018
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "levee",
+          "state": "at779nightrainhood",
+          "street": "D 952",
+          "lights": [
+            [
+              "estate",
+              20.21,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              30.98,
+              true,
+              false,
+              1,
+              0.29
+            ]
+          ],
+          "visible": 277407,
+          "unstable": 0,
+          "peak": 157,
+          "brighter": 159755,
+          "dimmer": 3101,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            258,
+            258
+          ],
+          "tris": [
+            1317739,
+            1317739
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "underpass",
+          "state": "at937nightraincockpit",
+          "street": "Rue François Villon",
+          "lights": [
+            [
+              "van",
+              19.98,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "estate",
+              46.59,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "estate",
+              50.06,
+              true,
+              true,
+              0.963,
+              1.705
+            ],
+            [
+              "estate",
+              57.04,
+              true,
+              true,
+              0.645,
+              1.142
+            ]
+          ],
+          "visible": 280102,
+          "unstable": 0,
+          "peak": 156,
+          "brighter": 184987,
+          "dimmer": 19759,
+          "redder": 16,
+          "quality": "high",
+          "draws": [
+            416,
+            416
+          ],
+          "tris": [
+            1923324,
+            1923324
+          ],
+          "emitters": [
+            0,
+            4
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "ahead",
+          "state": "at326nightrain",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "van",
+              20.56,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "traffic",
+              15.6,
+              true,
+              false,
+              1,
+              0.29
+            ]
+          ],
+          "visible": 462864,
+          "unstable": 0,
+          "peak": 189,
+          "brighter": 168150,
+          "dimmer": 80650,
+          "redder": 963,
+          "quality": "high",
+          "draws": [
+            221,
+            221
+          ],
+          "tris": [
+            1377966,
+            1377966
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "falloux",
+          "state": "at1189nightrain",
+          "street": "Rue Falloux",
+          "lights": [
+            [
+              "estate",
+              18.5,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 50776,
+          "unstable": 0,
+          "peak": 138,
+          "brighter": 4523,
+          "dimmer": 19173,
+          "redder": 3394,
+          "quality": "high",
+          "draws": [
+            418,
+            418
+          ],
+          "tris": [
+            2177956,
+            2177956
+          ],
+          "emitters": [
+            0,
+            1
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "braking",
+          "state": "at1189nightrain",
+          "street": "Rue Falloux",
+          "lights": [
+            [
+              "estate",
+              18.6,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 6880,
+          "unstable": 0,
+          "peak": 128,
+          "brighter": 971,
+          "dimmer": 0,
+          "redder": 3229,
+          "quality": "high",
+          "draws": [
+            418,
+            418
+          ],
+          "tris": [
+            2177956,
+            2177956
+          ],
+          "emitters": [
+            1,
+            1
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "gambetta",
+          "state": "at1438nightrain",
+          "street": "Rue Gambetta",
+          "lights": [
+            [
+              "traffic",
+              15.51,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "city",
+              37.09,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "city",
+              62.75,
+              true,
+              true,
+              0.61,
+              1.079
+            ]
+          ],
+          "visible": 134936,
+          "unstable": 0,
+          "peak": 180,
+          "brighter": 1672,
+          "dimmer": 77857,
+          "redder": 3667,
+          "quality": "high",
+          "draws": [
+            446,
+            446
+          ],
+          "tris": [
+            2903787,
+            2903787
+          ],
+          "emitters": [
+            0,
+            3
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "shops",
+          "state": "at1466nightrain",
+          "street": "Rue Gambetta",
+          "lights": [
+            [
+              "traffic",
+              12.44,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 559438,
+          "unstable": 0,
+          "peak": 231,
+          "brighter": 383410,
+          "dimmer": 29674,
+          "redder": 4080,
+          "quality": "high",
+          "draws": [
+            482,
+            482
+          ],
+          "tris": [
+            2618023,
+            2618023
+          ],
+          "emitters": [
+            0,
+            1
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "daylight",
+          "state": "at402hood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [],
+          "visible": 0,
+          "unstable": 0,
+          "peak": 0,
+          "brighter": 0,
+          "dimmer": 0,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            213,
+            213
+          ],
+          "tris": [
+            1254601,
+            1254601
+          ],
+          "emitters": [
+            0,
+            0
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "empty",
+          "state": "at402nightrainhood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [],
+          "visible": 0,
+          "unstable": 0,
+          "peak": 0,
+          "brighter": 0,
+          "dimmer": 0,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            206,
+            206
+          ],
+          "tris": [
+            1296677,
+            1296677
+          ],
+          "emitters": [
+            0,
+            0
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        }
+      ]
+    },
+    {
+      "renderer": "WebGL2",
+      "views": [
+        {
+          "name": "bridge",
+          "state": "at402nightrainhood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              16.29,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              60.79,
+              true,
+              false,
+              0.37,
+              0.107
+            ]
+          ],
+          "visible": 363580,
+          "unstable": 0,
+          "peak": 178,
+          "brighter": 200523,
+          "dimmer": 29695,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            100,
+            100
+          ],
+          "tris": [
+            1335885,
+            1335885
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "interior",
+          "state": "at397nightcockpit",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              21.14,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              55.71,
+              true,
+              false,
+              0.736,
+              0.213
+            ]
+          ],
+          "visible": 203609,
+          "unstable": 0,
+          "peak": 179,
+          "brighter": 46829,
+          "dimmer": 16185,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            102,
+            102
+          ],
+          "tris": [
+            1344770,
+            1344770
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "dry",
+          "state": "at397night",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              21.05,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              55.63,
+              true,
+              false,
+              0.981,
+              0.284
+            ]
+          ],
+          "visible": 236763,
+          "unstable": 0,
+          "peak": 143,
+          "brighter": 68885,
+          "dimmer": 13308,
+          "redder": 2,
+          "quality": "high",
+          "draws": [
+            111,
+            111
+          ],
+          "tris": [
+            1263018,
+            1263018
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "levee",
+          "state": "at779nightrainhood",
+          "street": "D 952",
+          "lights": [
+            [
+              "estate",
+              20.21,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              30.98,
+              true,
+              false,
+              1,
+              0.29
+            ]
+          ],
+          "visible": 277519,
+          "unstable": 0,
+          "peak": 154,
+          "brighter": 159700,
+          "dimmer": 3068,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            134,
+            134
+          ],
+          "tris": [
+            1317739,
+            1317739
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "underpass",
+          "state": "at937nightraincockpit",
+          "street": "Rue François Villon",
+          "lights": [
+            [
+              "van",
+              19.98,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "estate",
+              46.59,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "estate",
+              50.06,
+              true,
+              true,
+              0.963,
+              1.705
+            ],
+            [
+              "estate",
+              57.04,
+              true,
+              true,
+              0.645,
+              1.142
+            ]
+          ],
+          "visible": 279681,
+          "unstable": 0,
+          "peak": 156,
+          "brighter": 184551,
+          "dimmer": 19846,
+          "redder": 13,
+          "quality": "high",
+          "draws": [
+            167,
+            167
+          ],
+          "tris": [
+            1923324,
+            1923324
+          ],
+          "emitters": [
+            0,
+            4
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "ahead",
+          "state": "at326nightrain",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "van",
+              20.56,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "traffic",
+              15.6,
+              true,
+              false,
+              1,
+              0.29
+            ]
+          ],
+          "visible": 462609,
+          "unstable": 0,
+          "peak": 188,
+          "brighter": 167635,
+          "dimmer": 80163,
+          "redder": 945,
+          "quality": "high",
+          "draws": [
+            112,
+            112
+          ],
+          "tris": [
+            1377966,
+            1377966
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "falloux",
+          "state": "at1189nightrain",
+          "street": "Rue Falloux",
+          "lights": [
+            [
+              "estate",
+              18.5,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 50834,
+          "unstable": 0,
+          "peak": 138,
+          "brighter": 4404,
+          "dimmer": 19161,
+          "redder": 3369,
+          "quality": "high",
+          "draws": [
+            186,
+            186
+          ],
+          "tris": [
+            2177956,
+            2177956
+          ],
+          "emitters": [
+            0,
+            1
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "braking",
+          "state": "at1189nightrain",
+          "street": "Rue Falloux",
+          "lights": [
+            [
+              "estate",
+              18.6,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 6861,
+          "unstable": 0,
+          "peak": 128,
+          "brighter": 941,
+          "dimmer": 0,
+          "redder": 3178,
+          "quality": "high",
+          "draws": [
+            186,
+            186
+          ],
+          "tris": [
+            2177956,
+            2177956
+          ],
+          "emitters": [
+            1,
+            1
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "gambetta",
+          "state": "at1438nightrain",
+          "street": "Rue Gambetta",
+          "lights": [
+            [
+              "traffic",
+              15.51,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "city",
+              37.09,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "city",
+              62.75,
+              true,
+              true,
+              0.61,
+              1.079
+            ]
+          ],
+          "visible": 134881,
+          "unstable": 0,
+          "peak": 178,
+          "brighter": 1666,
+          "dimmer": 77777,
+          "redder": 3613,
+          "quality": "high",
+          "draws": [
+            179,
+            179
+          ],
+          "tris": [
+            2903787,
+            2903787
+          ],
+          "emitters": [
+            0,
+            3
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "shops",
+          "state": "at1466nightrain",
+          "street": "Rue Gambetta",
+          "lights": [
+            [
+              "traffic",
+              12.44,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 559195,
+          "unstable": 0,
+          "peak": 228,
+          "brighter": 383580,
+          "dimmer": 29594,
+          "redder": 4079,
+          "quality": "high",
+          "draws": [
+            165,
+            165
+          ],
+          "tris": [
+            2618023,
+            2618023
+          ],
+          "emitters": [
+            0,
+            1
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "daylight",
+          "state": "at402hood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [],
+          "visible": 0,
+          "unstable": 0,
+          "peak": 0,
+          "brighter": 0,
+          "dimmer": 0,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            93,
+            93
+          ],
+          "tris": [
+            1254601,
+            1254601
+          ],
+          "emitters": [
+            0,
+            0
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "empty",
+          "state": "at402nightrainhood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [],
+          "visible": 0,
+          "unstable": 0,
+          "peak": 0,
+          "brighter": 0,
+          "dimmer": 0,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            86,
+            86
+          ],
+          "tris": [
+            1296677,
+            1296677
+          ],
+          "emitters": [
+            0,
+            0
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        }
+      ]
+    }
+  ],
+  "pairedMethod": "Additional diagnostic with both builds resident in one Chromium process. One fixed 120 Hz physics tick and one draw per callback. Advance one build for 60 ticks then the other, reversing the order in each block. This measures callback CPU time, never presented frame rate. Both builds use the same pilot and traffic.",
+  "paired": [
+    {
+      "versions": [
+        "v0.4.1",
+        "v0.4.2"
+      ],
+      "backend": "WebGPU",
+      "frames": 1544,
+      "blocks": 26,
+      "secondLower": 18,
+      "same": 0,
+      "differentDraws": 751,
+      "differentTriangles": 0,
+      "triangleTotal": [
+        3320630849,
+        3320630849
+      ],
+      "totalDraws": [
+        710027,
+        710778
+      ],
+      "cpu50": [
+        7.1,
+        6.7
+      ],
+      "cpu95": [
+        10.7,
+        10.4
+      ],
+      "mean": [
+        7.387,
+        7.085
+      ],
+      "file": "instruments/xPaired042GPU.json"
+    },
+    {
+      "versions": [
+        "v0.4.1",
+        "v0.4.2"
+      ],
+      "backend": "WebGL2",
+      "frames": 1544,
+      "blocks": 26,
+      "secondLower": 23,
+      "same": 0,
+      "differentDraws": 0,
+      "differentTriangles": 0,
+      "triangleTotal": [
+        3320630849,
+        3320630849
+      ],
+      "totalDraws": [
+        290646,
+        290646
+      ],
+      "cpu50": [
+        7.5,
+        6.4
+      ],
+      "cpu95": [
+        11.4,
+        10
+      ],
+      "mean": [
+        7.862,
+        6.718
+      ],
+      "file": "instruments/xPaired042webgl.json"
+    },
+    {
+      "versions": [
+        "v0.4.2",
+        "v0.4.2"
+      ],
+      "backend": "WebGPU",
+      "frames": 1544,
+      "blocks": 26,
+      "secondLower": 15,
+      "same": 3,
+      "differentDraws": 47,
+      "differentTriangles": 0,
+      "triangleTotal": [
+        3320630849,
+        3320630849
+      ],
+      "totalDraws": [
+        709980,
+        710027
+      ],
+      "cpu50": [
+        6.5,
+        6.3
+      ],
+      "cpu95": [
+        9.5,
+        9.5
+      ],
+      "mean": [
+        6.747,
+        6.64
+      ],
+      "file": "instruments/xSame042GPU.json"
+    }
+  ]
+}
