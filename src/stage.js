@@ -8,6 +8,7 @@ import {Wind} from './wind.js'
 import {Woodland} from './woodland.js'
 import {cloudField} from './atmosphere.js'
 import {SUN_LAYER,alignSun,prepareLandmark,solarCasters} from './shadows.js'
+import {STREET_LAYER,assembleSurvey} from './survey.js'
 import {Optics} from './optics.js'
 
 const V=T.Vector3
@@ -31,6 +32,7 @@ export class Stage {
     solarCasters(this.survey)
     this.lastTilePosition=new V(Infinity,Infinity,Infinity)
     this.camera=new T.PerspectiveCamera(58,1,.12,3800)
+    this.camera.layers.enable(STREET_LAYER)
     this.scene.add(this.camera)
     this.renderer=new T.WebGPURenderer({canvas,antialias:true,alpha:false,
       forceWebGL:settings.webgl||false,logarithmicDepthBuffer:true})
@@ -77,7 +79,7 @@ export class Stage {
     this.water=new Loire(this,net,water)
     this.mats.river=this.water.material
     const {scene}=this
-    const load=async file=>this.batches.push(...await readBatches(file,this.mats,this.survey,net))
+    const load=async file=>this.batches.push(...await readBatches(file,this.mats,net))
     this.wind=new Wind()
     this.woodland=new Woodland(this,net)
     if(net.map.enclosures)this.plants=new Planting(this)
@@ -102,6 +104,7 @@ export class Stage {
       this.landmark('saint_laurent',[-528,43.4,-365],0,355),
       this.landmark('gare',[354.5,43.85,62.3],0,400)
     ])
+    this.surfaces=assembleSurvey(this.survey,this.batches)
     this.water.ready()
   }
   async landmark(name,position,yaw=0,distance=450){

@@ -1,3 +1,4 @@
+import {CAPTURE_LAYER} from './survey.js'
 import * as T from 'three/webgpu'
 import {uniform,vec2,vec4,texture,smoothstep,min,mix} from 'three/tsl'
 
@@ -12,6 +13,7 @@ export class PlanarImage {
   constructor(stage,name){
     this.stage=stage
     this.eye=new T.PerspectiveCamera()
+    this.eye.layers.enable(CAPTURE_LAYER)
     this.projection=uniform(new T.Matrix4())
     this.strength=uniform(0)
     this.target=new T.RenderTarget(4,4,{type:T.HalfFloatType,depthBuffer:true,

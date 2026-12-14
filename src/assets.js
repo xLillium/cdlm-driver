@@ -1,7 +1,6 @@
 import * as T from 'three/webgpu'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {meadowMaterial} from './terrain.js'
-import {boundSurveyMesh} from './shadows.js'
 import {geometryParts,SurfaceIndex} from './contact.js'
 
 export const url=path=>import.meta.env.BASE_URL+path
@@ -113,31 +112,20 @@ export async function materials(gardens=false){
     sidewalk,parking,cobbles,gravel,stripe,kerb,repair,island,cycle,concrete,ballast,galvanised,railhead,
     gables,capping,gutter,sheet}
 }
-export async function readBatches(name,mats,scene,net){
+export async function readBatches(name,mats,net){
   const data=await compressed(name+'.bin')
   const groups=geometryParts(data)
   if(net&&name==='land')net.contact=new SurfaceIndex(groups,net.extent)
   const batch=[]
-  for(const {g,pos,uv,normal,color,index} of groups){
-    const {v,i,m}=g
-    const geometry=new T.BufferGeometry()
-    geometry.setAttribute('position',new T.BufferAttribute(pos,3))
-    geometry.setAttribute('uv',new T.BufferAttribute(uv,2))
-    // The survey already stores GPU-native snorm8x4 and unorm8x4.
-    // The fourth colour component is opaque and normals use xyz.
-    geometry.setAttribute('normal',new T.BufferAttribute(normal,4,true))
-    geometry.setAttribute('color',new T.BufferAttribute(color,4,true))
-    geometry.setIndex(new T.BufferAttribute(index,1))
-    geometry.boundingSphere=new T.Sphere(new T.Vector3(...g.c),g.r+.5)
-    if(!mats[m])throw new Error('Missing material '+m)
-    const obj=new T.Mesh(geometry,name==='valley'&&m==='ground'?mats.valley:mats[g.finish??m])
-    obj.name=name+' / '+m
-    obj.castShadow=g.l==='house'||g.l==='street'||g.l==='hero'
-    obj.receiveShadow=true;obj.matrixAutoUpdate=false;obj.updateMatrix()
-    obj.userData.layer=g.l
-    boundSurveyMesh(obj)
-    scene.add(obj)
-    batch.push({obj,c:geometry.boundingSphere.center,r:g.r,d:g.d,layer:g.l,
+  for(const part of groups){
+    const {g,pos}=part
+    const {m}=g
+    const material=name==='valley'&&m==='ground'?mats.valley:mats[g.finish??m]
+    if(!material)throw new Error('Missing material '+m)
+    const box=new T.Box3().setFromArray(pos)
+    const obj={name:name+' / '+(g.finish??m),material,visible:true,
+      castShadow:g.l==='house'||g.l==='street'||g.l==='hero'}
+    batch.push({part,obj,box,c:new T.Vector3(...g.c),r:g.r,d:g.d,layer:g.l,
       bounds:g.tile??g.block,transition:g.tile?267:238})
   }
   return batch

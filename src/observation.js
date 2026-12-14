@@ -1,3 +1,4 @@
+import {CAPTURE_LAYER} from './survey.js'
 import * as T from 'three/webgpu'
 import {angle,clamp,damp,mix} from './math.js'
 const V=T.Vector3
@@ -6,6 +7,7 @@ export class Observation {
   constructor(game){
     this.game=game
     this.mirrorCam=new T.PerspectiveCamera(32,3.38,.22,480)
+    this.mirrorCam.layers.enable(CAPTURE_LAYER)
     this.mirror=new T.RenderTarget(536,158,{type:T.HalfFloatType})
     this.mirror.texture.name='RIVE panoramic mirrors'
     this.mirrorClock=1
