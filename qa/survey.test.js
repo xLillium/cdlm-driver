@@ -107,3 +107,28 @@ test('depth selection follows material LOD and retains independent landmark chan
   region.update(new T.Vector3(730,0,0),.15)
   assert.deepEqual(depth.region.near,[tiles[6],doorway])
 })
+
+test('range boundaries keep strict detail, silhouette and shadow transitions in double precision',()=>{
+  const make=layer=>({layer,c:new T.Vector3(),r:0,d:700,transition:238,
+    bounds:[0,-15,100,15],obj:{visible:false,castShadow:false}})
+  const house=make('house'),vista=make('vista')
+  const near={tiles:[house]},distant={tiles:[vista],layers:new T.Layers()}
+  distant.layers.set(STREET_LAYER)
+  const region=new SurveyRegion([near,distant])
+  const eye=new T.Vector3()
+  for(const factor of [1,.65,1.32]){
+    const cut=100+238*factor
+    for(const delta of [-1e-8,1e-8]){
+      region.update(eye.set(cut+delta,0,0),factor)
+      assert.equal(house.obj.visible,delta<0)
+      assert.equal(vista.obj.visible,delta>0)
+      const revision=near.region.revision
+      region.update(eye,factor)
+      assert.equal(near.region.revision,revision)
+    }
+    region.update(eye.set(115-1e-8,0,0),factor)
+    assert.equal(house.obj.castShadow,true)
+    region.update(eye.set(115,0,0),factor)
+    assert.equal(house.obj.castShadow,false)
+  }
+})

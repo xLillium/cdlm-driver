@@ -132,7 +132,8 @@ export class SurveyRegion {
       const {tiles}=mesh
       let row=map.get(tiles)
       if(!row){
-        row={tiles,near:[],enabled:false,vista:tiles.some(t=>t.layer==='vista')}
+        row={tiles,near:[],enabled:false,vista:tiles.some(t=>t.layer==='vista'),
+          spans:surveySpans(tiles),flags:new Uint8Array(tiles.length),revision:0}
         map.set(tiles,row)
       }
       if(!row.vista||mesh.layers.isEnabled(STREET_LAYER))mesh.region=row
@@ -147,8 +148,10 @@ export class SurveyRegion {
     }
   }
   update(eye,factor){
+    let changed=false
     for(const row of this.rows){
       if(row.depth){
+        if(!changed&&row.enabled)continue
         const {tiles,near}=row
         let n=0
         for(let i=0;i<tiles.length;i++){
@@ -158,27 +161,60 @@ export class SurveyRegion {
           if(obj.dynamic||obj.visible&&obj.castShadow)near[n++]=tile
         }
         near.length=n
-      }else batchVisibility(row.tiles,eye,factor,row.near)
+      }else if(batchVisibility(row,eye,factor)){
+        row.revision++
+        changed=true
+      }
       row.enabled=true
-      row.revision=(row.revision??0)+1
     }
   }
 }
 
-function batchVisibility(batch,eye,factor,near){
-  let count=0
-  for(let i=0;i<batch.length;i++){
-    const b=batch[i]
-    const dx=eye.x-b.c.x,dz=eye.z-b.c.z,dd=dx*dx+dz*dz
-    const radius=b.d*factor+b.r
-    if(b.bounds){
-      const [x0,z0,x1,z1]=b.bounds
-      const x=Math.max(0,x0-eye.x,eye.x-x1),z=Math.max(0,z0-eye.z,eye.z-z1)
-      const close=x*x+z*z<(b.transition*factor)**2
-      b.obj.visible=dd<radius*radius&&(b.layer==='vista'?!close:close)
-    }else b.obj.visible=dd<radius*radius
-    if(b.obj.visible)near[count++]=b
-    if(b.layer==='house'||b.layer==='street')b.obj.castShadow=dd<(115+b.r)**2
+// The distance scan touches every tile in the valley at each change
+// of district. Pack the immutable limits together, away from mesh data.
+// Keep double precision for the exact LOD boundary on overlapping roofs.
+// A negative transition is the complementary distant view of a block.
+function surveySpans(tiles){
+  const spans=new Float64Array(10*tiles.length)
+  for(let i=0,k=0;i<tiles.length;i++,k+=10){
+    const t=tiles[i]
+    spans[k]=t.c.x;spans[k+1]=t.c.z
+    spans[k+2]=t.d;spans[k+3]=t.r
+    if(t.layer==='house'||t.layer==='street')spans[k+4]=(115+t.r)**2
+    if(t.bounds){
+      spans[k+5]=t.layer==='vista'?-t.transition:t.transition
+      spans.set(t.bounds,k+6)
+    }
   }
-  near.length=count
+  return spans
+}
+function batchVisibility(row,eye,factor){
+  const {tiles,spans:a,flags,near}=row
+  let changed=!row.enabled
+  for(let i=0,k=0;i<tiles.length;i++,k+=10){
+    const dx=eye.x-a[k],dz=eye.z-a[k+1],dd=dx*dx+dz*dz
+    const radius=a[k+2]*factor+a[k+3]
+    let visible=dd<radius*radius
+    const transition=a[k+5]
+    if(visible&&transition){
+      const x=Math.max(0,a[k+6]-eye.x,eye.x-a[k+8])
+      const z=Math.max(0,a[k+7]-eye.z,eye.z-a[k+9])
+      const close=x*x+z*z<(transition*factor)**2
+      visible=transition<0?!close:close
+    }
+    const cast=dd<a[k+4]
+    const value=(visible?1:0)|(cast?2:0)
+    if(row.enabled&&flags[i]===value)continue
+    flags[i]=value
+    const obj=tiles[i].obj
+    obj.visible=visible
+    if(a[k+4])obj.castShadow=cast
+    changed=true
+  }
+  if(changed){
+    let n=0
+    for(let i=0;i<tiles.length;i++)if(flags[i]&1)near[n++]=tiles[i]
+    near.length=n
+  }
+  return changed
 }
