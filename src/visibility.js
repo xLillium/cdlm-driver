@@ -164,7 +164,9 @@ export class StreetVisibility {
       if(!surface.layers.isEnabled(STREET_LAYER))continue
       surface.visibility=this
       for(const tile of surface.tiles)partition(tile,surface.geometry.attributes.position)
-      if(!this.occlusion)continue
+      // Hidden reference batches in a material comparison duplicate the
+      // same walls. Their visibility tests still use the real wall set.
+      if(!this.occlusion||!surface.visible)continue
       if(!materials.has(surface.material)&&!surface.name.includes('Architecture'))continue
       const {geometry,tiles,material}=surface
       for(const tile of tiles)read(geometry.attributes.position,tile.indices,material,tile.obj)

@@ -5,9 +5,9 @@ import {SurveySurface,STREET_LAYER,CAPTURE_LAYER} from './survey.js'
 
 // The GLBs share textures but give each building a separate material.
 // Merge only opaque finishes with the same complete rendering state.
-// Glass stays separate. Handle cutouts, labels, silhouettes and animated
+// Transparent glazing stays separate. Handle cutouts, labels, silhouettes and animated
 // bulbs below where their depth geometry and light schedules are retained.
-function state(mesh,detail=false){
+function state(mesh,detail=false,palette=false){
   const m=mesh.material,g=mesh.geometry
   if(!m.isMeshStandardMaterial||m.isMeshPhysicalMaterial||m.transparent||
     m.alphaMap||m.emissiveMap||!mesh.receiveShadow||!g.index||g.groups.length)return null
@@ -19,15 +19,15 @@ function state(mesh,detail=false){
     color.isInterleavedBufferAttribute||uv?.isInterleavedBufferAttribute||Object.keys(g.attributes).length!==(uv?4:3))return null
   if(mesh.matrixWorld.determinant()<=0)return null
   return [
-    m.name.split(' | ').at(-1),color.array.BYTES_PER_ELEMENT,m.side,m.color.r,m.color.g,m.color.b,
-    m.metalness,m.roughness,m.vertexColors,m.flatShading,m.opacity,!!uv,
+    palette?'Finitions':m.name.split(' | ').at(-1),color.array.BYTES_PER_ELEMENT,m.side,m.color.r,m.color.g,m.color.b,
+    palette?null:m.metalness,palette?null:m.roughness,m.vertexColors,m.flatShading,m.opacity,!!uv,
     m.alphaTest,m.emissive.r,m.emissive.g,m.emissive.b,m.emissiveIntensity,
     m.map?.uuid,m.normalMap?.uuid,m.normalMapType,m.normalScale.x,m.normalScale.y,
     m.roughnessMap?.uuid,m.metalnessMap?.uuid,m.aoMap?.uuid,m.aoMapIntensity,m.envMapIntensity
   ].join('/')
 }
 
-function collect(parts,local=false){
+function collect(parts,local=false,palette=false){
   const n=parts.reduce((sum,p)=>sum+p.mesh.geometry.attributes.position.count,0)
   const position=new T.BufferAttribute(new Float32Array(3*n),3)
   const normal=new T.BufferAttribute(new Float32Array(3*n),3)
@@ -35,7 +35,7 @@ function collect(parts,local=false){
   const Channel=parts[0].mesh.geometry.attributes.color.array.constructor
   const color=new T.BufferAttribute(new Channel(4*n),4,true)
   const streams={position,normal,color}
-  if(uv)streams.uv=uv
+  if(uv)streams[palette?'siteFinish':'uv']=uv
   if(local)streams.siteFrame=new T.BufferAttribute(new Float32Array(n),1)
   const tiles=[]
   const matrix=new T.Matrix3(),v=new T.Vector3()
@@ -45,13 +45,14 @@ function collect(parts,local=false){
     matrix.getNormalMatrix(mesh.matrixWorld)
     for(let i=0;i<a.position.count;i++){
       const j=offset+i
+      if(palette)uv.setXY(j,mesh.material.metalness,mesh.material.roughness)
       if(local){
         position.copyAt(j,a.position,i)
         streams.siteFrame.setX(j,tiles.length)
       }else v.fromBufferAttribute(a.position,i).applyMatrix4(mesh.matrixWorld).toArray(position.array,j*3)
       v.fromBufferAttribute(a.normal,i).applyNormalMatrix(matrix).toArray(normal.array,j*3)
     }
-    if(uv)uv.array.set(a.uv.array,offset*2)
+    if(uv&&!palette)uv.array.set(a.uv.array,offset*2)
     color.array.set(a.color.array,offset*4)
     const indices=new Uint32Array(index.count)
     for(let i=0;i<index.count;i++)indices[i]=offset+index.getX(i)
@@ -63,7 +64,25 @@ function collect(parts,local=false){
   return {streams,tiles}
 }
 
-export function assembleArchitecture(scene,landmarks){
+// The coloured metal and matte Blender finishes have no texture samples.
+// Reuse each unused UV pair for the two scalar PBR properties. A triangle
+// belongs to exactly one finish, so neither value crosses a paint seam.
+function untextured(mesh){
+  const m=mesh.material
+  return / \| (Matte|Iron|Paint|Glass|Tissu|Bronze)$/.test(m.name)&&
+    !m.map&&!m.normalMap&&!m.roughnessMap&&!m.metalnessMap&&
+    !m.aoMap&&!m.bumpMap&&!m.displacementMap&&!m.envMap&&!m.lightMap
+}
+function untexturedMaterial(source){
+  const material=new T.MeshStandardNodeMaterial()
+  T.MeshStandardMaterial.prototype.copy.call(material,source)
+  const finish=attribute('siteFinish','vec2').toVarying().setInterpolation('flat')
+  material.metalnessNode=finish.x
+  material.roughnessNode=finish.y
+  material.name='Val de Loire | Finitions'
+  return material
+}
+export function assembleArchitecture(scene,landmarks,inspect=false){
   const groups=new Map()
   // Keep the order independent of the order in which downloads finish.
   const buildings=landmarks.slice().sort((a,b)=>a.name.localeCompare(b.name))
@@ -75,17 +94,39 @@ export function assembleArchitecture(scene,landmarks){
     if(!parts)groups.set(key,parts=[])
     parts.push({root,mesh})
   })
-  const batches=[]
-  for(const parts of groups.values()){
-    if(parts.length<2)continue
-    const material=parts[0].mesh.material
-    const {streams,tiles}=collect(parts)
+  const batches=[],families=new Map(),reference=[],merged=[]
+  const add=(parts,palette,target)=>{
+    const source=parts[0].mesh.material
+    const material=palette?untexturedMaterial(source):source
+    const {streams,tiles}=collect(parts,false,palette)
     const label='Architecture / '+material.name.split(' | ').at(-1)
     for(const layer of [STREET_LAYER,CAPTURE_LAYER]){
       const packed=new SurveySurface(label,material,tiles,streams,layer)
       scene.add(packed)
       batches.push(packed)
+      target?.push(packed)
     }
+  }
+  for(const parts of groups.values()){
+    if(parts.length<2)continue
+    const {mesh}=parts[0]
+    if(!untextured(mesh)){add(parts,false);continue}
+    const key=state(mesh,false,true)
+    let list=families.get(key)
+    if(!list)families.set(key,list=[])
+    list.push(parts)
+  }
+  for(const sets of families.values()){
+    if(sets.length===1){add(sets[0],false);continue}
+    if(inspect)for(const parts of sets)add(parts,false,reference)
+    add(sets.flat(),true,merged)
+  }
+  if(inspect){
+    batches.enable=active=>{
+      for(const m of merged)m.visible=active
+      for(const m of reference)m.visible=!active
+    }
+    batches.enable(true)
   }
   return batches
 }

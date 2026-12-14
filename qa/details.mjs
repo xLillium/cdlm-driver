@@ -14,14 +14,15 @@ await inspect('details',async({shot,page,log,out})=>{
       'at335cockpit','at1215cockpit','at1334cockpit','thiersnightrain','at1466nightrain')
     for(let i=1060;i<=1565;i+=10)names.push('at'+i)
   }
+  log.group=process.env.QA_PAIR==='finishes'?'architecture':'details'
   log.rows=[]
   for(const name of names){
     await shot(name)
-    const result=await page.evaluate(async()=>{
-      const {stage,observation}=window.langeais,{canvas,details,renderer}=stage
+    const result=await page.evaluate(async group=>{
+      const {stage,observation}=window.langeais,{canvas,renderer}=stage
       const {width:w,height:h}=canvas
       const read=async(active)=>{
-        details.enable(active)
+        stage[group].enable(active)
         const frame=document.createElement('canvas')
         frame.width=w;frame.height=h
         const ctx=frame.getContext('2d',{willReadFrequently:true})
@@ -58,7 +59,7 @@ await inspect('details',async({shot,page,log,out})=>{
         calls:b.stats.calls-a.stats.calls,changed,large,peak,error:error/(w*h)}
       if(large>10||changed>100)row.captures=[a.frame.toDataURL(),b.frame.toDataURL()]
       return row
-    })
+    },log.group)
     if(result.captures){
       console.log(name,result.changed,result.large,result.peak,result.error)
       for(const [i,data] of result.captures.entries())writeFileSync(out+'/'+name+(i?'-after.png':'-before.png'),Buffer.from(data.split(',')[1],'base64'))

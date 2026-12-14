@@ -120,7 +120,7 @@ export class Stage {
     ])
     const proxies=this.resident&&this.player?reflectionGeometry(this):null
     this.surfaces=assembleSurvey(this.survey,this.batches)
-    this.architecture=assembleArchitecture(this.survey,this.landmarks)
+    this.architecture=assembleArchitecture(this.survey,this.landmarks,this.inspectDetails)
     this.details=assembleDetails(this.survey,this.landmarks,this.inspectDetails)
     this.visibility=new StreetVisibility(this)
     // Mirror, river and street select different triangles but can all

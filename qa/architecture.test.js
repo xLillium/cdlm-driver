@@ -155,3 +155,50 @@ test('shared lights, leaf cutouts and distant buildings keep their local depth m
     assert.equal(mesh.geometry.drawRange.count,mesh.material.name===far[0].material.name?36:72)
   }
 })
+
+
+test('untextured landmark finishes share geometry only with identical face and shading policies',()=>{
+  const scene=new T.Scene(),landmarks=[]
+  const values=[['Iron',.69,.43],['Paint',.28,.56],['Matte',0,.85]]
+  for(let i=0;i<3;i++){
+    const root=new T.Group()
+    root.position.set(i*20,42,0)
+    for(const side of [T.FrontSide,T.DoubleSide]){
+      for(const [name,metalness,roughness] of values){
+        const geometry=new T.BoxGeometry()
+        geometry.clearGroups()
+        const colors=new Uint16Array(geometry.getAttribute('position').count*4)
+        colors.fill(39721+i)
+        geometry.setAttribute('color',new T.BufferAttribute(colors,4,true))
+        const material=new T.MeshStandardMaterial({name:'Langeais | '+name,vertexColors:true,metalness,roughness,side})
+        const mesh=new T.Mesh(geometry,material)
+        mesh.receiveShadow=true
+        root.add(mesh)
+      }
+    }
+    scene.add(root)
+    root.updateMatrixWorld(true)
+    prepareLandmark(root)
+    landmarks.push({name:'Site '+i,high:root})
+  }
+  const batches=assembleArchitecture(scene,landmarks)
+  assert.equal(batches.length,4)
+  assert.deepEqual(new Set(batches.map(b=>b.material.side)),new Set([T.FrontSide,T.DoubleSide]))
+  for(const batch of batches){
+    assert.equal(batch.tiles.length,9)
+    const {siteFinish,uv}=batch.geometry.attributes
+    assert.ok(siteFinish)
+    assert.equal(uv,undefined)
+    for(const [i,tile] of batch.tiles.entries()){
+      const [,metalness,roughness]=values[Math.floor(i/3)]
+      for(const index of tile.indices){
+        assert.equal(siteFinish.getX(index),Math.fround(metalness))
+        assert.equal(siteFinish.getY(index),Math.fround(roughness))
+        assert.equal(batch.geometry.attributes.color.array[index*4],39721+i%3)
+      }
+    }
+    const half={intersectsBox:b=>b.max.x<24}
+    assert.ok(batch.intersectsFrustum(half))
+    assert.equal(batch.geometry.drawRange.count,6*36)
+  }
+})
