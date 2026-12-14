@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {Fn,uniform,cameraPosition,cameraViewMatrix,texture,texture3DLevel,vec2,vec3,vec4,
   dot,positionWorld,mix,smoothstep,pow,abs} from 'three/tsl'
 import {compressed,tex} from './assets.js'
+import {WaterView,channelBounds} from './water-view.js'
 import {PlanarImage} from './planar.js'
 
 export async function waterResources(){
@@ -32,6 +33,7 @@ export class Loire {
     this.kit=kit
     this.material=this.surface()
     this.stations=this.samples()
+    this.view=new WaterView(net)
     this.lastWeather=-3
   }
   samples(){
@@ -46,7 +48,8 @@ export class Loire {
     }
     for(const row of net.map.waters){
       if(row.name==='La Loire')continue
-      for(const [x,z] of row.outer)list.push({x,z,h:row.h,d:row.name==='La Roumer'?14:81,r:9})
+      const bounds=row.name==='La Roumer'?channelBounds(row):null
+      for(const [x,z] of row.outer)list.push({x,z,h:row.h,d:bounds?14:81,r:9,bounds})
     }
     return list
   }
@@ -135,6 +138,7 @@ export class Loire {
       if(d>nearest||d>row.d*row.d)continue
       const along=forward.x*dx+forward.z*dz+forward.y*(row.h-eye.y)
       if(along+row.r<c*Math.sqrt(d))continue
+      if(!this.view.visible(camera,stage.frame,row))continue
       nearest=d;target=row
     }
     if(!target){image.strength.value=0;return}

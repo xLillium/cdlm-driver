@@ -1,0 +1,70 @@
+import * as T from 'three'
+
+// For the narrow channel, a radius around every bank vertex spills into
+// the parallel streets. Test the volume occupied by the water itself.
+export function channelBounds(row){
+  const ring=row.outer.map(([x,z])=>new T.Vector2(x,z))
+  return T.ShapeUtils.triangulateShape(ring,[]).map(indices=>{
+    const box=new T.Box3()
+    for(const i of indices){
+      const p=ring[i]
+      box.expandByPoint(new T.Vector3(p.x,row.h,p.y))
+    }
+    return box.expandByScalar(.18)
+  })
+}
+
+// A line to a cell centre can disappear behind the levee while the edge
+// of the river remains visible. Reject the cell only if a full transverse
+// section of terrain rises above all the rays reaching its 24 m envelope.
+// Only use this for distant Loire cells, far from the bridge and slipways.
+const cuts=[.53,.67,.40,.73,.32]
+export function behindLevee(net,eye,row){
+  const dx=row.x-eye.x,dz=row.z-eye.z
+  const dd=dx*dx+dz*dz
+  if(dd<86*86)return false
+  const distance=Math.sqrt(dd),r=row.r
+  const dxStep=-dz/distance,dzStep=dx/distance
+  const waterTop=row.h+.00035*row.x+.16
+  const height=eye.y-waterTop
+  if(height<1.6)return false
+  const cone=distance*r/Math.sqrt(dd-r*r)
+  for(const k of cuts){
+    if(k*distance>distance-r-4)continue
+    const limit=100*(eye.y-height*k*distance/(distance+r)+.84)
+    const x=eye.x+k*dx,z=eye.z+k*dz
+    if(net.ground[net.index(x,z)]<limit)continue
+    let blocked=true
+    const width=Math.ceil(k*cone+2)
+    for(let i=-width;i<=width;i++){
+      const index=net.index(x+dxStep*i,z+dzStep*i)
+      if(net.water[index]||net.ground[index]<limit){
+        blocked=false
+        break
+      }
+    }
+    if(blocked)return true
+  }
+  return false
+}
+
+export class WaterView {
+  constructor(net){
+    this.net=net
+    this.frustum=new T.Frustum()
+    this.projection=new T.Matrix4()
+    this.frame=-1
+  }
+  visible(camera,frame,row){
+    if(row.main)return !behindLevee(this.net,camera.position,row)
+    if(!row.bounds)return true
+    if(this.frame!==frame){
+      camera.updateMatrixWorld()
+      this.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      this.frustum.setFromProjectionMatrix(this.projection,camera.coordinateSystem)
+      this.frame=frame
+    }
+    for(const box of row.bounds)if(this.frustum.intersectsBox(box))return true
+    return false
+  }
+}
