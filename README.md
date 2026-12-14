@@ -143,6 +143,7 @@ npm run preview
 | Atmosphere and acoustics | [Light transport and reflections](docs/lighting.md) · [Real-time sound](docs/sound.md) |
 | Cinematic tour | [Camera positions](src/promenade.js) · [Driving controller](src/pilot.js) · [Route checks](qa/tour-route.mjs) |
 | Photography | [Virtual lens](src/photo-lens.js) · [Framing checks](qa/photo-layout.mjs) · [Control and export tests](qa/viewfinder.mjs) |
+| RIVE reflections | [Compare the car](https://cdlm-driver.vercel.app/releases/v0.9.0/compare.html) · [How to reproduce the measurements](docs/reflections.md) · [Test results](docs/releases/v0.9.0/checks.json) |
 | WebGPU lighting | [Compare two renders](https://cdlm-driver.vercel.app/releases/v0.8.0/compare.html) · [Light transport and experiment switches](docs/transport.md) · [Pass timings](docs/releases/v0.8.0/checks.json) |
 | Frame pacing | [Inspect a night tour frame by frame](https://cdlm-driver.vercel.app/releases/v0.4.1/drive.html) · [Driving benchmark](docs/frame-times.md) · [Startup comparison](docs/frame-times.md#time-a-launch) |
 | Releases | [Progress by version](docs/releases) · [Latest release](https://github.com/xLillium/cdlm-driver/releases/latest) · [All builds](https://github.com/xLillium/cdlm-driver/releases) |
