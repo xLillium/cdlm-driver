@@ -228,6 +228,25 @@ test('a parked street uses bounded instancing and colour, independent of traffic
   park.dispose()
 })
 
+test('the exterior tint follows the camera after a reflection material swap', () => {
+  const car = make()
+  car.batchFinishes()
+  const panes = []
+  car.native.traverse(o => {
+    if (o.isMesh && o.material.name.startsWith('13 ')) {
+      o.material = o.material.clone()
+      panes.push(o)
+    }
+  })
+  assert.ok(panes.length)
+  for (const state of [{ cockpit: true }, {}, { cockpit: true }, { cockpit: true, parked: true }]) {
+    car.update(state)
+    for (const pane of panes) assert.equal(pane.visible && pane.material.visible, !!state.parked || !state.cockpit)
+  }
+  for (const pane of panes) pane.material.dispose()
+  car.dispose()
+})
+
 test('RIVE sweeps the original opposed wipers in rain and parks them when dry', () => {
   const car = make()
   assert.equal(car.glass.group.children.length, 3)

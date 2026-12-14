@@ -94,7 +94,7 @@ function generatedMasks() {
   return { ground, halo }
 }
 
-function materials(native, low, resources) {
+function materials(native, low, resources, glazing) {
   const special = new Map()
   const labels = {
     '01': 'Paint', '13': 'Glass', '20': 'Headlamp', '22': 'Amber',
@@ -115,6 +115,7 @@ function materials(native, low, resources) {
     // A broad clear reflection and thin tint preserve sight of the cabin
     // without an extra transmission pass for every camera and mirror.
     if (name === 'Glass') {
+      if (!low) glazing.push(o)
       const m = o.material
       if ('transmission' in m) m.transmission = 0
       m.transparent = true
@@ -229,7 +230,8 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
   native.position.z = spec.shift
   body.add(native)
 
-  const mats = materials(native, low, resources)
+  const glazing = []
+  const mats = materials(native, low, resources, glazing)
   if (!low && spec.id === 'rive' && cabinPrototype) {
     const cockpitTrim = cabinPrototype.clone(true)
     cockpitTrim.position.z = spec.shift
@@ -303,7 +305,10 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     }
     light.update(state)
     if (low) return
-    if (mats.Glass) mats.Glass.visible = !state.cockpit
+    // The local reflection pass can replace the original glass material.
+    // Hide the exterior panes themselves from the driver. This keeps the
+    // road mask behind the wiper beads intact, including in the side windows.
+    for (const pane of glazing) pane.visible = !state.cockpit
     rig.update(state)
     cabin?.update(state)
     dash.update(state, dt)
