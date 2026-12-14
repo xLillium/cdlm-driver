@@ -62,7 +62,7 @@ export class WetStreet {
   update(model,car){
     const {stage}=this
     this.enabled.value=stage.optics.fx&&stage.quality!=='performance'?1:0
-    if(stage.wetness<.0005)return
+    if(stage.wetness<.0005&&!stage.mist.pool.count)return
     const {camera}=stage
     camera.updateMatrixWorld()
     const projection=camera.projectionMatrix.elements

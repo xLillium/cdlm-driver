@@ -4,6 +4,7 @@ import {loadModel,materials,readBatches,tex,batchVisibility} from './assets.js'
 import {damp,mix} from './math.js'
 import {roadWater} from './weather.js'
 import {Shower} from './shower.js'
+import {Mist} from './mist.js'
 import {ShopLights,houseWindows} from './artisan.js'
 import {Planting} from './planting.js'
 import {Loire,waterResources} from './loire.js'
@@ -99,6 +100,7 @@ export class Stage {
     this.skylight=new Skylight(this,field)
     this.wetStreet=new WetStreet(this)
     this.shower=new Shower(this,net)
+    this.mist=new Mist(this)
     const load=async file=>this.batches.push(...await readBatches(file,this.mats,net))
     this.wind=new Wind()
     this.woodland=new Woodland(this,net)

@@ -88,6 +88,7 @@ class Langeais {
     car.event=(type,power)=>{
       this.sound?.hit(type,power)
       if(type==='reset'){
+        this.stage.mist.reset()
         this.traffic.makeSpace(this.car,5.25)
         this.cam.reset()
         this.notify(power==='water'?'Back on dry ground':power==='boundary'?'Edge of mapped area':power==='rail'?'Clear of the railway':'Back on the road')
@@ -163,6 +164,7 @@ class Langeais {
     if(!p)return
     this.walk.enter(true)
     if(!this.nav.travel(p))return
+    this.stage.mist.reset()
     this.started=true;this.change('play');this.cam.reset()
     this.traffic.makeSpace(this.car)
   }
@@ -305,6 +307,7 @@ class Langeais {
     const focus=walk.active?walk.figure.root.position:model.root.position
     if(title)this.sceneTime+=dt
     stage.update(dt,focus,weather)
+    stage.mist.update(sim,model,car,this.settings.traffic?traffic.near:null)
     stage.wetStreet.update(model,car)
     this.civilians.update(sim,this.focus,traffic,this.through(this.playTime,focus,this.settings.traffic))
     this.rail.draw(focus,stage,sim)
@@ -320,6 +323,7 @@ class Langeais {
     this.car.place(this.net.getStart())
     this.started=true
     const {stage,weather}=this
+    stage.mist.reset()
     weather.rain=stage.rain=stage.wetness=name.includes('rain')?1:0
     weather.night=name.includes('night');weather.dusk=name.includes('dusk')
     stage.hour=weather.night?1:0;stage.dusk=weather.dusk?1:0

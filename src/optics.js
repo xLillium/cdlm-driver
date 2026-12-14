@@ -22,6 +22,7 @@ export class Optics {
     const image=this.image=pass(scene,camera)
     const color=image.getTextureNode('output')
     const depth=image.getTextureNode('depth')
+    stage.mist.connect(image)
     const gtao=this.gtao=ao(depth,null,camera)
     gtao.resolutionScale=this.ambientScale()
     gtao.radius.value=1.48
@@ -51,7 +52,7 @@ export class Optics {
       }
       const visibility=mix(float(1),clamp(ambient.div(total),.29,1.0),smoothstep(.15,1.1,z).mul(.77))
       const surface=stage.wetStreet.compose(color,at,z,q=>toViewZ(depth.sample(q).level(0).r,near,far).negate())
-      const raw=surface.mul(visibility).add(glow.rgb)
+      const raw=stage.mist.compose(surface.mul(visibility),at).add(glow.rgb)
       const luminance=dot(raw,vec3(.2126,.7152,.0722)).max(.00001)
       const chroma=mix(raw,vec3(luminance),rain.mul(.20).add(.025))
       const shadow=vec3(.91,.982,1.044)

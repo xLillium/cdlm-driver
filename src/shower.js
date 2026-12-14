@@ -120,21 +120,21 @@ export class Shower {
   update(dt){
     const {mesh,stage,velocity,previous,cameraStep}=this
     const eye=stage.camera.position
-    if(stage.rain<.012){
-      mesh.visible=false
-      return
-    }
+    cameraStep.subVectors(eye,previous)
+    if(dt<=0||cameraStep.lengthSq()>(82*dt)**2)velocity.value.setScalar(0)
+    else velocity.value.lerp(cameraStep.multiplyScalar(1/dt),1-Math.exp(-23*dt))
+    previous.copy(eye)
     const t=stage.time
     const vx=2.58+Math.sin(t*.81)*.44+Math.sin(t*1.63)*.14
     const vz=-.92+Math.cos(t*1.16)*.28
     this.wind.value.set(vx,vz)
+    if(stage.rain<.012){
+      mesh.visible=false
+      return
+    }
     this.drift.value.set((t*2.58-.44/.81*Math.cos(t*.81)-.14/1.63*Math.cos(t*1.63))%54,
       (-t*.92+.28/1.16*Math.sin(t*1.16))%54)
     this.fall.value=t%512
-    cameraStep.subVectors(eye,previous)
-    if(!mesh.visible||dt<=0||cameraStep.lengthSq()>(82*dt)**2)velocity.value.setScalar(0)
-    else velocity.value.lerp(cameraStep.multiplyScalar(1/dt),1-Math.exp(-23*dt))
-    previous.copy(eye)
     mesh.visible=true
     const low=stage.quality==='performance',high=stage.quality==='ultra'
     mesh.geometry.instanceCount=low?7184:high?capacity:18432

@@ -28,7 +28,11 @@ export function tyreContact(wheels) {
   const hub = new Vector3(), base = new Vector3(), point = new Vector3()
   const up = new Vector3(), forward = new Vector3(), axle = new Vector3()
   const test = new Vector3(), moved = new Vector3()
-  for (const w of wheels) w.tread = halfTread(w)
+  for (const w of wheels) {
+    w.tread = halfTread(w)
+    w.contact = new Vector3()
+    w.gap = 0
+  }
   return function ground(net, report = false) {
     const rows = report ? [] : undefined
     let frame = null
@@ -119,6 +123,8 @@ export function tyreContact(wheels) {
         surfaceY = height(net, moved, ref)
       }
       link.position.y = poseY + correction
+      wheel.contact.copy(point).addScaledVector(up, correction)
+      wheel.gap = wheel.contact.y - surfaceY
       if (report) {
         point.addScaledVector(up, correction)
         hub.addScaledVector(up, correction)
