@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {meadowMaterial} from './terrain.js'
+import {boundSurveyMesh} from './shadows.js'
 import {geometryParts,SurfaceIndex} from './contact.js'
 
 export const url=path=>import.meta.env.BASE_URL+path
@@ -134,6 +135,7 @@ export async function readBatches(name,mats,scene,net){
     obj.castShadow=g.l==='house'||g.l==='street'||g.l==='hero'
     obj.receiveShadow=true;obj.matrixAutoUpdate=false;obj.updateMatrix()
     obj.userData.layer=g.l
+    boundSurveyMesh(obj)
     scene.add(obj)
     batch.push({obj,c:geometry.boundingSphere.center,r:g.r,d:g.d,layer:g.l,
       bounds:g.tile??g.block,transition:g.tile?267:238})

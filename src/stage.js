@@ -7,7 +7,7 @@ import {Loire,waterResources} from './loire.js'
 import {Wind} from './wind.js'
 import {Woodland} from './woodland.js'
 import {cloudField} from './atmosphere.js'
-import {SUN_LAYER} from './shadows.js'
+import {SUN_LAYER,alignSun,prepareLandmark,solarCasters} from './shadows.js'
 import {Optics} from './optics.js'
 
 const V=T.Vector3
@@ -27,6 +27,8 @@ export class Stage {
     this.survey=new Survey()
     this.survey.name='Langeais · survey'
     this.scene.add(this.survey)
+    solarCasters(this.scene)
+    solarCasters(this.survey)
     this.lastTilePosition=new V(Infinity,Infinity,Infinity)
     this.camera=new T.PerspectiveCamera(58,1,.12,3800)
     this.scene.add(this.camera)
@@ -52,7 +54,7 @@ export class Stage {
     this.sun.castShadow=true
     this.sun.shadow.mapSize.setScalar(this.quality==='ultra'?4096:2048)
     Object.assign(this.sun.shadow.camera,{near:3,far:300,left:-64,right:64,bottom:-64,top:64})
-    this.sun.shadow.camera.layers.enable(SUN_LAYER)
+    this.sun.shadow.camera.layers.set(SUN_LAYER)
     this.sun.shadow.camera.updateProjectionMatrix()
     this.sun.shadow.bias=-.00022
     this.sun.shadow.normalBias=.027
@@ -109,7 +111,6 @@ export class Stage {
       if(!obj)continue
       obj.rotation.y=yaw
       obj.position.set(...position)
-      this.survey.add(obj)
       obj.updateMatrixWorld(true)
     }
     // Resolve display glass and the globe lanterns by material, including
@@ -120,6 +121,11 @@ export class Stage {
     })
     if(streetMaterials)this.shops.wire(high)
     const box=new T.Box3().setFromObject(high)
+    for(const obj of [high,low]){
+      if(!obj)continue
+      prepareLandmark(obj)
+      this.survey.add(obj)
+    }
     this.landmarks.push({name,high,low,distance,box})
   }
   resize(){
@@ -137,13 +143,9 @@ export class Stage {
     const {sun,hemisphere,scene,hour,dusk}=this
     const day=1-hour
     this.time+=dt;this.frame++
-    // Quantise the shadow focus to texels to keep the fine suspension wires stable.
-    const spacing=128/sun.shadow.mapSize.x
     this.focus.copy(focus)
-    const p=sun.target.position
-    p.set(Math.round(focus.x/spacing)*spacing,Math.round(focus.y/spacing)*spacing,Math.round(focus.z/spacing)*spacing)
     this.sunVector.copy(sunPosition).lerp(settingSun,dusk).normalize()
-    sun.position.copy(p).addScaledVector(this.sunVector,142)
+    alignSun(sun,this.sunVector,focus)
     sun.intensity=mix(3.82,.16,hour)*(1-rain*.91)*(1+dusk*.155)
     sun.color.setRGB(1-.48*hour,.861-.16*hour-dusk*.36,.703+.26*hour-dusk*.48)
     hemisphere.intensity=mix(.66,.115,hour)+rain*.31*day-dusk*.19

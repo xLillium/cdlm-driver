@@ -14,3 +14,81 @@ export function depthMesh(geometry,name,side=T.DoubleSide){
   mesh.matrixAutoUpdate = false
   return mesh
 }
+
+// The shadow camera has a dedicated layer. Avoid sorting or projecting
+// receivers (roads, decals, glass, sky, etc.) as candidate shadow casters.
+// Actors enter the scene as complete rigs, including pooled traffic.
+function register(mesh){
+  if(mesh.castShadow&&mesh.isMesh)mesh.layers.enable(SUN_LAYER)
+}
+export function solarCasters(group){
+  group.addEventListener('childadded',({child})=>child.traverse(register))
+}
+
+function intersectsWorldBox(frustum){
+  return frustum.intersectsBox(this.worldBox)
+}
+// A sphere around a low terrace or a strip of road extends several storeys
+// into the air. Test static geometry against its actual six world bounds.
+export function boundSurveyMesh(mesh){
+  const g=mesh.geometry
+  if(!g.boundingBox)g.computeBoundingBox()
+  mesh.worldBox=g.boundingBox.clone().applyMatrix4(mesh.matrixWorld)
+  mesh.intersectsFrustum=intersectsWorldBox
+}
+
+export function prepareLandmark(root){
+  const solid=[[],[]]
+  root.traverse(o=>{
+    if(!o.isMesh)return
+    boundSurveyMesh(o)
+    const m=o.material
+    // Cutout planting and decorative screens retain their alpha textures.
+    if(!o.castShadow||!o.geometry.index||m.transparent||m.alphaTest>0||m.alphaMap)return
+    solid[m.side===T.DoubleSide?1:0].push(o)
+  })
+  for(const parts of solid){
+    if(parts.length<2)continue
+    // Only depth participates in the solar pass. Join the indexed positions
+    // once, in local space, with the original winding and no decimation.
+    const n=parts.reduce((s,p)=>s+p.geometry.attributes.position.count,0)
+    const count=parts.reduce((s,p)=>s+p.geometry.index.count,0)
+    const vertices=new Float32Array(3*n)
+    const indices=n>65535?new Uint32Array(count):new Uint16Array(count)
+    const inverse=root.matrixWorld.clone().invert()
+    const transform=new T.Matrix4(),v=new T.Vector3()
+    let base=0,k=0
+    for(const o of parts){
+      const {index,attributes:{position}}=o.geometry
+      transform.multiplyMatrices(inverse,o.matrixWorld)
+      for(let j=0;j<position.count;j++){
+        v.fromBufferAttribute(position,j).applyMatrix4(transform).toArray(vertices,(base+j)*3)
+      }
+      for(let j=0;j<index.count;j++)indices[k++]=base+index.getX(j)
+      base+=position.count
+      o.castShadow=false
+    }
+    const geo=new T.BufferGeometry()
+    geo.setIndex(new T.BufferAttribute(indices,1))
+    geo.setAttribute('position',new T.BufferAttribute(vertices,3))
+    const hull=depthMesh(geo,parts[0].name,parts[0].material.side)
+    root.add(hull)
+    hull.updateMatrixWorld(true)
+    boundSurveyMesh(hull)
+  }
+}
+
+const across=new T.Vector3(),above=new T.Vector3()
+const snap=(d,step)=>Math.round(d/step)*step-d
+export function alignSun(light,dir,focus){
+  // Snap in the two axes of the light's image, independent of the heading
+  // of the street or the gradient of the hill. World-axis snapping still
+  // crawls laterally by fractions of a pixel along the suspension cables.
+  const step=(light.shadow.camera.right-light.shadow.camera.left)/light.shadow.mapSize.x
+  across.set(dir.z,0,-dir.x).normalize()
+  above.crossVectors(dir,across)
+  const target=light.target.position.copy(focus)
+  target.addScaledVector(across,snap(across.dot(focus),step))
+  target.addScaledVector(above,snap(above.dot(focus),step))
+  light.position.copy(target).addScaledVector(dir,142)
+}
