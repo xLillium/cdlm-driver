@@ -20,7 +20,8 @@ function submitFirstUse(stage,observation){
         ranges.set(g,g.drawRange.count)
         g.drawRange.count=3
       }
-      if(o.isInstancedMesh){instances.push([o,o.count]);o.count=1}
+      if(o.isInstancedMesh){instances.push([o,'count',o.count]);o.count=1}
+      if(g.isInstancedBufferGeometry){instances.push([g,'instanceCount',g.instanceCount]);g.instanceCount=1}
     })
     target.viewport.set(0,0,4,4)
     renderer.setRenderTarget(target)
@@ -48,7 +49,7 @@ function submitFirstUse(stage,observation){
     target.viewport.copy(viewport)
     sun.shadow.autoUpdate=shadows
     for(const [g,n] of ranges)g.drawRange.count=n
-    for(const [o,n] of instances)o.count=n
+    for(const [o,k,n] of instances)o[k]=n
     if(!own)target.dispose()
     auxiliary.dispose()
   }

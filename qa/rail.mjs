@@ -1,4 +1,5 @@
 import {loadMap} from './map.mjs'
+import {catchment} from '../src/shower.js'
 import {RailTraffic,servicePeriod} from '../src/rail.js'
 import {Driver,STEP} from '../src/driving.js'
 import {CameraRig} from '../src/camera.js'
@@ -8,6 +9,19 @@ import {writeFileSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
 const net=loadMap(),rail=new RailTraffic(net)
 const report={underpasses:[],crossings:[],arrivals:[],collision:[]}
+// Use the original crossing rings. A point in the centre must lie
+// behind all four clipping edges and each corner must touch two edges.
+for(const cover of new Set([...net.ceilings.buckets.values()].flat())){
+  const {planes,ceiling}=catchment(cover)
+  const x=cover.ring.reduce((s,p)=>s+p[0]*.25,0)
+  const z=cover.ring.reduce((s,p)=>s+p[1]*.25,0)
+  const signed=(p,x,z)=>p.x*x+p.y+p.z*z
+  assert.ok(planes.every(p=>signed(p,x,z)<-.5))
+  assert.ok(Math.abs(net.headroom(x,z,ceiling-1)+.34-ceiling)<.001)
+  for(const [u,v] of cover.ring){
+    assert.equal(planes.filter(p=>Math.abs(signed(p,u,v))<.0001).length,2)
+  }
+}
 const driver=new Driver(net)
 const cam=new PerspectiveCamera()
 const rig=new CameraRig(cam,net)

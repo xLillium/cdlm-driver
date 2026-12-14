@@ -3,6 +3,7 @@ import * as T from 'three/webgpu'
 import {loadModel,materials,readBatches,tex,batchVisibility} from './assets.js'
 import {damp,mix} from './math.js'
 import {roadWater} from './weather.js'
+import {Shower} from './shower.js'
 import {ShopLights,houseWindows} from './artisan.js'
 import {Planting} from './planting.js'
 import {Loire,waterResources} from './loire.js'
@@ -97,6 +98,7 @@ export class Stage {
     this.mats.facades=houseWindows(this.mats.facades,lamps)
     this.skylight=new Skylight(this,field)
     this.wetStreet=new WetStreet(this)
+    this.shower=new Shower(this,net)
     const load=async file=>this.batches.push(...await readBatches(file,this.mats,net))
     this.wind=new Wind()
     this.woodland=new Woodland(this,net)
@@ -173,6 +175,7 @@ export class Stage {
     this.lamps.strength.value=hour+dusk*.29+rain*day*.21
     this.skylight.update()
     this.optics.update()
+    this.shower.update(dt)
     this.mats.ground.userData.wet.value=wet
     this.mats.ground.roughness=.963-wet*.238
     this.mats.road.roughness=.97-wet*.62

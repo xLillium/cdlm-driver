@@ -19,11 +19,9 @@ export async function streetLights(){
   lamps.minFilter=lamps.magFilter=T.LinearFilter
   pages.needsUpdate=lamps.needsUpdate=true
   const strength=uniform(0)
-  const sample=Fn(()=>{
+  const at=Fn(([p])=>{
     const result=vec4(0).toVar()
     If(strength.greaterThan(.0001),()=>{
-      // Look just outside the surface. The baked rays can end at the wall.
-      const p=positionWorld.add(normalWorldGeometry.mul(.68))
       const uvw=p.sub(vec3(ox,oy,oz)).div(pitch*side)
       const page=texture3DLevel(pages,uvw.div(vec3(w,h,d)),0)
       If(page.a.greaterThan(.5),()=>{
@@ -36,7 +34,9 @@ export async function streetLights(){
       })
     })
     return result
-  })().toVar()
+  })
+  // Look just outside the surface. The baked rays can end at the wall.
+  const sample=at(positionWorld.add(normalWorldGeometry.mul(.68))).toVar()
   // First directional moment of incident flux. A soft isotropic term
   // represents the portion arriving from multiple opposing directions.
   const scattered=dot(sample.xyz,sample.xyz).clamp(0,1).oneMinus()
@@ -45,5 +45,5 @@ export async function streetLights(){
   const tungsten=vec3(1,.485,.192)
   const globe=vec3(1,.66,.368)
   const color=mix(tungsten,globe,smoothstep(-.8,.72,sample.y))
-  return {strength,sample,color,diffuse:color.mul(incident)}
+  return {strength,at,sample,color,diffuse:color.mul(incident)}
 }
