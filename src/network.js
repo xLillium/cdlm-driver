@@ -1,3 +1,4 @@
+import {RIVER_SLOPE} from './river-plane.js'
 import {Grid, bearing, clamp, dist, lineSegment, mix, project, track} from './math.js'
 import {indexControls} from './priority.js'
 
@@ -225,7 +226,8 @@ export class RoadNetwork {
         // The Loire envelope includes low-water sandbars. Resolve the
         // shoreline against the terrain triangles under the tyres or feet.
         const water=this.water[idx]
-        const wet=water===1?hit.y<35.605+.00035*x:water===4?hit.y<this.map.channelLevel:water>0
+        // Preserve the contact threshold 15 mm above the visual waterline.
+        const wet=water===1?hit.y<35.605+RIVER_SLOPE*x:water===4?hit.y<this.map.channelLevel:water>0
         return {y:this.floorAt(x,z,hit.y),curb,road:n,asphalt:on&&(n?.way.paved??true),wet:!on&&!bridge&&!curb&&wet,
           gravel:code===3||code===6||!on&&this.surface[idx]===2,cobbles:code===5,bridge}
       }

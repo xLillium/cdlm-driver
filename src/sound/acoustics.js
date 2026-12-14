@@ -1,3 +1,4 @@
+import {RIVER_LEVEL,RIVER_SLOPE} from '../river-plane.js'
 import {Grid,clamp,smooth} from '../math.js'
 
 const directions = Array.from({length:12}, (_, i) => [Math.cos(i*Math.PI/6), Math.sin(i*Math.PI/6)])
@@ -59,7 +60,7 @@ export class RiverSound {
       for(let i=0;i<width;i+=4){
         const p=j*width+i
         if(water[p]!==1)continue
-        const x=ox+i*2, y=35.59+.00035*x
+        const x=ox+i*2, y=RIVER_LEVEL+RIVER_SLOPE*x
         if(ground[p]*.01 < y+.03)insert(x,y,oz+j*2,false)
       }
     }

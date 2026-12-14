@@ -1,3 +1,4 @@
+import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
 import * as T from 'three/webgpu'
 import {Fn,attribute,positionWorld,texture,vec2,vec3,mix,smoothstep,uniform} from 'three/tsl'
 
@@ -37,7 +38,7 @@ export async function meadowMaterial(tex){
     const silt=mix(vec3(.093,.108,.042),vec3(.066,.046,.023),alluvium)
     const albedo=mix(base,silt,alluvium).mul(detail).mul(shade)
     const s=texture(bars,p.sub(vec2(-3500,1700)).div(vec2(6300,-1800))).g
-    const fall=positionWorld.y.sub(p.x.mul(.00035).add(35.59))
+    const fall=positionWorld.y.sub(p.x.mul(RIVER_SLOPE).add(RIVER_LEVEL))
     const exposure=smoothstep(.03,.438,fall.add(breakup.mul(.414)))
     const dry=exposure.mul(.673).add(.346)
     const sand=texture(beds,p.div(5.5)).rgb.mul(dry).mul(landscape.g.mul(.59).add(.68))

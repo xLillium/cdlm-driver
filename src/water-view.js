@@ -1,3 +1,4 @@
+import {RIVER_SLOPE} from './river-plane.js'
 import * as T from 'three'
 
 // For the narrow channel, a radius around every bank vertex spills into
@@ -28,7 +29,7 @@ export function behindLevee(net,eye,row){
   if(dd<86*86)return false
   const distance=Math.sqrt(dd),r=row.r
   const dxStep=-dz/distance,dzStep=dx/distance
-  const waterTop=row.h+.00035*row.x+.16
+  const waterTop=row.h+RIVER_SLOPE*row.x+.16
   const height=eye.y-waterTop
   if(height<1.6)return false
   const cone=distance*r/Math.sqrt(dd-r*r)

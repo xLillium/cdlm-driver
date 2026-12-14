@@ -1,3 +1,4 @@
+import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
 import * as T from 'three/webgpu'
 import {Fn,uniform,cameraPosition,cameraViewMatrix,texture,texture3DLevel,vec2,vec3,vec4,
   dot,positionWorld,mix,smoothstep,pow,abs} from 'three/tsl'
@@ -20,16 +21,16 @@ export async function waterResources(){
 }
 
 const forward=new T.Vector3()
-const normal=new T.Vector3(-.00035,1,0).normalize()
+const normal=new T.Vector3(-RIVER_SLOPE,1,0).normalize()
 const Y=new T.Vector3(0,1,0)
-const planeOffset=-35.59*normal.y
+const planeOffset=-RIVER_LEVEL*normal.y
 
 export class Loire {
   constructor(stage,net,kit){
     this.stage=stage;this.net=net
     this.image=new PlanarImage(stage,'Loire · reflet')
     this.time=uniform(0)
-    this.level=uniform(new T.Vector2(35.59,.00035))
+    this.level=uniform(new T.Vector2(RIVER_LEVEL,RIVER_SLOPE))
     this.kit=kit
     this.material=this.surface()
     this.stations=this.samples()
@@ -44,7 +45,7 @@ export class Loire {
     for(let j=0;j<net.depth;j+=14)for(let i=0;i<net.width;i+=14){
       if(net.water[i+j*net.width]!==1)continue
       const x=net.ox+i*2,z=net.oz+j*2
-      list.push({x,z,h:35.59,d:238,r:24,main:true})
+      list.push({x,z,h:RIVER_LEVEL,d:238,r:24,main:true})
     }
     for(const row of net.map.waters){
       if(row.name==='La Loire')continue
@@ -80,7 +81,7 @@ export class Loire {
     const surface=new T.MeshStandardNodeMaterial({side:T.DoubleSide,name:'Loire · eaux courantes'})
     const p=positionWorld.xz
     const depth=texture(banks,p.sub(vec2(-3500,1700)).div(vec2(6300,-1800))).rgb
-    const onRiver=smoothstep(.03,.24,abs(positionWorld.y.sub(positionWorld.x.mul(.00035).add(35.59)))).oneMinus()
+    const onRiver=smoothstep(.03,.24,abs(positionWorld.y.sub(positionWorld.x.mul(RIVER_SLOPE).add(RIVER_LEVEL)))).oneMinus()
     const delta=cameraPosition.sub(positionWorld)
     const view=delta.normalize(),distance=delta.length()
     const current=Fn(()=>{
@@ -97,7 +98,7 @@ export class Loire {
       const fine=smoothstep(14,79,distance).oneMinus()
       return ripples.mul(amplitude).add(impact.mul(rain).mul(.319).mul(fine))
     })()
-    const n=vec3(current.x.sub(.00035),1,current.y).normalize()
+    const n=vec3(current.x.sub(RIVER_SLOPE),1,current.y).normalize()
     const facing=dot(n,view).clamp(0,1)
     const fresnel=pow(facing.oneMinus(),4.69).mul(.843).add(.045)
     surface.normalNode=cameraViewMatrix.mul(vec4(n,0)).xyz.normalize()
@@ -173,7 +174,7 @@ export class Loire {
       Math.abs(this.lastSun-stage.daylight.utc)>.125
     if(!force&&stage.frame-image.frame<interval&&image.strength.value&&
        !image.moved(3.4,.986))return
-    this.level.value.set(h,main?.00035:0)
+    this.level.value.set(h,main?RIVER_SLOPE:0)
     this.lastWeather=weather;this.lastSun=stage.daylight.utc
     image.render(main?normal:Y,main?planeOffset:-h,low?448:high?1024:736,pass=>{
       for(const obj of this.omit)pass.hide(obj)
