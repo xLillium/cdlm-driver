@@ -31,6 +31,46 @@ Run `python scripts/ciel.py` from the repository root with [the generator depend
 
 The bake produces a half-float volume with 48 relative azimuths, 72 view elevations and 81 Sun elevations. Half of the viewing samples lie within 15° of the horizon. Near sunset the intervals between Sun elevations are about half a degree. [The direct and diffuse light table](../src/irradiance.json) uses the same solar coordinates. The renderer samples the volume for sky radiance and adjusts the beam colour, ambient fill and haze as the light fades. The blue-hour fill and cloud colours include artistic adjustments. Run `python scripts/scattering.py` to regenerate the two files without an internet connection.
 
+## Bleu paon
+
+[Compare the two versions on Rue Gambetta](https://cdlm-driver.vercel.app/releases/v0.6.0/colour.html#gambetta/gold). Look at the paint above the rear lights, then draw the divider across the road. Choose **Peacock enamel** or **Asphalt** to locate the samples. You can step through the same spot from late morning to rain at night.
+
+### Following the sky
+
+The [colour script](../src/colour-script.js) mixes five palettes using solar altitude and cloud cover. The same values feed the direct beam, the two halves of the hemisphere, the light reflected from the street walls, the sky reflected in the enamel and the camera. All five palettes are artistic choices in linear RGB.
+
+| Light | Direction |
+|:---|:---|
+| Morning | A honey key on the tuffeau against blue slate and cool shade. The overhead sky gets bluer away from the horizon. |
+| Low sun | A warm strip across the road and the shoulders of the car, against cooler violet shade. |
+| Blue hour | The light reflected from the sky stays readable as the last sun fades. The shop windows and streetlights become the warmest things in the scene. |
+| Night | A weaker, cooler return on the paint. Headlamps and warm practical lights lead the way. |
+| Rain | A broader sky fill with less saturation and a weaker direct beam. The dry road sheen gives way to the existing wet film. |
+
+The [RIVE shader](../src/vernis.js) adds a soft band of sky light to the existing local reflection. Its direction follows the reflected view ray and the solar bearing, including when the shadow atlas switches to the Moon. The finish mask confines the effect to the original enamel and the ivory, gold and ink of the body livery. A drop that tilts the paint normal tilts the highlight too. The chrome, tyres, seats, rims and instruments keep their own materials.
+
+[Dry asphalt](../src/wet-street.js) catches more sky at a grazing angle. The existing openness volume attenuates this response under cover. At full wetness the extra dry reflection falls to zero. The [camera](../src/optics.js) cools dark tones, warms highlights, and gradually reduces saturation with distance across the valley. This runs in the existing HDR pass, before the ACES transform. Performance mode keeps the lighting changes and bypasses this camera pass while driving. Photo mode uses the HDR pass.
+
+### Repeating the colour comparison
+
+Serve production builds of v0.5.0 and v0.6.0 on separate local ports. Run the scripts below from the newer checkout. The gallery locks the clock and camera, disables moving traffic and freezes the wind for each still. The timing runs in the release use live traffic and audio.
+
+```powershell
+foreach ($version in '050','060') {
+  $env:QA_URL = if ($version -eq '050') { 'http://127.0.0.1:4288/' } else { 'http://127.0.0.1:4188/' }
+  foreach ($api in 'gpu','webgl') {
+    $env:QA_PARAM = if ($api -eq 'webgl') { 'webgl' } else { '' }
+    $env:QA_OUT = "qa/tmp/acLight$version$api"
+    node qa/colour-script.mjs
+  }
+}
+Remove-Item Env:QA_PARAM, Env:QA_URL, Env:QA_OUT -ErrorAction SilentlyContinue
+node qa/colour-readings.mjs qa/tmp/acLight050gpu qa/tmp/acLight060gpu qa/tmp/acLight050webgl qa/tmp/acLight060webgl docs/releases/v0.6.0
+node qa/colour-viewer.mjs qa/tmp/acLight050gpu qa/tmp/acLight060gpu
+```
+
+[The readings](releases/v0.6.0/readings.json) come from the lossless 1920 × 1080 frames. Each point covers 24 × 16 pixels centred on the recorded coordinates. Decode sRGB per pixel, compute linear luminance using the D65 weights 0.2126, 0.7152 and 0.0722 and convert to CIE L* before averaging. A change of ten points describes a difference in displayed lightness in that small area. It cannot establish absolute luminance on a particular monitor. The swatches average the encoded RGB values. The maximum difference between the two renderers in a sampled region may reflect rain, specular highlights or small rasterisation differences.
+
 ## Valley haze
 
 [Look west from the suspension bridge](https://cdlm-driver.vercel.app/releases/v0.5.0/light.html#west/sundown) at 20:30, then select the view above the rooftops. The lit bank, distant slopes and nearby parapet each have a different amount of air in front of them. The sky and cloud cache still supply the background.
