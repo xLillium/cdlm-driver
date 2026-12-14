@@ -3,7 +3,7 @@ import * as T from 'three'
 // Compiling a program can still leave buffer bindings and device-specific
 // work until the first draw. Submit one triangle per batch, using the real
 // render targets for both sunlight and the driver's view before launch.
-function submitFirstUse(stage,observation){
+async function submitFirstUse(stage,observation,progress){
   const {scene,renderer,camera,water,optics,sun}=stage
   const ranges=new Map(),instances=[]
   const auxiliary=new T.RenderTarget(4,4,{type:T.HalfFloatType})
@@ -23,20 +23,25 @@ function submitFirstUse(stage,observation){
       if(o.isInstancedMesh){instances.push([o,'count',o.count]);o.count=1}
       if(g.isInstancedBufferGeometry){instances.push([g,'instanceCount',g.instanceCount]);g.instanceCount=1}
     })
+    progress?.(76,'Preparing the driving view')
     target.viewport.set(0,0,4,4)
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
     sun.shadow.autoUpdate=false
-    // Also upload the coarse tile indices used by auxiliary cameras.
-    renderer.setRenderTarget(auxiliary)
-    renderer.render(scene,eye)
-    // The cockpit is a different camera and render target. Exercise its
-    // own uniform bindings and target once, without sampling itself.
+    // Both the Loire and cockpit captures hide the RIVE. Avoid building
+    // non-MSAA variants of the body and interior that neither view uses.
     const {mirror,mirrorCam}=observation
     const saved=mirror.viewport.clone()
     const visible=stage.player.visible
     try{
       stage.player.visible=false
+      renderer.setRenderTarget(auxiliary)
+      progress?.(80,'Preparing river reflections')
+      await renderer.compileAsync(scene,eye,null,progress?e=>{
+        if(e.total>0)progress(80+Math.round(7*e.loaded/e.total),'Preparing river reflections')
+      }:null)
+      renderer.render(scene,eye)
+      progress?.(89,'Adjusting the mirrors')
       mirror.viewport.set(0,0,4,4)
       renderer.setRenderTarget(mirror)
       renderer.render(scene,mirrorCam)
@@ -58,7 +63,7 @@ function submitFirstUse(stage,observation){
 // A street corner is too late to allocate a skinned character or compile its
 // material for the first time. Prepare the real scene with the same camera,
 // light set and MSAA targets used by the game. No test frame is displayed.
-export async function prepareDrive(stage,model,observation){
+export async function prepareDrive(stage,model,observation,progress){
   const {scene,renderer,camera,optics}=stage
   const hidden=[],culled=[],automatic=[]
   const target=renderer.getRenderTarget()
@@ -79,6 +84,7 @@ export async function prepareDrive(stage,model,observation){
       }
       if(o.isLOD&&o.autoUpdate){automatic.push(o);o.autoUpdate=false}
     })
+    progress?.(65,'Preparing sunlight and materials')
     if(optics.fx&&stage.quality!=='performance'){
       if(!optics.renderPipeline)optics.setup()
       optics.image.setup({renderer})
@@ -86,7 +92,7 @@ export async function prepareDrive(stage,model,observation){
     }else{
       await renderer.compileAsync(scene,camera)
     }
-    submitFirstUse(stage,observation)
+    await submitFirstUse(stage,observation,progress)
   }finally{
     model.setMirrorTexture(null)
     renderer.setRenderTarget(target)

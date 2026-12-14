@@ -36,8 +36,13 @@ function readPreferences(){
   return settings
 }
 function progress(value,title){
-  el('loadingFill').style.width=value+'%'
-  el('loadingText').textContent=title
+  if(el('loader').classList.contains('failed'))return
+  const fill=el('loadingFill'),caption=el('loadingText')
+  if(fill.style.width!==value+'%'){
+    fill.style.width=value+'%'
+    fill.parentElement.setAttribute('aria-valuenow',String(value))
+  }
+  if(caption.textContent!==title)caption.textContent=title
 }
 const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 class Langeais {
@@ -62,11 +67,13 @@ class Langeais {
     this.begin=performance.now()
   }
   async buildWorld(mapJob,early){
-    progress(13,'Tracing the river and streets')
+    progress(5,'Tracing the river and streets')
     const {stage}=this
     const [map,ground,_,factory,walker]=await Promise.all([
       mapJob,compressed('ground.bin'),stage.init(),loadVehicles({explore:true}),loadWalker()
     ])
+    progress(12,'Surveying the valley')
+    await tick()
     const net=this.net=new RoadNetwork(map,ground)
     const car=this.car=new Driver(net)
     this.nav=new Exploration(net,car,this.notify)
@@ -83,9 +90,9 @@ class Langeais {
     this.model.mountBeam(stage.scene)
     this.walk=new Walk(stage,net,walker,car,this.cam,this.notify)
     this.residents=new Residents(stage,net,walker)
-    progress(44,'Setting the château and bridge in place')
+    progress(18,'Setting the château and bridge in place')
     const downloadRoad=map.highwayScene?compressed('autoroute.json',true):null
-    const [,,express]=await Promise.all([stage.world(net,early),this.rail.init(stage.scene),downloadRoad])
+    const [,,express]=await Promise.all([stage.world(net,early,progress),this.rail.init(stage.scene),downloadRoad])
     addAutoroute(net,express)
     if(map.parked?.length){
       const rows=parkOnMap(net,map.parked,trafficSpecs)
@@ -103,7 +110,7 @@ class Langeais {
     const early={land:landSurvey(map),houses:compressed('houses.bin')}
     await Promise.all([this.buildWorld(map,early),early.land,early.houses])
     const {stage,car,net}=this
-    progress(78,'Preparing the RIVE 37 GT')
+    progress(52,'Preparing the RIVE 37 GT')
     await tick()
     this.observation=new Observation(this)
     if(!(options.has('qa')&&options.has('medium')))steadyCockpit(this.model,this.observation.mirror.texture)
@@ -125,15 +132,15 @@ class Langeais {
       }
     }
     await tick()
-    progress(82,'Warming up the engine')
+    progress(56,'Preparing the light over the Loire')
     this.arrange(0,this.controls.poll(),true)
     stage.coach?.update()
-    progress(86,'Preparing the town and residents')
+    progress(60,'Preparing the town and residents')
     await tick()
     this.residents.prepare()
     this.civilians.prepare()
-    await Promise.all([prepareDrive(stage,this.model,this.observation),this.sound?.ready])
-    progress(95,'Focusing the camera')
+    await Promise.all([prepareDrive(stage,this.model,this.observation,progress),this.sound?.ready])
+    progress(91,'Focusing the camera')
     await tick()
     stage.draw()
     // Prime the isolated stills pipeline behind the loader. Never pay
@@ -143,7 +150,7 @@ class Langeais {
       stage.draw()
       stage.optics.lens.active=false
     }
-    progress(98,'Preparing the south bank')
+    progress(95,'Preparing the south bank')
     // Entering free roam jumps from the bridge portrait to the approach.
     // Prime the real chase view and HUD without moving the world clock.
     const input=this.controls.poll()
@@ -166,6 +173,7 @@ class Langeais {
     this.render(0,input,true)
     await finishUploads(stage.renderer)
     await tick()
+    progress(100,'Ready')
     document.body.classList.remove('starting')
     this.change('title')
     if(options.has('tour'))this.beginTour()
@@ -491,6 +499,8 @@ function fail(err){
   console.error(err?.stack||err)
   window.loadError=err?.message||String(err)
   progress(100,'Unable to start · '+window.loadError)
+  el('loader').classList.add('failed')
+  document.body.classList.remove('starting')
   document.body.dataset.state='loading'
   el('retry').hidden=false
   el('retry').onclick=()=>location.reload()

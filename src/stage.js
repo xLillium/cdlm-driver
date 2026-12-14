@@ -112,30 +112,44 @@ export class Stage {
     this.mist=new Mist(this)
     return this.mats
   }
-  async world(net,early={}){
+  async world(net,early={},progress){
+    const pause=async(value,what)=>{
+      if(!progress)return
+      progress(value,what)
+      await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
+    }
     const palette=this.palette(net)
     const load=async file=>this.batches.push(...await readBatches(file,palette,net,early[file]))
     this.wind=new Wind()
     this.woodland=new Woodland(this,net)
     if(net.map.enclosures)this.plants=new Planting(this)
     this.shops=new ShopLights()
+    const places=[...sites,...(net.map.quarters??[])].filter(q=>!q.requires||net.map[q.requires])
+    let assembled=0
     await Promise.all([
       this.plants&&load('enclosures'),this.plants?.init(),
       net.map.highwayScene&&load('autoroute'),
-      ...[...sites,...(net.map.quarters??[])].filter(q=>!q.requires||net.map[q.requires])
-        .map(q=>this.landmark(q.asset,q.position,q.yaw??0,q.range)),
+      ...places.map(async q=>{
+        await this.landmark(q.asset,q.position,q.yaw??0,q.range)
+        progress?.(18+Math.round(++assembled/places.length*14),'Setting the château and bridge in place')
+      }),
       load('land'),load('roadwork'),load('houses'),load('valley'),load('railway'),this.woodland.init()
     ])
+    await pause(34,'Mapping reflections')
     const proxies=this.resident&&this.player?reflectionGeometry(this):null
+    await pause(38,'Joining streets and façades')
     this.surfaces=assembleSurvey(this.survey,this.batches)
+    await pause(41,'Fitting windows and stonework')
     this.architecture=assembleArchitecture(this.survey,this.landmarks,this.inspectDetails)
     this.details=assembleDetails(this.survey,this.landmarks,this.inspectDetails==='details')
     releaseLandmarkCache()
+    await pause(45,'Tracing sightlines')
     this.visibility=new StreetVisibility(this)
     // Mirror, river and street select different triangles but can all
     // reuse the same surveyed index buffers, including the distant crowns.
     this.views=this.survey.children.filter(o=>o instanceof SurveySurface&&!o.castShadow)
     this.resident=this.resident&&installRuns(this.renderer.backend,this.views)
+    await pause(48,'Casting shadows')
     if(this.resident&&this.sunSurvey!=='off')this.solar=solarSurvey(this,this.sunSurvey==='inspect')
     this.region=new SurveyRegion(this.surfaces,this.solar?.combined)
     if(this.resident&&proxies)this.coach=new Coachwork(this,proxies)

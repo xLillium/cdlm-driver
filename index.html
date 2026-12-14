@@ -32,11 +32,38 @@
 <main id="game">
   <canvas id="world" aria-label="Langeais driving and walking simulation"></canvas>
   <div id="vignette"></div>
-  <section id="loader" class="screen" aria-live="polite">
-    <img alt="" src="./mark.svg">
-    <div><h1>Langeais</h1><p id="loadingText">Preparing the Loire valley</p></div>
-    <div class="track"><i id="loadingFill"></i></div>
-    <button class="basic" id="retry" hidden>Reload</button>
+  <section id="loader" class="screen" aria-label="Loading Langeais">
+    <picture class="arrival">
+      <source media="(max-aspect-ratio: 3/4)" srcset="./arrival/portrait.webp">
+      <source media="(max-aspect-ratio: 29/20)" srcset="./arrival/carre.webp">
+      <img src="./arrival/quai.webp" alt="" fetchpriority="high">
+    </picture>
+    <div class="brand"><img src="./mark.svg" alt=""><span>RIVE <b>37 GT</b></span></div>
+    <div class="arrival-title">
+      <div class="eyebrow"><span class="tricolor"></span> VAL DE LOIRE <i></i> FRANCE</div>
+      <h1>Langeais</h1>
+    </div>
+    <div class="arrival-status">
+      <div class="arrival-caption">
+        <p id="loadingText" role="status">Preparing the Loire valley</p>
+        <button class="basic" id="retry" hidden>Reload</button>
+      </div>
+      <svg class="arrival-bridge" viewBox="0 0 288 42" aria-hidden="true">
+        <defs>
+          <g id="river-tower">
+            <path d="M-5 41V6h10v35M-6 6l6-4 6 4ZM-2 7v34M2 7v34M-6 13H6M-6 38H6"/>
+          </g>
+          <g id="river-span">
+            <path d="M0 39Q31 30 55 9M65 9Q105 31 144 31M0 41H144"/>
+            <path stroke-width=".8" d="M9 36v5m9-9v9m9-13v13m9-18v18m9-24v24m29-27v27m10-22v22m10-18v18m10-15v15m10-13v13m10-11v11m10-10v10"/>
+            <use href="#river-tower" x="60"/>
+          </g>
+        </defs>
+        <use href="#river-span"/>
+        <use href="#river-span" transform="translate(288 0) scale(-1 1)"/>
+      </svg>
+      <div class="track" role="progressbar" aria-label="Loading" aria-valuenow="0"><i id="loadingFill"></i></div>
+    </div>
   </section>
   <section id="welcome" class="screen">
     <div class="brand"><img src="./mark.svg" alt=""><span>RIVE <b>37 GT</b></span></div>

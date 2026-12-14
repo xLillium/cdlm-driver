@@ -31,14 +31,71 @@ kbd svg{width:1.2em;height:1.2em;stroke-width:2}
 .eyebrow i{width:24px;height:1px;background:currentColor;opacity:.8}
 #world{display:block;touch-action:none}
 #vignette {pointer-events:none;background:radial-gradient(ellipse at 50% 44%,transparent 44%,#010e1512 80%,#030f1940 117%)}
-[data-state=loading] #loader,.starting #loader{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:radial-gradient(ellipse at 50% 40%,#153337,#071719 80%);text-align:center;z-index:10}
-/* Let the first real frames reach the compositor before offering control. */
-body.starting #loader{background:radial-gradient(ellipse at 50% 40%,#153337fc,#071719fc 80%)}
-#loader img{width:65px}
-#loader h1{font-size:clamp(60px,6.5vw,120px);padding-right:.08em}
-#loadingText{font-size:14px;color:#c5cfce;margin-top:16px;letter-spacing:.04em;max-width:min(420px,86vw)}
-.track{width:min(290px,66vw);height:2px;background:#ffffff21}
-.track i{display:block;height:100%;width:7%;background:var(--cream);transition:width .5s ease}
+[data-state=loading] #loader,.starting #loader{display:block;background:var(--ink);z-index:10;isolation:isolate;--edge:max(var(--gutter),env(safe-area-inset-left),env(safe-area-inset-right))}
+/* Warm the real title, filters and HUD in the compositor underneath. */
+body.starting #loader{opacity:.99}
+.arrival,.arrival img,.arrival::after{position:absolute;inset:0;width:100%;height:100%}
+.arrival{z-index:-1}
+.arrival img{object-fit:cover;object-position:88% 55%}
+.arrival::after{content:"";background:
+ linear-gradient(0deg,#020f17df 0%,#020f1744 17%,transparent 36%),
+ linear-gradient(90deg,#051520c2 0%,#0a1a2055 24%,transparent 47%),
+ linear-gradient(158deg,#08172157,transparent 36%)}
+.arrival-title{position:absolute;left:var(--edge);bottom:24%;text-shadow:0 .12em .65em #04101c80}
+.arrival-title .eyebrow{white-space:nowrap;letter-spacing:.24em}
+.arrival-title h1{font-size:min(8.35vw,16vh);line-height:1.04;margin:.07em 0 0 -.044em}
+.arrival-status{position:absolute;bottom:max(5.5%,env(safe-area-inset-bottom));left:var(--edge);right:var(--edge);text-shadow:0 2px 6px #000b}
+.arrival-caption{display:flex;align-items:center;gap:14px;min-height:1.4em;margin-bottom:clamp(10px,1.8vh,22px)}
+#loadingText{font:500 clamp(14px,1.08vw,20px)/1.32 var(--type);letter-spacing:.023em;overflow-wrap:anywhere;max-width:70%}
+.arrival-bridge{position:absolute;right:0;bottom:2px;width:clamp(150px,17vw,328px);height:auto;color:#fff4d8dc;stroke-width:1.23}
+.track{width:100%;height:3px;background:#fff9e943}
+.track i{position:relative;display:block;height:100%;width:0;background:var(--gold);transition:width .34s cubic-bezier(.33,.51,.46,1)}
+.track i::after{content:"";position:absolute;right:0;top:-2px;background:#fff9e9;width:4px;height:7px;box-shadow:0 0 12px 2px #ffc261ad}
+#loader.failed .arrival-bridge,#loader.failed .track{display:none}
+#loader.failed .arrival-caption{max-width:720px;padding:14px 18px;background:#061b20f2;border-radius:4px;justify-content:space-between}
+#loader.failed #loadingText{max-height:24vh;overflow:auto;touch-action:pan-y}
+@media (max-aspect-ratio:29/20) {
+  .arrival img{object-position:50% 56%}
+  .arrival::after{background:linear-gradient(180deg,#071421ad,#07162754 24%,transparent 49%,transparent 70%,#010e1bef 100%)}
+  .arrival-title{top:18%;bottom:auto}
+  .arrival-title h1{font-size:min(12vw,13.4vh)}
+}
+@media (max-aspect-ratio:3/4) {
+  .arrival-title{top:22%}
+  .arrival-title h1{font-size:17vw}
+  .arrival img{object-position:center 55%}
+}
+@media (max-width:720px),(max-height:480px) {
+  .arrival-bridge{width:124px}
+  .arrival-title .eyebrow{font-size:9px;gap:9px;letter-spacing:.145em}
+  .arrival-title .tricolor{width:19px;height:10px}
+  .arrival-title .eyebrow i{width:18px}
+  #loadingText{font-size:13px}
+  .arrival-status{bottom:max(6%,env(safe-area-inset-bottom))}
+  .track{height:2px}
+}
+@media (max-width:510px) {
+  .arrival-bridge{width:96px}
+  #loader.failed .arrival-caption{align-items:flex-start;flex-direction:column}
+  #loader.failed #loadingText{max-width:none}
+  #loadingText{max-width:65%}
+}
+@media (max-aspect-ratio:29/20) and (max-height:560px) {
+  .arrival-title{top:27%}
+  .arrival-title h1{font-size:10vh}
+}
+@media (max-width:575px) and (min-aspect-ratio:29/20) {
+  .arrival-title .eyebrow{font-size:8px;gap:6px;letter-spacing:.1em}
+  .arrival-title .eyebrow i{width:11px}
+  .arrival-title .tricolor{width:16px;height:8px}
+}
+@media (min-aspect-ratio:5/2) {
+  .arrival img{object-position:80% 60%}
+}
+@media (min-aspect-ratio:3/1) {
+  .arrival img{object-position:center 72%}
+}
+@media (prefers-reduced-motion:reduce){.track i{transition:none}}
 [data-state=title] #welcome{display:block;background:linear-gradient(to top,#010e16ac 0%,transparent 47%),linear-gradient(153deg,#03131e8a 0%,transparent 30%,transparent 52%,#03181f99 95%);pointer-events:none}
 .brand{position:absolute;top:6.5%;left:var(--gutter);display:flex;align-items:center;gap:18px;text-shadow:0 2px 14px #0008;letter-spacing:.22em;font:700 clamp(13px,1.1vw,22px) var(--type)}
 .brand b{font-weight:400}
