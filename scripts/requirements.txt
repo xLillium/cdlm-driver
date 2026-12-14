@@ -10,3 +10,4 @@ opencv-python-headless==5.1.0.95
 triangle==20250106
 laspy==2.7.0
 lazrs==0.8.2
+embreex==4.4.0.post1

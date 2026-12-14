@@ -2,7 +2,7 @@ import sites from './landmarks.json'
 import * as T from 'three/webgpu'
 import {loadModel,materials,readBatches,tex,batchVisibility} from './assets.js'
 import {clamp,damp,mix} from './math.js'
-import {ShopLights} from './artisan.js'
+import {ShopLights,houseWindows} from './artisan.js'
 import {Planting} from './planting.js'
 import {Loire,waterResources} from './loire.js'
 import {Wind} from './wind.js'
@@ -10,6 +10,7 @@ import {Woodland} from './woodland.js'
 import {cloudField} from './atmosphere.js'
 import {SUN_LAYER,alignSun,prepareLandmark,solarCasters} from './shadows.js'
 import {STREET_LAYER,assembleSurvey} from './survey.js'
+import {streetLights} from './lamplight.js'
 import {lightField,Skylight} from './skylight.js'
 import {Optics} from './optics.js'
 
@@ -76,12 +77,14 @@ export class Stage {
     this.scene.environmentIntensity=.80
   }
   async world(net){
-    const [palette,water,field]=await Promise.all([
-      materials(!!net.map.enclosures),waterResources(),lightField(net)
+    const [palette,water,field,lamps]=await Promise.all([
+      materials(!!net.map.enclosures),waterResources(),lightField(net),streetLights()
     ])
     this.mats=palette
     this.water=new Loire(this,net,water)
     this.mats.river=this.water.material
+    this.lamps=lamps
+    this.mats.facades=houseWindows(this.mats.facades,lamps)
     this.skylight=new Skylight(this,field)
     const load=async file=>this.batches.push(...await readBatches(file,this.mats,net))
     this.wind=new Wind()
@@ -140,12 +143,15 @@ export class Stage {
     this.focus.copy(focus)
     this.sunVector.copy(sunPosition).lerp(settingSun,dusk).normalize()
     alignSun(sun,this.sunVector,focus)
-    sun.intensity=mix(3.82,.16,hour)*(1-rain*.91)*(1+dusk*.155)
-    sun.color.setRGB(1-.48*hour,.861-.16*hour-dusk*.36,.703+.26*hour-dusk*.48)
-    hemisphere.intensity=mix(.66,.115,hour)+rain*.31*day-dusk*.19
-    scene.environmentIntensity=mix(.74,.092,hour)-dusk*.17
+    sun.intensity=mix(3.82*(1-rain*.91)*(1+dusk*.155),.27*(1-rain*.62),hour)
+    sun.color.setRGB(1-.58*hour,.861-.21*hour-dusk*.36,.703+.297*hour-dusk*.48)
+    hemisphere.intensity=mix(.66,.173,hour)+rain*.31*day-dusk*.19
+    hemisphere.color.setRGB(.775-.39*hour,.855-.276*hour,1)
+    hemisphere.groundColor.setRGB(.658-.336*hour,.468-.107*hour,.258+.167*hour)
+    scene.environmentIntensity=mix(.74,.149,hour)-dusk*.17
     scene.fog.color.setRGB(.545+.342*dusk,.65-.227*dusk,.79-.563*dusk).multiplyScalar((1-.52*rain)*(.044+.956*day))
     scene.fog.density=.00063+rain*.00131+hour*.00063+dusk*.00027
+    this.lamps.strength.value=hour+dusk*.29+rain*day*.21
     this.skylight.update()
     this.optics.update()
     this.mats.ground.userData.wet.value=rain

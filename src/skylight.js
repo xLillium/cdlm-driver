@@ -65,7 +65,8 @@ export class Skylight {
     }
     const pipeline=stage.renderer.contextNode.value
     pipeline.getAO=(ao,builder)=>applies(builder)?(ao?ao.mul(visibility):visibility):ao
-    pipeline.getGI=(_,builder)=>applies(builder)?bounce:null
+    const light=bounce.add(stage.lamps.diffuse.div(visibility))
+    pipeline.getGI=(_,builder)=>applies(builder)?light:null
     this.update()
   }
   update(){

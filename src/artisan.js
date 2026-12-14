@@ -1,4 +1,6 @@
 import * as T from 'three/webgpu'
+import {Fn,If,vec2,vec3,positionWorld,cameraPosition,normalWorldGeometry,
+  dot,uv,attribute,diffuseColor,smoothstep,mix} from 'three/tsl'
 
 // PBR glazing looks into modelled rooms. Only purpose-built bulbs and a
 // subset of the upstairs windows light up, leaving the shutters opaque.
@@ -38,4 +40,47 @@ export class ShopLights {
     const t=Math.min(1,stage.hour+.36*stage.dusk+.28*stage.rain)
     for(const [m,p,base] of this.sources)m.emissiveIntensity=base+p*t
   }
+}
+
+// The generated house atlas starts with twelve 256 × 384 window panels.
+// Only glazing responds. Doors, metal shutters, mullions and roller blinds
+// are masked. One tint value per complete quad provides a stable room seed.
+export function houseWindows(material,lights){
+  const m=new T.MeshStandardNodeMaterial({
+    map:material.map,roughness:material.roughness,metalness:material.metalness,vertexColors:true
+  })
+  m.name='Langeais · fenêtres habitées'
+  m.emissiveNode=Fn(()=>{
+    const result=vec3(0).toVar()
+    const st=vec2(uv().x.mul(12),uv().y.oneMinus().mul(4096/384))
+    If(lights.strength.greaterThan(.0001).and(st.y.lessThan(1)),()=>{
+      const style=st.x.floor()
+      const key=attribute('color','vec4').r.mul(255).round()
+      const seed=key.mul(.618034).add(style.mul(.39857)).fract()
+      const x=st.x.fract(),y=st.y
+      const pane=x.sub(.5).abs()
+      const jamb=smoothstep(.021,.034,pane).mul(smoothstep(.388,.415,pane).oneMinus())
+      const rows=style.mod(3).equal(0).select(4,3)
+      const bar=y.sub(18/384).mul(384/345).mul(rows).fract()
+      const opening=jamb.mul(smoothstep(.032,.068,bar)).mul(smoothstep(.913,.958,bar).oneMinus())
+        .mul(smoothstep(.036,.054,y)).mul(smoothstep(.924,.949,y).oneMinus())
+      const blinds=style.equal(6).and(y.lessThan(.675)).select(.016,1)
+      // Recess the room light behind the glass. The frame stays still
+      // while the interior pool slides beneath it as the car passes by.
+      const eye=cameraPosition.sub(positionWorld).normalize()
+      const n=normalWorldGeometry
+      const tangent=vec2(n.z,n.x.negate())
+      const shift=vec2(dot(tangent,eye.xz).negate(),eye.y.mul(.61))
+        .mul(.29).div(dot(n,eye).abs().add(.42))
+      const q=vec2(x,y).add(shift).sub(vec2(seed.mul(1.52).add(.29),.28))
+      const core=smoothstep(.015,.399,dot(q,q)).oneMinus()
+      const curtain=smoothstep(.017,.168,diffuseColor.g)
+      const radiance=core.mul(.34).add(.19).mul(curtain.mul(-.65).add(1))
+      const strength=seed.lessThan(.305).select(seed.mul(1.78).add(.63),0)
+      const tone=mix(vec3(1,.443,.16),vec3(.967,.79,.579),key.mul(.1467).fract())
+      result.assign(tone.mul(strength).mul(radiance).mul(opening).mul(blinds).mul(lights.strength))
+    })
+    return result
+  })()
+  return m
 }

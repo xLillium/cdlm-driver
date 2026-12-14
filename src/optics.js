@@ -54,7 +54,7 @@ export class Optics {
       const sun=vec3(1.057,1.015,.973)
       const split=mix(shadow,sun,smoothstep(.016,.68,luminance))
       const vignette=dot(at.sub(.5),at.sub(.5)).mul(.255).oneMinus()
-      const graded=chroma.mul(split).mul(vignette).mul(night.mul(.14).add(dusk.mul(.03)).add(1.06))
+      const graded=chroma.mul(split).mul(vignette).mul(night.mul(.62).add(dusk.mul(.03)).add(1.06))
       return vec4(graded.max(0).min(32),1)
     })
     pipeline.outputNode=grade()

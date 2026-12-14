@@ -56,5 +56,14 @@
     "bytes": 16160739,
     "inputs": "8548d54a045ad87cbbd7be33b1a4e699a88b2c7aec08b7a963a9acd9b0c7b32f",
     "probes": 10321920
+  },
+  "lamplight.bin.gz": {
+    "sha256": "5890d8c7c0b1430bd0e6e392d0a12b798c8c6ba8479e8bb1e338df509d4d334e",
+    "bytes": 4465470,
+    "inputs": "8548d54a045ad87cbbd7be33b1a4e699a88b2c7aec08b7a963a9acd9b0c7b32f",
+    "land": "a8bdcc50b83c5910eef6aca9d2e4e35d858ff7df33739c68bfa522a67823da89",
+    "cells": 1451,
+    "lights": 289,
+    "patches": 1832
   }
 }

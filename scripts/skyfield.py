@@ -31,11 +31,11 @@ def raw(name):
     return gzip.decompress((MAP / (name+'.gz')).read_bytes())
 
 
-def ordinary_roofs():
-    data = raw('houses.bin')
+def surface_triangles(layer, select):
+    data = raw(layer+'.bin')
     n, = struct.unpack_from('<I', data)
     for g in json.loads(data[4:4+n]):
-        if g['l'] != 'house':
+        if not select(g):
             continue
         v, i, start = g['v'], g['i'], 4+n+g['o']
         xyz = np.frombuffer(data, '<f4', v*3, start).reshape(-1, 3)
@@ -43,7 +43,11 @@ def ordinary_roofs():
         yield xyz[idx].reshape(-1, 3, 3)
 
 
-def landmark_roofs(site):
+def ordinary_roofs():
+    yield from surface_triangles('houses',lambda g:g['l']=='house')
+
+
+def landmark_primitives(site, select):
     name = site['asset']
     data = (ROOT / 'public/assets' / ('landmark_'+name+'.glb')).read_bytes()
     n, = struct.unpack_from('<I', data, 12)
@@ -64,11 +68,18 @@ def landmark_roofs(site):
 
     for prim in header['meshes'][0]['primitives']:
         material = header['materials'][prim['material']]
-        if material.get('alphaMode','OPAQUE')!='OPAQUE':
+        if not select(material):
             continue
         xyz = read(prim['attributes']['POSITION']).reshape(-1,3) @ rotation
         xyz += np.float32(site['position'])
         idx = read(prim['indices'])
+        yield material,xyz,idx
+
+
+def landmark_roofs(site):
+    def solid(m):
+        return m.get("alphaMode","OPAQUE")=="OPAQUE"
+    for _,xyz,idx in landmark_primitives(site,solid):
         yield xyz[idx].reshape(-1,3,3)
 
 

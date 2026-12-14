@@ -57,7 +57,9 @@ def publish():
                 if attempt==9:raise
                 time.sleep(min(.66,.035*2**attempt))
     from skyfield import main as bake_skylight
+    from lamplight import main as bake_lamplight
     bake_skylight(manifest)
+    bake_lamplight(manifest)
     (ROOT/'artifacts').mkdir(exist_ok=True)
     (ROOT/'artifacts/map-release.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf8')
     print('Published',len(manifest),'layers /',sum(q['bytes'] for q in manifest.values()),'bytes')
