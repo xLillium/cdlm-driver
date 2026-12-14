@@ -159,16 +159,18 @@ class GambettaFront(Front):
             self.panes+=1
         flipped=(int(self.seed)+self.panes)%2
         code=index+flipped*8
+        probe=len(self.S.rooms)
         self.S.rooms.append(dict(facade=self.name,room=index,mirrored=bool(flipped),
             lit=mat=='nuit',dormer=dormer,centre=[round(q,5) for q in self.S.world(x,y,z)],
             width=round(w,5),height=round(h,5)))
         # Signed distances from the centre in metres. A four-metre U
         # interval identifies the set without using an extra vertex stream.
-        # The glTF writer converts Blender V to 1-V.
+        # The glTF writer converts Blender V to 1-V. A four-metre V
+        # interval selects the reflection from this exact opening.
         xy=[(-w/2,-h/2),(w/2,-h/2),(w/2,h/2),(-w/2,h/2)]
         if tone:col=[mod(col,tone),mod(col,tone),tint(col),tint(col)]
         self.S.put([(x+u,y,z+v)for u,v in xy],[(0,1,2,3)],
-            'veille' if mat=='nuit' else 'logis',col,[[(4*code+u,1+v)for u,v in xy]])
+            'veille' if mat=='nuit' else 'logis',col,[[(4*code+u,1+v-4*probe)for u,v in xy]])
         return True
 
     def finish_details(self):

@@ -41,9 +41,9 @@ export class ShopLights {
       if(key==='Iron')m.side=T.DoubleSide
     })
     if(panes.length){
-      const atlas=await tex('logis',true,false)
-      atlas.anisotropy=1
-      for(const pane of panes)this.upstairs.paint(pane,atlas)
+      const [atlas,reflection]=await Promise.all([tex('logis',true,false),tex('reflets',false,false)])
+      atlas.anisotropy=reflection.anisotropy=1
+      for(const pane of panes)this.upstairs.paint(pane,atlas,reflection)
     }
   }
   update(stage) {
