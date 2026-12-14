@@ -1,0 +1,4161 @@
+{
+  "version": "v0.8.0",
+  "runtime": "8de6c0cb7193cc5a3796b66e042a8352482f770c",
+  "conditions": "Chromium on RTX 2080 Ti and Ryzen 7 3800X, 1920x1080 High WebGPU. Live drive intervals include traffic and audio. Frozen GPU durations exclude browser work. Recorded on the same personal computer at different times, with other apps open.",
+  "unitTests": 173,
+  "driving": [
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 282,
+        "to": 559,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2359,
+      "seconds": 17.12,
+      "avgFps": 137.81,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7.1,
+      "p99": 13.9,
+      "worst": 14.2,
+      "cpu50": 5.4,
+      "cpu95": 8.8,
+      "cpuMax": 11.9,
+      "build": "v0.7.0",
+      "variant": "release070",
+      "route": "bridge",
+      "timingFile": "timings/WebGPU-agpont070GPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.631,
+      "maxOffRoute": 0.0,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 2359
+      },
+      "scaleChanges": 0,
+      "medianDraws": 292,
+      "peakDraws": 444,
+      "medianTriangles": 1481465,
+      "peakTriangles": 2313672,
+      "lateFrames": [],
+      "longestLateSequence": 0
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1917,
+      "seconds": 13.4,
+      "avgFps": 143.11,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7,
+      "p99": 7.1,
+      "worst": 13.9,
+      "cpu50": 5.3,
+      "cpu95": 7.4,
+      "cpuMax": 11.1,
+      "build": "v0.7.0",
+      "variant": "release070",
+      "route": "Gambetta",
+      "timingFile": "timings/WebGPU-agrue070GPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 59.199,
+      "maxOffRoute": 0.113,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1917
+      },
+      "scaleChanges": 0,
+      "medianDraws": 527,
+      "peakDraws": 692,
+      "medianTriangles": 2518140,
+      "peakTriangles": 3764508,
+      "lateFrames": [],
+      "longestLateSequence": 0
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2001,
+      "seconds": 15.94,
+      "avgFps": 125.5,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 14.1,
+      "cpu50": 6.9,
+      "cpu95": 11.1,
+      "cpuMax": 16.2,
+      "build": "v0.7.0",
+      "variant": "release070",
+      "route": "nightRain",
+      "timingFile": "timings/WebGPU-agpluie070GPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.268,
+      "maxOffRoute": 0.107,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 2001
+      },
+      "scaleChanges": 0,
+      "medianDraws": 541,
+      "peakDraws": 814,
+      "medianTriangles": 2516004,
+      "peakTriangles": 4111882,
+      "lateFrames": [],
+      "longestLateSequence": 0
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 282,
+        "to": 559,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2113,
+      "seconds": 17.12,
+      "avgFps": 123.44,
+      "late": 6,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.9,
+      "cpu50": 6.7,
+      "cpu95": 11.3,
+      "cpuMax": 18.4,
+      "build": "v0.8.0",
+      "variant": "fullRefresh1",
+      "route": "bridge",
+      "timingFile": "timings/WebGPU-lvpont080GPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.631,
+      "maxOffRoute": 0.0,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 2113
+      },
+      "scaleChanges": 0,
+      "medianDraws": 313,
+      "peakDraws": 487,
+      "medianTriangles": 1844012,
+      "peakTriangles": 2723374,
+      "lateFrames": [
+        {
+          "frameIndex": 1,
+          "metres": 282,
+          "intervalMs": 20.8,
+          "priorUpdateMs": null,
+          "gapBetweenUpdatesMs": 6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 299,
+          "metres": 307.26,
+          "intervalMs": 20.5,
+          "priorUpdateMs": 13.8,
+          "gapBetweenUpdatesMs": 1.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 357,
+          "metres": 318.45,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 18.4,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 362,
+          "metres": 319.73,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 16.4,
+          "gapBetweenUpdatesMs": 2.1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 395,
+          "metres": 328.01,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 17.2,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1619,
+          "metres": 489.72,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 14,
+          "gapBetweenUpdatesMs": 1.6,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1479,
+      "seconds": 13.44,
+      "avgFps": 110.07,
+      "late": 3,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.9,
+      "cpu50": 8.1,
+      "cpu95": 11.9,
+      "cpuMax": 17.1,
+      "build": "v0.8.0",
+      "variant": "fullRefresh1",
+      "route": "Gambetta",
+      "timingFile": "timings/WebGPU-lvrue080GPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 59.2,
+      "maxOffRoute": 0.113,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1479
+      },
+      "scaleChanges": 0,
+      "medianDraws": 579,
+      "peakDraws": 729,
+      "medianTriangles": 3601039,
+      "peakTriangles": 4957961,
+      "lateFrames": [
+        {
+          "frameIndex": 40,
+          "metres": 1423.6,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 14.3,
+          "gapBetweenUpdatesMs": 1.5,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 374,
+          "metres": 1460.52,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 15.7,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 609,
+          "metres": 1487.66,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 16.7,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1447,
+      "seconds": 15.92,
+      "avgFps": 90.87,
+      "late": 65,
+      "overTwo": 0,
+      "median": 13.8,
+      "p95": 14,
+      "p99": 20.9,
+      "worst": 27.9,
+      "cpu50": 9.8,
+      "cpu95": 15.8,
+      "cpuMax": 22.7,
+      "build": "v0.8.0",
+      "variant": "fullRefresh1",
+      "route": "nightRain",
+      "timingFile": "timings/WebGPU-lvpluie080GPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.274,
+      "maxOffRoute": 0.108,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 26,
+        "0.875": 229,
+        "0.75": 1192
+      },
+      "scaleChanges": 4,
+      "medianDraws": 616,
+      "peakDraws": 872,
+      "medianTriangles": 3768462,
+      "peakTriangles": 5753530,
+      "lateFrames": [
+        {
+          "frameIndex": 12,
+          "metres": 1423.03,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 16.7,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 17,
+          "metres": 1423.1,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 12.8,
+          "gapBetweenUpdatesMs": 1.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 25,
+          "metres": 1423.24,
+          "intervalMs": 21,
+          "priorUpdateMs": 15.5,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 30,
+          "metres": 1423.36,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 14.4,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 54,
+          "metres": 1424.31,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.8,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 57,
+          "metres": 1424.51,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 16.5,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 59,
+          "metres": 1424.62,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 14.8,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 68,
+          "metres": 1425.25,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.6,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 93,
+          "metres": 1427.05,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.9,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 95,
+          "metres": 1427.35,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 16.6,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 97,
+          "metres": 1427.59,
+          "intervalMs": 27.9,
+          "priorUpdateMs": 21.1,
+          "gapBetweenUpdatesMs": 1.4,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 235,
+          "metres": 1442.28,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 14.6,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 241,
+          "metres": 1443.5,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17.7,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 245,
+          "metres": 1444.48,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 17.3,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 248,
+          "metres": 1445.08,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 17.3,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 252,
+          "metres": 1445.92,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.3,
+          "gapBetweenUpdatesMs": 2.4,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 254,
+          "metres": 1446.4,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 16.6,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 255,
+          "metres": 1446.76,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 20.6,
+          "gapBetweenUpdatesMs": 1.5,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 257,
+          "metres": 1447.23,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 21,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 259,
+          "metres": 1447.7,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17.1,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 261,
+          "metres": 1448.17,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 20.9,
+          "gapBetweenUpdatesMs": 1.3,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 263,
+          "metres": 1448.63,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 18.3,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 266,
+          "metres": 1449.32,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.7,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 267,
+          "metres": 1449.66,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 19.4,
+          "gapBetweenUpdatesMs": 1.4,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 273,
+          "metres": 1450.91,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 16.7,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 277,
+          "metres": 1451.68,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 17,
+          "gapBetweenUpdatesMs": 2,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 279,
+          "metres": 1452.12,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 20.1,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 285,
+          "metres": 1453.21,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 14.7,
+          "gapBetweenUpdatesMs": 1.1,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 343,
+          "metres": 1462.7,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 18.3,
+          "gapBetweenUpdatesMs": 1.1,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 529,
+          "metres": 1482.28,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.7,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 537,
+          "metres": 1483.08,
+          "intervalMs": 21,
+          "priorUpdateMs": 18.1,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 538,
+          "metres": 1483.27,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 17.6,
+          "gapBetweenUpdatesMs": 1.2,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 540,
+          "metres": 1483.45,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 19.7,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 541,
+          "metres": 1483.56,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.2,
+          "gapBetweenUpdatesMs": 1.1,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 547,
+          "metres": 1484.15,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17.4,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 548,
+          "metres": 1484.33,
+          "intervalMs": 21,
+          "priorUpdateMs": 16.7,
+          "gapBetweenUpdatesMs": 1.6,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 554,
+          "metres": 1484.84,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17.9,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 585,
+          "metres": 1487.22,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 21.5,
+          "gapBetweenUpdatesMs": 0.5,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 589,
+          "metres": 1487.54,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.8,
+          "gapBetweenUpdatesMs": 0.5,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 604,
+          "metres": 1488.82,
+          "intervalMs": 20.6,
+          "priorUpdateMs": 16.9,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 608,
+          "metres": 1489.09,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 14.4,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 612,
+          "metres": 1489.46,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 18.5,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 615,
+          "metres": 1489.77,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 22.1,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 632,
+          "metres": 1490.97,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 15.7,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 670,
+          "metres": 1493.19,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 14.3,
+          "gapBetweenUpdatesMs": 1.2,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 737,
+          "metres": 1497.27,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.8,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 755,
+          "metres": 1498.59,
+          "intervalMs": 21,
+          "priorUpdateMs": 15.9,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 812,
+          "metres": 1502.84,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 14.6,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 813,
+          "metres": 1502.99,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 20.8,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 816,
+          "metres": 1503.29,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 18.1,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 828,
+          "metres": 1504.2,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 16.2,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 1085,
+          "metres": 1519.67,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17.5,
+          "gapBetweenUpdatesMs": 1.1,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 1107,
+          "metres": 1521.18,
+          "intervalMs": 20.4,
+          "priorUpdateMs": 14.5,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 1161,
+          "metres": 1524.6,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 13.8,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 1284,
+          "metres": 1532.3,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 1291,
+          "metres": 1532.75,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 14.7,
+          "gapBetweenUpdatesMs": 0.5,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 1300,
+          "metres": 1533.25,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.9,
+          "gapBetweenUpdatesMs": 1.3,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 1303,
+          "metres": 1533.47,
+          "intervalMs": 27.9,
+          "priorUpdateMs": 22.7,
+          "gapBetweenUpdatesMs": 1.3,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 1329,
+          "metres": 1534.81,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 19.8,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 1336,
+          "metres": 1535.22,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17.3,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 1343,
+          "metres": 1535.59,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.4,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 1357,
+          "metres": 1536.23,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 17.9,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 1418,
+          "metres": 1539.22,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 14.9,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 1440,
+          "metres": 1540.56,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.9,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 0.75
+        },
+        {
+          "frameIndex": 1444,
+          "metres": 1540.82,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17.1,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.75
+        }
+      ],
+      "longestLateSequence": 2
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 282,
+        "to": 559,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2361,
+      "seconds": 17.12,
+      "avgFps": 137.93,
+      "late": 1,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7.1,
+      "p99": 13.9,
+      "worst": 21.2,
+      "cpu50": 5.4,
+      "cpu95": 9,
+      "cpuMax": 14.7,
+      "build": "v0.8.0",
+      "variant": "reference",
+      "route": "bridge",
+      "timingFile": "timings/WebGPU-xrpont080GPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.631,
+      "maxOffRoute": 0.0,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 2361
+      },
+      "scaleChanges": 0,
+      "medianDraws": 292,
+      "peakDraws": 445,
+      "medianTriangles": 1496860,
+      "peakTriangles": 2313672,
+      "lateFrames": [
+        {
+          "frameIndex": 2032,
+          "metres": 519.88,
+          "intervalMs": 21.2,
+          "priorUpdateMs": 14.7,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1830,
+      "seconds": 13.44,
+      "avgFps": 136.19,
+      "late": 1,
+      "overTwo": 1,
+      "median": 6.9,
+      "p95": 13.8,
+      "p99": 14,
+      "worst": 55.6,
+      "cpu50": 5.9,
+      "cpu95": 9.1,
+      "cpuMax": 16.2,
+      "build": "v0.8.0",
+      "variant": "reference",
+      "route": "Gambetta",
+      "timingFile": "timings/WebGPU-xrrue080GPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 59.199,
+      "maxOffRoute": 0.113,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1830
+      },
+      "scaleChanges": 0,
+      "medianDraws": 528.0,
+      "peakDraws": 673,
+      "medianTriangles": 2502223.0,
+      "peakTriangles": 3729142,
+      "lateFrames": [
+        {
+          "frameIndex": 59,
+          "metres": 1423.71,
+          "intervalMs": 55.6,
+          "priorUpdateMs": 4.2,
+          "gapBetweenUpdatesMs": 51.1,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1764,
+      "seconds": 15.95,
+      "avgFps": 110.59,
+      "late": 10,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.9,
+      "cpu50": 8,
+      "cpu95": 12.9,
+      "cpuMax": 17.6,
+      "build": "v0.8.0",
+      "variant": "reference",
+      "route": "nightRain",
+      "timingFile": "timings/WebGPU-xrpluie080GPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.268,
+      "maxOffRoute": 0.108,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1419,
+        "0.875": 345
+      },
+      "scaleChanges": 2,
+      "medianDraws": 544.0,
+      "peakDraws": 833,
+      "medianTriangles": 2562539.0,
+      "peakTriangles": 4093465,
+      "lateFrames": [
+        {
+          "frameIndex": 297,
+          "metres": 1441.19,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 16.5,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 305,
+          "metres": 1442.77,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17.6,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 308,
+          "metres": 1443.5,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 16,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 317,
+          "metres": 1445.08,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 14.5,
+          "gapBetweenUpdatesMs": 1.2,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 324,
+          "metres": 1446.52,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 16.9,
+          "gapBetweenUpdatesMs": 1.1,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 335,
+          "metres": 1448.51,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.2,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 691,
+          "metres": 1485.26,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.2,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 812,
+          "metres": 1493.25,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.1,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 899,
+          "metres": 1498.19,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 13.8,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 982,
+          "metres": 1503.45,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 13.8,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 282,
+        "to": 559,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2458,
+      "seconds": 17.12,
+      "avgFps": 143.59,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7,
+      "p99": 7.1,
+      "worst": 13.9,
+      "cpu50": 5,
+      "cpu95": 7.4,
+      "cpuMax": 10.8,
+      "build": "v0.8.0",
+      "variant": "fullRefresh2",
+      "route": "bridge",
+      "timingFile": "timings/WebGPU-xspont080GPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.631,
+      "maxOffRoute": 0.0,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 2458
+      },
+      "scaleChanges": 0,
+      "medianDraws": 314.0,
+      "peakDraws": 486,
+      "medianTriangles": 1870172.5,
+      "peakTriangles": 2747537,
+      "lateFrames": [],
+      "longestLateSequence": 0
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1486,
+      "seconds": 13.44,
+      "avgFps": 110.53,
+      "late": 2,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.9,
+      "cpu50": 8.2,
+      "cpu95": 11.9,
+      "cpuMax": 15.5,
+      "build": "v0.8.0",
+      "variant": "fullRefresh2",
+      "route": "Gambetta",
+      "timingFile": "timings/WebGPU-xsrue080GPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 59.202,
+      "maxOffRoute": 0.113,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1486
+      },
+      "scaleChanges": 0,
+      "medianDraws": 582.0,
+      "peakDraws": 730,
+      "medianTriangles": 3561182.5,
+      "peakTriangles": 4958610,
+      "lateFrames": [
+        {
+          "frameIndex": 7,
+          "metres": 1423.01,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 14.1,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 263,
+          "metres": 1447.99,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.3,
+          "gapBetweenUpdatesMs": 1.3,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1738,
+      "seconds": 15.92,
+      "avgFps": 109.15,
+      "late": 21,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 14,
+      "p99": 20.8,
+      "worst": 21,
+      "cpu50": 8,
+      "cpu95": 13.3,
+      "cpuMax": 22.3,
+      "build": "v0.8.0",
+      "variant": "fullRefresh2",
+      "route": "nightRain",
+      "timingFile": "timings/WebGPU-xspluie080GPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.267,
+      "maxOffRoute": 0.107,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1382,
+        "0.875": 356
+      },
+      "scaleChanges": 2,
+      "medianDraws": 609.0,
+      "peakDraws": 901,
+      "medianTriangles": 3699373.5,
+      "peakTriangles": 5366137,
+      "lateFrames": [
+        {
+          "frameIndex": 10,
+          "metres": 1423.01,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 13.7,
+          "gapBetweenUpdatesMs": 1.5,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 227,
+          "metres": 1435.64,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17.8,
+          "gapBetweenUpdatesMs": 1.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 243,
+          "metres": 1438.4,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17,
+          "gapBetweenUpdatesMs": 1.3,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 251,
+          "metres": 1440,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.6,
+          "gapBetweenUpdatesMs": 0.5,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 593,
+          "metres": 1477.99,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 18.2,
+          "gapBetweenUpdatesMs": 1.4,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 664,
+          "metres": 1483.26,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.1,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 888,
+          "metres": 1495.29,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 923,
+          "metres": 1497.78,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 18.5,
+          "gapBetweenUpdatesMs": 1.1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 926,
+          "metres": 1498.03,
+          "intervalMs": 21,
+          "priorUpdateMs": 17.5,
+          "gapBetweenUpdatesMs": 1.4,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 938,
+          "metres": 1499,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 18.8,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 941,
+          "metres": 1499.3,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 18.1,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 961,
+          "metres": 1500.77,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 21.2,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 962,
+          "metres": 1500.87,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 22.3,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 965,
+          "metres": 1501.17,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 16.1,
+          "gapBetweenUpdatesMs": 1.1,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 977,
+          "metres": 1502.08,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 14.4,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 985,
+          "metres": 1502.74,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 18.9,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 1091,
+          "metres": 1508.69,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 14.6,
+          "gapBetweenUpdatesMs": 0.5,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 1707,
+          "metres": 1539.19,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 16.7,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1720,
+          "metres": 1539.79,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.3,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1730,
+          "metres": 1540.43,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 18.6,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1733,
+          "metres": 1540.69,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 16.5,
+          "gapBetweenUpdatesMs": 0.5,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 2
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 282,
+        "to": 559,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2421,
+      "seconds": 17.13,
+      "avgFps": 141.32,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7.1,
+      "p99": 13.9,
+      "worst": 14,
+      "cpu50": 5.2,
+      "cpu95": 8.4,
+      "cpuMax": 13.3,
+      "build": "v0.8.0",
+      "variant": "reuse",
+      "route": "bridge",
+      "timingFile": "timings/WebGPU-xcpont080GPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.631,
+      "maxOffRoute": 0.0,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 2421
+      },
+      "scaleChanges": 0,
+      "medianDraws": 291,
+      "peakDraws": 487,
+      "medianTriangles": 1723976,
+      "peakTriangles": 2741559,
+      "lateFrames": [],
+      "longestLateSequence": 0
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1640,
+      "seconds": 13.39,
+      "avgFps": 122.49,
+      "late": 1,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.9,
+      "cpu50": 7.1,
+      "cpu95": 11,
+      "cpuMax": 17.2,
+      "build": "v0.8.0",
+      "variant": "reuse",
+      "route": "Gambetta",
+      "timingFile": "timings/WebGPU-xcrue080GPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 59.201,
+      "maxOffRoute": 0.113,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1640
+      },
+      "scaleChanges": 0,
+      "medianDraws": 538.0,
+      "peakDraws": 723,
+      "medianTriangles": 2422040.0,
+      "peakTriangles": 4887783,
+      "lateFrames": [
+        {
+          "frameIndex": 1614,
+          "metres": 1539.44,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.5,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1925,
+      "seconds": 15.92,
+      "avgFps": 120.94,
+      "late": 14,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 21,
+      "cpu50": 7.1,
+      "cpu95": 12.1,
+      "cpuMax": 21,
+      "build": "v0.8.0",
+      "variant": "reuse",
+      "route": "nightRain",
+      "timingFile": "timings/WebGPU-xcpluie080GPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.272,
+      "maxOffRoute": 0.108,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1925
+      },
+      "scaleChanges": 0,
+      "medianDraws": 565,
+      "peakDraws": 873,
+      "medianTriangles": 2662597,
+      "peakTriangles": 5235998,
+      "lateFrames": [
+        {
+          "frameIndex": 513,
+          "metres": 1464.82,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.7,
+          "gapBetweenUpdatesMs": 1.1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 622,
+          "metres": 1477.26,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 16.4,
+          "gapBetweenUpdatesMs": 1.3,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 731,
+          "metres": 1485.18,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 20.7,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 735,
+          "metres": 1485.52,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.1,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 823,
+          "metres": 1490.56,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 14.4,
+          "gapBetweenUpdatesMs": 0.4,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 983,
+          "metres": 1498.74,
+          "intervalMs": 21,
+          "priorUpdateMs": 21,
+          "gapBetweenUpdatesMs": 1.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 987,
+          "metres": 1499.1,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 19.1,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1165,
+          "metres": 1508.69,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 16.6,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1166,
+          "metres": 1508.84,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 19,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1188,
+          "metres": 1510.36,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17.2,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1207,
+          "metres": 1511.61,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.7,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1227,
+          "metres": 1512.87,
+          "intervalMs": 21,
+          "priorUpdateMs": 20.2,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1245,
+          "metres": 1514.08,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 16.4,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1253,
+          "metres": 1514.73,
+          "intervalMs": 20.1,
+          "priorUpdateMs": 17.2,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 2
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1998,
+      "seconds": 15.91,
+      "avgFps": 125.59,
+      "late": 2,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 21,
+      "cpu50": 6.9,
+      "cpu95": 11.1,
+      "cpuMax": 18.8,
+      "build": "v0.8.0",
+      "variant": "mirrorControl",
+      "route": "nightRain",
+      "timingFile": "timings/WebGPU-xmpluie080GPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.27,
+      "maxOffRoute": 0.107,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1998
+      },
+      "scaleChanges": 0,
+      "medianDraws": 566.0,
+      "peakDraws": 874,
+      "medianTriangles": 2654491.0,
+      "peakTriangles": 5377357,
+      "lateFrames": [
+        {
+          "frameIndex": 42,
+          "metres": 1423.49,
+          "intervalMs": 20.5,
+          "priorUpdateMs": 18.8,
+          "gapBetweenUpdatesMs": 0.5,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 276,
+          "metres": 1442.4,
+          "intervalMs": 21,
+          "priorUpdateMs": 17.1,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1928,
+      "seconds": 15.94,
+      "avgFps": 120.92,
+      "late": 5,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.9,
+      "cpu50": 7.3,
+      "cpu95": 11.6,
+      "cpuMax": 20.1,
+      "build": "v0.8.0",
+      "variant": "mirrorOffset",
+      "route": "nightRain",
+      "timingFile": "timings/WebGPU-xopluie080GPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.271,
+      "maxOffRoute": 0.107,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1928
+      },
+      "scaleChanges": 0,
+      "medianDraws": 565.5,
+      "peakDraws": 794,
+      "medianTriangles": 2670927.0,
+      "peakTriangles": 4828013,
+      "lateFrames": [
+        {
+          "frameIndex": 28,
+          "metres": 1423.14,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 13.4,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 31,
+          "metres": 1423.2,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.7,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 310,
+          "metres": 1440.95,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 16.1,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1178,
+          "metres": 1506.98,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 13.6,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1184,
+          "metres": 1507.38,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 282,
+        "to": 559,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2459,
+      "seconds": 17.12,
+      "avgFps": 143.65,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7.1,
+      "p99": 7.1,
+      "worst": 14,
+      "cpu50": 4.7,
+      "cpu95": 6.9,
+      "cpuMax": 10.9,
+      "build": "v0.8.0",
+      "variant": "default",
+      "route": "bridge",
+      "timingFile": "timings/WebGPU-tfpont080GPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 79.631,
+      "maxOffRoute": 0.0,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 2459
+      },
+      "scaleChanges": 0,
+      "medianDraws": 297,
+      "peakDraws": 469,
+      "medianTriangles": 1776046,
+      "peakTriangles": 2359198,
+      "lateFrames": [],
+      "longestLateSequence": 0
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1689,
+      "seconds": 13.4,
+      "avgFps": 126.09,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 14.1,
+      "cpu50": 6.9,
+      "cpu95": 10.6,
+      "cpuMax": 14.2,
+      "build": "v0.8.0",
+      "variant": "default",
+      "route": "Gambetta",
+      "timingFile": "timings/WebGPU-tfrue080GPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 59.2,
+      "maxOffRoute": 0.113,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1689
+      },
+      "scaleChanges": 0,
+      "medianDraws": 533,
+      "peakDraws": 729,
+      "medianTriangles": 2289071,
+      "peakTriangles": 4903536,
+      "lateFrames": [],
+      "longestLateSequence": 0
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2055,
+      "seconds": 15.96,
+      "avgFps": 128.77,
+      "late": 2,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.8,
+      "cpu50": 6.8,
+      "cpu95": 10.4,
+      "cpuMax": 19.9,
+      "build": "v0.8.0",
+      "variant": "default",
+      "route": "nightRain",
+      "timingFile": "timings/WebGPU-tfpluie080GPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.268,
+      "maxOffRoute": 0.108,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 2055
+      },
+      "scaleChanges": 0,
+      "medianDraws": 566,
+      "peakDraws": 866,
+      "medianTriangles": 2654819,
+      "peakTriangles": 5387108,
+      "lateFrames": [
+        {
+          "frameIndex": 1814,
+          "metres": 1531.87,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 19.9,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1831,
+          "metres": 1532.84,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 16.3,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1
+    }
+  ],
+  "routeTotals": {
+    "release070": {
+      "frames": 6277,
+      "late": 0,
+      "worstMs": 14.2,
+      "maxConsecutive": 0,
+      "scaled": 0,
+      "contacts": 0
+    },
+    "fullRefresh1": {
+      "frames": 5039,
+      "late": 74,
+      "worstMs": 27.9,
+      "maxConsecutive": 2,
+      "scaled": 1421,
+      "contacts": 0
+    },
+    "reference": {
+      "frames": 5955,
+      "late": 12,
+      "worstMs": 55.6,
+      "maxConsecutive": 1,
+      "scaled": 345,
+      "contacts": 0
+    },
+    "fullRefresh2": {
+      "frames": 5682,
+      "late": 23,
+      "worstMs": 21,
+      "maxConsecutive": 2,
+      "scaled": 356,
+      "contacts": 0
+    },
+    "reuse": {
+      "frames": 5986,
+      "late": 15,
+      "worstMs": 21,
+      "maxConsecutive": 2,
+      "scaled": 0,
+      "contacts": 0
+    },
+    "mirrorControl": {
+      "frames": 1998,
+      "late": 2,
+      "worstMs": 21,
+      "maxConsecutive": 1,
+      "scaled": 0,
+      "contacts": 0
+    },
+    "mirrorOffset": {
+      "frames": 1928,
+      "late": 5,
+      "worstMs": 20.9,
+      "maxConsecutive": 1,
+      "scaled": 0,
+      "contacts": 0
+    },
+    "default": {
+      "frames": 6203,
+      "late": 2,
+      "worstMs": 20.8,
+      "maxConsecutive": 1,
+      "scaled": 0,
+      "contacts": 0
+    }
+  },
+  "transport": {
+    "default": "Lship",
+    "control": "Lcontrol",
+    "views": [
+      "at335dusk",
+      "at1466",
+      "at1490duskhood",
+      "motte",
+      "at1464rain",
+      "at1464nightrain"
+    ],
+    "wetOnly": "W prefixes use only the last two views. W192 is the dense screen-space reference.",
+    "sample": "Median across per-view GPU medians in ms. Median for each pass uses views where it ran. Forced frozen 4x MSAA at full resolution, 30 warmup frames per pose. Sref is the repeat control.",
+    "motion": "42 frames at 30 Hz for each of two moving states. Percent above 12 luma steps after optical flow registration on Lcontrol.",
+    "results": {
+      "Lcontrol": {
+        "flags": [],
+        "framesPerView": 84,
+        "medianMs": 2.7478,
+        "medianByView": [
+          2.0645,
+          2.8654,
+          2.531,
+          2.6302,
+          3.1242,
+          3.0931
+        ],
+        "p95ByView": [
+          2.1709,
+          2.8878,
+          2.5532,
+          2.9515,
+          3.9384,
+          3.1263
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8022,
+          "Render Pipeline": 0.1032,
+          "UnrealBloomPass.bright": 0.0208,
+          "UnrealBloomPass.h0": 0.0152,
+          "UnrealBloomPass.h1": 0.006,
+          "UnrealBloomPass.h2": 0.0044,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0066,
+          "UnrealBloomPass.v1": 0.0053,
+          "UnrealBloomPass.v2": 0.0039,
+          "UnrealBloomPass.v3": 0.0036,
+          "UnrealBloomPass.v4": 0.0033,
+          "street": 1.7336,
+          "sun": 0.1207
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.403,
+            "p95": 17.0,
+            "above12": 7.987
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.413,
+            "p95": 12.0,
+            "above12": 4.756
+          }
+        }
+      },
+      "L080": {
+        "flags": [
+          "field",
+          "indirect",
+          "march",
+          "span"
+        ],
+        "framesPerView": 96,
+        "medianMs": 3.2087,
+        "medianByView": [
+          2.3404,
+          3.3965,
+          2.9239,
+          3.021,
+          3.7706,
+          3.6853
+        ],
+        "p95ByView": [
+          2.9728,
+          4.1089,
+          3.2655,
+          3.7674,
+          4.3935,
+          4.073
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8106,
+          "Render Pipeline": 0.1096,
+          "UnrealBloomPass.bright": 0.0209,
+          "UnrealBloomPass.h0": 0.0152,
+          "UnrealBloomPass.h1": 0.0061,
+          "UnrealBloomPass.h2": 0.005,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0067,
+          "UnrealBloomPass.v1": 0.0054,
+          "UnrealBloomPass.v2": 0.0039,
+          "UnrealBloomPass.v3": 0.0033,
+          "UnrealBloomPass.v4": 0.0032,
+          "street": 1.9734,
+          "sun": 0.1881,
+          "sunFar": 0.1672
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.141,
+            "p95": 16.0,
+            "above12": 7.47
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.285,
+            "p95": 12.0,
+            "above12": 4.625
+          }
+        }
+      },
+      "Lprobe": {
+        "flags": [
+          "field",
+          "indirect"
+        ],
+        "framesPerView": 96,
+        "medianMs": 2.913,
+        "medianByView": [
+          2.2438,
+          3.0286,
+          2.6494,
+          2.7974,
+          3.2763,
+          3.2527
+        ],
+        "p95ByView": [
+          3.0762,
+          3.3472,
+          3.0429,
+          2.8393,
+          3.6228,
+          3.5823
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8108,
+          "Render Pipeline": 0.1148,
+          "UnrealBloomPass.bright": 0.0205,
+          "UnrealBloomPass.h0": 0.0151,
+          "UnrealBloomPass.h1": 0.0059,
+          "UnrealBloomPass.h2": 0.0044,
+          "UnrealBloomPass.h3": 0.004,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0068,
+          "UnrealBloomPass.v1": 0.0049,
+          "UnrealBloomPass.v2": 0.0038,
+          "UnrealBloomPass.v3": 0.0033,
+          "UnrealBloomPass.v4": 0.0032,
+          "street": 1.8736,
+          "sun": 0.1208
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.183,
+            "p95": 16.0,
+            "above12": 7.419
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.284,
+            "p95": 12.0,
+            "above12": 4.607
+          }
+        }
+      },
+      "Lcore": {
+        "flags": [
+          "field",
+          "indirect",
+          "span"
+        ],
+        "framesPerView": 96,
+        "medianMs": 3.2035,
+        "medianByView": [
+          2.3515,
+          3.3839,
+          2.93,
+          3.0232,
+          3.6505,
+          3.596
+        ],
+        "p95ByView": [
+          2.8556,
+          3.9033,
+          3.2942,
+          3.4315,
+          4.4594,
+          4.9917
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8114,
+          "Render Pipeline": 0.1148,
+          "UnrealBloomPass.bright": 0.0205,
+          "UnrealBloomPass.h0": 0.0153,
+          "UnrealBloomPass.h1": 0.006,
+          "UnrealBloomPass.h2": 0.0048,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0067,
+          "UnrealBloomPass.v1": 0.0056,
+          "UnrealBloomPass.v2": 0.0039,
+          "UnrealBloomPass.v3": 0.0034,
+          "UnrealBloomPass.v4": 0.0033,
+          "street": 1.9656,
+          "sun": 0.1883,
+          "sunFar": 0.1682
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.141,
+            "p95": 16.0,
+            "above12": 7.444
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.285,
+            "p95": 12.0,
+            "above12": 4.613
+          }
+        }
+      },
+      "Lground": {
+        "flags": [
+          "contact"
+        ],
+        "framesPerView": 84,
+        "medianMs": 2.8527,
+        "medianByView": [
+          2.2161,
+          2.9717,
+          2.5641,
+          2.7338,
+          3.2026,
+          3.1436
+        ],
+        "p95ByView": [
+          2.6031,
+          3.328,
+          2.5779,
+          2.7444,
+          3.716,
+          3.1596
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.81,
+          "Render Pipeline": 0.1639,
+          "UnrealBloomPass.bright": 0.0221,
+          "UnrealBloomPass.h0": 0.0157,
+          "UnrealBloomPass.h1": 0.0061,
+          "UnrealBloomPass.h2": 0.0043,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0067,
+          "UnrealBloomPass.v1": 0.005,
+          "UnrealBloomPass.v2": 0.0039,
+          "UnrealBloomPass.v3": 0.0034,
+          "UnrealBloomPass.v4": 0.0032,
+          "street": 1.7625,
+          "sun": 0.1227
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.409,
+            "p95": 17.0,
+            "above12": 7.994
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 4.841,
+            "p95": 16.0,
+            "above12": 6.958
+          }
+        }
+      },
+      "LgroundPair": {
+        "flags": [
+          "contact",
+          "field",
+          "indirect",
+          "span"
+        ],
+        "framesPerView": 84,
+        "medianMs": 3.326,
+        "medianByView": [
+          2.5106,
+          3.4826,
+          3.0249,
+          3.1695,
+          3.7558,
+          3.6611
+        ],
+        "p95ByView": [
+          2.543,
+          4.2272,
+          3.9981,
+          3.54,
+          4.2932,
+          4.3847
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8119,
+          "Render Pipeline": 0.1701,
+          "UnrealBloomPass.bright": 0.0213,
+          "UnrealBloomPass.h0": 0.0145,
+          "UnrealBloomPass.h1": 0.0061,
+          "UnrealBloomPass.h2": 0.0051,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0067,
+          "UnrealBloomPass.v1": 0.0056,
+          "UnrealBloomPass.v2": 0.004,
+          "UnrealBloomPass.v3": 0.0033,
+          "UnrealBloomPass.v4": 0.0032,
+          "street": 2.0248,
+          "sun": 0.1837,
+          "sunFar": 0.1683
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.147,
+            "p95": 16.0,
+            "above12": 7.474
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.289,
+            "p95": 12.0,
+            "above12": 4.613
+          }
+        }
+      },
+      "Worig": {
+        "flags": [],
+        "framesPerView": 72,
+        "medianMs": 3.1061,
+        "medianByView": [
+          3.1215,
+          3.0907
+        ],
+        "p95ByView": [
+          3.8458,
+          3.1044
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.895,
+          "Render Pipeline": 0.2109,
+          "UnrealBloomPass.bright": 0.0209,
+          "UnrealBloomPass.h0": 0.0155,
+          "UnrealBloomPass.h1": 0.0059,
+          "UnrealBloomPass.h2": 0.0045,
+          "UnrealBloomPass.h3": 0.0042,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0068,
+          "UnrealBloomPass.v1": 0.0056,
+          "UnrealBloomPass.v2": 0.0039,
+          "UnrealBloomPass.v3": 0.0032,
+          "UnrealBloomPass.v4": 0.0034,
+          "street": 1.7989,
+          "sun": 0.1216
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.403,
+            "p95": 17.0,
+            "above12": 7.919
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.413,
+            "p95": 12.0,
+            "above12": 4.757
+          }
+        },
+        "wetError": {
+          "at1464rain": {
+            "pixels": 248928,
+            "mean": 0.7866,
+            "above6": 8485,
+            "p99": 11.0
+          },
+          "at1464nightrain": {
+            "pixels": 248928,
+            "mean": 1.0742,
+            "above6": 8919,
+            "p99": 20.0
+          },
+          "motion": {
+            "pixels": 7291956,
+            "mean": 1.0055,
+            "above6": 123558,
+            "p99": 8.0
+          }
+        }
+      },
+      "W40": {
+        "flags": [
+          "march"
+        ],
+        "framesPerView": 72,
+        "medianMs": 3.2215,
+        "medianByView": [
+          3.2391,
+          3.204
+        ],
+        "p95ByView": [
+          3.6014,
+          3.5783
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8941,
+          "Render Pipeline": 0.3256,
+          "UnrealBloomPass.bright": 0.0216,
+          "UnrealBloomPass.h0": 0.0157,
+          "UnrealBloomPass.h1": 0.006,
+          "UnrealBloomPass.h2": 0.0046,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0064,
+          "UnrealBloomPass.v1": 0.0055,
+          "UnrealBloomPass.v2": 0.0039,
+          "UnrealBloomPass.v3": 0.0034,
+          "UnrealBloomPass.v4": 0.0034,
+          "street": 1.7986,
+          "sun": 0.122
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.403,
+            "p95": 17.0,
+            "above12": 7.919
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.414,
+            "p95": 12.0,
+            "above12": 4.759
+          }
+        },
+        "wetError": {
+          "at1464rain": {
+            "pixels": 248928,
+            "mean": 0.4809,
+            "above6": 4537,
+            "p99": 8.0
+          },
+          "at1464nightrain": {
+            "pixels": 248928,
+            "mean": 0.6821,
+            "above6": 5606,
+            "p99": 13.0
+          },
+          "motion": {
+            "pixels": 7291956,
+            "mean": 0.7787,
+            "above6": 68761,
+            "p99": 5.0
+          }
+        }
+      },
+      "Whiz": {
+        "flags": [
+          "hiz"
+        ],
+        "framesPerView": 72,
+        "medianMs": 3.4812,
+        "medianByView": [
+          3.4978,
+          3.4647
+        ],
+        "p95ByView": [
+          4.0246,
+          3.967
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8985,
+          "HiZ 16": 0.0072,
+          "HiZ 4": 0.0435,
+          "Render Pipeline": 0.5375,
+          "UnrealBloomPass.bright": 0.0209,
+          "UnrealBloomPass.h0": 0.015,
+          "UnrealBloomPass.h1": 0.0057,
+          "UnrealBloomPass.h2": 0.0043,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0063,
+          "UnrealBloomPass.v1": 0.005,
+          "UnrealBloomPass.v2": 0.0037,
+          "UnrealBloomPass.v3": 0.0032,
+          "UnrealBloomPass.v4": 0.0033,
+          "street": 1.7955,
+          "sun": 0.122
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.403,
+            "p95": 17.0,
+            "above12": 7.919
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.418,
+            "p95": 12.0,
+            "above12": 4.726
+          }
+        },
+        "wetError": {
+          "at1464rain": {
+            "pixels": 248928,
+            "mean": 0.8789,
+            "above6": 10672,
+            "p99": 13.0
+          },
+          "at1464nightrain": {
+            "pixels": 248928,
+            "mean": 1.2935,
+            "above6": 12439,
+            "p99": 24.0
+          },
+          "motion": {
+            "pixels": 7291956,
+            "mean": 1.2515,
+            "above6": 263988,
+            "p99": 15.0
+          }
+        }
+      },
+      "W192": {
+        "flags": [
+          "dense"
+        ],
+        "framesPerView": 72,
+        "medianMs": 3.8384,
+        "medianByView": [
+          3.8548,
+          3.822
+        ],
+        "p95ByView": [
+          4.6166,
+          4.5671
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8972,
+          "Render Pipeline": 0.9351,
+          "UnrealBloomPass.bright": 0.0212,
+          "UnrealBloomPass.h0": 0.0147,
+          "UnrealBloomPass.h1": 0.006,
+          "UnrealBloomPass.h2": 0.0046,
+          "UnrealBloomPass.h3": 0.0044,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0067,
+          "UnrealBloomPass.v1": 0.0052,
+          "UnrealBloomPass.v2": 0.0039,
+          "UnrealBloomPass.v3": 0.0033,
+          "UnrealBloomPass.v4": 0.0033,
+          "street": 1.7991,
+          "sun": 0.1221
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.403,
+            "p95": 17.0,
+            "above12": 7.919
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.413,
+            "p95": 12.0,
+            "above12": 4.74
+          }
+        }
+      },
+      "Srgb": {
+        "flags": [
+          "indirect"
+        ],
+        "framesPerView": 72,
+        "medianMs": 2.8138,
+        "medianByView": [
+          2.1777,
+          2.9356,
+          2.5761,
+          2.692,
+          3.1851,
+          3.1532
+        ],
+        "p95ByView": [
+          2.5331,
+          2.9583,
+          2.9755,
+          3.9388,
+          3.9102,
+          3.9371
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8093,
+          "Render Pipeline": 0.1154,
+          "UnrealBloomPass.bright": 0.0212,
+          "UnrealBloomPass.h0": 0.0153,
+          "UnrealBloomPass.h1": 0.006,
+          "UnrealBloomPass.h2": 0.0045,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0067,
+          "UnrealBloomPass.v1": 0.0054,
+          "UnrealBloomPass.v2": 0.0039,
+          "UnrealBloomPass.v3": 0.0033,
+          "UnrealBloomPass.v4": 0.0034,
+          "street": 1.7744,
+          "sun": 0.1231
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.212,
+            "p95": 16.0,
+            "above12": 7.541
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.282,
+            "p95": 12.0,
+            "above12": 4.591
+          }
+        }
+      },
+      "Snorm": {
+        "flags": [
+          "surface"
+        ],
+        "framesPerView": 72,
+        "medianMs": 2.8252,
+        "medianByView": [
+          2.2126,
+          2.9566,
+          2.6095,
+          2.6937,
+          3.1895,
+          3.1695
+        ],
+        "p95ByView": [
+          3.4262,
+          2.9852,
+          2.6529,
+          2.7318,
+          3.224,
+          3.1979
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8306,
+          "Render Pipeline": 0.1041,
+          "UnrealBloomPass.bright": 0.0215,
+          "UnrealBloomPass.h0": 0.0154,
+          "UnrealBloomPass.h1": 0.0057,
+          "UnrealBloomPass.h2": 0.0046,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0067,
+          "UnrealBloomPass.v1": 0.0053,
+          "UnrealBloomPass.v2": 0.004,
+          "UnrealBloomPass.v3": 0.0034,
+          "UnrealBloomPass.v4": 0.0032,
+          "street": 1.7811,
+          "sun": 0.1229
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.424,
+            "p95": 17.0,
+            "above12": 8.002
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.424,
+            "p95": 12.0,
+            "above12": 4.763
+          }
+        }
+      },
+      "Sboth": {
+        "flags": [
+          "indirect",
+          "surface"
+        ],
+        "framesPerView": 72,
+        "medianMs": 2.8923,
+        "medianByView": [
+          2.3234,
+          3.0188,
+          2.6702,
+          2.7659,
+          3.2593,
+          3.2373
+        ],
+        "p95ByView": [
+          2.3593,
+          3.0883,
+          2.7024,
+          3.1338,
+          3.6332,
+          3.6316
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8328,
+          "Render Pipeline": 0.1149,
+          "UnrealBloomPass.bright": 0.0216,
+          "UnrealBloomPass.h0": 0.0154,
+          "UnrealBloomPass.h1": 0.006,
+          "UnrealBloomPass.h2": 0.0044,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0062,
+          "UnrealBloomPass.v1": 0.0053,
+          "UnrealBloomPass.v2": 0.0039,
+          "UnrealBloomPass.v3": 0.0033,
+          "UnrealBloomPass.v4": 0.0031,
+          "street": 1.8317,
+          "sun": 0.1218
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.22,
+            "p95": 16.0,
+            "above12": 7.554
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.285,
+            "p95": 12.0,
+            "above12": 4.612
+          }
+        }
+      },
+      "Sfield": {
+        "flags": [
+          "field",
+          "indirect",
+          "surface"
+        ],
+        "framesPerView": 72,
+        "medianMs": 3.0211,
+        "medianByView": [
+          2.3915,
+          3.1276,
+          2.7648,
+          2.9145,
+          3.3877,
+          3.3609
+        ],
+        "p95ByView": [
+          2.7908,
+          3.1453,
+          2.784,
+          3.2816,
+          3.7649,
+          4.0044
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8305,
+          "Render Pipeline": 0.1151,
+          "UnrealBloomPass.bright": 0.0216,
+          "UnrealBloomPass.h0": 0.0155,
+          "UnrealBloomPass.h1": 0.0059,
+          "UnrealBloomPass.h2": 0.0044,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0067,
+          "UnrealBloomPass.v1": 0.0053,
+          "UnrealBloomPass.v2": 0.004,
+          "UnrealBloomPass.v3": 0.0033,
+          "UnrealBloomPass.v4": 0.0033,
+          "street": 1.95,
+          "sun": 0.1218
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.185,
+            "p95": 16.0,
+            "above12": 7.454
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.287,
+            "p95": 12.0,
+            "above12": 4.599
+          }
+        }
+      },
+      "Sgi": {
+        "flags": [
+          "gi",
+          "indirect",
+          "surface"
+        ],
+        "framesPerView": 72,
+        "medianMs": 5.8564,
+        "medianByView": [
+          4.0607,
+          6.6251,
+          5.0876,
+          4.8547,
+          6.7846,
+          6.7526
+        ],
+        "p95ByView": [
+          4.6237,
+          7.3079,
+          5.5772,
+          5.3974,
+          7.1979,
+          7.2332
+        ],
+        "medianWhenActive": {
+          "Diffuse history": 0.0506,
+          "GTAONode.AO": 0.8236,
+          "Render Pipeline": 0.1213,
+          "SSGI.AO": 1.987,
+          "UnrealBloomPass.bright": 0.0228,
+          "UnrealBloomPass.h0": 0.0155,
+          "UnrealBloomPass.h1": 0.0053,
+          "UnrealBloomPass.h2": 0.0051,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0067,
+          "UnrealBloomPass.v1": 0.0057,
+          "UnrealBloomPass.v2": 0.004,
+          "UnrealBloomPass.v3": 0.0034,
+          "UnrealBloomPass.v4": 0.0033,
+          "street": 2.7528,
+          "sun": 0.1664
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.212,
+            "p95": 16.0,
+            "above12": 7.574
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.287,
+            "p95": 12.0,
+            "above12": 4.623
+          }
+        }
+      },
+      "Sfine": {
+        "flags": [
+          "fine"
+        ],
+        "framesPerView": 72,
+        "medianMs": 2.9626,
+        "medianByView": [
+          2.1078,
+          3.095,
+          2.8125,
+          2.8302,
+          3.4116,
+          3.3307
+        ],
+        "p95ByView": [
+          2.7405,
+          3.5541,
+          2.8258,
+          2.8431,
+          3.985,
+          4.3558
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.7984,
+          "Render Pipeline": 0.1039,
+          "UnrealBloomPass.bright": 0.0206,
+          "UnrealBloomPass.h0": 0.0149,
+          "UnrealBloomPass.h1": 0.006,
+          "UnrealBloomPass.h2": 0.0043,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0066,
+          "UnrealBloomPass.v1": 0.0053,
+          "UnrealBloomPass.v2": 0.0041,
+          "UnrealBloomPass.v3": 0.0034,
+          "UnrealBloomPass.v4": 0.0032,
+          "street": 1.751,
+          "sun": 0.3217
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.39,
+            "p95": 17.0,
+            "above12": 7.941
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.413,
+            "p95": 12.0,
+            "above12": 4.756
+          }
+        }
+      },
+      "Sspan": {
+        "flags": [
+          "span"
+        ],
+        "framesPerView": 72,
+        "medianMs": 3.0392,
+        "medianByView": [
+          2.1682,
+          3.2225,
+          2.813,
+          2.8558,
+          3.4793,
+          3.4097
+        ],
+        "p95ByView": [
+          2.5266,
+          4.2637,
+          2.8293,
+          2.8894,
+          3.8436,
+          3.7848
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.803,
+          "Render Pipeline": 0.1032,
+          "UnrealBloomPass.bright": 0.0206,
+          "UnrealBloomPass.h0": 0.0158,
+          "UnrealBloomPass.h1": 0.0061,
+          "UnrealBloomPass.h2": 0.0052,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0067,
+          "UnrealBloomPass.v1": 0.0054,
+          "UnrealBloomPass.v2": 0.004,
+          "UnrealBloomPass.v3": 0.0034,
+          "UnrealBloomPass.v4": 0.0032,
+          "street": 1.8243,
+          "sun": 0.1887,
+          "sunFar": 0.169
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.352,
+            "p95": 17.0,
+            "above12": 7.829
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.414,
+            "p95": 12.0,
+            "above12": 4.752
+          }
+        }
+      },
+      "Sagx": {
+        "flags": [
+          "agx"
+        ],
+        "framesPerView": 72,
+        "medianMs": 2.778,
+        "medianByView": [
+          2.0888,
+          2.8958,
+          2.5598,
+          2.6601,
+          3.1525,
+          3.1297
+        ],
+        "p95ByView": [
+          2.4681,
+          2.9177,
+          2.5786,
+          2.6826,
+          3.2168,
+          3.1443
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8091,
+          "Render Pipeline": 0.1139,
+          "UnrealBloomPass.bright": 0.0221,
+          "UnrealBloomPass.h0": 0.0157,
+          "UnrealBloomPass.h1": 0.006,
+          "UnrealBloomPass.h2": 0.0044,
+          "UnrealBloomPass.h3": 0.0043,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0067,
+          "UnrealBloomPass.v1": 0.005,
+          "UnrealBloomPass.v2": 0.0039,
+          "UnrealBloomPass.v3": 0.0035,
+          "UnrealBloomPass.v4": 0.0035,
+          "street": 1.7428,
+          "sun": 0.1228
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 3.51,
+            "p95": 13.0,
+            "above12": 5.215
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 2.885,
+            "p95": 10.0,
+            "above12": 3.43
+          }
+        }
+      },
+      "Sref": {
+        "flags": [],
+        "framesPerView": 72,
+        "medianMs": 2.766,
+        "medianByView": [
+          2.0618,
+          2.8826,
+          2.5452,
+          2.6494,
+          3.1393,
+          3.1158
+        ],
+        "p95ByView": [
+          2.3794,
+          2.9012,
+          2.586,
+          2.6596,
+          3.1594,
+          3.131
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8126,
+          "Render Pipeline": 0.1038,
+          "UnrealBloomPass.bright": 0.0213,
+          "UnrealBloomPass.h0": 0.0158,
+          "UnrealBloomPass.h1": 0.006,
+          "UnrealBloomPass.h2": 0.0044,
+          "UnrealBloomPass.h3": 0.0042,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0061,
+          "UnrealBloomPass.v1": 0.0053,
+          "UnrealBloomPass.v2": 0.0039,
+          "UnrealBloomPass.v3": 0.0033,
+          "UnrealBloomPass.v4": 0.0032,
+          "street": 1.7377,
+          "sun": 0.121
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.403,
+            "p95": 17.0,
+            "above12": 7.919
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.413,
+            "p95": 12.0,
+            "above12": 4.756
+          }
+        }
+      },
+      "Lreuse": {
+        "flags": [
+          "field",
+          "indirect",
+          "march",
+          "reuse",
+          "span"
+        ],
+        "framesPerView": 96,
+        "medianMs": 3.2095,
+        "medianByView": [
+          2.3438,
+          3.3821,
+          2.9443,
+          3.0369,
+          3.7671,
+          3.7134
+        ],
+        "p95ByView": [
+          2.7594,
+          3.7318,
+          3.4868,
+          3.0527,
+          4.1465,
+          4.0761
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8118,
+          "Render Pipeline": 0.1097,
+          "UnrealBloomPass.bright": 0.0206,
+          "UnrealBloomPass.h0": 0.0155,
+          "UnrealBloomPass.h1": 0.0061,
+          "UnrealBloomPass.h2": 0.0051,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0063,
+          "UnrealBloomPass.v1": 0.0054,
+          "UnrealBloomPass.v2": 0.0039,
+          "UnrealBloomPass.v3": 0.0034,
+          "UnrealBloomPass.v4": 0.0032,
+          "street": 1.9764,
+          "sun": 0.1853,
+          "sunFar": 0.1696
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.141,
+            "p95": 16.0,
+            "above12": 7.47
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.285,
+            "p95": 12.0,
+            "above12": 4.625
+          }
+        }
+      },
+      "Loffset": {
+        "flags": [
+          "field",
+          "indirect",
+          "march",
+          "reuse",
+          "span",
+          "stagger"
+        ],
+        "framesPerView": 84,
+        "medianMs": 3.0605,
+        "medianByView": [
+          2.3209,
+          3.1979,
+          2.7696,
+          2.9232,
+          3.5844,
+          3.5457
+        ],
+        "p95ByView": [
+          2.74,
+          3.218,
+          2.7854,
+          3.2498,
+          3.6449,
+          3.6059
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8059,
+          "Render Pipeline": 0.109,
+          "UnrealBloomPass.bright": 0.0216,
+          "UnrealBloomPass.h0": 0.0156,
+          "UnrealBloomPass.h1": 0.0061,
+          "UnrealBloomPass.h2": 0.0051,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0068,
+          "UnrealBloomPass.v1": 0.0054,
+          "UnrealBloomPass.v2": 0.004,
+          "UnrealBloomPass.v3": 0.0033,
+          "UnrealBloomPass.v4": 0.0032,
+          "street": 1.9774,
+          "sun": 0.1881
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.141,
+            "p95": 16.0,
+            "above12": 7.47
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.285,
+            "p95": 12.0,
+            "above12": 4.625
+          }
+        }
+      },
+      "Lship": {
+        "flags": [
+          "field",
+          "indirect",
+          "march",
+          "reuse",
+          "span"
+        ],
+        "framesPerView": 96,
+        "medianMs": 3.211,
+        "medianByView": [
+          2.3312,
+          3.3805,
+          2.9366,
+          3.0416,
+          3.7513,
+          3.6886
+        ],
+        "p95ByView": [
+          2.7577,
+          3.8678,
+          2.9964,
+          3.0673,
+          4.3386,
+          4.1893
+        ],
+        "medianWhenActive": {
+          "GTAONode.AO": 0.8055,
+          "Render Pipeline": 0.1102,
+          "UnrealBloomPass.bright": 0.021,
+          "UnrealBloomPass.h0": 0.0148,
+          "UnrealBloomPass.h1": 0.0053,
+          "UnrealBloomPass.h2": 0.0051,
+          "UnrealBloomPass.h3": 0.0041,
+          "UnrealBloomPass.h4": 0.0041,
+          "UnrealBloomPass.v0": 0.0067,
+          "UnrealBloomPass.v1": 0.0057,
+          "UnrealBloomPass.v2": 0.004,
+          "UnrealBloomPass.v3": 0.0034,
+          "UnrealBloomPass.v4": 0.0032,
+          "street": 1.9773,
+          "sun": 0.1842,
+          "sunFar": 0.169
+        },
+        "flow": {
+          "day": {
+            "points": 92562,
+            "mean": 4.141,
+            "p95": 16.0,
+            "above12": 7.47
+          },
+          "nightRain": {
+            "points": 128522,
+            "mean": 3.285,
+            "p95": 12.0,
+            "above12": 4.625
+          }
+        }
+      }
+    },
+    "highRate": {
+      "Hfull": {
+        "flow": {
+          "day": {
+            "points": 93911,
+            "mean": 4.031,
+            "p95": 15.0,
+            "above12": 7.002
+          },
+          "nightRain": {
+            "points": 132894,
+            "mean": 3.179,
+            "p95": 11.0,
+            "above12": 4.321
+          }
+        },
+        "farUpdates": 336,
+        "simulationHz": 120,
+        "captureHz": 30
+      },
+      "Hoffset": {
+        "flow": {
+          "day": {
+            "points": 93911,
+            "mean": 4.032,
+            "p95": 15.0,
+            "above12": 7.0
+          },
+          "nightRain": {
+            "points": 132894,
+            "mean": 4.559,
+            "p95": 16.0,
+            "above12": 6.505
+          }
+        },
+        "farUpdates": 154,
+        "simulationHz": 120,
+        "captureHz": 30
+      },
+      "Hship": {
+        "flow": {
+          "day": {
+            "points": 93911,
+            "mean": 4.032,
+            "p95": 15.0,
+            "above12": 7.0
+          },
+          "nightRain": {
+            "points": 132894,
+            "mean": 3.179,
+            "p95": 11.0,
+            "above12": 4.321
+          }
+        },
+        "farUpdates": 168,
+        "simulationHz": 120,
+        "captureHz": 30
+      }
+    },
+    "scheduling": {
+      "xmpluie080GPU": {
+        "street": {
+          "callbacks": 1052,
+          "medianUpdateMs": 6.1,
+          "lateNext": 1
+        },
+        "far": {
+          "callbacks": 623,
+          "medianUpdateMs": 7.3,
+          "lateNext": 0
+        },
+        "mirror": {
+          "callbacks": 210,
+          "medianUpdateMs": 8.649999999999999,
+          "lateNext": 1
+        },
+        "mirrorAndFar": {
+          "callbacks": 112,
+          "medianUpdateMs": 10.05,
+          "lateNext": 0
+        }
+      },
+      "xopluie080GPU": {
+        "street": {
+          "callbacks": 965,
+          "medianUpdateMs": 6.5,
+          "lateNext": 1
+        },
+        "far": {
+          "callbacks": 639,
+          "medianUpdateMs": 7.6,
+          "lateNext": 2
+        },
+        "mirror": {
+          "callbacks": 323,
+          "medianUpdateMs": 9.6,
+          "lateNext": 2
+        },
+        "mirrorAndFar": {
+          "callbacks": 0,
+          "medianUpdateMs": null,
+          "lateNext": 0
+        }
+      },
+      "tfpluie080GPU": {
+        "street": {
+          "callbacks": 1091,
+          "medianUpdateMs": 6.1,
+          "lateNext": 0
+        },
+        "far": {
+          "callbacks": 638,
+          "medianUpdateMs": 7.1,
+          "lateNext": 0
+        },
+        "mirror": {
+          "callbacks": 217,
+          "medianUpdateMs": 8.7,
+          "lateNext": 0
+        },
+        "mirrorAndFar": {
+          "callbacks": 108,
+          "medianUpdateMs": 9.3,
+          "lateNext": 2
+        }
+      }
+    },
+    "surfaceDifferences": {
+      "bridgeRailBandRmsLuma": {
+        "Lcontrol": 0.56,
+        "Sref": 0.56,
+        "Sfine": 1.951,
+        "Sspan": 4.339,
+        "L080": 4.358,
+        "Lreuse": 4.358,
+        "Lship": 4.358
+      },
+      "definition": "Largest absolute RGB difference in 8-bit levels. Changed area is not a quality score.",
+      "dayGambettaVsControl": {
+        "Sref": {
+          "pixels": 2073600,
+          "mean": 0.0,
+          "diff6pct": 0.0,
+          "diff24pct": 0.0,
+          "p99": 0
+        },
+        "Srgb": {
+          "pixels": 2073600,
+          "mean": 2.7486,
+          "diff6pct": 13.819,
+          "diff24pct": 1.298,
+          "p99": 25
+        },
+        "Snorm": {
+          "pixels": 2073600,
+          "mean": 0.4515,
+          "diff6pct": 0.75,
+          "diff24pct": 0.003,
+          "p99": 5
+        },
+        "Sspan": {
+          "pixels": 2073600,
+          "mean": 2.8529,
+          "diff6pct": 12.106,
+          "diff24pct": 3.58,
+          "p99": 46
+        },
+        "Sfine": {
+          "pixels": 2073600,
+          "mean": 2.1681,
+          "diff6pct": 10.262,
+          "diff24pct": 2.428,
+          "p99": 35
+        },
+        "Lprobe": {
+          "pixels": 2073600,
+          "mean": 8.0631,
+          "diff6pct": 47.149,
+          "diff24pct": 8.548,
+          "p99": 35
+        },
+        "Sagx": {
+          "pixels": 2073600,
+          "mean": 19.3448,
+          "diff6pct": 97.532,
+          "diff24pct": 17.16,
+          "p99": 32
+        },
+        "L080": {
+          "pixels": 2073600,
+          "mean": 9.8018,
+          "diff6pct": 52.494,
+          "diff24pct": 12.449,
+          "p99": 51
+        },
+        "Lreuse": {
+          "pixels": 2073600,
+          "mean": 9.8018,
+          "diff6pct": 52.494,
+          "diff24pct": 12.449,
+          "p99": 51
+        },
+        "Lship": {
+          "pixels": 2073600,
+          "mean": 9.8018,
+          "diff6pct": 52.494,
+          "diff24pct": 12.449,
+          "p99": 51
+        },
+        "Sfield": {
+          "pixels": 2073600,
+          "mean": 8.0841,
+          "diff6pct": 47.334,
+          "diff24pct": 8.542,
+          "p99": 35
+        },
+        "Sgi": {
+          "pixels": 2073600,
+          "mean": 3.1494,
+          "diff6pct": 15.205,
+          "diff24pct": 1.513,
+          "p99": 27
+        }
+      },
+      "dayGambettaVsBoth": {
+        "Sfield": {
+          "pixels": 2073600,
+          "mean": 6.2406,
+          "diff6pct": 32.979,
+          "diff24pct": 6.931,
+          "p99": 35
+        },
+        "Sgi": {
+          "pixels": 2073600,
+          "mean": 0.5506,
+          "diff6pct": 0.252,
+          "diff24pct": 0.0,
+          "p99": 3
+        }
+      },
+      "dayGambettaVsIndirect": {
+        "Lprobe": {
+          "pixels": 2073600,
+          "mean": 6.244,
+          "diff6pct": 33.022,
+          "diff24pct": 6.929,
+          "p99": 35
+        }
+      },
+      "viewDifferencesVsControl": {
+        "at335dusk": {
+          "pixels": 2073600,
+          "mean": 4.1971,
+          "diff6pct": 25.09,
+          "diff24pct": 2.711,
+          "p99": 32
+        },
+        "at1466": {
+          "pixels": 2073600,
+          "mean": 9.8018,
+          "diff6pct": 52.494,
+          "diff24pct": 12.449,
+          "p99": 51
+        },
+        "at1490duskhood": {
+          "pixels": 2073600,
+          "mean": 2.6495,
+          "diff6pct": 11.068,
+          "diff24pct": 0.194,
+          "p99": 14
+        },
+        "motte": {
+          "pixels": 2073600,
+          "mean": 4.3675,
+          "diff6pct": 22.089,
+          "diff24pct": 3.565,
+          "p99": 30
+        },
+        "at1464rain": {
+          "pixels": 2073600,
+          "mean": 3.2976,
+          "diff6pct": 14.781,
+          "diff24pct": 0.29,
+          "p99": 15
+        },
+        "at1464nightrain": {
+          "pixels": 2073600,
+          "mean": 1.9115,
+          "diff6pct": 5.283,
+          "diff24pct": 0.593,
+          "p99": 17
+        }
+      },
+      "defaultVsFull": {
+        "at335dusk": {
+          "pixels": 2073600,
+          "mean": 0.0,
+          "diff6pct": 0.0,
+          "diff24pct": 0.0,
+          "p99": 0
+        },
+        "at1466": {
+          "pixels": 2073600,
+          "mean": 0.0,
+          "diff6pct": 0.0,
+          "diff24pct": 0.0,
+          "p99": 0
+        },
+        "at1490duskhood": {
+          "pixels": 2073600,
+          "mean": 0.0,
+          "diff6pct": 0.0,
+          "diff24pct": 0.0,
+          "p99": 0
+        },
+        "motte": {
+          "pixels": 2073600,
+          "mean": 0.0001,
+          "diff6pct": 0.0,
+          "diff24pct": 0.0,
+          "p99": 0
+        },
+        "at1464rain": {
+          "pixels": 2073600,
+          "mean": 0.0,
+          "diff6pct": 0.0,
+          "diff24pct": 0.0,
+          "p99": 0
+        },
+        "at1464nightrain": {
+          "pixels": 2073600,
+          "mean": 0.0,
+          "diff6pct": 0.0,
+          "diff24pct": 0.0,
+          "p99": 0
+        }
+      },
+      "reuseVsFull": {
+        "at335dusk": {
+          "pixels": 2073600,
+          "mean": 0.0,
+          "diff6pct": 0.0,
+          "diff24pct": 0.0,
+          "p99": 0
+        },
+        "at1466": {
+          "pixels": 2073600,
+          "mean": 0.0,
+          "diff6pct": 0.0,
+          "diff24pct": 0.0,
+          "p99": 0
+        },
+        "at1490duskhood": {
+          "pixels": 2073600,
+          "mean": 0.0,
+          "diff6pct": 0.0,
+          "diff24pct": 0.0,
+          "p99": 0
+        },
+        "motte": {
+          "pixels": 2073600,
+          "mean": 0.0,
+          "diff6pct": 0.0,
+          "diff24pct": 0.0,
+          "p99": 0
+        },
+        "at1464rain": {
+          "pixels": 2073600,
+          "mean": 0.0,
+          "diff6pct": 0.0,
+          "diff24pct": 0.0,
+          "p99": 0
+        },
+        "at1464nightrain": {
+          "pixels": 2073600,
+          "mean": 0.0,
+          "diff6pct": 0.0,
+          "diff24pct": 0.0,
+          "p99": 0
+        }
+      },
+      "contactVsCore": {
+        "at335dusk": {
+          "pixels": 2073600,
+          "mean": 0.1621,
+          "diff6pct": 0.775,
+          "diff24pct": 0.209,
+          "p99": 2
+        },
+        "at1466": {
+          "pixels": 2073600,
+          "mean": 0.3473,
+          "diff6pct": 1.222,
+          "diff24pct": 0.57,
+          "p99": 9
+        },
+        "at1490duskhood": {
+          "pixels": 2073600,
+          "mean": 0.0,
+          "diff6pct": 0.0,
+          "diff24pct": 0.0,
+          "p99": 0
+        },
+        "motte": {
+          "pixels": 2073600,
+          "mean": 0.3119,
+          "diff6pct": 1.082,
+          "diff24pct": 0.539,
+          "p99": 7
+        },
+        "at1464rain": {
+          "pixels": 2073600,
+          "mean": 0.0312,
+          "diff6pct": 0.175,
+          "diff24pct": 0.001,
+          "p99": 0
+        },
+        "at1464nightrain": {
+          "pixels": 2073600,
+          "mean": 0.0186,
+          "diff6pct": 0.081,
+          "diff24pct": 0.021,
+          "p99": 0
+        }
+      },
+      "tyreContact": {
+        "at335Tyres": {
+          "pixels": 2073600,
+          "mean": 0.0797,
+          "diff6pct": 0.348,
+          "diff24pct": 0.088,
+          "p99": 0
+        },
+        "motteTyres": {
+          "pixels": 2073600,
+          "mean": 0.2786,
+          "diff6pct": 0.974,
+          "diff24pct": 0.353,
+          "p99": 5
+        }
+      }
+    }
+  }
+}
