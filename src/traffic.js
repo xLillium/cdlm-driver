@@ -11,6 +11,23 @@ const centres=[
  [-610,-625],[453,-475],[252,72],[-430,361],[299,-187]
 ]
 const itineraries=[[0,2],[2,0],[1,2],[2,1],[0,4],[4,0],[3,7],[7,3],[6,0],[11,5],[1,4],[4,6],[3,8],[6,7],[12,3],[3,1],[16,8],[8,14],[10,15],[15,9]]
+// Measure the stopped car along the approaching lane, including bends and
+// roundabouts where a straight-ahead ray can see it too late. Three centres
+// match the RIVE collision envelope. Do not stop a lane on another deck.
+function stoppingRoom(v,player){
+  const dx=Math.sin(player.yaw)*1.29,dz=Math.cos(player.yaw)*1.29
+  let room=Infinity
+  for(let i=-1;i<=1;i++){
+    const n=v.route.nearest(player.x+i*dx,player.z+i*dz,v.s,v.s+53)
+    if(n.s<v.s+.1||n.dist>2.42||Math.abs(v.route.at(n.s).y-player.y)>2.1)continue
+    // Allow passing in a narrow opposing lane, at walking speed through
+    // the pinch point. The nose sweeps wider than the lane in a bend.
+    const clearance=n.dist>1.91?2.45:0
+    room=Math.min(room,Math.max(clearance,n.s-v.s-6.46))
+  }
+  return room
+}
+
 export class Traffic {
   constructor(net,seed=37130){
     this.net=net
@@ -79,7 +96,17 @@ export class Traffic {
   makeSpace(player,distance=12){
     // A map jump (or recovery after a collision) can otherwise put the
     // stopped car inside a moving vehicle. Respect separate deck levels.
-    for(const v of this.cars)if(v.active&&Math.abs(v.y-player.y)<2.6&&dist(v,player)<distance)this.spawn(v,player)
+    for(const v of this.cars){
+      if(!v.active)continue
+      const d=dist(v,player)
+      if(Math.abs(v.y-player.y)<2.6&&d<distance){
+        this.spawn(v,player)
+      }else if(d<55){
+        // A map jump gives a following vehicle no advance warning. Initialise
+        // its speed as if the stopped player had been visible on approach.
+        v.speed=Math.min(v.speed,Math.sqrt(7*stoppingRoom(v,player)))
+      }
+    }
     this.near=this.near.filter(v=>v.active&&dist(v,player)<225)
     this.frame=0
   }
@@ -117,6 +144,10 @@ export class Traffic {
           desired=Math.min(desired,Math.max(0,speed+(along-6.1-car.speed*.64)*.96))
         }
         test(player)
+        if(distance<55&&Math.abs(player.speed)<2.5){
+          const room=stoppingRoom(car,player)
+          desired=Math.min(desired,Math.sqrt(7*room),Math.max(0,room-.58*car.speed))
+        }
         for(const q of this.cars)test(q)
         desired=approach(path,car.s,car,this.observers,this.frame*STEP,8*STEP,desired)
         if(this.net.railTraffic)desired=this.net.railTraffic.limit(car,desired)

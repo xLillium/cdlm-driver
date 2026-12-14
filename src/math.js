@@ -53,16 +53,21 @@ export function track(samples){
     }
     p.s=length;pts.push(p)
   }
-  const at=(d,offset=0)=>{
-    d=clamp(d,0,length)
+  const edgeAt=d=>{
     let lo=0,hi=edges.length-1
     while(lo<hi){const m=(lo+hi)>>1; if(edges[m].start+edges[m].len<d)lo=m+1;else hi=m}
+    return lo
+  }
+  const at=(d,offset=0)=>{
+    d=clamp(d,0,length)
+    const lo=edgeAt(d)
     const e=edges[lo],p=pts[lo],q=pts[lo+1],f=clamp((d-e.start)/e.len,0,1)
     return {x:p.x+e.dx*f-e.dz*offset/e.len,z:p.z+e.dz*f+e.dx*offset/e.len,y:mix(p.y,q.y,f),yaw:bearing(e.dx,e.dz),way:p.way,s:d,i:lo}
   }
   function nearest(x,z,from=0,to=length){
     let best=Infinity,atS=0,i=0
-    for (const e of edges) {
+    for(let k=from>0?edgeAt(from):0;k<edges.length;k++){
+      const e=edges[k]
       if(e.start+e.len<from)continue
       if(e.start>to)break
       const t=project(e,x,z),d=(e.x+e.dx*t-x)**2+(e.z+e.dz*t-z)**2
