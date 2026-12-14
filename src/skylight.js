@@ -1,0 +1,78 @@
+import * as T from 'three/webgpu'
+import {Fn,uniform,texture,texture3DLevel,vec2,vec3,positionWorld,normalWorldGeometry,
+  dot,mix,log2,smoothstep} from 'three/tsl'
+import {compressed} from './assets.js'
+
+function linear(image,name){
+  image.name=name
+  image.minFilter=image.magFilter=T.LinearFilter
+  image.generateMipmaps=false
+  image.needsUpdate=true
+  return image
+}
+
+// Terrain-relative probes fit both the river plain and the steep ascent.
+// Slice spacing increases with height to keep the pavement and first storey
+// detailed. The terrain is the same centimetre grid read by RoadNetwork.
+export async function lightField(net){
+  const bytes=await compressed('skyfield.bin',false,'map/')
+  const [signature,w,h,d]=new Uint32Array(bytes,0,4)
+  const [x,z,spacing,first,base,ratio]=new Float32Array(bytes,16,6)
+  if(signature!==0x3152504c||bytes.byteLength!==40+w*h*d*4)throw Error('Unsupported skylight volume')
+  const volume=linear(new T.Data3DTexture(new Uint8Array(bytes,40),w,h,d),'Langeais · open sky')
+  const cm=new Uint8Array(net.ground.buffer,net.ground.byteOffset,net.ground.byteLength)
+  const elevation=linear(new T.DataTexture(cm,net.width,net.depth,T.RGFormat),'Langeais · elevation')
+  return Fn(()=>{
+    // Offset out of the wall, then interpolate eight surrounding probes.
+    const p=positionWorld.add(normalWorldGeometry.mul(.68))
+    const uv=p.xz.sub(vec2(net.ox-1,net.oz-1)).div(vec2(2*net.width,2*net.depth))
+    const ground=dot(texture(elevation,uv).level(0).rg,vec2(2.55,652.8))
+    const level=log2(p.y.sub(ground).sub(first).max(0).div(base).add(1)).div(Math.log2(ratio))
+    const at=p.xz.sub(vec2(x-spacing*.5,z-spacing*.5)).div(vec2(spacing*w,spacing*h))
+    return texture3DLevel(volume,vec3(at,level.add(.5).div(d)),0)
+  })().toVar()
+}
+
+export class Skylight {
+  constructor(stage,field){
+    this.stage=stage
+    const sun=this.sun=uniform(new T.Vector3())
+    const sky=this.sky=uniform(new T.Vector3())
+    const amount=this.amount=uniform(1)
+    const bent=field.gb.sub(128/255).mul(2/1.28)
+    const skyFraction=field.r.add(dot(bent,normalWorldGeometry.xz).mul(.47)).clamp(0,1)
+    const obstruction=skyFraction.oneMinus()
+    // Ambient occlusion affects both diffuse sky and grazing reflections.
+    // It never reduces the direct beam already tested by the sun depth map.
+    const visibility=obstruction.mul(amount).mul(-.76).add(1).toVar()
+    const bounce=Fn(()=>{
+      const towardSun=dot(bent,stage.optics.sunDir.xz)
+      const openSide=smoothstep(-.27,.39,towardSun)
+      const green=field.a.mul(.54).div(field.r.oneMinus().max(.012)).clamp(0,1)
+      // Approximate diffuse albedos for local limestone and green cover.
+      const albedo=mix(vec3(.59,.456,.303),vec3(.125,.196,.068),green)
+      const factor=obstruction.mul(.87).mul(albedo)
+      const first=sky.add(sun.mul(openSide.mul(.44).add(.095))).mul(factor)
+      const second=first.mul(factor).mul(.57)
+      // The room factor above already masks the bounce. Three applies
+      // material AO to the resulting incident irradiance once more.
+      return first.add(second).mul(amount).div(visibility)
+    })()
+    const applies=builder=>{
+      const m=builder.material
+      return (m.isMeshStandardMaterial||m.isMeshStandardNodeMaterial||
+        m.isMeshPhysicalNodeMaterial||m.isMeshLambertMaterial)&&m!==stage.mats.river
+    }
+    const pipeline=stage.renderer.contextNode.value
+    pipeline.getAO=(ao,builder)=>applies(builder)?(ao?ao.mul(visibility):visibility):ao
+    pipeline.getGI=(_,builder)=>applies(builder)?bounce:null
+    this.update()
+  }
+  update(){
+    const {sun,hemisphere}=this.stage
+    const direct=sun.intensity*(.38+.62*this.stage.sunVector.y)
+    this.sun.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(direct)
+    const e=hemisphere.intensity
+    this.sky.value.set(e*.62,e*.68,e*.75)
+  }
+}

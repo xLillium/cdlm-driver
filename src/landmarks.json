@@ -1,0 +1,16 @@
+[
+  {"asset":"terrasses","position":[100,41,-40],"range":123,"requires":"terraces"},
+  {"asset":"gambetta","position":[100,41,-40],"range":194,"requires":"highwayScene"},
+  {"asset":"sports","position":[140,88,-985],"range":375,"requires":"highwayScene"},
+  {"asset":"stade","position":[546,39,-124],"range":395,"requires":"highwayScene"},
+  {"asset":"bridge","position":[-35.3853,46.2101,736.5387],"range":650,"yaw":0.4801590808794554},
+  {"asset":"approach","position":[-201.65865,46.2436,417.28144],"range":435},
+  {"asset":"chateau","position":[30.4,42.4,-17.1],"range":430},
+  {"asset":"jardins","position":[30.4,42.4,-17.1],"range":380},
+  {"asset":"eglise","position":[13,43.6,-167],"range":480},
+  {"asset":"college","position":[165,86.2,-719],"range":460},
+  {"asset":"gymnase","position":[150,86.28,-867],"range":420},
+  {"asset":"mairie","position":[188.2,40.7,-0.5],"range":300},
+  {"asset":"saint_laurent","position":[-528,43.4,-365],"range":355},
+  {"asset":"gare","position":[354.5,43.85,62.3],"range":400}
+]

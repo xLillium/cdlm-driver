@@ -56,7 +56,9 @@ def publish():
             except PermissionError:
                 if attempt==9:raise
                 time.sleep(min(.66,.035*2**attempt))
+    from skyfield import main as bake_skylight
+    bake_skylight(manifest)
     (ROOT/'artifacts').mkdir(exist_ok=True)
     (ROOT/'artifacts/map-release.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf8')
-    print('Published',len(files),'layers /',sum(q['bytes'] for q in manifest.values()),'bytes')
+    print('Published',len(manifest),'layers /',sum(q['bytes'] for q in manifest.values()),'bytes')
 if __name__=='__main__':publish()

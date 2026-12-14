@@ -50,5 +50,11 @@
   "coppice.bin.gz": {
     "sha256": "71fe0a14292aa59c4c8f1a56072667a8d2948fc4d0e8982ae46fafee060e31b6",
     "bytes": 3673668
+  },
+  "skyfield.bin.gz": {
+    "sha256": "99196c17df537e7cdb6976345078d294fa7648b83512600df3a382e22270e534",
+    "bytes": 16160739,
+    "inputs": "8548d54a045ad87cbbd7be33b1a4e699a88b2c7aec08b7a963a9acd9b0c7b32f",
+    "probes": 10321920
   }
 }

@@ -1,3 +1,4 @@
+import sites from './landmarks.json'
 import * as T from 'three/webgpu'
 import {loadModel,materials,readBatches,tex,batchVisibility} from './assets.js'
 import {clamp,damp,mix} from './math.js'
@@ -9,6 +10,7 @@ import {Woodland} from './woodland.js'
 import {cloudField} from './atmosphere.js'
 import {SUN_LAYER,alignSun,prepareLandmark,solarCasters} from './shadows.js'
 import {STREET_LAYER,assembleSurvey} from './survey.js'
+import {lightField,Skylight} from './skylight.js'
 import {Optics} from './optics.js'
 
 const V=T.Vector3
@@ -74,11 +76,13 @@ export class Stage {
     this.scene.environmentIntensity=.80
   }
   async world(net){
-    const [palette,water]=await Promise.all([materials(!!net.map.enclosures),waterResources()])
+    const [palette,water,field]=await Promise.all([
+      materials(!!net.map.enclosures),waterResources(),lightField(net)
+    ])
     this.mats=palette
     this.water=new Loire(this,net,water)
     this.mats.river=this.water.material
-    const {scene}=this
+    this.skylight=new Skylight(this,field)
     const load=async file=>this.batches.push(...await readBatches(file,this.mats,net))
     this.wind=new Wind()
     this.woodland=new Woodland(this,net)
@@ -87,22 +91,9 @@ export class Stage {
     await Promise.all([
       this.plants&&load('enclosures'),this.plants?.init(),
       net.map.highwayScene&&load('autoroute'),
-      ...(net.map.quarters??[]).map(q=>this.landmark(q.asset,q.position,0,q.range)),
-      net.map.terraces&&this.landmark('terrasses',[100,41,-40],0,123),
-      net.map.highwayScene&&this.landmark('gambetta',[100,41,-40],0,194),
-      net.map.highwayScene&&this.landmark('sports',[140,88,-985],0,375),
-      net.map.highwayScene&&this.landmark('stade',[546,39,-124],0,395),
-      load('land'),load('roadwork'),load('houses'),load('valley'),load('railway'),this.woodland.init(),
-      this.landmark('bridge',[-35.3853,46.2101,736.5387],Math.atan2(166.27335,319.25726),650),
-      this.landmark('approach',[-201.65865,46.2436,417.28144],0,435),
-      this.landmark('chateau',[30.4,42.4,-17.1],0,430),
-      this.landmark('jardins',[30.4,42.4,-17.1],0,380),
-      this.landmark('eglise',[13,43.6,-167],0,480),
-      this.landmark('college',[165,86.2,-719],0,460),
-      this.landmark('gymnase',[150,86.28,-867],0,420),
-      this.landmark('mairie',[188.2,40.7,-.5],0,300),
-      this.landmark('saint_laurent',[-528,43.4,-365],0,355),
-      this.landmark('gare',[354.5,43.85,62.3],0,400)
+      ...[...sites,...(net.map.quarters??[])].filter(q=>!q.requires||net.map[q.requires])
+        .map(q=>this.landmark(q.asset,q.position,q.yaw??0,q.range)),
+      load('land'),load('roadwork'),load('houses'),load('valley'),load('railway'),this.woodland.init()
     ])
     this.surfaces=assembleSurvey(this.survey,this.batches)
     this.water.ready()
@@ -155,6 +146,7 @@ export class Stage {
     scene.environmentIntensity=mix(.74,.092,hour)-dusk*.17
     scene.fog.color.setRGB(.545+.342*dusk,.65-.227*dusk,.79-.563*dusk).multiplyScalar((1-.52*rain)*(.044+.956*day))
     scene.fog.density=.00063+rain*.00131+hour*.00063+dusk*.00027
+    this.skylight.update()
     this.optics.update()
     this.mats.ground.userData.wet.value=rain
     this.mats.ground.roughness=.963-rain*.238
