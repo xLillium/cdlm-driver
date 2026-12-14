@@ -26,19 +26,28 @@ export class SurveySurface extends T.Mesh {
     this.matrixAutoUpdate=false
   }
   intersectsFrustum(frustum){
-    const {tiles,active,geometry,castShadow}=this
+    const {tiles,active,geometry,castShadow,visibility}=this
     const index=geometry.index
-    let count=0,n=0,dirty=-1
+    let count=0,n=0,dirty=-1,first=null
     for(let i=0;i<tiles.length;i++){
       const tile=tiles[i]
       if(!tile.obj.visible||(castShadow&&!tile.obj.castShadow)||!frustum.intersectsBox(tile.box))continue
-      if(dirty<0&&active[n]!==tile)dirty=count
-      if(dirty>=0){
-        index.array.set(tile.indices,count)
-        active[n]=tile
+      // Keep the original material sort origin when a doorway or a whole
+      // block leaves the index list. Coplanar trim must retain draw order.
+      first??=tile
+      if(visibility?.hidden(tile.box))continue
+      const chunks=visibility?.enabled&&tile.chunks&&visibility.sections(tile)
+      const length=chunks?chunks.length:1
+      for(let j=0;j<length;j++){
+        const part=chunks?chunks[j]:tile
+        if(dirty<0&&active[n]!==part)dirty=count
+        if(dirty>=0){
+          index.array.set(part.indices,count)
+          active[n]=part
+        }
+        n++
+        count+=part.indices.length
       }
-      n++
-      count+=tile.indices.length
     }
     active.length=n
     if(dirty>=0){
@@ -48,7 +57,7 @@ export class SurveySurface extends T.Mesh {
     }
     geometry.drawRange.count=count
     if(!n)return false
-    geometry.boundingSphere.center.copy(active[0].c)
+    geometry.boundingSphere.center.copy(first.c)
     return true
   }
 }

@@ -61,7 +61,7 @@ export class WaterView {
     if(this.frame!==frame){
       camera.updateMatrixWorld()
       this.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
-      this.frustum.setFromProjectionMatrix(this.projection,camera.coordinateSystem)
+      this.frustum.setFromProjectionMatrix(this.projection,camera.coordinateSystem,camera.reversedDepth)
       this.frame=frame
     }
     for(const box of row.bounds)if(this.frustum.intersectsBox(box))return true

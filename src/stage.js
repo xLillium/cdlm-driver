@@ -13,6 +13,7 @@ import {STREET_LAYER,assembleSurvey} from './survey.js'
 import {assembleArchitecture} from './architecture.js'
 import {streetLights} from './lamplight.js'
 import {lightField,Skylight} from './skylight.js'
+import {StreetVisibility} from './visibility.js'
 import {WetStreet} from './wet-street.js'
 import {Optics} from './optics.js'
 
@@ -40,7 +41,7 @@ export class Stage {
     this.camera.layers.enable(STREET_LAYER)
     this.scene.add(this.camera)
     this.renderer=new T.WebGPURenderer({canvas,antialias:true,alpha:false,
-      forceWebGL:settings.webgl||false,logarithmicDepthBuffer:true,trackTimestamp:settings.timings===true})
+      forceWebGL:settings.webgl||false,reversedDepthBuffer:!settings.logDepth,trackTimestamp:settings.timings===true})
     this.renderer.toneMapping=T.ACESFilmicToneMapping
     this.renderer.toneMappingExposure=1.04
     this.renderer.shadowMap.enabled=true
@@ -56,6 +57,10 @@ export class Stage {
   async init(){
     await this.renderer.init()
     this.backend=this.renderer.backend.isWebGPUBackend?'WebGPU':'WebGL2'
+    // Keep shader-written log depth on implementations without clip control.
+    // Reversed 32-bit floating depth lets the GPU reject hidden fragments
+    // before shading, even with the near cockpit glass and distant hills.
+    this.renderer.logarithmicDepthBuffer=!this.renderer.reversedDepthBuffer
     this.resize()
     this.sun=new T.DirectionalLight(0xffe6c6,3.55)
     this.sun.castShadow=true
@@ -103,6 +108,7 @@ export class Stage {
     ])
     this.surfaces=assembleSurvey(this.survey,this.batches)
     this.architecture=assembleArchitecture(this.survey,this.landmarks)
+    this.visibility=new StreetVisibility(this)
     this.water.ready()
   }
   async landmark(name,position,yaw=0,distance=450){
@@ -195,6 +201,7 @@ export class Stage {
     if(!this.inFrame)this.renderer.info.reset()
     this.inFrame=false
     this.water.update()
+    this.visibility?.update(this.camera)
     this.optics.render()
   }
   get stats(){

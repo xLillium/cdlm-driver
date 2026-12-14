@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {pass,uniform,vec2,vec3,vec4,dot,mix,smoothstep,uv,screenSize,float,Fn,exp,abs,logarithmicDepthToViewZ,reference,clamp} from 'three/tsl'
+import {pass,uniform,vec2,vec3,vec4,dot,mix,smoothstep,uv,screenSize,float,Fn,exp,abs,logarithmicDepthToViewZ,perspectiveDepthToViewZ,reference,clamp} from 'three/tsl'
 import {Atmosphere} from './atmosphere.js'
 import {ao} from 'three/addons/tsl/display/GTAONode.js'
 import {bloom} from 'three/addons/tsl/display/BloomNode.js'
@@ -36,7 +36,8 @@ export class Optics {
     const near=reference('near','float',camera),far=reference('far','float',camera)
     const grade=Fn(()=>{
       const at=uv()
-      const worldZ=q=>logarithmicDepthToViewZ(depth.sample(q).r,near,far)
+      const toViewZ=renderer.logarithmicDepthBuffer?logarithmicDepthToViewZ:perspectiveDepthToViewZ
+      const worldZ=q=>toViewZ(depth.sample(q).r,near,far)
       const z=worldZ(at).negate().toVar()
       const ambient=obscurance.sample(at).r.toVar()
       const total=float(1).toVar()
@@ -49,7 +50,7 @@ export class Optics {
         total.addAssign(tap)
       }
       const visibility=mix(float(1),clamp(ambient.div(total),.29,1.0),smoothstep(.15,1.1,z).mul(.77))
-      const surface=stage.wetStreet.compose(color,depth,at,z,near,far)
+      const surface=stage.wetStreet.compose(color,at,z,q=>toViewZ(depth.sample(q).level(0).r,near,far).negate())
       const raw=surface.mul(visibility).add(glow.rgb)
       const luminance=dot(raw,vec3(.2126,.7152,.0722)).max(.00001)
       const chroma=mix(raw,vec3(luminance),rain.mul(.20).add(.025))

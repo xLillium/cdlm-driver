@@ -25,7 +25,8 @@ export async function inspect(name,check) {
     if(error)throw Error(error)
     const start=await page.evaluate(()=>window.langeais.diagnostics())
     log.backend=start.backend
-    console.log(start.backend,width+'x'+height,Math.round(start.loadMs)+' ms to start')
+    log.depth=start.depth
+    console.log(start.backend,start.depth,width+'x'+height,Math.round(start.loadMs)+' ms to start')
     if(new URLSearchParams(params).has('webgl'))assert.equal(start.backend,'WebGL2')
     const shot=async n=>page.evaluate(n=>window.langeais.setShot(n),n)
     await check({page,start,shot,log,out,width,height})

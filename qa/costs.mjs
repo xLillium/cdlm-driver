@@ -34,6 +34,8 @@ try{
         const samples=r.samples,ratio=r.getPixelRatio()
         const hide=o=>{if(o)set(o,'visible',false)}
         try{
+          if(variants.includes('visibility'))set(s.visibility,'enabled',false)
+          if(variants.includes('walls'))set(s.visibility,'occlusion',false)
           if(variants.includes('sun'))set(s.sun.shadow,'autoUpdate',false)
           if(variants.includes('fx'))set(s.optics,'fx',false)
           if(variants.includes('car'))hide(g.model.root)

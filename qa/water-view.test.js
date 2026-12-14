@@ -31,3 +31,32 @@ test('the Roumer is visible facing the channel and hidden facing up the street',
     assert.equal(view.visible(camera,j*2+1,{bounds}),false)
   }
 })
+
+test('the first river capture clips the river bed in every depth convention',async()=>{
+  const {PlanarImage}=await import('../src/planar.js')
+  for(const coordinateSystem of [T.WebGLCoordinateSystem,T.WebGPUCoordinateSystem]){
+    for(const reversedDepthBuffer of [false,true]){
+      const camera=new T.PerspectiveCamera(58,16/9,.13,3800)
+      camera.position.set(1,45,2)
+      camera.lookAt(0,39,-27)
+      let active=null,draws=0
+      const renderer={coordinateSystem,reversedDepthBuffer,
+        initRenderTarget(){},getRenderTarget:()=>active,setRenderTarget:t=>active=t,render:()=>draws++}
+      const stage={renderer,camera,sun:{shadow:{autoUpdate:true}},frame:12}
+      const surface=new PlanarImage(stage,'test')
+      const waterLevel=35.59
+      surface.render(new T.Vector3(0,1,0),-waterLevel,768,()=>{})
+      assert.equal(draws,1)
+      assert.equal(active,null)
+      assert.ok(stage.sun.shadow.autoUpdate)
+      assert.equal(surface.eye.reversedDepth,reversedDepthBuffer)
+      const depth=y=>new T.Vector3(0,waterLevel+y,-50).applyMatrix4(surface.projection.value).z
+      const near=reversedDepthBuffer?1:coordinateSystem===T.WebGPUCoordinateSystem?0:-1
+      const sign=reversedDepthBuffer?-1:1
+      assert.ok(Math.abs(depth(-.031)-near)<1e-6)
+      assert.ok((depth(-1)-near)*sign<0)
+      assert.ok((depth(2)-near)*sign>0)
+      surface.target.dispose()
+    }
+  }
+})

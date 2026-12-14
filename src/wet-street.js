@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {Fn,If,Loop,Break,uniform,materialReference,vec2,vec3,vec4,float,int,positionWorld,cameraPosition,
   normalWorldGeometry,texture,texture3DLevel,screenSize,dFdx,dFdy,reflect,cross,
-  mix,dot,smoothstep,pow,abs,logarithmicDepthToViewZ} from 'three/tsl'
+  mix,dot,smoothstep,pow,abs} from 'three/tsl'
 
 // Relative amount of standing water captured by each finish. Use the existing
 // half-float scene alpha to carry a negative return for wetted paving. All
@@ -81,7 +81,7 @@ export class WetStreet {
     this.gain.value.set(car.lights?.56:0,(car.lights?.34:.019)+braking*1.12)
   }
 
-  compose(color,depth,at,z,near,far){
+  compose(color,at,z,sceneAt){
     const {focal,viewToWorld,eye,up,stage}=this
     const {rain}=stage.optics
     const {chop,rings}=stage.water.kit
@@ -115,7 +115,7 @@ export class WetStreet {
       const bounce=reflect(incoming,normal).toVar()
       const facing=dot(incoming.negate(),normal).clamp(0,1)
       const fresnel=pow(facing.oneMinus(),4.3).mul(.74).add(.157)
-      const reflected=this.trace(at,z,p,bounce,depth,color,near,far,pool)
+      const reflected=this.trace(at,z,p,bounce,color,sceneAt,pool)
       const weight=reflected.a.mul(film).mul(fresnel)
       pixel.rgb.assign(mix(pixel.rgb,reflected.rgb,weight))
       // Analytic light lobes avoid holes when the low tail lights are
@@ -143,16 +143,15 @@ export class WetStreet {
     return pixel.rgb
   }
 
-  trace(at,z,p,ray,depth,color,near,far,pool){
+  trace(at,z,p,ray,color,sceneAt,pool){
     // Step along the projected segment. Reciprocal depth is linear here.
-    // Log depth is decoded before comparison. Reject foreground occluders,
+    // Decode camera depth before comparison. Reject foreground occluders,
     // discontinuities and hits on the road itself.
     const end=p.add(ray.mul(95))
     const endZ=end.z.negate().max(.1)
     const finish=end.xy.mul(this.focal).mul(vec2(.5,-.5)).div(endZ).add(.5)
     const delta=finish.sub(at).toVar()
     const depthAt=t=>mix(z.reciprocal(),endZ.reciprocal(),t).reciprocal()
-    const sceneAt=q=>logarithmicDepthToViewZ(depth.sample(q).level(0).r,near,far).negate()
     const result=vec4(0).toVar()
     const low=float(0).toVar()
     const high=float(0).toVar()

@@ -61,6 +61,9 @@ export class PlanarImage {
     this.lastDirection.set(0,0,-1).applyQuaternion(camera.quaternion)
     this.lastPos.copy(camera.position)
     eye.coordinateSystem=renderer.coordinateSystem
+    // Set the clip convention before replacing the projection near plane.
+    // Otherwise the renderer rebuilds the projection on the first capture.
+    const reverse=eye._reversedDepth=renderer.reversedDepthBuffer
     eye.position.copy(camera.position).addScaledVector(normal,-2*(normal.dot(camera.position)+constant))
     eye.up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(normal)
     forward.copy(this.lastDirection).reflect(normal)
@@ -73,16 +76,18 @@ export class PlanarImage {
     clip.set(normal,constant+.031).applyMatrix4(eye.matrixWorldInverse)
     const n=clip.normal
     plane.set(n.x,n.y,n.z,clip.constant)
-    q.set(Math.sign(n.x),Math.sign(n.y),1,1).applyMatrix4(eye.projectionMatrixInverse)
+    q.set(Math.sign(n.x),Math.sign(n.y),reverse?0:1,1).applyMatrix4(eye.projectionMatrixInverse)
     const gpu=eye.coordinateSystem===T.WebGPUCoordinateSystem
     const denom=plane.dot(q)
     if(denom<=1e-5){
       this.strength.value=0
       return
     }
-    plane.multiplyScalar((gpu?1:2)/denom)
+    // In reverse Z the oblique near plane is z = w and the far
+    // corner is z = 0 on both backends. Preserve the opposite corner.
+    plane.multiplyScalar((reverse?-1:gpu?1:2)/denom)
     const a=eye.projectionMatrix.elements
-    a[2]=plane.x;a[6]=plane.y;a[10]=plane.z+(gpu?0:1);a[14]=plane.w
+    a[2]=plane.x;a[6]=plane.y;a[10]=plane.z+(reverse?-1:gpu?0:1);a[14]=plane.w
     eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert()
     worldToView.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
     this.projection.value.copy(worldToView)

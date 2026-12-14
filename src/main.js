@@ -37,7 +37,7 @@ class Langeais {
   constructor(){
     this.settings=readPreferences()
     this.stage=new Stage(el('world'),{webgl:options.has('webgl'),quality:this.settings.quality,
-      timings:options.has('qa')&&options.has('timings')})
+      logDepth:options.has('qa')&&options.has('logdepth'),timings:options.has('qa')&&options.has('timings')})
     this.state='loading';this.weather={rain:0,night:false,dusk:false}
     this.playTime=0;this.sceneTime=0;this.lightSwitch=null;this.frame=0
     this.last=0;this.acc=0;this.hold=false;this.stateTime=0
@@ -136,7 +136,7 @@ class Langeais {
   }
   diagnostics(){
     const {stage,car,focus,cam}=this
-    return {...stage.stats,renderer:stage.backend,frame:this.frame,frames:this.frame,screen:this.state,
+    return {...stage.stats,renderer:stage.backend,depth:stage.renderer.reversedDepthBuffer?'reversed':'logarithmic',frame:this.frame,frames:this.frame,screen:this.state,
       state:this.shot||this.state,paused:this.hold,speed:car.speed*3.6,rpm:car.rpm,gear:car.gear,
       x:focus.x,z:focus.z,y:focus.y,yaw:focus.yaw,street:focus.road?.way.name,car:car.id,
       camera:this.walk.active?'Walk':cam.names[cam.mode],fps:this.pacing.fps,pacing:this.pacing.summary(),odometer:car.odometer,collisions:car.collisions,
