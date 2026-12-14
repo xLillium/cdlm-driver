@@ -2,14 +2,16 @@
 // forward of the lenses. A small setback covers both lamps with one fan.
 // A single row per car stores the front depth in R and the rear depth in G.
 export const SAMPLES=160
+export const RIVE={range:52,spread:.59,setback:.22}
 export const HEAD={range:36,spread:.65,setback:1.88}
 export const TAIL={range:5.2,spread:1.42,setback:.82}
 
 export class BeamFan {
-  visited=new WeakMap()
+  sections=new WeakMap()
+  records=new WeakMap()
   serial=0
-  begin(bytes,slot,back,origin,axis,lens){
-    const {spread,setback,range}=back?TAIL:HEAD
+  begin(bytes,slot,back,origin,axis,lens,profile=back?TAIL:HEAD){
+    const {spread,setback,range}=profile
     const sign=back?-1:1
     this.bytes=bytes
     this.offset=2*SAMPLES*slot+(back?1:0)
@@ -62,8 +64,31 @@ export class BeamFan {
     }
   }
 
+  // A segment can occur in many neighbouring cells. Only prepare the
+  // cells the headlights actually visit. Share one plain record per
+  // segment, so later passes need no repeated feature lookups.
+  section(list){
+    let cell=this.sections.get(list)
+    if(cell?.size===list.length)return cell.edges
+    const edges=[]
+    for(const s of list){
+      let row=this.records.get(s)
+      if(!row){
+        const {x,z,dx,dz,feature:f}=s
+        if(f.id==='Clôture')continue
+        const base=f.base??-Infinity
+        const top=f.top??(f.h!=null&&f.base!=null?base+f.h:Infinity)
+        row={x,z,dx,dz,base,top,seen:0}
+        this.records.set(s,row)
+      }
+      edges.push(row)
+    }
+    this.sections.set(list,{size:list.length,edges})
+    return edges
+  }
+
   survey(grid){
-    const {x,z,dx,dz,range,spread,setback,visited,serial}=this
+    const {x,z,dx,dz,range,spread,setback,serial}=this
     const w=spread*(range+setback),near=spread*setback
     const u=x+dx*range,v=z+dz*range
     const width=Math.abs(dz)*w,depth=Math.abs(dx)*w
@@ -71,17 +96,21 @@ export class BeamFan {
     const i1=Math.floor(Math.max(x+near,u+width)/grid.size)
     const k0=Math.floor(Math.min(z-near,v-depth)/grid.size)
     const k1=Math.floor(Math.max(z+near,v+depth)/grid.size)
+    const radius=grid.size*.5*(Math.abs(dx)+Math.abs(dz))
     for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){
+      // Every segment also belongs to each cell it actually crosses.
+      // Ignore whole blocks outside the cone before testing their walls.
+      const a=(i+.5)*grid.size-x,b=(k+.5)*grid.size-z
+      const mid=a*dx+b*dz
+      if(mid+radius<0||mid-radius>range||Math.abs(b*dx-a*dz)>(mid+radius+setback)*spread+radius)continue
       const list=grid.buckets.get(i+k*65536)
       if(!list)continue
-      for(let j=0;j<list.length;j++){
-        const s=list[j]
-        if(visited.get(s)===serial)continue
-        visited.set(s,serial)
-        const f=s.feature
-        if(f.id==='Clôture')continue
-        const base=f.base??-Infinity
-        this.segment(s.x,s.z,s.dx,s.dz,base,f.top??(f.h!=null&&f.base!=null?base+f.h:Infinity))
+      const edges=this.section(list)
+      for(let j=0;j<edges.length;j++){
+        const s=edges[j]
+        if(s.seen===serial)continue
+        s.seen=serial
+        this.segment(s.x,s.z,s.dx,s.dz,s.base,s.top)
       }
     }
   }

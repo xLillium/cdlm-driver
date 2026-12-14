@@ -3,13 +3,13 @@ import {Fn,If,Loop,uniform,uniformArray,renderGroup,positionWorld,normalWorldGeo
   normalWorld,cameraViewMatrix,clearcoatNormalView,clearcoatRoughness,clearcoat,
   roughness,struct,texture,dot,mix,smoothstep,pow,reflect,vec2,vec3,float,int,abs} from 'three/tsl'
 import {smooth} from './math.js'
-import {BeamFan,SAMPLES,HEAD,TAIL} from './beam-visibility.js'
+import {BeamFan,SAMPLES,HEAD,TAIL,RIVE} from './beam-visibility.js'
 
-const CAPACITY=6
+const CAPACITY=6,ROWS=CAPACITY+1
 const Surface=struct({diffuse:'vec3',reflection:'vec3'})
 
 // Independent of the opaque draw list. All nearby emitters share a single
-// constant buffer and one 160 x 6 dual-channel visibility texture. The loop
+// constant buffer and one 160 x 7 dual-channel visibility texture. The loop
 // evaluates only braking vehicles on a clear day. Paving, the RIVE finish
 // and airborne water each use a separate response to the same beam.
 function incident(field,mode,p=positionWorld){
@@ -51,7 +51,7 @@ function incident(field,mode,p=positionWorld){
           .and(rise.lessThan(1.38)).and(rise.greaterThan(-3.2))
         If(inCone,()=>{
           const lateral=x.div(w)
-          const uv=vec2(lateral.mul(sign).mul(.5).add(.5),float(i).add(.5).div(CAPACITY))
+          const uv=vec2(lateral.mul(sign).mul(.5).add(.5),float(i).add(.5).div(ROWS))
           const hit=texture(depth,uv).level(0)
           const wall=front.select(hit.r,hit.g).mul(range)
           // Leave a narrow band for stone relief at the blocking face.
@@ -93,7 +93,10 @@ function incident(field,mode,p=positionWorld){
             const profile=spread.mul(spread).add(1).reciprocal()
             const power=front.select(profile.mul(8.7).add(1.24).div(r2.mul(.0128).add(1)),
               float(1.72).div(r2.mul(.89).add(1)))
-            diffuse.addAssign(tint.mul(facing).mul(power))
+            // The broad lamp aperture falls off more gently at grazing
+            // angles. Limit direct return from an almost vertical panel.
+            const intensity=power.mul(facing)
+            diffuse.addAssign(tint.mul(intensity.div(intensity.mul(.174).add(1))))
             if(paved){
               // A long highlight stays on the wet road as the emitting
               // lens slips off the edge of the image. SSR adds the body.
@@ -139,7 +142,7 @@ export class PassingLights {
   active=[]
   order=new Float64Array(CAPACITY+1)
   data=Array.from({length:CAPACITY*4},()=>new T.Vector4())
-  bytes=new Uint8Array(SAMPLES*CAPACITY*2)
+  bytes=new Uint8Array(SAMPLES*ROWS*2)
   enabled=true
   constructor(stage,net){
     this.stage=stage
@@ -147,7 +150,7 @@ export class PassingLights {
     this.wetness=stage.optics.wetness
     this.count=uniform(0,'int').setGroup(renderGroup)
     this.table=uniformArray(this.data,'vec4').setGroup(renderGroup)
-    const depth=this.depth=new T.DataTexture(this.bytes,SAMPLES,CAPACITY,T.RGFormat)
+    const depth=this.depth=new T.DataTexture(this.bytes,SAMPLES,ROWS,T.RGFormat)
     depth.name='Langeais · feux de croisement'
     depth.minFilter=depth.magFilter=T.LinearFilter
     depth.needsUpdate=true
@@ -158,6 +161,63 @@ export class PassingLights {
     const street=incident(this,'paving').toVar()
     this.paving=street.get('diffuse')
     this.reflection=street.get('reflection')
+  }
+  // Keep the RIVE's existing spot (including its physical speculars).
+  // Its own shadow fan occupies the last row, outside the traffic budget.
+  attach(car){
+    const spot=car.headlights,project=spot.colorNode
+    const lens=this.emitter=uniform(new T.Vector3()).setGroup(renderGroup)
+    const forward=this.direction=uniform(new T.Vector4()).setGroup(renderGroup)
+    this.car=car
+    this.zero=new T.Vector2()
+    const {spread,setback,range}=RIVE
+    spot.colorNode=Fn(([uv])=>{
+      const amount=float(1).toVar()
+      const delta=positionWorld.sub(lens)
+      const d=dot(delta.xz,forward.xy)
+      const x=delta.z.mul(forward.x).sub(delta.x.mul(forward.y))
+      const halfWidth=d.add(setback).mul(spread)
+      If(forward.w.greaterThan(0).and(d.greaterThan(.03)).and(abs(x).lessThan(halfWidth)),()=>{
+        const u=x.mul(.5).div(halfWidth).add(.5)
+        const hit=texture(this.depth,vec2(u,(CAPACITY+.5)/ROWS)).level(0).r
+        const occupied=smoothstep(.991,1,hit).oneMinus()
+        const hidden=smoothstep(.22,.85,d.sub(hit.mul(range))).mul(occupied)
+        // The beam cuts off below a level rear window. Retain the upward
+        // kick to the right for the kerb and the façades at a bend.
+        const altitude=delta.y.sub(d.mul(forward.z)).div(d.add(.62))
+        const rise=smoothstep(.51,.73,u).mul(.036)
+        const above=smoothstep(-.044,.015,altitude.sub(rise))
+        const centre=smoothstep(0,.15,u.sub(.5).abs()).oneMinus()
+        const hot=above.mul(.3).add(.67).mul(centre)
+        amount.assign(hidden.mul(-.974).add(1).mul(above.mul(-.57).add(1))
+          .mul(hot.mul(-.51).add(1)))
+      })
+      return project(uv).mul(amount)
+    })
+  }
+  block(cars,skip){
+    const {fan}=this,reach=fan.range+5
+    fan.survey(this.walls)
+    for(const [agent,other] of cars){
+      if(agent===skip)continue
+      const p=other.root.position
+      if(Math.abs(p.x-fan.x)>reach||Math.abs(p.z-fan.z)>reach)continue
+      fan.body(p.x,p.y,p.z,other.root.rotation.y,other.length,other.width)
+    }
+  }
+  illuminate(cars){
+    const {car,direction,emitter,fan}=this
+    if(!car)return false
+    const axis=direction.value
+    if(!this.enabled||!car.headlights.intensity){axis.w=0;return false}
+    car.body.updateWorldMatrix(true,false)
+    const basis=car.body.matrixWorld
+    const origin=emitter.value.copy(car.headlights.position).applyMatrix4(basis)
+    const m=basis.elements,scale=1/Math.hypot(m[8],m[10])
+    axis.set(-m[8]*scale,-m[10]*scale,-m[9]*scale,1)
+    fan.begin(this.bytes,CAPACITY,false,origin,axis,this.zero,RIVE)
+    this.block(cars,null)
+    return true
   }
   scattering(point){
     return incident(this,'water',point)
@@ -184,7 +244,7 @@ export class PassingLights {
     count=Math.min(count,cap)
     active.length=count
     this.count.value=count
-    if(!count)return
+    if(!this.illuminate(cars)&&!count)return
     for(let i=0;i<count;i++){
       const target=active[i],model=cars.get(target)
       const {lamps,tails}=model.spec
@@ -203,17 +263,11 @@ export class PassingLights {
         const lens=data[a+2+j]
         if(!lens.w)continue
         fan.begin(this.bytes,i,j===1,origin,axis,lens)
-        fan.survey(this.walls)
+        this.block(cars,target)
         const player=stage.player
         if(player){
           const p=player.position
-          fan.body(p.x,p.y,p.z,player.rotation.y,4.472,1.972)
-        }
-        for(const [agent,other] of cars){
-          if(agent===target)continue
-          const p=other.root.position,reach=fan.range+5
-          if(Math.abs(p.x-fan.x)>reach||Math.abs(p.z-fan.z)>reach)continue
-          fan.body(p.x,p.y,p.z,other.root.rotation.y,other.length,other.width)
+          fan.body(p.x,p.y,p.z,player.rotation.y,this.car?.length??4.472,this.car?.width??1.972)
         }
       }
     }

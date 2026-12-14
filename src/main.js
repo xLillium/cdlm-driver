@@ -102,6 +102,7 @@ class Langeais {
     const downloadRoad=map.highwayScene?compressed('autoroute.json',true):null
     const [,,express]=await Promise.all([stage.world(net,early,progress),this.rail.init(stage.scene),downloadRoad])
     addAutoroute(net,express)
+    stage.passing.attach(this.model)
     if(map.parked?.length){
       const rows=parkOnMap(net,map.parked,trafficSpecs)
       stage.parking=factory.parked(rows)
