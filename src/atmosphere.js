@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {Fn,Loop,uniform,texture,texture3DLevel,equirectDirection,equirectUV,vec2,vec3,vec4,
   float,uv,exp,dot,max,mix,smoothstep,pow,normalWorldGeometry} from 'three/tsl'
+import {cloudPaths,CloudLight} from './cloud-light.js'
 import {starMap,Celestial} from './night-sky.js'
 import {compressed} from './assets.js'
 
@@ -15,8 +16,8 @@ function field(data,w,h,d,format,name){
 }
 
 export async function cloudField(){
-  const [raw,vault,air]=await Promise.all([
-    compressed('nuages.bin',false,'textures/'),starMap(),compressed('diffusion.bin',false,'textures/')
+  const [raw,vault,air,paths]=await Promise.all([
+    compressed('nuages.bin',false,'textures/'),starMap(),compressed('diffusion.bin',false,'textures/'),cloudPaths()
   ])
   const [signature,a,b,c]=new Uint32Array(air,0,4)
   if(signature!==0x314d5441||air.byteLength!==16+8*a*b*c)throw Error('Invalid clear-sky radiance')
@@ -28,7 +29,7 @@ export async function cloudField(){
   if(raw.byteLength!==16+size+n**3)throw new Error('Invalid weather field')
   const cloud=field(new Uint8Array(raw,16,size),w,w,d,T.RGBAFormat,'Loire · cumulus')
   const noise=field(new Uint8Array(raw,16+size),n,n,n,T.RedFormat,'Loire · turbulence')
-  return {cloud,noise,width:w*unit,height:d*unit,vault,lut}
+  return {cloud,noise,width:w*unit,height:d*unit,vault,lut,paths}
 }
 
 // Raymarch the 3D water content and two solar transmittance fields into
@@ -96,6 +97,7 @@ export class Atmosphere {
     this.older=texture(this.maps[0].texture)
     this.newer=texture(this.maps[1].texture)
     this.elapsed=uniform(0)
+    this.clouds=new CloudLight(stage,volume.paths)
     this.celestial=new Celestial(volume.vault)
     this.celestial.update(stage.daylight)
     this.sky=this.scattering(volume.noise,volume.lut)
@@ -165,7 +167,8 @@ export class Atmosphere {
     this.elapsed.value=time
     if(reset||this.progress===0){
       this.focus.copy(eye)
-      this.eye.value.set(6481+eye.x-time*7.84,7503+eye.y+time*2.83)
+      job.flowTime=time
+      this.eye.value.copy(this.clouds.origin).add(eye).addScaledVector(this.clouds.wind,time)
       this.drift.value.set(-time*.0037,time*.00139)
     }
     if(reset){
@@ -197,5 +200,7 @@ export class Atmosphere {
       }
       this.phase.value=this.valid?this.progress/stripes:0
     }
+    const a=maps[0].flowTime,b=maps[1].flowTime??a
+    this.clouds.update(stage,a+(b-a)*this.phase.value,this.cover.value)
   }
 }

@@ -8,7 +8,10 @@ from geo import ROOT,zipdata
 from materials import TEX
 import numpy as np
 from scipy.ndimage import gaussian_filter
-import cv2,struct
+import cv2,struct,json
+
+SKY=json.loads((ROOT/'src/ephemeris.json').read_text(encoding='utf8'))
+CELL=48
 
 def unit(v):
     return np.clip(v,0,1)
@@ -18,6 +21,43 @@ def noise(rng,shape,sigma):
     if sigma>0:n=gaussian_filter(n,sigma,mode='wrap',truncate=3.0)
     return (n-n.mean())/n.std()
 
+def beam_direction(sample):
+    az,h=sample[0:2] if sample[1]>np.deg2rad(-1.5) else sample[2:4]
+    return np.sin(az)*np.cos(h),-np.cos(az)*np.cos(h),np.sin(h)
+
+def projection(dx,dz,dy):
+    # Same low-angle correction as the integration of the sky hemisphere.
+    distance=np.sqrt(dy*dy+.0035)
+    return dx/distance,dz/distance
+
+def cast(q):
+    """Sun and Moon optical paths for the full astronomical time range.
+    Index by the ray's intersection with the cloud centroid. The renderer
+    computes that point per surface, so even elongated evening shadows
+    can travel between adjacent time slices without crossfade ghosts.
+    """
+    depth,h,w=q.shape
+    x,z=np.meshgrid(np.arange(w,dtype='f4'),np.arange(h,dtype='f4'))
+    mass=q.sum(axis=(1,2),dtype='f8')
+    mid=np.sum(mass*(np.arange(depth)+.5))/mass.sum()
+    result=[]
+    for row in SKY['samples']:
+        dx,dz,dy=beam_direction(row)
+        u,v=projection(dx,dz,dy)
+        paths=np.zeros((h,w),'f4')
+        for j in range(depth):
+            if not np.any(q[j]):continue
+            offset=j+.5-mid
+            paths+=cv2.remap(q[j],x+np.float32(u*offset),z+np.float32(v*offset),
+                             cv2.INTER_LINEAR,borderMode=cv2.BORDER_WRAP)
+        shade=1-np.exp(-paths*(.85/max(dy,.118)))
+        shade=gaussian_filter(shade,1.08,mode='wrap')
+        result.append(np.rint(unit(shade)*255).astype('u1'))
+    key=TEX/'ombrage.bin.gz'
+    phase=struct.pack('<4I3f',0x31444853,w,len(result),CELL,mid*CELL,SKY['start'],SKY['step']/60)
+    zipdata(key,phase+np.stack(result).tobytes())
+    print('Shadow film',len(result),'slices, centroid',round(mid*CELL,1),'m,',key.stat().st_size,'bytes')
+
 def direct(q,dx,dz,dy):
     """Beer-Lambert optical depth towards a directional light. Integrate
     through consecutive horizontal slabs and filter each slab slightly to
@@ -25,7 +65,8 @@ def direct(q,dx,dz,dy):
     """
     d,h,w=q.shape
     x,z=np.meshgrid(np.arange(w,dtype='f4'),np.arange(h,dtype='f4'))
-    u=x+dx/dy;v=z+dz/dy
+    du,dv=projection(dx,dz,dy)
+    u=x+np.float32(du);v=z+np.float32(dv)
     light=np.empty_like(q)
     depth=np.zeros((h,w),'f4')
     for j in reversed(range(d)):
@@ -87,7 +128,11 @@ def cumulus(rng,shape):
     deck=.49+layer*.13+storm+.37*q+.12*humidity
     deck=unit(deck-np.abs(air-14)*.044)*unit(air*.33)*unit((d-1-air)*.33)
     print('fair area',round((q.sum(0)>.47).mean()*100,1),'storm',round((deck.sum(0)>.47).mean()*100,1),flush=True)
-    return np.stack([q,direct(q,.74,.40,.67),direct(q,-.89,.34,.217),deck],axis=3)
+    cast(q)
+    def light(hour,minute):
+        i=((hour-SKY['start'])*60+minute)//SKY['step']
+        return direct(q,*(float(v) for v in beam_direction(SKY['samples'][i])))
+    return np.stack([q,light(9,20),light(17,40),deck],axis=3)
 
 def build():
     rng=np.random.default_rng(451372)
@@ -100,7 +145,7 @@ def build():
     n=72;shape=(n,n,n)
     fine=unit(.53+noise(rng,shape,4.1)*.151+noise(rng,shape,1.79)*.111+
               noise(rng,shape,.72)*.084+noise(rng,shape,0)*.027)
-    blob=struct.pack('<4I',w,d,n,48)+raw.tobytes()+np.rint(fine*255).astype('u1').tobytes()
+    blob=struct.pack('<4I',w,d,n,CELL)+raw.tobytes()+np.rint(fine*255).astype('u1').tobytes()
     path=TEX/'nuages.bin.gz'
     zipdata(path,blob)
     print('Weather field',len(blob),'bytes, compressed',path.stat().st_size)

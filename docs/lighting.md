@@ -31,6 +31,12 @@ Run `python scripts/ciel.py` from the repository root with [the generator depend
 
 The bake produces a half-float volume with 48 relative azimuths, 72 view elevations and 81 Sun elevations. Half of the viewing samples lie within 15° of the horizon. Near sunset the intervals between Sun elevations are about half a degree. [The direct and diffuse light table](../src/irradiance.json) uses the same solar coordinates. The renderer samples the volume for sky radiance and adjusts the beam colour, ambient fill and haze as the light fades. The blue-hour fill and cloud colours include artistic adjustments. Run `python scripts/scattering.py` to regenerate the two files without an internet connection.
 
+## Moving cloud shadows
+
+Run `python scripts/aerologie.py` after the ephemeris generator. It builds cloud density, two light fields within the clouds, a rain deck and a shadow atlas. For each of 97 positions of the Sun or Moon it integrates the cloud column along the light direction. Indexing the rays at the mean cloud height lets the shadows travel sideways between samples. Time and wind match the two hemispheres currently being blended by the sky renderer.
+
+A vertex sample attenuates the direct beam and its contribution to bounce lighting. The same field is used in the RIVE reflection capture. The values are softened over roughly a voxel. A building or tree can be in sun while another street is in shade. This is a weather simulation, with estimated cloud altitude, shape, opacity, wind and initial location. Clouds in the sky include fine turbulent erosion that is omitted from the broad shadows.
+
 ## Day and dusk
 
 The sky field uses a 2 m grid and seven height levels above local terrain. The generator rasterizes the actual sloping roofs and accounts for the porous crowns in the tree inventory. At each probe, 24 horizon scans estimate sky visibility, the first horizontal moment of incoming sky and the portion obstructed by vegetation. The engine interpolates these values at the shaded surface, attenuates ambient light and estimates two diffuse bounces using the current sun and sky. The warm and green albedos are approximations. The skyline model cannot see through overhangs or resolve gaps in a leaf.
@@ -58,6 +64,7 @@ To check the lighting and reflection changes, run the game locally on port 5188 
 ```powershell
 node qa/solar.mjs
 node qa/sky.mjs
+node qa/clouds.mjs
 node qa/wet-street.mjs
 node qa/rain.mjs
 node qa/plumes.mjs

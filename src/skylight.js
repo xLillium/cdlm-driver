@@ -53,7 +53,8 @@ export class Skylight {
       // Approximate diffuse albedos for local limestone and green cover.
       const albedo=mix(vec3(.59,.456,.303),vec3(.125,.196,.068),green)
       const factor=obstruction.mul(.87).mul(albedo)
-      const first=sky.add(sun.mul(openSide.mul(.44).add(.095))).mul(factor)
+      const share=openSide.mul(.44).add(.095).mul(stage.optics.atmosphere.clouds.light)
+      const first=sky.add(sun.mul(share)).mul(factor)
       const second=first.mul(factor).mul(.57)
       // The room factor above already masks the bounce. Three applies
       // material AO to the resulting incident irradiance once more.
