@@ -46,6 +46,7 @@ try{
           if(variants.includes('lights'))for(const o of s.scene.children)if(o.isPointLight)hide(o)
           if(variants.includes('water'))set(s.water,'update',()=>{})
           if(variants.includes('sky'))set(s.optics.atmosphere,'update',()=>{})
+          s.lastTileQuality=null
           if(variants.includes('batches'))for(const o of s.batches)set(o,'d',0)
           if(variants.includes('buildings'))for(const l of s.landmarks)set(l,'distance',0)
           if(variants.includes('ao')&&s.optics.gtao)set(s.optics.gtao,'updateBefore',()=>{})

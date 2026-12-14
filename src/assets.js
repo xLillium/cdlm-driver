@@ -122,13 +122,10 @@ export async function readBatches(name,mats,scene,net){
     const geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.BufferAttribute(pos,3))
     geometry.setAttribute('uv',new T.BufferAttribute(uv,2))
-    // Padded vertex data keeps both GPU backends aligned to four bytes.
-    const n=new Float32Array(v*3),c=new Float32Array(v*3)
-    for(let j=0;j<v;j++)for(let k=0;k<3;k++){
-      n[j*3+k]=normal[j*4+k]/127;c[j*3+k]=color[j*4+k]/255
-    }
-    geometry.setAttribute('normal',new T.BufferAttribute(n,3))
-    geometry.setAttribute('color',new T.BufferAttribute(c,3))
+    // The survey already stores GPU-native snorm8x4 and unorm8x4.
+    // The fourth colour component is opaque and normals use xyz.
+    geometry.setAttribute('normal',new T.BufferAttribute(normal,4,true))
+    geometry.setAttribute('color',new T.BufferAttribute(color,4,true))
     geometry.setIndex(new T.BufferAttribute(index,1))
     geometry.boundingSphere=new T.Sphere(new T.Vector3(...g.c),g.r+.5)
     if(!mats[m])throw new Error('Missing material '+m)
@@ -145,13 +142,14 @@ export async function readBatches(name,mats,scene,net){
 }
 export function batchVisibility(batch,eye,factor=1){
   for(const b of batch){
-    const distance=Math.hypot(eye.x-b.c.x,eye.z-b.c.z)-b.r
+    const dx=eye.x-b.c.x,dz=eye.z-b.c.z,dd=dx*dx+dz*dz
+    const radius=b.d*factor+b.r
     if(b.bounds){
       const [x0,z0,x1,z1]=b.bounds
       const x=Math.max(0,x0-eye.x,eye.x-x1),z=Math.max(0,z0-eye.z,eye.z-z1)
       const close=x*x+z*z<(b.transition*factor)**2
-      b.obj.visible=distance<b.d*factor&&(b.layer==='vista'?!close:close)
-    }else b.obj.visible=distance<b.d*factor
-    if(b.layer==='house'||b.layer==='street')b.obj.castShadow=distance<115
+      b.obj.visible=dd<radius*radius&&(b.layer==='vista'?!close:close)
+    }else b.obj.visible=dd<radius*radius
+    if(b.layer==='house'||b.layer==='street')b.obj.castShadow=dd<(115+b.r)**2
   }
 }

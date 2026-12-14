@@ -29,7 +29,7 @@ try{
           const value=draw.call(this,ro,info,...args)
           const b=info.render.triangles
           let top=q
-          while(top.parent&&top.parent!==stage.scene)top=top.parent
+          while(top.parent&&top.parent!==stage.scene&&top.parent!==stage.survey)top=top.parent
           const cam=ro.camera
           const pass=cam===stage.camera?'main':cam===stage.sun.shadow.camera?'sun':
             cam===stage.water?.image.eye?'water':cam.name||cam.type

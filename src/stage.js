@@ -12,10 +12,21 @@ import {Optics} from './optics.js'
 const V=T.Vector3
 const sunPosition=new V(.74,.67,.40).normalize()
 const settingSun=new V(-.89,.217,.34).normalize()
+// All vertices of the surveyed layers are already in the map frame.
+// Landmark transforms are baked into their world matrices on installation.
+// Skip the whole immutable subtree on game, mirror and river renders.
+class Survey extends T.Group {
+  updateMatrixWorld(){}
+}
 export class Stage {
   constructor(canvas,settings={}){
     this.canvas=canvas
     this.scene=new T.Scene()
+    this.scene.matrixAutoUpdate=false
+    this.survey=new Survey()
+    this.survey.name='Langeais · survey'
+    this.scene.add(this.survey)
+    this.lastTilePosition=new V(Infinity,Infinity,Infinity)
     this.camera=new T.PerspectiveCamera(58,1,.12,3800)
     this.scene.add(this.camera)
     this.renderer=new T.WebGPURenderer({canvas,antialias:true,alpha:false,
@@ -62,7 +73,7 @@ export class Stage {
     this.water=new Loire(this,net,water)
     this.mats.river=this.water.material
     const {scene}=this
-    const load=async file=>this.batches.push(...await readBatches(file,this.mats,scene,net))
+    const load=async file=>this.batches.push(...await readBatches(file,this.mats,this.survey,net))
     this.wind=new Wind()
     this.woodland=new Woodland(this,net)
     if(net.map.enclosures)this.plants=new Planting(this)
@@ -96,7 +107,7 @@ export class Stage {
       if(!obj)continue
       obj.rotation.y=yaw
       obj.position.set(...position)
-      this.scene.add(obj)
+      this.survey.add(obj)
       obj.updateMatrixWorld(true)
     }
     // Resolve display glass and the globe lanterns by material, including
@@ -150,7 +161,12 @@ export class Stage {
     this.mats.stripe.roughness=.89-rain*.55
     this.mats.repair.roughness=.94-rain*.63
     this.mats.repair.color.setScalar(7.85-rain*3.1)
-    batchVisibility(this.batches,focus,this.quality==='performance'?.65:this.quality==='ultra'?1.32:1)
+    // Nothing changes membership while stationary or turning in place.
+    if(this.lastTileQuality!==this.quality||this.lastTilePosition.distanceToSquared(focus)>.64){
+      this.lastTilePosition.copy(focus)
+      this.lastTileQuality=this.quality
+      batchVisibility(this.batches,focus,this.quality==='performance'?.65:this.quality==='ultra'?1.32:1)
+    }
     this.wind.update(this,dt)
     this.woodland.update(focus)
     this.parking?.update(focus,195,this.quality==='performance'?35:58)
