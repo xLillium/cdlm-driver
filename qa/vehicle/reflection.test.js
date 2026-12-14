@@ -22,3 +22,11 @@ test('the reflection comparison cannot change WebGL2 or carry over between URLs'
   const v=reflectionOptions('WebGPU','?reflect=shade')
   assert.ok(v.shade&&!v.detail&&!v.glass&&!v.rear)
 })
+
+test('normal WebGPU play selects the measured paint path without changing the fallback',()=>{
+  const flags=reflectionOptions('WebGPU','?place=gambetta')
+  assert.deepEqual(Object.keys(flags).filter(k=>flags[k]).sort(),
+    ['cache','detail','flux','glass','mid','shade','soft'])
+  assert.deepEqual(flags,reflectionOptions('WebGPU','?reflect=shade,detail,flux,glass,cache,mid,soft'))
+  assert.ok(!Object.values(reflectionOptions('WebGL2','')).some(Boolean))
+})

@@ -125,8 +125,11 @@ export function paintFill(stage,primary){
         return seen(q.add(vec3(h,h,h))).add(seen(q.add(vec3(h,-h,-h))))
           .add(seen(q.add(vec3(-h,h,-h)))).add(seen(q.add(vec3(-h,-h,h)))).mul(.25)
       }
-      const open=mix(visibility(0),visibility(1),phase)
-      strip=strip.mul(gain.greaterThan(0).select(open,1))
+      const filtered=strip.toVar()
+      If(gain.greaterThan(0).and(card.greaterThan(0)),()=>{
+        filtered.mulAssign(mix(visibility(0),visibility(1),phase))
+      })
+      strip=filtered
     }
     const mask=primary?frontFacing:frontFacing.and(attribute('enamel','float').greaterThan(.5))
     return mask.select(tint.add(strip),vec3(0))
