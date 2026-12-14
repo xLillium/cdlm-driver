@@ -1,4 +1,5 @@
 import {angle,clamp,damp,dist,random,track} from './math.js'
+import {trafficFinish} from './vehicle_traffic.js'
 import {STEP} from './driving.js'
 import {approach,crossings} from './priority.js'
 
@@ -178,9 +179,20 @@ export class TrafficModels {
     this.stage=stage;this.factory=factory
     this.active=new Map();this.pools={}
   }
+  create(id){
+    const model=this.factory(id,true)
+    model.finish=trafficFinish(model)
+    if(this.batched===false)model.finish?.enable(false)
+    return model
+  }
+  useBatches(on){
+    this.batched=on
+    for(const model of this.active.values())model.finish?.enable(on)
+    for(const list of Object.values(this.pools))for(const model of list)model.finish?.enable(on)
+  }
   prepare(){
     for(const id of ['traffic','city','estate','van']){
-      const model=this.factory(id,true)
+      const model=this.create(id)
       model.root.visible=false
       this.stage.scene.add(model.root)
       const bin=this.pools[id]??=[]
@@ -200,7 +212,7 @@ export class TrafficModels {
     for(const agent of list){
       let model=this.active.get(agent)
       if(!model){
-        model=this.pools[agent.id]?.pop()||this.factory(agent.id,true)
+        model=this.pools[agent.id]?.pop()||this.create(agent.id)
         if(agent.paint)model.setPaint(agent.paint)
         model.root.visible=true
         this.active.set(agent,model)

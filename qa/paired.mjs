@@ -36,6 +36,7 @@ await inspect('paired',async({page,shot,log})=>{
       const apply=active=>{
         switch(kind){
           case 'cabin':g.model.cabin.enable(active);break
+          case 'traffic':g.civilians.useBatches(active);break
           case 'instances':stage.cullInstances(active);break
           case 'audio':return active?g.sound.ctx.resume():g.sound.ctx.suspend()
           case 'coach':stage.coach.enabled=active;break

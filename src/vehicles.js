@@ -336,6 +336,7 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     setPaint(color) { mats.Paint?.color.set(color) },
     dispose() {
       root.removeFromParent()
+      this.finish?.dispose()
       light.dispose()
       dash?.dispose()
       for (const r of resources) r.dispose()

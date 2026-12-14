@@ -5,6 +5,8 @@ import { createHash } from 'node:crypto'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Vector3, Color, Matrix4, Texture, Scene } from 'three'
 import { vehicleFactory, vehicleSpecs, trafficSpecs } from '../../src/vehicles.js'
+import { trafficFinish } from '../../src/vehicle_traffic.js'
+import { SUN_LAYER } from '../../src/shadows.js'
 import { Driver, STEP } from '../../src/driving.js'
 
 // This test exercises the rig without needing a GPU. The companion viewer
@@ -561,4 +563,41 @@ test('cabin batches retain every seat, mirror, glove and helmet pivot through st
   assert.ok(inside.parts.every(p=>p.layers.mask===1))
   assert.ok(car.mirrors.every(m=>m.layers.mask===1))
   car.dispose()
+})
+
+test('traffic packing shares geometry while preserving wheel poses, light outputs and paint per agent',()=>{
+  for(const id of Object.keys(trafficSpecs)){
+    const a=make(id,true),b=make(id,true)
+    a.finish=trafficFinish(a)
+    b.finish=trafficFinish(b)
+    const {parts,batch}=a.finish
+    const twin=b.finish.batch
+    assert.equal(batch.geometry,twin.geometry)
+    assert.equal(batch.skeleton,parts[0].skeleton)
+    assert.notEqual(batch.skeleton,twin.skeleton)
+    assert.notEqual(batch.material.userData.lamps,twin.material.userData.lamps)
+    assert.equal(batch.geometry.index.count,parts.reduce((s,p)=>s+p.geometry.index.count,0))
+    a.setPaint(0x916723);b.setPaint(0x453783)
+    a.update({lights:true,brake:.76,steer:.64,speed:13.6},1/60)
+    b.update({lights:false,brake:0,steer:-.18,speed:18.9},1/60)
+    batch.onBeforeRender();twin.onBeforeRender()
+    assert.equal(batch.material.color.getHex(),0x916723)
+    assert.equal(twin.material.color.getHex(),0x453783)
+    assert.equal(batch.material.userData.lamps.x,parts[2].material.emissiveIntensity)
+    assert.equal(batch.material.userData.lamps.y,parts[3].material.emissiveIntensity)
+    assert.ok(batch.material.userData.lamps.y>twin.material.userData.lamps.y)
+    assert.ok(parts.every(p=>!p.layers.isEnabled(0)&&p.layers.isEnabled(SUN_LAYER)===p.castShadow))
+    a.root.updateMatrixWorld(true)
+    const current=new Vector3(),old=new Vector3()
+    for(let i=0;i<parts[0].geometry.attributes.position.count;i++){
+      batch.getVertexPosition(i,current)
+      parts[0].getVertexPosition(i,old)
+      if(current.distanceTo(old)>1e-6)assert.fail('Incorrect rigid wheel joint on '+id)
+    }
+    a.finish.enable(false)
+    assert.ok(parts.every(p=>p.layers.isEnabled(0)))
+    assert.equal(batch.visible,false)
+    assert.equal(twin.visible,true)
+    a.dispose();b.dispose()
+  }
 })
