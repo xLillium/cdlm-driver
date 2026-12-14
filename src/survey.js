@@ -3,10 +3,9 @@ import {SUN_LAYER} from './shadows.js'
 
 export const STREET_LAYER=2, CAPTURE_LAYER=3
 
-// Keep exactly one vertex stream per surface. Each terrain or building tile
-// owns a slice of the source indices. Only membership changes require a GPU
-// write. The driver's view, sun and secondary cameras need independent index
-// buffers because their frusta and their sets of visible tiles differ.
+// Each terrain or building tile owns a slice of the shared vertex stream.
+// The main camera selects resident ranges. Shadows, auxiliary views and
+// the generic fallback update just the changed tail of a packed index.
 export class SurveySurface extends T.Mesh {
   constructor(name,material,tiles,streams,layer){
     const geometry=new T.BufferGeometry()
@@ -26,7 +25,8 @@ export class SurveySurface extends T.Mesh {
     this.matrixAutoUpdate=false
   }
   intersectsFrustum(frustum){
-    const {tiles,active,geometry,castShadow,visibility}=this
+    const {tiles,active,geometry,castShadow,visibility,runs}=this
+    if(runs)runs.clear()
     const index=geometry.index
     let count=0,n=0,dirty=-1,first=null
     for(let i=0;i<tiles.length;i++){
@@ -40,6 +40,7 @@ export class SurveySurface extends T.Mesh {
       const length=chunks?chunks.length:1
       for(let j=0;j<length;j++){
         const part=chunks?chunks[j]:tile
+        if(runs){runs.append(part);continue}
         if(dirty<0&&active[n]!==part)dirty=count
         if(dirty>=0){
           index.array.set(part.indices,count)
@@ -49,12 +50,18 @@ export class SurveySurface extends T.Mesh {
         count+=part.indices.length
       }
     }
+    if(runs){
+      if(!runs.finish(geometry.drawRange))return false
+      geometry.boundingSphere.center.copy(first.c)
+      return true
+    }
     active.length=n
     if(dirty>=0){
       index.clearUpdateRanges()
       index.addUpdateRange(dirty,count-dirty)
       index.needsUpdate=true
     }
+    geometry.drawRange.start=0
     geometry.drawRange.count=count
     if(!n)return false
     geometry.boundingSphere.center.copy(first.c)

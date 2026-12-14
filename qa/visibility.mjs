@@ -19,6 +19,16 @@ await inspect('visibility',async({shot,page,log,out})=>{
     const result=await page.evaluate(async()=>{
       const {stage}=window.langeais,{canvas,visibility}=stage
       const {width:w,height:h}=canvas
+      // Restore resident indices after drawing the baseline through the
+      // independent packed path. This catches missing or reordered draws,
+      // including a partial final section of a façade that leaves the view.
+      const lists=[]
+      for(const m of [...stage.surfaces,...stage.architecture]){
+        if(!m.runs)continue
+        lists.push([m,m.runs])
+        m.runs=null
+        m.active.length=0
+      }
       const read=async enabled=>{
         visibility.enabled=enabled
         await new Promise(resolve=>requestAnimationFrame(resolve))
@@ -29,7 +39,20 @@ await inspect('visibility',async({shot,page,log,out})=>{
         ctx.drawImage(canvas,0,0)
         return {image:ctx.getImageData(0,0,w,h).data,frame,stats:stage.stats}
       }
-      const a=await read(false),b=await read(true)
+      const a=await read(false)
+      for(const [m,runs] of lists){
+        m.runs=runs
+        const index=m.geometry.index,n=m.geometry.drawRange.count
+        if(!n)continue
+        for(const t of m.tiles){
+          if(t.firstIndex>=n)break
+          index.array.set(t.indices,t.firstIndex)
+        }
+        index.clearUpdateRanges()
+        index.addUpdateRange(0,n)
+        index.needsUpdate=true
+      }
+      const b=await read(true)
       let changed=0,peak=0,total=0
       const bounds=[w,h,0,0]
       for(let i=0;i<a.image.length;i+=4){
@@ -45,7 +68,7 @@ await inspect('visibility',async({shot,page,log,out})=>{
         changed++
       }
       if(total<w*h)throw Error('Empty frame')
-      const row={before:a.stats.tris,after:b.stats.tris,calls:a.stats.calls-b.stats.calls,
+      const row={staticBatches:lists.length,before:a.stats.tris,after:b.stats.tris,calls:a.stats.calls-b.stats.calls,
         changed,peak,hidden:a.stats.tris-b.stats.tris,active:visibility.count}
       if(changed>0){
         row.bounds=bounds
@@ -61,6 +84,6 @@ await inspect('visibility',async({shot,page,log,out})=>{
     log.rows.push({name,...result})
   }
   const total=k=>log.rows.reduce((sum,r)=>sum+r[k],0)
-  console.log(log.rows.length,'matched views',total('changed'),'pixels over 3 levels,',total('hidden'),'triangles avoided,',total('calls'),'fewer submissions')
+  console.log(log.rows.length,'matched views',total('changed'),'pixels over 3 levels,',total('hidden'),'triangles avoided,',-total('calls'),'change in draw count')
   assert.equal(total('changed'),0,'Hidden geometry affected the image')
 })
