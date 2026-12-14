@@ -17,6 +17,9 @@ await inspect('resolution',async({page,shot,width,height,log,out})=>{
     g.hold=true;stage.time=0;stage.wind.speed.value=0
     stage.optics.atmosphere.progress=-1
     stage.coach.last=-Infinity
+    const main=stage.optics.image.renderTarget
+    window.allocations=0
+    main.addEventListener('dispose',()=>window.allocations++)
     window.resolveDrive=async (action,read)=>{
       const r=g.resolution,c=stage.canvas
       const now=()=>new Promise(resolve=>requestAnimationFrame(resolve))
@@ -105,6 +108,8 @@ await inspect('resolution',async({page,shot,width,height,log,out})=>{
   await page.keyboard.press('Escape')
   await frame('loaded',lowest)
   await frame('settled',1)
+  log.sceneReallocations=await page.evaluate(()=>window.allocations)
+  assert.equal(log.sceneReallocations,0,'Changing scale should reuse scene attachments')
   await page.setViewportSize({width:1280,height:720})
   await page.waitForFunction(()=>window.langeais.stage.canvas.width===1280)
   const resized=log.resized=await page.evaluate(()=>window.resolveDrive('loaded',false))

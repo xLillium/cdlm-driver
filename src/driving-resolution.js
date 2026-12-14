@@ -35,7 +35,6 @@ export class DrivingResolution {
     this.recovery=0
     // Wait for the GPU queue to finish the previous resolution.
     this.delay=settleMs
-    this.clear()
   }
   record(now,width,height){
     const t=this.previous
@@ -55,7 +54,10 @@ export class DrivingResolution {
     // largest reduction for displays at or above 1440p.
     const limit=short>=1440?3:short>=960?2:short>=823?1:0
     if(mean>=12&&this.slow>=Math.max(3,.075*this.samples)){
-      const down=Math.min(limit,this.level+(mean>20?2:1))
+      // On large outputs, skip a stop if almost half the frames are
+      // already late. Limit the jump to one stop on lighter pressure.
+      const urgent=mean>20||limit===3&&this.slow>=.4*this.samples
+      const down=Math.min(limit,this.level+(urgent?2:1))
       this.recovery=0
       if(down>this.level)this.switchTo(down)
     }else if(this.level>0){

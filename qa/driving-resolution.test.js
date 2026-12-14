@@ -24,7 +24,7 @@ test('High stays native on quantized 60 Hz and during isolated frame drops',()=>
   }
   assert.equal(scale.changes,0)
 })
-test('repeat misses ease the scene in steps and leave time for the allocation',()=>{
+test('repeat misses ease the scene in steps and let queued frames finish',()=>{
   const {scale,show}=display(3840,2160)
   assert.equal(show(20,14,14,21,14),1)
   assert.equal(show(5,14,14,21,14),.875)
@@ -61,6 +61,11 @@ test('an unsuccessful recovery backs off but a smooth 60 Hz display can recover'
   assert.equal(scale.backoff,2)
   assert.equal(show(380,9),.875)
   assert.equal(show(290,9),1)
+})
+test('repeated missed refreshes on a large display skip the first reduction',()=>{
+  const {show,scale}=display(5120,2880)
+  assert.equal(show(23,14,21),.75)
+  assert.equal(scale.changes,1)
 })
 test('partial pressure before a menu or hidden tab cannot complete a window',()=>{
   const {show,scale}=display()
