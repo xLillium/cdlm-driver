@@ -58,11 +58,22 @@ export function track(samples){
     while(lo<hi){const m=(lo+hi)>>1; if(edges[m].start+edges[m].len<d)lo=m+1;else hi=m}
     return lo
   }
-  const at=(d,offset=0)=>{
+  // Most callers keep their own pose. Fixed-step traffic can instead
+  // fill a temporary point and sample suspension height without a yaw.
+  const at=(d,offset=0,out=null)=>{
     d=clamp(d,0,length)
     const lo=edgeAt(d)
     const e=edges[lo],p=pts[lo],q=pts[lo+1],f=clamp((d-e.start)/e.len,0,1)
-    return {x:p.x+e.dx*f-e.dz*offset/e.len,z:p.z+e.dz*f+e.dx*offset/e.len,y:mix(p.y,q.y,f),yaw:bearing(e.dx,e.dz),way:p.way,s:d,i:lo}
+    const x=p.x+e.dx*f-e.dz*offset/e.len,z=p.z+e.dz*f+e.dx*offset/e.len
+    const y=mix(p.y,q.y,f),yaw=bearing(e.dx,e.dz)
+    if(!out)return {x,z,y,yaw,way:p.way,s:d,i:lo}
+    out.x=x;out.z=z;out.y=y;out.yaw=yaw;out.way=p.way;out.s=d;out.i=lo
+    return out
+  }
+  function heightAt(d){
+    d=clamp(d,0,length)
+    const lo=edgeAt(d),e=edges[lo]
+    return mix(pts[lo].y,pts[lo+1].y,clamp((d-e.start)/e.len,0,1))
   }
   function nearest(x,z,from=0,to=length){
     let best=Infinity,atS=0,i=0
@@ -76,5 +87,5 @@ export function track(samples){
     return {s:atS,dist:Math.sqrt(best),i}
   }
   if(!edges.length)return null
-  return {pts,edges,length,at,nearest}
+  return {pts,edges,length,at,nearest,heightAt}
 }

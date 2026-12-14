@@ -20,7 +20,7 @@ function stoppingRoom(v,player){
   let room=Infinity
   for(let i=-1;i<=1;i++){
     const n=v.route.nearest(player.x+i*dx,player.z+i*dz,v.s,v.s+53)
-    if(n.s<v.s+.1||n.dist>2.42||Math.abs(v.route.at(n.s).y-player.y)>2.1)continue
+    if(n.s<v.s+.1||n.dist>2.42||Math.abs(v.route.heightAt(n.s)-player.y)>2.1)continue
     // Allow passing in a narrow opposing lane, at walking speed through
     // the pinch point. The nose sweeps wider than the lane in a bend.
     const clearance=n.dist>1.91?2.45:0
@@ -33,6 +33,7 @@ export class Traffic {
   constructor(net,seed=37130){
     this.net=net
     this.rng=random(seed)
+    this.position={};this.ahead={};this.steering={}
     this.cars=[]
     this.near=[]
     this.routes=[]
@@ -128,8 +129,8 @@ export class Traffic {
       }
       if(tick){
         const distance=dist(player,car)
-        const now=path.at(car.s),ahead=path.at(car.s+Math.max(9,car.speed*1.26))
-        const near=path.at(car.s+4.8)
+        const now=path.at(car.s,0,this.position),ahead=path.at(car.s+Math.max(9,car.speed*1.26),0,this.ahead)
+        const near=path.at(car.s+4.8,0,this.steering)
         const turn=Math.abs(angle(ahead.yaw-now.yaw))
         const vmax=clamp(now.way.limit/3.6,6,21)*car.caution*(1-.18*wet)
         let desired=Math.min(vmax,Math.sqrt(4.5*Math.max(5,car.speed*1.1)/(turn+.02)))
@@ -166,10 +167,10 @@ export class Traffic {
       car.speed=clamp(car.speed+car.accel*STEP,0,23)
       car.waiting=car.speed<.5?car.waiting+STEP:0
       car.s+=car.speed*STEP
-      const p=path.at(car.s)
+      const p=path.at(car.s,0,this.position)
       car.x=p.x;car.z=p.z;car.y=p.y
       car.yaw+=angle(p.yaw-car.yaw)*(1-Math.exp(-STEP*14))
-      car.pitch=Math.atan2(path.at(car.s+1.6).y-path.at(car.s-1.6).y,3.2)
+      car.pitch=Math.atan2(path.heightAt(car.s+1.6)-path.heightAt(car.s-1.6),3.2)
     }
   }
 }

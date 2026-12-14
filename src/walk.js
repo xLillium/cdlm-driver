@@ -31,10 +31,14 @@ function separation(p,car,r=1.19){
     p.x+=n*(r-d)/d;p.z+=m*(r-d)/d
   }
 }
-function footHeights(net,actor,p){
+function footHeight(net,f,p,s,c){
+  return clamp(net.height(p.x+f.x*c+f.z*s,p.z+f.z*c-f.x*s,p.y)-p.y,-.21,.21)
+}
+function footHeights(net,actor,p,out){
   const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
-  const at=f=>clamp(net.height(p.x+f.x*c+f.z*s,p.z+f.z*c-f.x*s,p.y)-p.y,-.21,.21)
-  return [at(actor.feet[0]),at(actor.feet[1])]
+  out.groundL=footHeight(net,actor.feet[0],p,s,c)
+  out.groundR=footHeight(net,actor.feet[1],p,s,c)
+  return out
 }
 export class Walk {
   constructor(stage,net,figure,car,rig,notify){
@@ -101,7 +105,7 @@ export class Walk {
   }
   draw(dt,moveCamera=true){
     const {rig,figure,stage}=this
-    const [groundL,groundR]=footHeights(this.net,figure,this)
+    const {groundL,groundR}=footHeights(this.net,figure,this,{})
     figure.root.visible=!this.first||!moveCamera
     figure.root.position.set(this.x,this.y+.008,this.z)
     figure.root.rotation.y=this.yaw
@@ -127,7 +131,33 @@ export class Walk {
   }
 }
 
+// Keep only the nearest visible actors. Fill the same lists in increasing
+// distance order and retain map order at ties so clothes, seats and the
+// walking animation stay with the same characters.
+function closestActors(rows,focus,range,capacity,list,scores,seated){
+  let count=0
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i],p=seated?row.seat:row.mid
+    const limit=seated?range:range+row.path.length*.48
+    const dx=p.x-focus.x,dz=p.z-focus.z
+    if(Math.abs(dx)>=limit||Math.abs(dz)>=limit)continue
+    const d=Math.hypot(dx,dz)
+    if(d>=limit||count===capacity&&d>=scores[capacity-1])continue
+    let j=count<capacity?count++:capacity-1
+    while(j>0&&scores[j-1]>d){
+      list[j]=list[j-1];scores[j]=scores[j-1]
+      j--
+    }
+    list[j]=row;scores[j]=d
+  }
+  list.length=count
+}
 export class Residents {
+  patrons=[]
+  candidates=[]
+  scores=new Float64Array(14)
+  stepPoint={}
+  stride={speed:0,turn:0,groundL:0,groundR:0}
   constructor(stage,net,player){
     this.stage=stage;this.net=net;this.player=player
     this.routes=[];this.pool=[];this.live=new Map()
@@ -189,8 +219,11 @@ export class Residents {
     const range=this.stage.quality==='performance'?60:100
     // The local placement of each occupied chair is part of the Blender
     // export. Keep the same clothes and face when a guest re-enters view.
-    const patrons=traffic?this.guests.filter(g=>dist(g.seat,focus)<(range*.48))
-      .sort((a,b)=>dist(focus,a.seat)-dist(focus,b.seat)).slice(0,range>65?6:3):[]
+    const {patrons,candidates,scores,stride}=this
+    if(traffic){
+      closestActors(this.guests,focus,range*.48,range>65?6:3,patrons,scores,true)
+      closestActors(this.routes,focus,range,14,candidates,scores,false)
+    }else patrons.length=candidates.length=0
     for(const g of this.guests){
       const active=patrons.includes(g)
       if(!active){if(g.actor)g.actor.root.visible=false;continue}
@@ -198,8 +231,6 @@ export class Residents {
       g.actor.root.visible=true
       g.actor.update({pose:'seated',seatHeight:.46,tableHeight:.74,look:Math.sin(t*.6+seat.seed)*.071},dt)
     }
-    const candidates=traffic?this.routes.filter(r=>dist(r.mid,focus)<range+r.path.length*.48)
-      .sort((a,b)=>dist(focus,a.mid)-dist(focus,b.mid)).slice(0,14):[]
     for(const [r,a] of this.live)if(!candidates.includes(r)){
       this.live.delete(r);this.pool.push(a);a.root.visible=false
     }
@@ -209,7 +240,7 @@ export class Residents {
       const f=(t+delay)%(2*(span+2.7))
       const back=f>span+2.7
       const time=back?f-span-2.7:f
-      const p=path.at((back?span-time:time)*speed)
+      const p=path.at((back?span-time:time)*speed,0,this.stepPoint)
       let actor=this.live.get(route)
       if(!actor){
         actor=this.pool.pop()||this.player.createLocal(121+this.live.size)
@@ -225,8 +256,8 @@ export class Residents {
       const turn=angle(yaw-actor.root.rotation.y)
       actor.root.rotation.y+=turn*(1-Math.exp(-dt*12))
       actor.root.position.set(p.x,p.y+.006,p.z)
-      const [groundL,groundR]=footHeights(this.net,actor,p)
-      actor.update({speed:v,turn:turn*9,groundL,groundR},dt)
+      stride.speed=v;stride.turn=turn*9
+      actor.update(footHeights(this.net,actor,p,stride),dt)
     }
   }
 }
