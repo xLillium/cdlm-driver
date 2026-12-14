@@ -31,6 +31,8 @@ export function instrumentDrive(game){
   time('tyres',model,'ground')
   time('environment',stage)
   time('sky',optics.atmosphere)
+  time('spray',stage.mist)
+  time('mist',stage.mist,'render')
   time('traffic models',civilians)
   time('train',rail,'draw')
   time('residents',residents)

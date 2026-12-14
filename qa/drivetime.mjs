@@ -62,9 +62,11 @@ try{
     const modes=opts.isolate.split(',')
     if(modes.includes('visibility'))stage.visibility.enabled=false
     if(modes.includes('walls'))stage.visibility.occlusion=false
+    if(modes.includes('mist'))stage.mist.update=()=>{}
+    if(modes.includes('droplets'))stage.mist.spray.update=()=>{}
     const metrics=opts.measure?driveTrace.instrumentDrive(game):null
     const records=[]
-    let cmd,progress=0,previous,initial,off=0,peak=0
+    let cmd,progress=0,previous,initial,off=0,peak=0,lastBegin,lastEnd
     const poll=controls.poll,loop=game.loop
     const start=game.diagnostics()
     const resources=[],backend=renderer.backend
@@ -117,12 +119,13 @@ try{
             const elapsed=(t-initial)*.001
             while(actions.length&&elapsed>=+actions[0][0])game.action(actions.shift()[1])
             loop.call(game,t)
-            const duration=performance.now()-begin
+            const end=performance.now(),duration=end-begin
             const i=renderer.info.render
             if(previous!=null)records.push([round(t-previous),round(duration),round(cmd.s),round(car.speed*3.6),
               i.drawCalls,i.triangles,game.frame,round(stage.rain),round(stage.hour),round(stage.dusk),
               renderer.info.memory.geometries,renderer.info.memory.textures,renderer.info.memory.programs,
-              Math.round(renderer.info.memory.total/1048576)])
+              Math.round(renderer.info.memory.total/1048576),round(begin-t),round(begin-lastBegin),round(begin-lastEnd)])
+            lastBegin=begin;lastEnd=end
             metrics?.record()
             previous=t
             progress=cmd.s
@@ -168,7 +171,7 @@ try{
   const intervals=Object.fromEntries(Object.entries(groups).map(([k,rows])=>[k,summary(rows)]))
   const spikes=[...records].sort((a,b)=>b[0]-a[0]).slice(0,20)
   Object.assign(evidence,{...result,stats,intervals,spikes,fields:[
-    'ms','cpu','metres','kmh','draws','triangles','frame','rain','night','dusk','geometries','textures','programs','gpuMB'],records})
+    'ms','cpu','metres','kmh','draws','triangles','frame','rain','night','dusk','geometries','textures','programs','gpuMB','callbackDelay','beginInterval','betweenLoops'],records})
   console.log(result.end.backend,result.output,result.end.quality,round(result.progress),'of',round(result.endpoint),
     'm, peak',round(result.peak),'km/h, off',round(result.off),'m,',result.end.collisions,'hits')
   console.log(stats)
