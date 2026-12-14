@@ -17,6 +17,7 @@ import {cloudField} from './atmosphere.js'
 import {SUN_LAYER,alignSun,prepareLandmark,solarCasters} from './shadows.js'
 import {STREET_LAYER,SurveySurface,SurveyRegion,assembleSurvey} from './survey.js'
 import {assembleArchitecture,assembleDetails} from './architecture.js'
+import {renderStorage} from './render-storage.js'
 import {PassingLights} from './passing-lights.js'
 import {streetLights} from './lamplight.js'
 import {lightField,Skylight} from './skylight.js'
@@ -70,6 +71,7 @@ export class Stage {
   async init(){
     const [,sky,volume]=await Promise.all([this.renderer.init(),tex('touraine',true,false),cloudField()])
     this.backend=this.renderer.backend.isWebGPUBackend?'WebGPU':'WebGL2'
+    renderStorage(this.renderer.backend)
     // Keep shader-written log depth on implementations without clip control.
     // Reversed 32-bit floating depth lets the GPU reject hidden fragments
     // before shading, even with the near cockpit glass and distant hills.
