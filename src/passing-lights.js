@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,If,Loop,uniform,uniformArray,renderGroup,positionWorld,normalWorldGeometry,cameraPosition,
+import {Fn,If,Loop,uniform,uniformArray,renderGroup,sharedUniformGroup,positionWorld,normalWorldGeometry,cameraPosition,
   normalWorld,cameraViewMatrix,clearcoatNormalView,clearcoatRoughness,clearcoat,
   roughness,struct,texture,dot,mix,smoothstep,pow,reflect,vec2,vec3,float,int,abs} from 'three/tsl'
 import {smooth} from './math.js'
@@ -14,7 +14,8 @@ const Surface=struct({diffuse:'vec3',reflection:'vec3'})
 // and airborne water each use a separate response to the same beam.
 function incident(field,mode,p=positionWorld){
   const paved=mode==='paving',body=mode==='enamel',air=mode==='water'
-  const {count,table,depth,wetness}=field
+  const {count,depth,wetness}=field
+  const table=air?field.airTable:field.table
   return Fn(()=>{
     const light=vec3(0).toVar()
     const glint=vec3(0).toVar()
@@ -149,7 +150,13 @@ export class PassingLights {
     this.walls=net.walls
     this.wetness=stage.optics.wetness
     this.count=uniform(0,'int').setGroup(renderGroup)
-    this.table=uniformArray(this.data,'vec4').setGroup(renderGroup)
+    // A render group also contains camera, fog and material-specific
+    // uniforms. Its layout varies with each shader. The lights have one
+    // layout across all fragment receivers. Rain and spray read the same
+    // data in the vertex stage, which needs its own visibility mask.
+    const lamps=sharedUniformGroup('passingLamps',-1,'render')
+    this.table=uniformArray(this.data,'vec4').setGroup(lamps)
+    this.airTable=uniformArray(this.data,'vec4').setGroup(renderGroup)
     const depth=this.depth=new T.DataTexture(this.bytes,SAMPLES,ROWS,T.RGFormat)
     depth.name='Langeais · feux de croisement'
     depth.minFilter=depth.magFilter=T.LinearFilter
