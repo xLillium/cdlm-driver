@@ -631,3 +631,41 @@ test('traffic packing shares geometry while preserving wheel poses, light output
     a.dispose();b.dispose()
   }
 })
+
+
+test('each low beam and stop lamp stays at its two lens centres on a grade',()=>{
+  for(const [id,spec] of Object.entries(trafficSpecs)){
+    const model=make(id,true)
+    for(const slope of [0,.16,-.18]){
+      model.root.position.set(-411,45.09,308)
+      model.root.rotation.set(slope,-.39,0,'YXZ')
+      model.update({pitch:slope,lights:true},.01)
+      model.root.updateMatrixWorld(true)
+      const found=[]
+      model.native.traverse(m=>{
+        const material=m.material?.name
+        if(!['Headlamp','Brake'].includes(material))return
+        const pair=material==='Headlamp'?spec.lamps:spec.tails
+        const p=m.geometry.attributes.position
+        for(const sign of [-1,1]){
+          const centre=new Vector3()
+          let n=0
+          for(let i=0;i<p.count;i++){
+            const v=new Vector3().fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld)
+            model.root.worldToLocal(v)
+            // Exclude the central high stop light and the low fog bulbs.
+            if(sign*v.x<.36||v.y<.48)continue
+            centre.add(v)
+            n++
+          }
+          assert.ok(n>0)
+          centre.divideScalar(n)
+          assert.ok(centre.distanceTo(new Vector3(pair[0]*sign,pair[1],pair[2]))<.00015,id+' '+material)
+          found.push(centre)
+        }
+      })
+      assert.equal(found.length,4)
+    }
+    model.dispose()
+  }
+})

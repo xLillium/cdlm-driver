@@ -41,21 +41,27 @@ export const vehicleSpecs = {
     header: [0, 1.165, -.174], lamps: [.64, .48, -2.298], tails: [.706, .719, 2.204], ride: .418,
   },
 }
+// Centroids of the paired lamp lenses in the driving frame. Exclude the
+// third stop light and fog lamps. Keep the rigs checked against each GLB.
 export const trafficSpecs = {
   traffic: {
     id: 'traffic', name: 'Quai', wheelbase: 2.528, width: 1.748, length: 4.017,
+    lamps: [.6569, .611, -1.9712], tails: [.6452, .8485, 1.9181],
     shift: 0, ride: .519, cockpit: [-.345, 1.17, .276], hood: [0, 1.16, -.934],
   },
   van: {
     id: 'van', name: 'Atelier', wheelbase: 2.818, width: 1.866, length: 4.544,
+    lamps: [.6623, .7722, -2.2245], tails: [.7737, .85, 2.2021],
     shift: 0, ride: .643, cockpit: [-.387, 1.451, -.11], hood: [0, 1.4, -1.285],
   },
   estate: {
     id: 'estate', name: 'Vallée', wheelbase: 2.718, width: 1.819, length: 4.615,
+    lamps: [.652, .6215, -2.1615], tails: [.6441, .9091, 2.2977],
     shift: 0, ride: .514, cockpit: [-.364, 1.174, .312], hood: [0, 1.082, -.928],
   },
   city: {
     id: 'city', name: 'Mésange', wheelbase: 2.376, width: 1.618, length: 3.763,
+    lamps: [.5146, .5506, -1.8862], tails: [.631, .6915, 1.7151],
     shift: 0, ride: .485, cockpit: [-.334, 1.131, .206], hood: [0, 1.013, -.75],
   },
 }
@@ -270,7 +276,9 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     state.speed = input.speed || 0
     state.steer = input.steer || 0
     state.roll = input.roll || 0
-    state.pitch = input.pitch || 0
+    // The root of a circulating car already follows the road grade.
+    // Only the player's sprung body gets a second, dynamic rotation.
+    state.pitch = trafficSpecs[spec.id] ? 0 : input.pitch || 0
     state.brake = input.brake || 0
     state.hand = input.hand || 0
     state.rpm = input.rpm ?? 950
