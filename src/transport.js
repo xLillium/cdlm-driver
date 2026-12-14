@@ -3,7 +3,7 @@ import {mrt,output,velocity,outputStruct,vec4,normalView,normalViewGeometry,roug
 
 // URL switches deliberately operate on the actual play pipeline. Keep
 // captures, probes, WebGL and the player's saved quality independent.
-const driving='indirect,field,span,march'
+const driving='indirect,field,span,march,reuse'
 export function transportOptions(backend,renderer,query=globalThis.location?.search){
   const params=new URLSearchParams(query)
   // Explicit lists replace the shipping set so each experiment can run

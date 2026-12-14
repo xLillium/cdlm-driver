@@ -10,7 +10,7 @@ const active=o=>Object.keys(o).filter(k=>o[k]).sort()
 
 test('driving uses the measured WebGPU combination and preserves ACES',()=>{
   const renderer={toneMapping:ACESFilmicToneMapping}
-  const keys=['field','indirect','march','span']
+  const keys=['field','indirect','march','reuse','span']
   assert.deepEqual(active(options('?place=gambetta',renderer)),keys)
   assert.equal(renderer.toneMapping,ACESFilmicToneMapping)
   assert.deepEqual(active(options('?transport=ref')),[])

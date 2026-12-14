@@ -46,7 +46,7 @@ export function sunSplits(stage){
     // Invalidate on a cut, weather scrub or an animation reset even at rest.
     const elapsed=stage.time-last
     // A rear view or river reflection already drew the street. Defer a
-    // refresh by one high-rate frame on those ticks, never beyond 33 ms.
+    // refresh on those ticks only while the map is under 33 ms old.
     const interval=flags.stagger&&capture?1/30:1/60
     refresh=!flags.reuse||!Number.isFinite(elapsed)||elapsed<0||elapsed>=interval-1e-6||
       centre.distanceToSquared(point)>.64||source.distanceToSquared(dir)>4e-7
