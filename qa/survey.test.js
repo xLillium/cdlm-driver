@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {assembleSurvey,CAPTURE_LAYER,STREET_LAYER} from '../src/survey.js'
+import {assembleSurvey,SurveyRegion,CAPTURE_LAYER,STREET_LAYER} from '../src/survey.js'
 import {SUN_LAYER} from '../src/shadows.js'
 
 test('survey reuses packed vertices and updates only the changed indices in each view',()=>{
@@ -49,4 +49,61 @@ test('survey reuses packed vertices and updates only the changed indices in each
   tiles[1].obj.castShadow=true
   assert.equal(shadow.intersectsFrustum(all),true)
   assert.deepEqual(indices(shadow),[0,2,1,3,5,4,6,8,7])
+})
+
+test('nearby selection keeps index order, temporary mirror exclusions and extra river vistas',()=>{
+  const solid=new T.MeshStandardMaterial(),distant=new T.MeshStandardMaterial()
+  const tile=(x,layer,d,bounds)=>{
+    const pos=new Float32Array([x,0,0,x,0,1,x+1,0,0])
+    return {box:new T.Box3().setFromArray(pos),c:new T.Vector3(x,0,0),
+      obj:{visible:true,material:layer==='vista'?distant:solid,castShadow:layer==='house',name:'test'},
+      part:{pos,g:{v:3},uv:new Float32Array(6),index:new Uint16Array([0,2,1]),
+        normal:new Int8Array(12),color:new Uint8Array(12)},layer,r:0,d,bounds,transition:238}
+  }
+  const box=[0,-10,20,20]
+  const tiles=[tile(160,'house',500,box),tile(650,'street',170),
+    tile(-40,'house',500),tile(160,'vista',1000,box)]
+  const surfaces=assembleSurvey(new T.Group(),tiles)
+  const region=new SurveyRegion(surfaces)
+  const [main,mirror,sun,skyline,water]=surfaces
+  const eye=new T.Vector3(),full={intersectsBox:()=>true}
+  function draw(mesh){
+    mesh.intersectsFrustum(full)
+    return Array.from(mesh.geometry.index.array.subarray(0,mesh.geometry.drawRange.count))
+  }
+  region.update(eye,1)
+  assert.deepEqual(main.region.near,[tiles[0],tiles[2]])
+  assert.deepEqual(draw(main),[0,2,1,6,8,7])
+  assert.deepEqual(draw(sun),[6,8,7])
+  tiles[0].obj.visible=false
+  assert.deepEqual(draw(mirror),[6,8,7])
+  tiles[0].obj.visible=true
+  assert.deepEqual(draw(skyline),[])
+  tiles[3].obj.visible=true
+  assert.deepEqual(draw(water),[0,2,1])
+  tiles[3].obj.visible=false
+  region.update(eye.set(650,0,0),1)
+  assert.deepEqual(draw(main),[3,5,4])
+  assert.deepEqual(draw(skyline),[0,2,1])
+  region.update(eye.set(200,0,0),.65)
+  assert.deepEqual(draw(main),[6,8,7])
+  region.update(eye,1.32)
+  assert.deepEqual(draw(main),[0,2,1,6,8,7])
+  assert.deepEqual(draw(skyline),[])
+})
+
+test('depth selection follows material LOD and retains independent landmark changes',()=>{
+  const tiles=Array.from({length:10},(_,i)=>({
+    c:new T.Vector3(i*120,0,0),d:450,r:0,layer:'house',obj:{visible:false,castShadow:true}
+  }))
+  const doorway={obj:{dynamic:true,visible:false,castShadow:true}}
+  const colour={tiles},depth={tiles:[doorway,...tiles].reverse(),castShadow:true}
+  const region=new SurveyRegion([colour],[depth])
+  region.update(new T.Vector3(),1)
+  assert.deepEqual(depth.region.near,[tiles[0],doorway])
+  doorway.obj.visible=true
+  region.update(new T.Vector3(180,0,0),1)
+  assert.deepEqual(depth.region.near,[tiles[2],tiles[1],doorway])
+  region.update(new T.Vector3(730,0,0),.15)
+  assert.deepEqual(depth.region.near,[tiles[6],doorway])
 })

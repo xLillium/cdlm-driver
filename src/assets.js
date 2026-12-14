@@ -154,16 +154,3 @@ export async function readBatches(name,mats,net){
   }
   return batch
 }
-export function batchVisibility(batch,eye,factor=1){
-  for(const b of batch){
-    const dx=eye.x-b.c.x,dz=eye.z-b.c.z,dd=dx*dx+dz*dz
-    const radius=b.d*factor+b.r
-    if(b.bounds){
-      const [x0,z0,x1,z1]=b.bounds
-      const x=Math.max(0,x0-eye.x,eye.x-x1),z=Math.max(0,z0-eye.z,eye.z-z1)
-      const close=x*x+z*z<(b.transition*factor)**2
-      b.obj.visible=dd<radius*radius&&(b.layer==='vista'?!close:close)
-    }else b.obj.visible=dd<radius*radius
-    if(b.layer==='house'||b.layer==='street')b.obj.castShadow=dd<(115+b.r)**2
-  }
-}

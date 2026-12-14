@@ -41,6 +41,7 @@ export function instrumentDrive(game){
   time('water',water)
   time('coach',stage.coach)
   time('visibility',visibility)
+  time('region',stage.region)
   time('optics',optics,'render')
   time('ui',ui,'draw')
   time('sun',stage.sun.shadow,'updateMatrices')

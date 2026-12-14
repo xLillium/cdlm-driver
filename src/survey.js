@@ -25,7 +25,8 @@ export class SurveySurface extends T.Mesh {
     this.matrixAutoUpdate=false
   }
   intersectsFrustum(frustum){
-    const {tiles,active,geometry,castShadow,visibility,runs}=this
+    const {active,geometry,castShadow,visibility,runs,region}=this
+    const tiles=region?.enabled?region.near:this.tiles
     if(runs)runs.clear()
     const index=geometry.index
     let count=0,n=0,dirty=-1,first=null
@@ -113,4 +114,66 @@ export function assembleSurvey(scene,tiles){
     if(casters.length)add(casters,SUN_LAYER)
   }
   return surfaces
+}
+
+// A tile's distance and LOD selection is shared by all material passes
+// between movements of the focus. Preserve paint order in a short list.
+// Shadows have their own ordering. The river can also promote a distant
+// skyline tile for a single capture, so leave that camera's vistas intact.
+export class SurveyRegion {
+  constructor(surfaces,combined=[]){
+    const map=new Map()
+    for(const mesh of surfaces){
+      if(mesh.castShadow)continue
+      const {tiles}=mesh
+      let row=map.get(tiles)
+      if(!row){
+        row={tiles,near:[],enabled:false,vista:tiles.some(t=>t.layer==='vista')}
+        map.set(tiles,row)
+      }
+      if(!row.vista||mesh.layers.isEnabled(STREET_LAYER))mesh.region=row
+    }
+    this.rows=Array.from(map.values())
+    // Depth ranges have a different index order to favour contiguous runs.
+    // Append them last, once all the colour tiles have updated their flags.
+    for(const mesh of [...surfaces,...combined]){
+      if(!mesh.castShadow||mesh.tiles.length<8)continue
+      mesh.region={tiles:mesh.tiles,near:[],enabled:false,depth:true}
+      this.rows.push(mesh.region)
+    }
+  }
+  update(eye,factor){
+    for(const row of this.rows){
+      if(row.depth){
+        const {tiles,near}=row
+        let n=0
+        for(let i=0;i<tiles.length;i++){
+          const tile=tiles[i],obj=tile.obj
+          // The high/detail switch of individual landmarks can change
+          // between region updates. Keep their live test at draw time.
+          if(obj.dynamic||obj.visible&&obj.castShadow)near[n++]=tile
+        }
+        near.length=n
+      }else batchVisibility(row.tiles,eye,factor,row.near)
+      row.enabled=true
+    }
+  }
+}
+
+function batchVisibility(batch,eye,factor,near){
+  let count=0
+  for(let i=0;i<batch.length;i++){
+    const b=batch[i]
+    const dx=eye.x-b.c.x,dz=eye.z-b.c.z,dd=dx*dx+dz*dz
+    const radius=b.d*factor+b.r
+    if(b.bounds){
+      const [x0,z0,x1,z1]=b.bounds
+      const x=Math.max(0,x0-eye.x,eye.x-x1),z=Math.max(0,z0-eye.z,eye.z-z1)
+      const close=x*x+z*z<(b.transition*factor)**2
+      b.obj.visible=dd<radius*radius&&(b.layer==='vista'?!close:close)
+    }else b.obj.visible=dd<radius*radius
+    if(b.obj.visible)near[count++]=b
+    if(b.layer==='house'||b.layer==='street')b.obj.castShadow=dd<(115+b.r)**2
+  }
+  near.length=count
 }

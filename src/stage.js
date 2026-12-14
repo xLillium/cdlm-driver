@@ -1,6 +1,6 @@
 import sites from './landmarks.json'
 import * as T from 'three/webgpu'
-import {loadModel,materials,readBatches,tex,batchVisibility} from './assets.js'
+import {loadModel,materials,readBatches,tex} from './assets.js'
 import {damp,mix} from './math.js'
 import {roadWater} from './weather.js'
 import {Shower} from './shower.js'
@@ -12,7 +12,7 @@ import {Wind} from './wind.js'
 import {Woodland} from './woodland.js'
 import {cloudField} from './atmosphere.js'
 import {SUN_LAYER,alignSun,prepareLandmark,solarCasters} from './shadows.js'
-import {STREET_LAYER,SurveySurface,assembleSurvey} from './survey.js'
+import {STREET_LAYER,SurveySurface,SurveyRegion,assembleSurvey} from './survey.js'
 import {assembleArchitecture,assembleDetails} from './architecture.js'
 import {streetLights} from './lamplight.js'
 import {lightField,Skylight} from './skylight.js'
@@ -128,6 +128,7 @@ export class Stage {
     this.views=this.survey.children.filter(o=>o instanceof SurveySurface&&!o.castShadow)
     this.resident=this.resident&&installRuns(this.renderer.backend,this.views)
     if(this.resident&&this.sunSurvey!=='off')this.solar=solarSurvey(this,this.sunSurvey==='inspect')
+    this.region=new SurveyRegion(this.surfaces,this.solar?.combined)
     if(this.resident&&proxies)this.coach=new Coachwork(this,proxies)
     this.water.ready()
   }
@@ -205,7 +206,7 @@ export class Stage {
     if(this.lastTileQuality!==this.quality||this.lastTilePosition.distanceToSquared(focus)>.64){
       this.lastTilePosition.copy(focus)
       this.lastTileQuality=this.quality
-      batchVisibility(this.batches,focus,this.quality==='performance'?.65:this.quality==='ultra'?1.32:1)
+      this.region.update(focus,this.quality==='performance'?.65:this.quality==='ultra'?1.32:1)
     }
     this.wind.update(this,dt)
     this.woodland.update(focus)

@@ -20,13 +20,14 @@ await inspect('visibility',async({shot,page,log,out})=>{
     const result=await page.evaluate(async()=>{
       const {stage,observation}=window.langeais,{canvas,visibility}=stage
       const params=new URLSearchParams(location.search)
+      const regionOnly=params.has('region')
       const instancesOnly=params.has('instances'),viewsOnly=params.has('views')
       const {width:w,height:h}=canvas
       // Restore resident indices after drawing the baseline through the
       // independent packed path. This catches missing or reordered draws,
       // including a partial final section of a façade that leaves the view.
       const lists=[]
-      if(!instancesOnly)for(const m of stage.views){
+      if(!instancesOnly&&!regionOnly)for(const m of stage.views){
         if(!m.runs)continue
         const original=m.geometry.index
         lists.push([m,m.runs,original])
@@ -38,8 +39,9 @@ await inspect('visibility',async({shot,page,log,out})=>{
         m.active.length=0
       }
       const read=async enabled=>{
-        stage.cullInstances(viewsOnly||enabled)
-        visibility.enabled=instancesOnly||viewsOnly||enabled
+        for(const row of stage.region.rows)row.enabled=instancesOnly||viewsOnly||enabled
+        stage.cullInstances(regionOnly||viewsOnly||enabled)
+        visibility.enabled=instancesOnly||viewsOnly||regionOnly||enabled
         await new Promise(resolve=>requestAnimationFrame(resolve))
         stage.renderer.info.reset()
         stage.inFrame=true
@@ -93,6 +95,9 @@ await inspect('visibility',async({shot,page,log,out})=>{
   if(new URLSearchParams(log.params).has('instances')){
     assert.ok(log.rows.every(r=>r.calls>=0&&r.hidden>=0),'Extra instance submissions')
     if(!process.argv.slice(2).length)assert.ok(total('calls')>0)
+  }
+  if(new URLSearchParams(log.params).has('region')){
+    assert.ok(log.rows.every(r=>r.calls===0&&r.hidden===0),'District selection changed draw count')
   }
   if(new URLSearchParams(log.params).has('views')){
     assert.ok(log.rows.every(r=>r.staticBatches>0&&r.hidden===0),'Changed camera triangle selection')

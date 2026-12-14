@@ -36,6 +36,7 @@ await inspect('paired',async({page,shot,log})=>{
       const preview=mist.preview.visible,alpha=mist.alpha.value,drops=mist.spray.mesh.visible
       const apply=active=>{
         switch(kind){
+          case 'region':for(const row of stage.region.rows)row.enabled=active;break
           case 'details':stage.details.enable(active);break
           case 'cabin':g.model.cabin.enable(active);break
           case 'traffic':g.civilians.useBatches(active);break
@@ -87,6 +88,6 @@ await inspect('paired',async({page,shot,log})=>{
     log.rows.push({name,summary,result})
     console.log(name,kind,'CPU median, mean and p95 in ms, calls',...summary.map(s=>[...s.cpu,s.calls]))
     if(kind==='audio')console.log('Audio off and on, frame intervals in ms',summary.map(s=>s.ms))
-    if(kind==='solar'||kind==='audio'||kind==='details')assert.equal(summary[0].tris,summary[1].tris)
+    if(kind==='region'||kind==='solar'||kind==='audio'||kind==='details')assert.equal(summary[0].tris,summary[1].tris)
   }
 })

@@ -51,7 +51,7 @@ function assemble(sources){
       for(const {obj,indices,box,c} of mesh.tiles)tiles.push({obj,indices,box,c,offset,rank:rank(c)})
     }else{
       const root=mesh.parent,box=mesh.worldBox,c=box.getCenter(new T.Vector3())
-      const obj={castShadow:true,get visible(){return root.visible}}
+      const obj={dynamic:true,castShadow:true,get visible(){return root.visible}}
       tiles.push({obj,indices:index.array,box,c,offset,rank:rank(c)})
     }
     offset+=position.count
