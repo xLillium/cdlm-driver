@@ -87,4 +87,21 @@ await inspect('promenade',async({page,out,log})=>{
   await pad(7);await manual()
   assert.equal((await details()).camera,'Cockpit')
   console.log('Controller menu launch and throttle takeover passed')
+  // Resolve the handoff entirely inside one event. An intervening game
+  // frame must not be required for the restored controls to become visible.
+  const states=await page.evaluate(()=>{
+    const g=window.langeais,hud=document.querySelector('#hud')
+    const visible=()=>getComputedStyle(hud).display!=='none'
+    const result=[]
+    for(const enabled of [true,false,true]){
+      g.settings.hud=enabled
+      g.action('promenade')
+      result.push(visible())
+      g.action('promenade')
+      result.push(visible())
+    }
+    return result
+  })
+  assert.deepEqual(states,[false,true,false,false,false,true])
+  console.log('Same-event HUD handoff respects the visibility preference')
 })

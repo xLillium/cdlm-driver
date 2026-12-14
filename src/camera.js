@@ -108,15 +108,21 @@ export class CameraRig {
     cam.fov=this.snap?fov:damp(cam.fov,fov,6,dt)
     cam.updateProjectionMatrix();this.snap=false
   }
+  get portrait(){return this.cam.aspect<=1.2}
   beauty(model,seconds=0,mode=0){
     const {cam}=this
     model.root.updateMatrixWorld(true)
-    const narrow=cam.aspect<1.17
     const a=seconds*.08
-    if(mode===0){
+    if(mode===0&&this.portrait){
+      // A low angle beneath the arch. Keep the nose and both wheels in
+      // frame, with room for the title underneath on shorter screens.
+      pos.set(-2.24+Math.sin(a)*.18,.71+Math.sin(a*.67)*.059,-6.57-Math.cos(a)*.13)
+      target.set(.3,clamp(1.05-(cam.aspect-.46)*2.12,.15,1.14),0)
+      cam.fov=Math.max(37,Math.atan(Math.tan(32.4*Math.PI/360)/cam.aspect)*360/Math.PI)
+    }else if(mode===0){
       pos.set(-4.42+Math.sin(a)*.28,1.08+Math.sin(a*.67)*.09,-6.67-Math.cos(a)*.37)
-      target.set(narrow?-.16:-1.7,.79,-.08)
-      cam.fov=narrow?52:35.5
+      target.set(-1.7,.79,-.08)
+      cam.fov=Math.max(31,Math.atan(Math.tan(35.5*Math.PI/360)*16/9/cam.aspect)*360/Math.PI)
     }else if(mode===1){
       pos.set(3.83,1.12,6.17)
       target.set(.3,.81,-.79)

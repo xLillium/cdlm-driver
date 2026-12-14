@@ -101,6 +101,8 @@ class Langeais {
     this.ui=new Interface(this)
     this.tour=net.getIntro(true)
     this.hero=this.tour.at(335)
+    this.portraitHero=this.tour.at(288)
+    this.cardLight={utc:17.05,rain:0}
     this.promenade=new Promenade(this.tour,car)
     this.lightSwitch=null
     car.event=(type,power)=>{
@@ -232,8 +234,7 @@ class Langeais {
     promenade.begin()
     this.traffic.makeSpace(car,55)
     this.ui.timer=0
-    el('tourLabel').textContent='Take the wheel'
-    document.body.classList.add('promenade')
+    this.ui.tour()
     this.acc=0
   }
   takeWheel(){
@@ -241,9 +242,7 @@ class Langeais {
     this.promenade.active=false
     this.cam.mode=this.previousCamera
     this.cam.reset()
-    el('tourLabel').textContent='Bridge to château'
-    document.body.classList.remove('promenade')
-    this.ui.lastHud=1
+    this.ui.tour()
   }
   travel(p){
     if(!p)return
@@ -399,7 +398,13 @@ class Langeais {
     const live=state==='play'
     const sim=live?dt:0
     if(live&&this.evening.active)this.evening.step(weather,sim)
-    const pose=title?this.hero:car.interpolate(this.acc/STEP)
+    // The title is a separate, late-afternoon portrait on the bridge.
+    // Hand back the actual drive clock before updating lights or mirrors.
+    const card=title&&!weather.dusk&&!weather.night&&!Number.isFinite(weather.utc)
+    if(this.cardActive&&!card)stage.resetTime(weather)
+    this.cardActive=card
+    if(card)this.cardLight.rain=weather.rain
+    const pose=title?(cam.portrait?this.portraitHero:this.hero):car.interpolate(this.acc/STEP)
     model.root.position.set(pose.x,pose.y+.006,pose.z)
     model.root.rotation.set(title?0:car.roadPitch,pose.yaw,title?0:car.roadRoll,'YXZ')
     if(this.promenade.active&&live)this.promenade.select(pose,traffic.near,cam)
@@ -418,7 +423,7 @@ class Langeais {
     }
     const focus=walk.active?walk.figure.root.position:model.root.position
     if(title)this.sceneTime+=dt
-    stage.update(state==='photo'?0:dt,focus,weather)
+    stage.update(state==='photo'?0:dt,focus,card?this.cardLight:weather)
     stage.mist.update(sim,model,car,this.settings.traffic?traffic.near:null)
     stage.wetStreet.update(model,car)
     this.civilians.update(sim,this.focus,traffic,this.through(this.playTime,focus,this.settings.traffic))

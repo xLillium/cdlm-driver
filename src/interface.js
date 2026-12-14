@@ -178,14 +178,28 @@ export class Interface {
     if(name!=='play')this.timer=0
     if(name!=='photo')document.body.classList.remove('cleanPhoto')
   }
+  // A tour can hand off during an input event, between rendered frames.
+  // Change the driving controls at the same instant as the camera mode.
+  tour(){
+    const {active}=this.game.promenade
+    el('tourLabel').textContent=active?'Take the wheel':'Bridge to château'
+    document.body.classList.toggle('promenade',active)
+    this.drivingHud()
+  }
+  drivingHud(){
+    const show=this.game.settings.hud&&!this.game.promenade.active
+    if(show!==this.shown){
+      this.shown=show
+      document.body.classList.toggle('nohud',!show)
+      this.lastHud=1
+    }
+    return show
+  }
   draw(dt){
     const {settings,car,walk,nav,focus,cam,controls,playTime,state}=this.game
     this.timer=Math.max(0,this.timer-dt)
     if(!this.timer)el('toast').classList.remove('visible')
-    if(state!=='play')return
-    const show=settings.hud&&!this.game.promenade.active
-    document.body.classList.toggle('nohud',!show)
-    if(!show)return
+    if(state!=='play'||!this.drivingHud())return
     this.lastHud+=dt
     el('controlsHint').style.opacity=clamp(7-playTime,0,1)*(!walk.active&&!controls.gamepad?1:0)
     el('instruments').hidden=walk.active||cam.mode===2

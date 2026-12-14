@@ -217,14 +217,26 @@ body.starting #loader{background:radial-gradient(ellipse at 50% 40%,#153337fc,#0
 @media (pointer:coarse){
   [data-state=play].promenade #takeWheel{display:flex;position:absolute;bottom:max(20px,env(safe-area-inset-bottom));right:var(--gutter)}
 }
-@media(max-width:1260px) and (min-aspect-ratio:6/5){
+@media(max-width:1260px) and (aspect-ratio>6/5){
   .title{left:auto;right:var(--gutter)}
   .intro-buttons button{padding:0 12px;min-width:0}
 }
-@media(max-width:570px){
+@media(max-aspect-ratio:6/5) and (min-width:571px){
+  .title{left:var(--gutter);right:auto}
+}
+@media(max-width:570px) and (max-aspect-ratio:6/5){
   .title{right:var(--gutter);left:var(--gutter)}
   .intro-buttons{gap:7px;max-width:380px}
   .intro-buttons kbd{display:none}
   .intro-buttons button,.intro-buttons #start{min-width:0;gap:6px;flex:auto;padding:0 12px;justify-content:center}
   .intro-buttons #start{flex:1 0 25%}
+}
+
+@media(max-width:900px) and (aspect-ratio>6/5){
+  .title{left:54%;right:var(--gutter)}
+  .title h1{font-size:9.5vw}
+  .title .eyebrow{white-space:nowrap;gap:clamp(7px,1.8vw,16px);letter-spacing:.2em}
+  .intro-buttons{gap:7px}
+  .intro-buttons kbd{display:none}
+  .intro-buttons button,.intro-buttons #start{min-width:0;gap:6px;flex:auto;padding:0 9px;justify-content:center}
 }
