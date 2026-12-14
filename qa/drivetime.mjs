@@ -1,0 +1,135 @@
+// Drive the actual game with analogue inputs from the route follower.
+// QA_FROM and QA_TO are metres on the bridge approach, not frame numbers.
+// All timing rows refer to consecutive game callbacks, including first use
+// of GPU resources. No screenshots or console traffic during the sample.
+import {chromium} from 'playwright'
+import {build} from 'esbuild'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+const env=process.env
+const out=env.QA_OUT||'qa/tmp/drive'
+const width=+(env.QA_W||1920),height=+(env.QA_H||1080)
+mkdirSync(out,{recursive:true})
+const code=await build({entryPoints:['qa/pilot.mjs'],bundle:true,format:'iife',globalName:'roadTest',write:false})
+const browser=await chromium.launch({channel:'chromium',headless:true,args:[
+  '--enable-gpu','--enable-unsafe-webgpu','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
+const page=await browser.newPage({viewport:{width,height}})
+const evidence={width,height,browser:browser.version(),params:env.QA_PARAM||'',budget:1000/60,errors:[],warnings:[]}
+const {errors,warnings}=evidence
+page.on('pageerror',err=>errors.push(err.stack))
+page.on('response',r=>{if(r.status()>=400)errors.push([r.status(),r.url()])})
+page.on('console',m=>{
+  if(m.type()==='error')errors.push(m.text().slice(0,600))
+  if(m.type()==='warning')warnings.push(m.text().slice(0,400))
+})
+try{
+  await page.goto((env.QA_URL||'http://127.0.0.1:5188/')+'?qa&'+evidence.params,{waitUntil:'domcontentloaded'})
+  await page.waitForFunction(()=>window.langeais||window.loadError,null,{timeout:160000})
+  const fail=await page.evaluate(()=>window.loadError)
+  if(fail)throw Error(fail)
+  await page.addScriptTag({content:code.outputFiles[0].text})
+  await page.keyboard.press('Enter')
+  const config=evidence.config={
+    from:+(env.QA_FROM||0),to:+(env.QA_TO||0),seconds:+(env.QA_DURATION||210),
+    pace:+(env.QA_PACE||.85),view:env.QA_VIEW||'',weather:env.QA_WEATHER||'',
+    destination:env.QA_DEST||'',traffic:env.QA_TRAFFIC!=='0',events:env.QA_EVENTS||''
+  }
+  const trial=await page.evaluate(async opts=>{
+    const game=window.langeais
+    const {car,stage,nav,controls}=game
+    const {renderer}=stage
+    const {from,to,seconds,pace,view,weather,destination,events}=opts
+    game.settings.traffic=opts.traffic
+    await game.setShot('at'+from+view+weather)
+    if(destination){
+      const goal=nav.places.find(p=>p.id===destination)
+      if(!goal)throw Error('Unknown destination '+destination)
+      nav.go(goal)
+      if(!nav.route)throw Error('No road to '+destination)
+    }
+    const route=destination?nav.route:game.tour
+    const pilot=roadTest.pilot(route,car,pace,destination?0:from)
+    const endpoint=Math.min(to||Infinity,route.length-3)
+    const actions=events.split(',').filter(Boolean).map(s=>s.split('/'))
+    const records=[]
+    let cmd,progress=0,previous,initial,off=0,peak=0
+    const poll=controls.poll,loop=game.loop
+    const start=game.diagnostics()
+    controls.poll=function(){
+      const input=poll.call(controls)
+      cmd=pilot(stage.rain,game.traffic.near)
+      return Object.assign(input,cmd)
+    }
+    const round=n=>+n.toFixed(2)
+    try{
+      await new Promise((resolve,reject)=>{
+        game.loop=function(t){
+          try{
+            const begin=performance.now()
+            initial??=t
+            const elapsed=(t-initial)*.001
+            while(actions.length&&elapsed>=+actions[0][0])game.action(actions.shift()[1])
+            loop.call(game,t)
+            const duration=performance.now()-begin
+            const i=renderer.info.render
+            if(previous!=null)records.push([round(t-previous),round(duration),round(cmd.s),round(car.speed*3.6),
+              i.drawCalls,i.triangles,game.frame,round(stage.rain),round(stage.hour),round(stage.dusk),
+              renderer.info.memory.geometries,renderer.info.memory.textures,renderer.info.memory.programs,
+              Math.round(renderer.info.memory.total/1048576)])
+            previous=t
+            progress=cmd.s
+            off=Math.max(off,cmd.off)
+            peak=Math.max(peak,car.speed*3.6)
+            if(progress>=endpoint||elapsed>=seconds||cmd.off>12||game.state!=='play')resolve()
+          }catch(e){reject(e)}
+        }
+        window.__THREE_GAME_TEST_HOOKS__.setPausedForScreenshot(false)
+      })
+    }finally{
+      controls.poll=poll
+      game.loop=loop
+      window.__THREE_GAME_TEST_HOOKS__.setPausedForScreenshot(true)
+    }
+    const canvas=renderer.domElement
+    return {start,end:game.diagnostics(),records,endpoint,progress,off,peak,
+      finished:progress>=endpoint,output:[canvas.width,canvas.height]}
+  },config)
+  const {records,...result}=trial
+  const sorted=(a,b)=>a-b
+  const quant=(a,p)=>a[Math.floor((a.length-1)*p)]
+  const round=v=>+v.toFixed(2)
+  function summary(rows){
+    const ms=rows.map(r=>r[0]).sort(sorted),cpu=rows.map(r=>r[1]).sort(sorted)
+    const elapsed=ms.reduce((a,b)=>a+b,0)
+    return {frames:ms.length,seconds:round(elapsed/1000),avgFps:round(1000*ms.length/elapsed),
+      late:ms.filter(v=>v>1000/60).length,overTwo:ms.filter(v=>v>1000/30).length,
+      median:quant(ms,.5),p95:quant(ms,.95),p99:quant(ms,.99),worst:ms.at(-1),
+      cpu50:quant(cpu,.5),cpu95:quant(cpu,.95),cpuMax:cpu.at(-1)}
+  }
+  assert.ok(records.length,'No driving frames')
+  const stats=summary(records)
+  const groups={}
+  for(const row of records)(groups[Math.floor(row[2]/100)*100]??=[]).push(row)
+  const intervals=Object.fromEntries(Object.entries(groups).map(([k,rows])=>[k,summary(rows)]))
+  const spikes=[...records].sort((a,b)=>b[0]-a[0]).slice(0,20)
+  Object.assign(evidence,{...result,stats,intervals,spikes,fields:[
+    'ms','cpu','metres','kmh','draws','triangles','frame','rain','night','dusk','geometries','textures','programs','gpuMB'],records})
+  console.log(result.end.backend,result.output,result.end.quality,round(result.progress),'of',round(result.endpoint),
+    'm, peak',round(result.peak),'km/h, off',round(result.off),'m,',result.end.collisions,'hits')
+  console.log(stats)
+  console.log('Longest frames',spikes.slice(0,5).map(r=>r.slice(0,6)))
+  if(env.QA_SHOTS)await page.screenshot({path:out+'/end.jpg',quality:94})
+  assert.ok(records.every((r,i)=>i===0||records[i-1][6]+1===r[6]),'Missing game frames')
+  assert.equal(errors.length,0)
+  if(env.QA_STRICT==='1'){
+    assert.equal(result.finished,true)
+    assert.equal(result.end.collisions,result.start.collisions)
+    assert.equal(stats.late,0)
+  }
+}finally{
+  writeFileSync(out+'/drive.json',JSON.stringify(evidence)+'\n')
+  await browser.close()
+  console.log(errors.length,'errors',warnings.length,'warnings')
+  if(errors.length)console.log(errors.slice(0,4))
+  if(warnings.length)console.log(warnings.slice(0,3))
+}
