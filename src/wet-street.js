@@ -50,6 +50,7 @@ export class WetStreet {
     }
     const factor=materialReference('userData.surfaceFilm','float')
     stage.renderer.contextNode.value.getOutput=(color,builder)=>{
+      if(builder.material.userData.polishedPaint)return vec4(color.rgb.add(stage.passing.gloss),color.a)
       if(!builder.material.userData.surfaceFilm)return color
       return Fn(()=>{
         const result=color.toVar()

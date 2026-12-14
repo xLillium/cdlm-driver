@@ -64,6 +64,7 @@ function material(stage,map,depth){
       .add(vec3(.193,.028,-.076).mul(dusk)).mul(rain.mul(-.17).add(1))
     const incident=stage.lamps.at(point.xyz).w.min(2.4)
     const light=sky.add(vec3(.556,.366,.197).mul(incident))
+      .add(stage.passing.scattering(point.xyz).mul(.89))
     const tail=point.xyz.sub(wet.tails.xyz)
     const dist=dot(tail,tail)
     const reflection=wet.gain.y.mul(.57).div(dist.mul(2.75).add(1))

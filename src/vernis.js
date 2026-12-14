@@ -141,6 +141,7 @@ export class PaintRain {
         const node=stage.renderer.library.fromMaterial(original)
         if(!node)return
         varnish(node,this)
+        node.userData.polishedPaint=true
         materials.set(original,node)
       }
       mesh.material=materials.get(original)

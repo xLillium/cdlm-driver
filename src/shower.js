@@ -81,6 +81,7 @@ function showerMaterial(shower){
       .mul(smoothstep(.16,along.mul(.248).add(.51),abs(lateral)).oneMinus())
       .mul(smoothstep(.07,along.mul(.124).add(.205),abs(high)).oneMinus())
     const tint=air.add(vec3(.74,.414,.198).mul(energy))
+      .add(stage.passing.scattering(centre))
       .add(vec3(1,.795,.537).mul(cone.mul(wet.gain.x).mul(1.63)))
     const alpha=inside.mul(near).mul(far).mul(rain).mul(fade)
       .mul(perDrop.mul(.138).add(.099)).mul(seed.w.mul(.48).add(.67))

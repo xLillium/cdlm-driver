@@ -72,9 +72,11 @@ export class Skylight {
     const illumination=moving=>bounce.add(stage.lamps.diffuse.add(moving).div(visibility))
     const fixed=illumination(stage.passing.solid)
     const street=illumination(stage.passing.paving)
+    const body=illumination(stage.passing.body)
     pipeline.getGI=(_,builder)=>{
       if(!applies(builder))return null
-      return builder.material.userData.surfaceFilm?street:fixed
+      const data=builder.material.userData
+      return data.surfaceFilm?street:data.polishedPaint?body:fixed
     }
     this.update()
   }

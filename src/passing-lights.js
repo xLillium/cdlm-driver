@@ -1,23 +1,33 @@
 import * as T from 'three/webgpu'
 import {Fn,If,Loop,uniform,uniformArray,renderGroup,positionWorld,normalWorldGeometry,cameraPosition,
-  struct,texture,dot,mix,smoothstep,pow,reflect,vec2,vec3,float,int,abs} from 'three/tsl'
+  normalWorld,cameraViewMatrix,clearcoatNormalView,clearcoatRoughness,clearcoat,
+  roughness,struct,texture,dot,mix,smoothstep,pow,reflect,vec2,vec3,float,int,abs} from 'three/tsl'
 import {smooth} from './math.js'
 import {BeamFan,SAMPLES,HEAD,TAIL} from './beam-visibility.js'
 
 const CAPACITY=6
-const Pavement=struct({diffuse:'vec3',reflection:'vec3'})
+const Surface=struct({diffuse:'vec3',reflection:'vec3'})
 
 // Independent of the opaque draw list. All nearby emitters share a single
 // constant buffer and one 160 x 6 dual-channel visibility texture. The loop
-// is empty during a clear day. Only the wet street shader traces glints.
-function incident(field,paved){
+// evaluates only braking vehicles on a clear day. Paving, the RIVE finish
+// and airborne water each use a separate response to the same beam.
+function incident(field,mode,p=positionWorld){
+  const paved=mode==='paving',body=mode==='enamel',air=mode==='water'
   const {count,table,depth,wetness}=field
   return Fn(()=>{
     const light=vec3(0).toVar()
     const glint=vec3(0).toVar()
-    const p=positionWorld,n=normalWorldGeometry
+    const n=normalWorldGeometry
     const toEye=cameraPosition.sub(p).normalize()
-    const reflected=reflect(toEye.negate(),n)
+    let reflected
+    if(paved||body){
+      // Evaluate the derivatives of the normal and roughness maps before
+      // any per-light branch. Reuse the same filtered drops as the paint.
+      const surface=body?clearcoatNormalView.transformNormalByInverseViewMatrix(cameraViewMatrix)
+        :mix(n,normalWorld,.53).normalize()
+      reflected=reflect(toEye.negate(),surface).toVar()
+    }
     Loop({start:int(0),end:count,type:'int',condition:'<'},({i})=>{
       const first=i.mul(int(4))
       const origin=table.element(first)
@@ -62,6 +72,16 @@ function incident(field,paved){
           const low=smoothstep(-.42,-.104,vertical)
           const head=cut.mul(.976).add(.024).mul(low.mul(.89).add(.11))
           const gain=front.select(head,1)
+          if(air){
+            // Evaluate per drop or spray puff. Back-lit water scatters most
+            // towards an observer looking into the approaching beam.
+            const eye=dot(toEye.xz,axis.xy).mul(sign).max(0)
+            const phase=eye.mul(eye).mul(1.09).add(.53)
+            const scatter=front.select(head.mul(.99).add(.089),.81)
+              .mul(phase).div(d.mul(d).mul(.014).add(1))
+            light.addAssign(tint.mul(amount).mul(scatter))
+            return
+          }
           const diffuse=vec3(0).toVar()
           const streak=float(0).toVar()
           for(const s of [-1,1]){
@@ -80,17 +100,30 @@ function incident(field,paved){
               If(wetness.greaterThan(.0005),()=>{
                 const cross=reflected.x.mul(dir.z).sub(reflected.z.mul(dir.x))
                 const align=dot(reflected,dir).clamp(0,1)
-                const lobe=pow(align,10).div(cross.mul(cross).mul(183).add(1))
+                const clarity=smoothstep(.15,.55,roughness).oneMinus()
+                const lobe=pow(align,11).div(cross.mul(cross).mul(clarity.mul(164).add(94)).add(1))
+                  .mul(clarity.mul(.56).add(.57))
                 streak.addAssign(lobe.div(r2.mul(.166).add(1)))
               })
             }
+            if(body){
+              // A finite source size softens subpixel flashes on the
+              // bonnet. Use clearcoat roughness including bead variance.
+              const align=dot(reflected,dir).clamp(0,1)
+              const a2=clearcoatRoughness.mul(clearcoatRoughness).add(.007)
+              const lobe=a2.div(align.oneMinus().mul(2).add(a2))
+              streak.addAssign(lobe.mul(lobe).mul(facing).div(a2.mul(23).add(.24))
+                .div(r2.mul(.055).add(1)))
+            }
           }
           light.addAssign(diffuse.mul(gain).mul(amount).mul(smoothstep(.025,.34,d)))
-          if(paved)glint.addAssign(tint.mul(streak).mul(amount).mul(front.select(2.27,.68)))
+          if(paved)glint.addAssign(tint.mul(streak).mul(amount).mul(front.select(2.15,.68)))
+          if(body)glint.addAssign(tint.mul(streak).mul(amount).mul(clearcoat)
+            .mul(front.select(gain.mul(3.21).add(1.18),.7)))
         })
       })
     })
-    return paved?Pavement(light,glint):light
+    return paved||body?Surface(light,glint):light
   })()
 }
 
@@ -118,10 +151,16 @@ export class PassingLights {
     depth.name='Langeais · feux de croisement'
     depth.minFilter=depth.magFilter=T.LinearFilter
     depth.needsUpdate=true
-    this.solid=incident(this,false)
-    const street=incident(this,true).toVar()
+    this.solid=incident(this,'stone')
+    const enamel=incident(this,'enamel').toVar()
+    this.body=enamel.get('diffuse')
+    this.gloss=enamel.get('reflection')
+    const street=incident(this,'paving').toVar()
     this.paving=street.get('diffuse')
     this.reflection=street.get('reflection')
+  }
+  scattering(point){
+    return incident(this,'water',point)
   }
   update(cars){
     const {stage,order,active,data,fan}=this
