@@ -1,5 +1,7 @@
 import sites from './landmarks.json'
 import * as T from 'three/webgpu'
+import {sunSplits} from './sun-splits.js'
+import {transportOptions} from './transport.js'
 import {pmremTexture,renderGroup,uniform} from 'three/tsl'
 import {compressed,loadModel,materials,readBatches,releaseLandmarkCache,tex} from './assets.js'
 import {Daylight} from './daylight.js'
@@ -74,6 +76,7 @@ export class Stage {
   async init(){
     const [,sky,volume]=await Promise.all([this.renderer.init(),tex('touraine',true,false),cloudField()])
     this.backend=this.renderer.backend.isWebGPUBackend?'WebGPU':'WebGL2'
+    this.transport=transportOptions(this.backend,this.renderer)
     renderStorage(this.renderer.backend)
     // Keep shader-written log depth on implementations without clip control.
     // Reversed 32-bit floating depth lets the GPU reject hidden fragments
@@ -89,6 +92,7 @@ export class Stage {
     this.sun.shadow.bias=-.00022
     this.sun.shadow.normalBias=.027
     this.sun.shadow.radius=2
+    this.splits=sunSplits(this)
     this.scene.add(this.sun,this.sun.target)
     this.hemisphere=new T.HemisphereLight(0xe4eeff,0xd4b68b,1.08)
     this.scene.add(this.hemisphere)
@@ -226,6 +230,7 @@ export class Stage {
     this.focus.copy(focus)
     this.sunVector.copy(sky.lunar?sky.moon:sky.sun)
     alignSun(sun,this.sunVector,focus)
+    this.splits?.update(this.sunVector,focus)
     this.colour.at(sky,cover).apply(sun,hemisphere,this.ambientGain)
     this.air.update(sky,cover,rain,this.skylight.access,this.camera.position)
     this.lamps.strength.value=hour+dusk*.29+rain*day*.21

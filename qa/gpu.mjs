@@ -1,6 +1,7 @@
 // GPU timestamp queries run separately from the pacing gate. Resolving a
 // query can itself delay the next frame. Durations exclude browser/compositor.
 import {chromium} from 'playwright'
+import {build} from 'esbuild'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const env=process.env,out=env.QA_OUT||'qa/tmp/gpu'
@@ -8,21 +9,33 @@ mkdirSync(out,{recursive:true})
 const browser=await chromium.launch({channel:'chromium',headless:true,args:[
   '--enable-gpu','--enable-unsafe-webgpu','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
 const page=await browser.newPage({viewport:{width:1920,height:1080}})
-const errors=[]
+const errors=[],frozen=env.QA_FROZEN==='1'
 page.on('pageerror',e=>errors.push(e.stack))
-page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+page.on('console',m=>{if(m.type()==='error'||frozen&&m.type()==='warning')errors.push(m.text())})
 try{
   await page.goto((env.QA_URL||'http://127.0.0.1:5188/')+'?qa&timings&'+(env.QA_PARAM||''),{waitUntil:'domcontentloaded'})
   await page.waitForFunction(()=>window.langeais||window.loadError,null,{timeout:165000})
   const err=await page.evaluate(()=>window.loadError)
   if(err)throw Error(err)
   const shots=process.argv.slice(2)
+  if(frozen)await page.evaluate(()=>{
+    const g=window.langeais
+    g.hold=true;g.settings.traffic=false;g.settings.hud=false
+    g.stage.wind.speed.value=0
+  })
   for(const name of (shots.length?shots:['at335gps','at1466','thiers','at1464nightrain'])){
-    const result=await page.evaluate(async({name,n})=>{
+    const result=await page.evaluate(async({name,n,frozen})=>{
       const g=window.langeais,{stage}=g,{renderer:r}=stage,{backend:b}=r
       const hold=window.__THREE_GAME_TEST_HOOKS__.setPausedForScreenshot
       const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve))
       await g.setShot(name)
+      const loop=g.loop
+      if(frozen){
+        if(!stage.optics.fx||stage.backend!=='WebGPU')throw Error('WebGPU pipeline unavailable')
+        // Replay the complete pass graph from one simulation tick. No car,
+        // weather, sunlight or dynamic resolution step between samples.
+        g.loop=()=>{if(!g.hold)stage.draw()}
+      }
       const stop=+(name.match(/photo.*-stop(\d+)/)?.[1]||0)
       if(stop){
         const shot=g.observation.still
@@ -37,7 +50,7 @@ try{
       const inspector=r.inspector,start=inspector.beginRender
       const results=[],tags=new Map()
       inspector.beginRender=function(uid,scene,camera,rt){
-        const label=camera===stage.camera?'street':camera===stage.sun.shadow.camera?'sun':
+        const label=camera===stage.camera?'street':camera===stage.sun.shadow.camera?'sun':camera===stage.splits?.far.shadow.camera?'sunFar':
           camera===stage.water.image.eye?'reflection':camera===g.observation.mirrorCam?'rear':
           rt?.texture?.name||scene?.name||(!rt?'composite':'target '+rt.width+'x'+rt.height)
         tags.set(uid,label)
@@ -66,9 +79,22 @@ try{
           }
           results.push(...Object.values(frames))
         }
-      }finally{inspector.beginRender=start;hold(true)}
-      return {device:stage.backend,results}
-    },{name,n:+(env.QA_FRAMES||60)})
+      }finally{inspector.beginRender=start;hold(true);g.loop=loop}
+      const record={device:stage.backend,results}
+      if(frozen){
+        stage.draw()
+        record.png=stage.canvas.toDataURL('image/png').split(',')[1]
+        record.pose=[...stage.camera.matrixWorld.elements,stage.camera.fov,stage.daylight.utc,stage.rain,stage.wetness]
+        record.size=[stage.canvas.width,stage.canvas.height,stage.optics.viewport.scale]
+        record.samples=r.samples
+        record.experiment=stage.transport
+      }
+      return record
+    },{name,n:+(env.QA_FRAMES||60),frozen})
+    if(frozen){
+      writeFileSync(out+'/'+name+'.png',Buffer.from(result.png,'base64'))
+      delete result.png
+    }
     writeFileSync(out+'/'+name+'.json',JSON.stringify(result,null,2))
     const groups={}
     for(const frame of result.results)for(const [k,v] of Object.entries(frame))(groups[k]??=[]).push(v)
@@ -76,8 +102,39 @@ try{
       a.sort((x,y)=>x-y)
       return [k,+a[Math.floor(a.length*.5)].toFixed(3),+a[Math.floor(a.length*.95)].toFixed(3),a.length]
     }).sort((a,b)=>b[1]-a[1])
-    console.log(result.device,name,'median/p95 ms',times.filter(([,a,b])=>a+b>.015).slice(0,14))
+    if(!frozen)console.log(result.device,name,'median/p95 ms',times.filter(([,a,b])=>a+b>.015).slice(0,14))
     assert.ok(groups.total?.length)
+    if(frozen)console.log(name,times[0],result.size)
+  }
+  if(frozen&&env.QA_ROLL==='1'){
+    const driver=await build({entryPoints:['qa/pilot.mjs'],bundle:true,format:'iife',globalName:'roadTest',write:false})
+    await page.addScriptTag({content:driver.outputFiles[0].text})
+    const frames=[]
+    for(const state of ['at1423','at1423nightrain']){
+      await page.evaluate(async state=>{
+        const g=window.langeais,{stage,car}=g
+        await g.setShot(state)
+        const pilot=roadTest.pilot(g.tour,car,.85,1423)
+        window.transportFrame=take=>{
+          let input
+          for(let j=0;j<4;j++){
+            input=Object.assign(g.controls.poll(),pilot(stage.wetness,[]))
+            car.step(input,stage.wetness,[]);g.playTime+=1/120
+          }
+          g.render(1/30,input)
+          if(take)return {distance:input.s,speed:car.speed,eye:stage.camera.matrixWorld.elements,fov:stage.camera.fov,
+            hits:car.collisions,frame:stage.canvas.toDataURL('image/jpeg',.98).split(',')[1]}
+        }
+        for(let i=0;i<88;i++)window.transportFrame(false)
+      },state)
+      for(let f=0;f<42;f++){
+        const {frame,...pose}=await page.evaluate(()=>window.transportFrame(true))
+        assert.ok(!pose.hits&&Number.isFinite(pose.speed))
+        writeFileSync(out+'/drive'+String(frames.length).padStart(3,'0')+'.jpg',Buffer.from(frame,'base64'))
+        frames.push(pose)
+      }
+    }
+    writeFileSync(out+'/motion.json',JSON.stringify(frames))
   }
 }finally{
   await browser.close()

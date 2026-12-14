@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {renderOutput,If,pass,uniform,renderGroup,vec2,vec3,vec4,dot,mix,smoothstep,uv,screenSize,float,Fn,exp,abs,logarithmicDepthToViewZ,perspectiveDepthToViewZ,reference,clamp} from 'three/tsl'
+import {transportBuffers,bounceAt} from './transport.js'
 import {ContactNormal} from './contact-light.js'
 import {SceneViewport} from './scene-viewport.js'
 import {RoadShutter} from './road-shutter.js'
@@ -33,8 +34,9 @@ export class Optics {
     const view=this.viewport=new SceneViewport(image)
     const color=view.samples(image.getTextureNode('output'))
     const depth=view.samples(image.getTextureNode('depth'))
+    const {surface:attributes,bounce}=transportBuffers(stage,image,view)
     stage.mist.connect(image,view)
-    const gtao=this.gtao=ao(depth,new ContactNormal(depth,camera,renderer.reversedDepthBuffer,view),camera)
+    const gtao=this.gtao=ao(depth,new ContactNormal(depth,camera,renderer.reversedDepthBuffer,view,attributes),camera)
     gtao.resolutionScale=this.ambientScale()
     gtao.radius.value=1.48
     gtao.thickness.value=1.35
@@ -64,9 +66,15 @@ export class Optics {
       }
       const visibility=mix(float(1),clamp(ambient.div(total),.29,1.0),smoothstep(.15,1.1,z).mul(.77))
       const depthAt=q=>toViewZ(depth.sample(q).level(0).r,near,far).negate()
-      const wet=stage.wetStreet.compose(color,at,z,depthAt)
+      const lost=stage.transport.none?null:bounce?bounceAt(bounce,at).mul(visibility.oneMinus()):null
+      const wet=stage.wetStreet.compose(color,at,z,depthAt,lost)
       const surface=this.shutter?this.shutter.resolve(wet,at,z,color,depthAt,stage.wetStreet):wet
-      const raw=stage.mist.compose(surface.mul(visibility),at).add(glow.rgb)
+      const raw=stage.mist.compose(stage.transport.none||bounce?surface:surface.mul(visibility),at).add(glow.rgb)
+      if(stage.transport.show){
+        if(bounce)return vec4(bounceAt(bounce,at),z)
+        if(attributes)return vec4(attributes.sample(at).rgb,z)
+        return vec4(vec3(visibility),z)
+      }
       const luminance=dot(raw,vec3(.2126,.7152,.0722)).max(.00001)
       // Keep local colour and specular contrast near the car. Compress
       // saturation gradually on the far bank, without greying the sky.

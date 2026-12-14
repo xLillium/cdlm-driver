@@ -104,11 +104,12 @@ export class WetStreet {
     this.gain.value.set(car.lights?.56:0,(car.lights?.34:.019)+braking*1.12)
   }
 
-  compose(color,at,z,sceneAt){
+  compose(color,at,z,sceneAt,lost=null){
     const {focal,viewToWorld,eye,up,stage}=this
     const {rain,wetness}=stage.optics
     const {chop,rings}=stage.water.kit
     const pixel=stage.optics.viewport.surface(color,at)
+    if(lost)pixel.rgb.assign(pixel.rgb.sub(lost).max(0))
     // Screen UV starts at the top on both backends. Compute the local
     // carriageway plane in view space, including sloping streets and ramps.
     const ray=vec3(at.sub(.5).mul(vec2(2,-2)).div(focal),-1)

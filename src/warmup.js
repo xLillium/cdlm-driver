@@ -26,7 +26,9 @@ async function submitFirstUse(stage,observation,progress){
     progress?.(76,'Preparing the driving view')
     target.viewport.set(0,0,4,4)
     renderer.setRenderTarget(target)
-    renderer.render(scene,camera)
+    const previous=renderer.getMRT()
+    if(own)renderer.setMRT(optics.image.getMRT())
+    try{renderer.render(scene,camera)}finally{renderer.setMRT(previous)}
     sun.shadow.autoUpdate=false
     // Both the Loire and cockpit captures hide the RIVE. Avoid building
     // non-MSAA variants of the body and interior that neither view uses.
