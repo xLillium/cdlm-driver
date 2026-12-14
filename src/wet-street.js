@@ -9,7 +9,7 @@ import {paintFill} from './vernis.js'
 // other surfaces, including blended sprites, have non-negative coverage.
 // No extra colour attachment and no second rendering of the street.
 const finishes={
-  road:1,repair:.9,stripe:.85,parking:.89,paving:.55,cobbles:.64,
+  road:1,ruban:1,calade:.58,fonte:.68,repair:.9,stripe:.85,parking:.89,paving:.55,cobbles:.64,
   oldPaving:.62,sidewalk:.43,island:.39,cycle:.62
 }
 

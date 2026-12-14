@@ -13,7 +13,7 @@ const tint={
   render:[.86,.82,.72],gables:[.86,.82,.72],stone:[.72,.65,.51],
   slate:[.10,.12,.16],tiles:[.10,.12,.16],facades:[.11,.11,.10],
   river:[.16,.22,.21],kerb:[.36,.34,.31],road:[.09,.08,.08],parking:[.09,.08,.08],sidewalk:[.25,.24,.21],
-  paving:[.57,.41,.24],cobbles:[.57,.41,.24],sheet:[.42,.48,.55],
+  fonte:[.29,.23,.188],ruban:[.17,.145,.12],calade:[.58,.42,.29],paving:[.57,.41,.24],cobbles:[.57,.41,.24],sheet:[.42,.48,.55],
   gardenWall:[.86,.82,.72],rubble:[.47,.41,.30],
   Chene:[.30,.17,.08],Buis:[.06,.13,.02],Soubassement:[.39,.35,.28],
   Mineral:[.58,.52,.43],Taille:[.66,.58,.46],Patine:[.64,.57,.45],Tuffeau:[.63,.57,.43],Ardoise:[.04,.06,.08],
@@ -118,7 +118,7 @@ export function reflectionGeometry(stage){
     const label=g.finish??g.m
     if(!tint[label]||row.obj.name.startsWith('valley /'))continue
     const wall=row.obj.name.startsWith('houses /')
-    const paving=label==='sidewalk'||label==='paving'||label==='kerb'||label==='cobbles'
+    const paving=label==='sidewalk'||label==='paving'||label==='kerb'||label==='cobbles'||label==='calade'||label==='ruban'||label==='fonte'
     field.source(label,new T.BufferAttribute(pos,3),index,new T.BufferAttribute(color,4,true),
       row.obj.material.color||new T.Color(),null,paving?.022:wall?.065:.18)
   }

@@ -33,7 +33,11 @@ def site(hips_only=False):
     roofs=json.loads((WORK/'roofs.json').read_bytes())
     field=np.load(WORK/'terrain.npy')
     survey={b['id']:b for b in data['buildings']}
-    street=Projection(('paving','sidewalk','road','cobbles','parking','path','ground'),clip=box(0,-100,200,40))
+    # Establish the datum before excavation. Sampling the finished steps
+    # here would sink the wall a second time on each rebuild.
+    from geo import OUT
+    source='subgrade' if (OUT/'subgrade.bin.gz').exists() else 'land'
+    street=Projection(('paving','sidewalk','road','cobbles','parking','path','ground'),clip=box(0,-100,200,40),source=source)
     faces={}
     for (n,j),label in FRONTS.items():
         key=f'batiment.{n}'

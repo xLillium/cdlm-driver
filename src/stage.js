@@ -238,6 +238,12 @@ export class Stage {
     this.mats.road.color.setScalar(1-wet*.40)
     this.mats.paving.roughness=.85-wet*.52
     this.mats.paving.color.setScalar(1-wet*.31)
+    this.mats.calade.roughness=.91-wet*.56
+    this.mats.calade.color.setScalar(1-wet*.34)
+    this.mats.ruban.roughness=.96-wet*.61
+    this.mats.ruban.color.setScalar(1-wet*.39)
+    this.mats.fonte.roughness=.91-wet*.53
+    this.mats.fonte.color.setScalar(1-wet*.27)
     this.mats.cobbles.roughness=.91-wet*.57
     this.mats.sidewalk.roughness=.91-wet*.48
     this.mats.parking.roughness=.92-wet*.53

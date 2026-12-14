@@ -157,6 +157,128 @@ def ruban():
         relief=mix(relief,2.38+random*.63+base*.32+grain*.38-4.9*(1-edge)-drop*fall(v-.51,.28),mixin)
     save('ruban',albedo,relief,rough,w/length)
 
+def fonte():
+    """Nine non-repeating relief charts. Castings and stone share the
+    material and UV transform. The response texture packs two channels,
+    roughness in G and effective metal coverage in B. 16 px gutters."""
+    n=448
+    atlas=np.empty((3,3*n,3*n,3),dtype='u1')
+    for k in range(9):
+        x,y,f,rng=grid(n,n,.70,.70,371304+k)
+        u=(x/.70-.5)*(n/(n-32))
+        v=(y/.70-.5)*(n/(n-32))
+        a=np.abs(u);b=np.abs(v)
+        r=np.hypot(u,v)
+        angle=np.arctan2(v,u)
+        grit=f(None)
+        grain=f(.008)
+        pits=sat(-grain*.9+grit*.6-1.6)
+        tarnish=f(.12)
+        scale=.155*grit+.18*grain-.68*pits
+        def rim(centre,t,w=.012):return sat((w-np.abs(t-centre))/.004+.31)
+        def band(a,low,high):return sat((a-low)*334+.5)*sat((high-a)*334+.5)
+        def hole(s,t,w,h):
+            return sat((np.minimum(w-np.abs(s),h-np.abs(t)))*310+.5)
+        if k<5:
+            # Distinct table, frame, dark open joints, real recesses for
+            # lifting keys and diamond or radial anti-slip ribs.
+            square=k in (2,3)
+            d=np.maximum(a,b) if square else r
+            boltCount=4 if k==0 else 8
+            bolts=(angle*boltCount/math.tau+.5)%1-.5
+            metal=sat((.5-d)*218.)
+            rust=sat(.24*tarnish+.18*f(.049)+.13*grain+.16+rim(.445,d,.037)*.28)
+            grain0=grain*6.4+grit*6.7+6*tarnish+3.1*f(.032)
+            body=colour([80,75,72])+rgb(grain0)
+            body+=rgb(rust)*colour([39,6,-14])
+            shade=-12+16*sat(.89-d)
+            if square:
+                rim1=rim(.456,d,.012)+rim(.405,d,.006)
+                slot=hole(a-.282,v,.05,.024)
+                heads=np.hypot(a-.443,b-.441)
+            else:
+                rim1=rim(.455,d,.012)+rim(.398,d,.0075)
+                slot=hole(a-.312,v,.045,.021)
+                heads=np.hypot(bolts*(2.76/boltCount),r-.443)
+            dim=22 if k in (0,1) else 17
+            k0=np.abs(((u+v)*dim+.5)%1-.5)/dim
+            k1=np.abs(((u-v)*dim+.5)%1-.5)/dim
+            ridge=sat((.0071-np.minimum(k0,k1))*278+.45)
+            depth=np.zeros_like(u)
+            if k in (0,4):
+                rib=sat((.205-np.abs((angle*(22 if k==0 else 29)/math.tau+.5)%1-.5))*9.)
+                relief=rim(.165,r,.014)+rim(.318,r,.012)+rim(.364,r,.009)
+                relief+=rib*band(r,.187,.296)+band(r,.013,.105)*ridge
+                slot=hole(u,v,.072,.036)
+            elif k==1:
+                relief=ridge*sat((.366-r)*231)*sat((r-.124)*212)
+                relief+=rim(.114,r,.012)+hole(u,v,.042,.042)*.55
+            elif k==2:
+                relief=ridge*sat((.378-d)*211)
+                slot=hole(a-.058,b-.302,.034,.028)
+            else:
+                # Slotted cover with a heavy cast spine and cross ribs.
+                relief=np.zeros_like(u)
+                depth=band(a,.035,.371)*sat((.031-np.abs((v*10+.5)%1-.5)/10.)*211)
+                slot=hole(a-.446,v,.013,.047)
+            screw=sat((.022-heads)*271.)
+            shade+=rim1*30+relief*(22.-7*rust)-slot*65-53*depth+16*screw-27*rim(.015,heads,.004)
+            joint=rim(.427,d,.007)+rim(.487,d,.008)
+            shade-=44*joint
+            mm=scale*.52+rim1*1.91+relief*1.52-slot*5.7-joint*2.85-4.1*depth+1.4*screw
+            color=body+rgb(shade-18*pits)
+            color+=rgb(fall(d-.5,.015))*colour([17,-4,-16])
+            rough=176+grit*11+rust*57-relief*49-rim1*52-screw*26+38*joint
+            metallic=np.clip(metal*(1.-rust*.77-.87*depth-.86*slot),0.,1.)
+        else:
+            tool=f(.056)
+            fade=fall(a-.495,.019)
+            t=fall(b-.49,.024)
+            chafe=fall(u,.236)*fall(v-.31,.14)
+            dead=sat(-.62*tarnish+.57*grain+.31*grit-1.12)
+            base=colour([[197,172,146],[210,188,166],[185,160,137],[194,163,135]][k-5])
+            vein=f(.034)*6.21+grain*6.32+tool*3.01+5.61*grit+tarnish*5.6
+            mm=scale*.67+.23*tool+.28*tarnish-.64*dead-.76*chafe
+            seam=np.maximum(fade,t)
+            color=base+rgb(vein-23*dead-20*seam+13*chafe)
+            metallic=np.zeros_like(u)
+            rough=204+grit*8+grain*12-36*chafe+dead*25
+            if k==5:
+                # Light dressed course at the margin of the carriageway.
+                mm-=seam*2.4+1.7*fall(u,.37)
+                color-=rgb(seam*23)
+            if k==6:
+                # Rain and grit collect on the inside of a tread. The far
+                # edge is worn smooth and slightly dipped at the centre.
+                mm-=2.0*sat((v-.464)*35.)
+                color-=rgb(43*fall(v+.491,.079)+24*fall(a-.501,.019))
+            if k==7:
+                # Dark local stone triangle set into the lighter border.
+                triangle=sat((u-.024)*317)*sat((-2.03*b+1.97*(.476-u))*121.)
+                mm-=1.61*triangle+1.2*seam
+                color=mix(color,colour([66,63,61])+rgb(vein),rgb(triangle))
+            if k==8:
+                # Stone lining in the well.
+                cut=rim(.236,b,.008)
+                mm-=2.28*cut
+                color-=rgb(46*cut+11*dead+35*fall(v+.471,.16))
+        dx=(np.roll(mm,1,1)-np.roll(mm,-1,1))*.37
+        dy=(np.roll(mm,1,0)-np.roll(mm,-1,0))*.37
+        unit=np.sqrt(dx*dx+dy*dy+1)
+        normal=127.5+127.5*np.stack([dx/unit,dy/unit,1/unit],axis=2)
+        orm=np.stack([rough,rough,metallic*255],axis=2)
+        j,i=divmod(k,3)
+        for out,a in zip(atlas,[color,normal,orm]):
+            # Guard mips at both the corners and all four edges.
+            q=np.pad(a[14:-14,14:-14],((14,14),(14,14),(0,0)),mode='edge')
+            out[j*n:j*n+n,i*n:i*n+n]=np.clip(q+.5,0,255).astype('u1')
+    for data,suffix in zip(atlas,['','-n','-r']):
+        fname=OUT/('fonte'+suffix+'.webp')
+        if suffix=='-r':data=cv2.resize(data,None,fx=.5,fy=.5,interpolation=cv2.INTER_AREA)
+        Image.fromarray(data[::-1]).save(fname,quality=90,method=4)
+        print(fname.name,data.shape,fname.stat().st_size,flush=True)
+
 if __name__=='__main__':
     calade()
     ruban()
+    fonte()

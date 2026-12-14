@@ -13,9 +13,9 @@ def readpack(name):
         yield g,p,idx
 
 class Projection:
-    def __init__(self,mats=('road',),clip=None):
+    def __init__(self,mats=('road',),clip=None,source='land'):
         pieces=[]
-        for g,p,idx in readpack('land'):
+        for g,p,idx in readpack(source):
             if g['m'] not in mats:continue
             if clip is not None and not clip.intersects(box(*p[:,::2].min(0),*p[:,::2].max(0))):continue
             pieces.append(p[idx])

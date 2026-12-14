@@ -8,8 +8,8 @@
     "bytes": 9601662
   },
   "land.bin.gz": {
-    "sha256": "ec630498a56f0352a0399ec5a58ec4c163d33e34f679a1487137f2d772823e4d",
-    "bytes": 36704955
+    "sha256": "007ac1a5da768ec81404a9ff04b00a3e139668b5c96435fdcec598304c46038d",
+    "bytes": 37124058
   },
   "houses.bin.gz": {
     "sha256": "f09621b6f49950dff574bbb06bba9bb1cba243f487d3fa8c349d6c6f6e59cc6a",
@@ -58,10 +58,10 @@
     "probes": 10321920
   },
   "lamplight.bin.gz": {
-    "sha256": "370e002e8326b44053018c1d29eb3df3d5e6354542832426109c8b73d084b458",
-    "bytes": 4464311,
+    "sha256": "2aeeb1373bb0aa2e376acbda559ba7c60107d8d6f1e34b0a9a82dc87fe86a000",
+    "bytes": 4464317,
     "inputs": "c97009411583d639f63444ad757a54ea1313d014d56ac1d6a815df79c9a5272d",
-    "land": "ec630498a56f0352a0399ec5a58ec4c163d33e34f679a1487137f2d772823e4d",
+    "land": "007ac1a5da768ec81404a9ff04b00a3e139668b5c96435fdcec598304c46038d",
     "cells": 1451,
     "lights": 289,
     "patches": 1832

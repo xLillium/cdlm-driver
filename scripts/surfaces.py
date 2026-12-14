@@ -341,5 +341,12 @@ def main():
     bridges.build_decks(data,pack)
     create_water(data,pack,field)
     if WIDE:stream.quay(pack,field)
+    if WIDE:
+        # Keep the pre-excavation datum for façade surveys and repeatable
+        # material changes. Only the finished mesh ships to the game.
+        pack.name='subgrade'
     pack.save()
+    if WIDE:
+        from caniveau import build
+        build()
 if __name__=='__main__':main()

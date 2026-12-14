@@ -85,7 +85,8 @@ export function landmarkDelivery(){
       const root=resolve(config.root??'.',config.publicDir??'public')
       const revisions={}
       for(const path of ['assets/landmark_gambetta.glb','map/lamplight.bin.gz',
-        'textures/logis.webp','textures/reflets.webp']){
+        'textures/logis.webp','textures/reflets.webp','map/land.bin.gz',
+        ...['calade','ruban','fonte'].flatMap(label=>['','-n','-r'].map(suffix=>'textures/'+label+suffix+'.webp'))]){
         revisions[path]=createHash('sha256').update(readFileSync(join(root,path))).digest('hex').slice(0,16)
       }
       return {define:{__STREET_ASSETS__:JSON.stringify(revisions)}}

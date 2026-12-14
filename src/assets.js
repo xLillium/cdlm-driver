@@ -107,7 +107,7 @@ export async function materials(gardens=false){
   // Start all required layers together. Decoding the 6.3 km land mask
   // should not hold up the slate, cobble and façade requests.
   const [ground,valley,road,paving,path,render,stone,slate,cutStone,sidewalk,stripe,kerb,
-    facade,concrete,ballast,rubble,meshFence,panorama]=await Promise.all([
+    facade,concrete,ballast,rubble,meshFence,panorama,calade,ruban,fonte]=await Promise.all([
     meadowMaterial(tex),pbr('soil',.91,.96),
     pbr('asphalt',.73,.95,{roughnessMap:tex('asphalt-r',false)}),
     pbr('pavers',.68,.8),pbr('grit',.97,.91),pbr('render',.63,.88),
@@ -119,8 +119,12 @@ export async function materials(gardens=false){
     pbr('concrete',.77,.91,{side:T.DoubleSide}),pbr('ballast',1.18,.92),
     gardens?pbr('moellon',.974,.915,{side:T.DoubleSide}):undefined,
     gardens?pbr('mailles',.714,.398,{side:T.DoubleSide,alphaTest:.315,alphaToCoverage:true,metalness:.46}):undefined,
-    tex('vallee',true,false)
+    tex('vallee',true,false),
+    pbr('calade',1.22,.91,{roughnessMap:tex('calade-r',false)}),
+    pbr('ruban',1.06,.96,{roughnessMap:tex('ruban-r',false)}),
+    pbr('fonte',1,.89,{roughnessMap:tex('fonte-r',false),metalness:1,side:T.DoubleSide})
   ])
+  fonte.metalnessMap=fonte.roughnessMap
   const cobbles=cutStone.clone(),gravel=path.clone(),parking=road.clone()
   const repair=road.clone(),island=cutStone.clone(),cycle=sidewalk.clone()
   cycle.color.setRGB(1.335,.44,.49)
@@ -151,7 +155,7 @@ export async function materials(gardens=false){
   }
   const vista=new T.MeshLambertMaterial({map:panorama})
   const skyline=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  return {vista,skyline,gardenWall,rubble,fretwork,meshFence,ground,valley,road,paving:cutStone,oldPaving:paving,path,curb,paint,render,stone,slate,detail,glass,tiles,facades,horizon,
+  return {vista,skyline,gardenWall,rubble,fretwork,meshFence,calade,ruban,fonte,ground,valley,road,paving:cutStone,oldPaving:paving,path,curb,paint,render,stone,slate,detail,glass,tiles,facades,horizon,
     sidewalk,parking,cobbles,gravel,stripe,kerb,repair,island,cycle,concrete,ballast,galvanised,railhead,
     gables,capping,gutter,sheet}
 }
