@@ -119,3 +119,12 @@ test('fog and shadow references refresh per field and camera while model values 
   assert.equal(nodes[0].node.value,.22)
   assert.deepEqual(calls,[3,3,3,4])
 })
+
+test('a replaced valley shadow invalidates static mirror scenery',()=>{
+  const state=new SiteState(),mesh={geometry:{},material:new MeshStandardMaterial()}
+  const mirror={},sun={},valley={}
+  assert.equal(state.reusable(mesh,mirror,sun,1,valley),false)
+  assert.equal(state.reusable(mesh,mirror,sun,1,valley),true)
+  assert.equal(state.reusable(mesh,mirror,sun,1,{}),false)
+  assert.equal(state.reusable(mesh,mirror,sun,1,undefined),false)
+})

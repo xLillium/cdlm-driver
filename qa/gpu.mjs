@@ -152,7 +152,7 @@ try{
         await g.setShot(state)
         const pilot=roadTest.pilot(g.tour,car,.85,1423)
         window.transportFrame=take=>{
-          let input,farUpdates=0,mirrorUpdates=0
+          let input,farUpdates=0,mirrorUpdates=0,paintUpdates=0
           for(let j=0;j<4;j++){
             input=Object.assign(g.controls.poll(),pilot(stage.wetness,[]))
             car.step(input,stage.wetness,[]);g.playTime+=1/120
@@ -160,12 +160,15 @@ try{
               g.render(subframes?1/120:1/30,input)
               farUpdates+=+(stage.splits?.far.shadow.autoUpdate??false)
               mirrorUpdates+=+(stage.mirrorFrame===stage.frame)
+              paintUpdates+=+(stage.coach?.captureFrame===stage.frame)
             }
           }
-          if(take)return {farUpdates,mirrorUpdates,distance:input.s,speed:car.speed,eye:stage.camera.matrixWorld.elements,fov:stage.camera.fov,
+          if(take)return {farUpdates,mirrorUpdates,paintUpdates,distance:input.s,speed:car.speed,eye:stage.camera.matrixWorld.elements,fov:stage.camera.fov,
             hits:car.collisions,frame:stage.canvas.toDataURL('image/jpeg',.98).split(',')[1]}
         }
         for(let i=0;i<88;i++)window.transportFrame(false)
+        // Let the GPU drain the warmup burst before the first readback.
+        await stage.renderer.backend.device?.queue.onSubmittedWorkDone()
       },{state,subframes:env.QA_SUBFRAMES==='1'})
       for(let f=0;f<42;f++){
         const {frame,...pose}=await page.evaluate(()=>window.transportFrame(true))

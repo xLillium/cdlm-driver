@@ -176,7 +176,7 @@ try{
               renderer.info.memory.geometries,renderer.info.memory.textures,renderer.info.memory.programs,
               Math.round(renderer.info.memory.total/1048576),round(begin-t),round(begin-lastBegin),round(begin-lastEnd),ride?.cut??-1,game.cam.mode,
               stage.optics.fx&&stage.quality!=='performance'?stage.optics.viewport?.scale??1:1,
-              +(stage.mirrorFrame===stage.frame),+(stage.water.image.frame===stage.frame),+(stage.splits?.far.shadow.autoUpdate??false)])
+              +(stage.mirrorFrame===stage.frame),+(stage.water.image.frame===stage.frame),+(stage.splits?.far.shadow.autoUpdate??false),+(stage.coach?.captureFrame===stage.frame)])
             if(opts.traceWindow&&previous!=null&&t-previous>1000/60)performance.mark('drive:'+game.frame)
             lastBegin=begin;lastEnd=end
             metrics?.record()
@@ -230,7 +230,7 @@ try{
   const intervals=Object.fromEntries(Object.entries(groups).map(([k,rows])=>[k,summary(rows)]))
   const spikes=[...records].sort((a,b)=>b[0]-a[0]).slice(0,20)
   Object.assign(evidence,{...result,stats,intervals,spikes,fields:[
-    'ms','cpu','metres','kmh','draws','triangles','frame','rain','night','dusk','geometries','textures','programs','gpuMB','callbackDelay','beginInterval','betweenLoops','cut','camera','sceneScale','mirror','river','sunFar'],records})
+    'ms','cpu','metres','kmh','draws','triangles','frame','rain','night','dusk','geometries','textures','programs','gpuMB','callbackDelay','beginInterval','betweenLoops','cut','camera','sceneScale','mirror','river','sunFar','paint'],records})
   console.log(result.end.backend,result.output,result.end.quality,round(result.progress),'of',round(result.endpoint),
     'm, peak',round(result.peak),'km/h, off',round(result.off),'m,',result.end.collisions,'hits')
   console.log(stats)

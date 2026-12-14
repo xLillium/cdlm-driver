@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {Fn,If,uniform,vec2,vec3,vec4,dot,cross,attribute,cameraPosition,positionWorld,
   positionGeometry,normalWorldGeometry,texture,uv,pmremTexture,cubeTexture,mix,smoothstep,dFdx,dFdy,Discard} from 'three/tsl'
 import {lampIncident} from './lamplight.js'
+import {shellHit} from './vehicle-reflections.js'
 import {solarGlass} from './solar-glass.js'
 import {ReflectionMesh,captureDistance} from './reflection-geometry.js'
 
@@ -135,11 +136,21 @@ function environment(stage,probe){
       const lookup=i=>{
         const delta=positionWorld.sub(origins[i])
         const sample=q=>cubeTexture(maps[i].texture,q).level(0)
-        const d=sample(dir).a.mul(256)
-        const along=dot(dir,delta)
-        const radius=d.mul(d).sub(dot(delta,delta)).add(along.mul(along))
-        const t=radius.max(.005).sqrt().sub(along).max(.45)
-        const q=delta.add(dir.mul(t)).normalize()
+        const depth=ray=>sample(ray).a.mul(256).toVar()
+        const solve=d=>shellHit(dir,delta,d)
+        const radius=depth(dir)
+        let q=solve(radius)
+        // The first hit can cross a wall or kerb at an oblique angle.
+        // Re-read depth along the corrected direction. A midpoint damps
+        // oscillation between two surfaces near a silhouette.
+        if(stage.reflections.stable){
+          // A difference larger than the car usually indicates a
+          // disocclusion. Keep the first hit across these depth breaks.
+          const second=depth(q)
+          const trust=smoothstep(2,5,second.sub(radius).abs()).oneMinus().mul(.5)
+          q=mix(q,solve(second),trust).normalize().toVar()
+        }else if(stage.reflections.mid)q=q.add(solve(depth(q))).normalize().toVar()
+        else if(stage.reflections.refine)q=solve(depth(q))
         // Symmetric cone over the reflection keeps slim details legible
         // without sharp shimmer or a full cubemap mip chain on every update.
         const aa=sample(q.add(vec3(1,1,1).mul(width))).rgb
@@ -240,7 +251,13 @@ export class Coachwork {
     // that first estimate once both depth maps cover the new position.
     const settle=this.resample
     this.resample=this.shadowed&&(distance>1.38||changed>.16)
-    if(!settle&&elapsed>=0&&elapsed<.41&&changed<.033&&distance<stride){
+    // A mirror refresh already rendered the streets on this tick. Reuse
+    // both parallax-corrected views for at most one extra frame, and only
+    // after a recent capture. Never suppress a camera cut or weather jump.
+    const share=stage.reflections.split&&stage.mirrorFrame===stage.frame&&
+      elapsed<.041&&distance<stride*1.65&&stage.frame!==this.deferred+1
+    if(!settle&&elapsed>=0&&elapsed<.41&&changed<.033&&(distance<stride||share)){
+      if(distance>=stride)this.deferred=stage.frame
       if(this.fade>0){
         const weight=Math.min(1,this.lead+elapsed/this.fade)
         this.phase.value=this.current?weight:1-weight
@@ -268,6 +285,7 @@ export class Coachwork {
     }
     camera.renderTarget=this.target
     camera.update(renderer,this.scene)
+    this.captureFrame=stage.frame
     this.captures++
   }
 }

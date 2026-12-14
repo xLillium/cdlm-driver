@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
-import {Fn,If,uniform,frontFacing,vec2,vec3,vec4,dot,attribute,positionGeometry,normalGeometry,
+import {shellHit} from './vehicle-reflections.js'
+import {Fn,If,uniform,cubeTexture,frontFacing,vec2,vec3,vec4,dot,attribute,positionGeometry,normalGeometry,
   cameraPosition,positionWorld,normalWorld,renderGroup,reflect,
   highpModelViewMatrix,normalViewGeometry,negateOnBackSide,materialRoughness,materialClearcoat,
   materialClearcoatRoughness,texture,dFdx,dFdy,mix,smoothstep} from 'three/tsl'
@@ -107,7 +108,26 @@ export function paintFill(stage,primary){
     const card=smoothstep(.389,.568,height).mul(smoothstep(.61,.765,height).oneMinus())
     const base=primary?enamel:attribute('color','vec3').mul(enamel.y.mul(3.14))
     const tint=base.mul(rise.mul(.77).add(.35)).mul(edge.mul(.36).add(.96))
-    const strip=shoulder.mul(card).mul(edge.mul(.65).add(.05))
+    let strip=shoulder.mul(card).mul(edge.mul(.65).add(.05))
+    if((stage.reflections.sky||stage.reflections.soft)&&stage.coach){
+      // A doorway must interrupt the broad return from the open sky.
+      // Depth is stored in units of 256 m. Only the sky reaches 1.
+      const {maps,phase,gain,origins}=stage.coach
+      const visibility=i=>{
+        const depth=p=>cubeTexture(maps[i].texture,p).level(0).a
+        const seen=p=>smoothstep(.41,.99,depth(p))
+        if(!stage.reflections.soft)return seen(ray)
+        const q=shellHit(ray,positionWorld.sub(origins[i]),depth(ray).mul(256))
+        // Match the angular footprint of the clear coat. The four rays
+        // spread across the two sides of a skyline instead of stepping
+        // from a full sky return to black in one texel.
+        const h=.012
+        return seen(q.add(vec3(h,h,h))).add(seen(q.add(vec3(h,-h,-h))))
+          .add(seen(q.add(vec3(-h,h,-h)))).add(seen(q.add(vec3(-h,-h,h)))).mul(.25)
+      }
+      const open=mix(visibility(0),visibility(1),phase)
+      strip=strip.mul(gain.greaterThan(0).select(open,1))
+    }
     const mask=primary?frontFacing:frontFacing.and(attribute('enamel','float').greaterThan(.5))
     return mask.select(tint.add(strip),vec3(0))
   })()
