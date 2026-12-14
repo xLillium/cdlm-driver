@@ -1,5 +1,6 @@
 import {existsSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {deviceReport} from './gpu-samples.mjs'
 
 const read=file=>JSON.parse(readFileSync(file,'utf8'))
 const ms=x=>x.toFixed(1)+'ms'
@@ -25,7 +26,8 @@ function timeline(file){
   }
 }
 function review(dir){
-  const {fields,records,stats,output,end,budget,eager,prior}=read(join(dir,'drive.json'))
+  const drive=read(join(dir,'drive.json'))
+  const {fields,records,stats,output,end,budget,eager,prior}=drive
   const inspect=timeline(join(dir,'timeline.json'))
   const ix=k=>fields.indexOf(k)
   const slow=[]
@@ -43,6 +45,7 @@ function review(dir){
   }
   console.log(dir,end.backend,output.join('×'),end.quality,eager?'diagnostic GPU startup':prior?'second load':'first load')
   console.log(stats.frames+' frames, '+stats.avgFps+' fps, '+stats.late+' late. Previous callback above budget in '+submitted+', idle gap above budget in '+delayed+'.')
+  deviceReport(drive)
   const rows=slow.sort((a,b)=>b.interval-a.interval).slice(0,Number(process.env.QA_TOP||10))
   for(const {interval,cost,gap,time,t,frame,metres,calls} of rows){
     const tasks=inspect(frame,Math.max(interval,cost+gap)+time)

@@ -3,6 +3,7 @@
 // All timing rows refer to consecutive game callbacks, including first use
 // of GPU resources. No screenshots or console traffic during the sample.
 import {windowTrace} from './frame-trace.mjs'
+import {gpuSamples} from './gpu-samples.mjs'
 import {chromium} from 'playwright'
 import {build} from 'esbuild'
 import {beginProfile,endProfile} from './profile.mjs'
@@ -20,6 +21,7 @@ const browser=await chromium.launch({channel:'chromium',headless:true,args:[
   '--enable-gpu','--enable-unsafe-webgpu','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
 const page=await browser.newPage({viewport:{width,height}})
 const evidence={width,height,eager,browser:browser.version(),params:env.QA_PARAM||'',budget:1000/60,errors:[],warnings:[]}
+const closeCard=env.QA_TELEMETRY==='1'&&gpuSamples()
 const {errors,warnings}=evidence
 page.on('pageerror',err=>errors.push(err.stack))
 page.on('response',r=>{if(r.status()>=400)errors.push([r.status(),r.url()])})
@@ -193,7 +195,7 @@ try{
     }
     const canvas=renderer.domElement
     const timings=metrics&&{labels:metrics.labels,rows:metrics.rows.slice(1),top:metrics.top}
-    return {start,end:game.diagnostics(),records,resources,timings,endpoint,progress,off,peak,
+    return {start,end:game.diagnostics(),firstMs:performance.timeOrigin+initial,records,resources,timings,endpoint,progress,off,peak,
       finished:progress>=endpoint&&(!ride||ride.over&&!ride.active),output:[canvas.width,canvas.height]}
   },config)
   if(closeTrace)await closeTrace()
@@ -236,12 +238,13 @@ try{
     assert.equal(result.end.collisions,result.start.collisions)
   }
   if(env.QA_STRICT==='1'){
-    assert.ok(!eager&&!sampling&&!config.measure&&!config.isolate&&!config.traceWindow&&!config.trace,'Use an unmodified driving run for a strict timing result')
+    assert.ok(!eager&&!closeCard&&!sampling&&!config.measure&&!config.isolate&&!config.traceWindow&&!config.trace,'Use an unmodified driving run for a strict timing result')
     assert.equal(result.finished,true)
     assert.equal(result.end.collisions,result.start.collisions)
     assert.equal(stats.late,0)
   }
 }finally{
+  if(closeCard)evidence.card=await closeCard()
   writeFileSync(out+'/drive.json',JSON.stringify(evidence)+'\n')
   await browser.close()
   console.log(errors.length,'errors',warnings.length,'warnings')
