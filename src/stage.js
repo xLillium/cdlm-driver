@@ -3,6 +3,7 @@ import * as T from 'three/webgpu'
 import {pmremTexture,renderGroup,uniform} from 'three/tsl'
 import {compressed,loadModel,materials,readBatches,releaseLandmarkCache,tex} from './assets.js'
 import {Daylight} from './daylight.js'
+import {ColourScript} from './colour-script.js'
 import {ValleyLight,valleyFog} from './valley.js'
 import {damp} from './math.js'
 import {roadWater} from './weather.js'
@@ -61,6 +62,7 @@ export class Stage {
     this.quality=settings.quality??'high'
     this.rain=0;this.overcast=0;this.wetness=0;this.hour=0;this.dusk=0;this.time=0;this.frame=0
     this.daylight=new Daylight()
+    this.colour=new ColourScript().at(this.daylight,0)
     this.sunVector=this.daylight.sun.clone()
     this.batches=[];this.landmarks=[]
     this.focus=new V()
@@ -224,23 +226,7 @@ export class Stage {
     this.focus.copy(focus)
     this.sunVector.copy(sky.lunar?sky.moon:sky.sun)
     alignSun(sun,this.sunVector,focus)
-    if(sky.lunar){
-      sun.intensity=.27*sky.beam*(1-cover*.62)
-      sun.color.setRGB(.42,.651,1)
-    }else{
-      // Normalize the clear beam to the reference morning. Preserve the
-      // measured spectral falloff toward the horizon, with a warmer grade.
-      const {x,y,z}=sky.direct
-      const strength=1.10*x
-      const unit=1/Math.max(.0001,strength)
-      sun.intensity=3.82*sky.beam*(1-cover*.91)*(1+sky.warm*.38)*strength
-      sun.color.setRGB(1,y*(1.074-.206*sky.warm)*unit,z*(1.073-.427*sky.warm)*unit)
-    }
-    const {fill,blue}=sky
-    hemisphere.intensity=.173+(.487-.086*dusk+cover*.31)*fill
-    hemisphere.color.setRGB(.775-.39*hour-.136*blue,.855-.276*hour-.058*blue,1)
-    hemisphere.groundColor.setRGB(.658-.336*hour,.468-.107*hour,.258+.167*hour)
-    this.ambientGain.value=.149+(.591-.068*dusk)*fill
+    this.colour.at(sky,cover).apply(sun,hemisphere,this.ambientGain)
     this.air.update(sky,cover,rain,this.skylight.access,this.camera.position)
     this.lamps.strength.value=hour+dusk*.29+rain*day*.21
     this.skylight.update()

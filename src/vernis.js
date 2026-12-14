@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {Fn,If,uniform,frontFacing,vec2,vec3,vec4,dot,attribute,positionGeometry,normalGeometry,
+  cameraPosition,positionWorld,normalWorld,renderGroup,reflect,
   highpModelViewMatrix,normalViewGeometry,negateOnBackSide,materialRoughness,materialClearcoat,
   materialClearcoatRoughness,texture,dFdx,dFdy,mix,smoothstep} from 'three/tsl'
 
@@ -89,6 +90,29 @@ function drops(data,water,flow,cycle,wet){
   })()
 }
 
+// A broad sky reflection sweeps up the RIVE's flanks. Resolve it in
+// reflection space so the break travels over the wings when turning,
+// including when raindrops tilt the underlying normal.
+export function paintFill(stage,primary){
+  const enamel=uniform(stage.colour.enamel).setGroup(renderGroup)
+  const shoulder=uniform(stage.colour.shoulder).setGroup(renderGroup)
+  return Fn(()=>{
+    const eye=cameraPosition.sub(positionWorld).normalize()
+    const n=normalWorld
+    const facing=dot(n,eye).saturate()
+    const ray=reflect(eye.negate(),n)
+    const rise=smoothstep(-.4,.78,n.y)
+    const edge=facing.oneMinus().pow2()
+    const height=ray.y.add(dot(stage.optics.atmosphere.celestial.sun.xz,ray.xz).mul(.094))
+    const card=smoothstep(.389,.568,height).mul(smoothstep(.61,.765,height).oneMinus())
+    const base=primary?enamel:attribute('color','vec3').mul(enamel.y.mul(3.14))
+    const tint=base.mul(rise.mul(.77).add(.35)).mul(edge.mul(.36).add(.96))
+    const strip=shoulder.mul(card).mul(edge.mul(.65).add(.05))
+    const mask=primary?frontFacing:frontFacing.and(attribute('enamel','float').greaterThan(.5))
+    return mask.select(tint.add(strip),vec3(0))
+  })()
+}
+
 function varnish(material,paint){
   const {water,flow,data}=paint
   // Some panels are single double-sided sheets. A sky-facing roof is wet
@@ -142,6 +166,7 @@ export class PaintRain {
         if(!node)return
         varnish(node,this)
         node.userData.polishedPaint=true
+        node.userData.primaryPaint=!trim
         materials.set(original,node)
       }
       mesh.material=materials.get(original)

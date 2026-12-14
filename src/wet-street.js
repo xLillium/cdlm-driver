@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {Fn,If,Loop,Break,uniform,renderGroup,materialReference,vec2,vec3,vec4,float,int,positionWorld,cameraPosition,
   normalWorldGeometry,texture,texture3DLevel,screenSize,dFdx,dFdy,reflect,cross,
   mix,dot,smoothstep,pow,abs} from 'three/tsl'
+import {paintFill} from './vernis.js'
 
 // Relative amount of standing water captured by each finish. Use the existing
 // half-float scene alpha to carry a negative return for wetted paving. All
@@ -49,11 +50,29 @@ export class WetStreet {
       material.customProgramCacheKey=()=>'wet-street'
     }
     const factor=materialReference('userData.surfaceFilm','float')
+    // A long, dry grazing lobe draws the eye up the street. Use the
+    // calibrated surface weights to exclude stone, paint and pavements.
+    // Fade back into the usual film as the road gets wet.
+    const asphalt=uniform(stage.colour.asphalt).setGroup(renderGroup)
+    const dryRoad=Fn(()=>{
+      const view=cameraPosition.sub(positionWorld)
+      const glancing=dot(view.normalize(),normalWorldGeometry).abs().oneMinus().max(0)
+      const open=stage.skylight.openness.mul(.86).add(.14)
+      const dry=stage.optics.wetness.oneMinus()
+      const width=smoothstep(.86,.99,factor).mul(dry).mul(open).mul(glancing.pow2())
+      const far=smoothstep(52*52,142*142,dot(view,view)).oneMinus()
+      return asphalt.mul(width).mul(far)
+    })()
+    const body=paintFill(stage,true),livery=paintFill(stage,false)
     stage.renderer.contextNode.value.getOutput=(color,builder)=>{
-      if(builder.material.userData.polishedPaint)return vec4(color.rgb.add(stage.passing.gloss),color.a)
+      if(builder.material.userData.polishedPaint){
+        const lit=color.rgb.add(stage.passing.gloss)
+        return vec4(lit.add(builder.material.userData.primaryPaint?body:livery),color.a)
+      }
       if(!builder.material.userData.surfaceFilm)return color
       return Fn(()=>{
         const result=color.toVar()
+        result.rgb.addAssign(dryRoad)
         If(stage.optics.wetness.greaterThan(.0005),()=>{
           result.rgb.addAssign(glint.mul(stage.optics.wetness).mul(factor))
           result.a.assign(this.enabled.greaterThan(.5).select(factor.negate(),1))

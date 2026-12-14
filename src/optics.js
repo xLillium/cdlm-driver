@@ -15,6 +15,9 @@ export class Optics {
     const light=value=>uniform(value).setGroup(renderGroup)
     this.overcast=light(0);this.rain=light(0);this.wetness=light(0);this.dusk=light(0);this.night=light(0)
     this.sunDir=light(sun.clone())
+    this.shade=light(stage.colour.shade)
+    this.key=light(stage.colour.key)
+    this.look=light(new T.Vector2())
     this.atmosphere=new Atmosphere(stage,volume,this)
     stage.scene.backgroundIntensity=1
     this.renderPipeline=null
@@ -23,7 +26,7 @@ export class Optics {
     this.sceneScale=1
   }
   setup(){
-    const {stage,rain,dusk,night}=this
+    const {stage,shade,key,look}=this
     const {renderer,scene,camera}=stage
     const image=this.image=pass(scene,camera)
     const view=this.viewport=new SceneViewport(image)
@@ -61,12 +64,15 @@ export class Optics {
       const surface=stage.wetStreet.compose(color,at,z,q=>toViewZ(depth.sample(q).level(0).r,near,far).negate())
       const raw=stage.mist.compose(surface.mul(visibility),at).add(glow.rgb)
       const luminance=dot(raw,vec3(.2126,.7152,.0722)).max(.00001)
-      const chroma=mix(raw,vec3(luminance),rain.mul(.20).add(.025))
-      const shadow=vec3(.91,.982,1.044)
-      const sun=vec3(1.057,1.015,.973)
-      const split=mix(shadow,sun,smoothstep(.016,.68,luminance))
-      const vignette=dot(at.sub(.5),at.sub(.5)).mul(.255).oneMinus()
-      const graded=chroma.mul(split).mul(vignette).mul(night.mul(.62).add(dusk.mul(.03)).add(1.06))
+      // Keep local colour and specular contrast near the car. Compress
+      // saturation gradually on the far bank, without greying the sky.
+      const detail=smoothstep(32,228,z).mul(smoothstep(820,1850,z).oneMinus())
+      const low=raw.r.min(raw.g).min(raw.b)
+      const gamut=luminance.div(luminance.sub(low).max(.00001))
+      const chroma=mix(vec3(luminance),raw,look.x.sub(detail.mul(.25)).min(gamut))
+      const split=mix(shade,key,smoothstep(.037,.593,luminance))
+      const vignette=dot(at.sub(.5),at.sub(.5)).mul(.38).oneMinus()
+      const graded=chroma.mul(split).mul(vignette).mul(look.y)
       return vec4(graded.max(0).min(32),z)
     })
     // Share an identical grade shader with the stills buffer. Separately
@@ -100,6 +106,7 @@ export class Optics {
     this.overcast.value=stage.overcast
     this.wetness.value=stage.wetness
     this.sunDir.value.copy(stage.sunVector)
+    this.look.value.set(stage.colour.saturation,stage.colour.exposure)
     this.atmosphere.update()
     if(this.gtao){
       this.gtao.resolutionScale=this.ambientScale()

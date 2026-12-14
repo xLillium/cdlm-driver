@@ -47,6 +47,7 @@ export class Skylight {
     const amount=this.amount=uniform(1).setGroup(renderGroup)
     const bent=field.gb.sub(128/255).mul(2/1.28)
     const skyFraction=field.r.add(dot(bent,normalWorldGeometry.xz).mul(.47)).clamp(0,1)
+    this.openness=skyFraction
     const obstruction=skyFraction.oneMinus()
     // Ambient occlusion affects both diffuse sky and grazing reflections.
     // It never reduces the direct beam already tested by the sun depth map.
@@ -88,6 +89,6 @@ export class Skylight {
     const direct=sun.intensity*(.38+.62*this.stage.sunVector.y)
     this.sun.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(direct)
     const e=hemisphere.intensity
-    this.sky.value.set(e*.62,e*.68,e*.75)
+    this.sky.value.copy(this.stage.colour.vault).multiplyScalar(e)
   }
 }
