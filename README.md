@@ -39,6 +39,8 @@ Press **M** and type `champ`, `rue de tours` or a house number and street. Accen
 
 ## Controls
 
+These controls are for the local build. The linked public preview is still v0.1.0, where **J** opens photo mode.
+
 | Action | Keyboard / mouse | Xbox layout |
 |:---|:---|:---|
 | Drive, brake and reverse | **W S** or **↑ ↓** | RT / LT |
@@ -51,20 +53,28 @@ Press **M** and type `champ`, `rue de tours` or a house number and street. Accen
 | Atlas · clear route | **M** · **X** | View |
 | Minimap · full HUD | **N** · **H** | Right stick click for HUD |
 | Day, dusk, night · rain · headlights | **T** · **G** · **L** | Left stick click for lights |
-| Photo mode · save | **J** · **Enter** | RB · A |
+| Bridge to château tour · take the wheel | **J** | Menu → Bridge to château |
+| Photo mode · save | **O** · **Enter** | RB · A |
+| Mute · adjust the mix | **V** · **Esc** → Sound | Menu → Sound |
 | Pause and settings · controls | **Esc** · **K** | Menu |
 
 On French AZERTY keyboards, use **Z Q S D** for movement. In photo mode, drag to orbit, scroll to zoom and press **H** for a clean frame.
 
+### Ride from the Loire to the château
+
+On the title screen, choose **Tour** or press **J**. The RIVE starts on the southern approach and drives the ordinary traffic lanes, passing the station and mairie before stopping under the château. The 22 shots follow the car's progress. Slower traffic and wet roads can change the length of the trip. Press **O** to stop for a photograph. Steer, touch either pedal or press **J** again to keep driving from the same spot.
+
+To launch straight into the tour, append `?tour` to the local URL. Click or press a key to allow sound.
+
 ## Inside this preview
 
-| 6.3 × 4.4 km | 102.4 km | 2,167 | 120 Hz |
+| 6.3 × 4.4 km | 102.6 km | 2,167 | 120 Hz |
 |:---|:---|:---|:---|
 | Mapped extent | Public road centre lines, including nearby connectors | Searchable address points | Fixed simulation rate |
 
 The roads, traffic and route planner share a street network. The RIVE runs on the same road surfaces you see, with suspension travel, weight transfer and wet grip. Its original body and cabin are joined by moving instruments, mirrors, wipers and a driver rig. The château, church, station and suspension bridge have their own editable Blender assemblies.
 
-**Version 0.1.0** focuses on free exploration. One world unit is one metre. Street widths, building details and planting still include estimates. The map covers urban Langeais and its approaches, with less detail at the edges. This build has manual weather, lighting and photo mode. Audio, an automated cinematic tour and race events are absent.
+**Free exploration** is the focus. One world unit is one metre. Street widths, building details and planting still include estimates. The map covers urban Langeais and its approaches, with less detail at the edges. The local build adds directional sky lighting and baked night lighting, reflections on the RIVE and wet streets, tyre spray, spatial sound and the guided drive. Weather and time of day are under your control.
 
 **For the first drive** use desktop Chrome or Edge with hardware acceleration. Allow roughly 330 MB for a cold load. Three.js starts with WebGPU and falls back to WebGL2. Try [Performance quality](https://cdlm-driver.vercel.app/?quality=performance) or [force WebGL2](https://cdlm-driver.vercel.app/?webgl) on slower hardware. Frame rate varies with the view, weather and hardware.
 
@@ -96,7 +106,9 @@ npm run preview
 | Bridge, château, church and public spaces | [Dimensions and references](docs/landmarks.md) · [Editable scenes](blender_out) · [Blender generators](blender_src) |
 | RIVE 37 GT, pedestrians and train | [Rig and materials](docs/vehicles.md) · [Contact and animation tests](qa/vehicle/README.md) |
 | Runtime | [Simulation](src/driving.js) · [Street network](src/network.js) · [Atlas and routing](src/navigation.js) · [Rendering](src/stage.js) |
-| Release checks | [Test results and limits](artifacts/final-evidence.md) · [Chromium captures](artifacts/free-roam-01) |
+| Atmosphere and acoustics | [Light transport and reflections](docs/lighting.md) · [Real-time sound](docs/sound.md) |
+| Cinematic tour | [Camera positions](src/promenade.js) · [Driving controller](src/pilot.js) · [Route checks](qa/tour-route.mjs) |
+| v0.1.0 release checks | [Test results and limits](artifacts/final-evidence.md) · [Chromium captures](artifacts/free-roam-01) |
 
 ---
 

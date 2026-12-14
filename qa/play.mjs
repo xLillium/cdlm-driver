@@ -50,7 +50,7 @@ try{
     await shot('pause')
     await key('k');await shot('controls')
     await key('Escape');await key('Escape')
-    await key('j');await shot('photo')
+    await key('o');await shot('photo')
     console.log(JSON.stringify(await info()))
   }
 }finally{await browser.close()}

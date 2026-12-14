@@ -6,6 +6,7 @@ import {Stage} from './stage.js'
 import {RoadNetwork} from './network.js'
 import {Driver,STEP} from './driving.js'
 import {CameraRig} from './camera.js'
+import {Promenade} from './promenade.js'
 import {compressed} from './assets.js'
 import {loadVehicles,trafficSpecs} from './vehicles.js'
 import {parkOnMap} from './stationnement.js'
@@ -89,10 +90,12 @@ class Langeais {
     this.ui=new Interface(this)
     this.tour=net.getIntro(true)
     this.hero=this.tour.at(335)
+    this.promenade=new Promenade(this.tour,car)
     this.lightSwitch=null
     car.event=(type,power)=>{
       this.sound?.hit(type,power)
       if(type==='reset'){
+        this.takeWheel()
         this.stage.mist.reset()
         this.traffic.makeSpace(this.car,5.25)
         this.cam.reset()
@@ -132,7 +135,8 @@ class Langeais {
     await tick()
     document.body.classList.remove('starting')
     this.change('title')
-    if(options.has('drive')||options.has('place')){
+    if(options.has('tour'))this.beginTour()
+    else if(options.has('drive')||options.has('place')){
       this.launch()
       const place=this.nav.places.find(p=>p.id===options.get('place'))
       if(place)this.travel(place)
@@ -170,7 +174,8 @@ class Langeais {
     return {...stage.stats,renderer:stage.backend,residentIndices:stage.resident,depth:stage.renderer.reversedDepthBuffer?'reversed':'logarithmic',frame:this.frame,frames:this.frame,screen:this.state,
       state:this.shot||this.state,paused:this.hold,audio:this.sound?.fault||this.sound?.ctx?.state||'inactive',speed:car.speed*3.6,rpm:car.rpm,gear:car.gear,
       x:focus.x,z:focus.z,y:focus.y,yaw:focus.yaw,street:focus.road?.way.name,car:car.id,
-      camera:this.walk.active?'Walk':cam.names[cam.mode],fps:this.pacing.fps,pacing:this.pacing.summary(),odometer:car.odometer,collisions:car.collisions,
+      camera:this.promenade.active?'Tour':this.walk.active?'Walk':cam.names[cam.mode],
+      scenic:this.promenade.active?{s:this.promenade.s,shot:this.promenade.cut}:null,fps:this.pacing.fps,pacing:this.pacing.summary(),odometer:car.odometer,collisions:car.collisions,
       rain:stage.rain,wetness:stage.wetness,night:stage.hour,dusk:stage.dusk,
       time:this.playTime,route:this.nav.goal?.name||null,quality:stage.quality,loadMs:this.loadMs,
       traffic:this.traffic.near.length,pedestrians:this.residents.live.size,walking:this.walk.active}
@@ -189,8 +194,39 @@ class Langeais {
     this.cam.reset()
     this.change('play')
   }
+  beginTour(){
+    const {promenade,walk,nav,cam,car,controls,observation}=this
+    if(promenade.active)return
+    walk.enter(true)
+    nav.clear()
+    this.previousCamera=cam.mode
+    cam.mode=0
+    this.launch()
+    controls.clear()
+    // A on the gamepad confirms the menu item and doubles as the
+    // handbrake. Require release before treating it as a takeover.
+    this.confirmHeld=controls.gamepad
+    observation.offsetX=observation.offsetY=0
+    this.stage.mist.reset()
+    promenade.begin()
+    this.traffic.makeSpace(car,55)
+    this.ui.timer=0
+    el('tourLabel').textContent='Take the wheel'
+    document.body.classList.add('promenade')
+    this.acc=0
+  }
+  takeWheel(){
+    if(!this.promenade.active)return
+    this.promenade.active=false
+    this.cam.mode=this.previousCamera
+    this.cam.reset()
+    el('tourLabel').textContent='Bridge to château'
+    document.body.classList.remove('promenade')
+    this.ui.lastHud=1
+  }
   travel(p){
     if(!p)return
+    this.takeWheel()
     this.walk.enter(true)
     if(!this.nav.travel(p))return
     this.stage.mist.reset()
@@ -217,6 +253,11 @@ class Langeais {
       this.sound?.enable(state==='play'&&!settings.mute)
       this.notify(settings.mute?'Sound off':'Sound on');return
     }
+    if(k==='promenade'&&['title','play','pause'].includes(state)){
+      if(this.promenade.active){this.takeWheel();this.launch()}
+      else this.beginTour()
+      return
+    }
     if(state==='title'){
       if(k==='accept'||k==='up'){this.launch();return}
       if(k==='map')this.change('map')
@@ -240,7 +281,7 @@ class Langeais {
       if(k==='centre')atlas.centre()
       if(k==='clear'){nav.clear();this.change(this.started?'play':'title')}
       if(k==='route'||k==='accept'){
-        if(nav.go(atlas.selection)){this.launch();settings.gps=true;this.notify('GPS · '+nav.goal.name)}
+        if(nav.go(atlas.selection)){this.takeWheel();this.launch();settings.gps=true;this.notify('GPS · '+nav.goal.name)}
       }
       if(k==='travel'||k==='camera')this.travel(atlas.selection)
       return
@@ -275,6 +316,7 @@ class Langeais {
       weather.rain=weather.rain?0:1;ui.refresh();this.notify(el('weatherSetting').textContent);return
     }
     if(state!=='play')return
+    if(this.promenade.active&&['reset','camera','walk','cancel'].includes(k))this.takeWheel()
     if(k==='lights'){this.lightSwitch=!car.lights;this.notify(this.lightSwitch?'Headlights on':'Headlights off')}
     if(k==='hud'||k==='gps'){settings[k]=!settings[k];this.saveSettings()}
     if(k==='reset'){
@@ -300,13 +342,18 @@ class Langeais {
     this.pacing.record(now)
     this.stateTime+=dt
     if(this.state==='play'){
+      const ride=this.promenade
+      if(!input.hand)this.confirmHeld=false
+      if(ride.active&&(input.gas>.15||input.brake>.15||input.hand&&!this.confirmHeld||Math.abs(input.steer)>.18))this.takeWheel()
       this.acc+=dt
       while(this.acc>=STEP){
         this.rail.step(this.playTime)
         this.traffic.step(this.car,this.stage.wetness,this.settings.traffic)
         if(this.walk.active)this.walk.step(input,this.traffic.near)
         else{
-          this.car.step(input,this.stage.wetness,this.traffic.near)
+          const command=ride.active?ride.drive(this.stage.wetness,this.traffic.near):input
+          this.car.step(command,this.stage.wetness,this.traffic.near)
+          if(ride.active&&ride.over)this.takeWheel()
           this.rail.check(this.car)
           this.nav.step(STEP)
         }
@@ -327,6 +374,7 @@ class Langeais {
     const pose=title?this.hero:car.interpolate(this.acc/STEP)
     model.root.position.set(pose.x,pose.y+.006,pose.z)
     model.root.rotation.set(title?0:car.roadPitch,pose.yaw,title?0:car.roadRoll,'YXZ')
+    if(this.promenade.active&&live)this.promenade.select(pose,traffic.near,cam)
     car.cockpit=live&&!walk.active&&cam.mode===2
     car.lights=this.lightSwitch??(stage.hour>.24||stage.rain>.48)
     car.rain=stage.rain;car.night=stage.hour
@@ -335,6 +383,7 @@ class Langeais {
     if(walk.active)walk.draw(sim,live||state==='pause')
     if(title)cam.beauty(model,this.sceneTime)
     else if(state==='photo')observation.photo(dt,input)
+    else if(this.promenade.active)this.promenade.frame(stage.camera,pose,sim,cam,model,this.acc)
     else if(!walk.active){
       observation.input(input,dt)
       cam.driving(dt,pose,car,model,input)
@@ -353,6 +402,7 @@ class Langeais {
     this.ui.draw(dt)
   }
   async setShot(name){
+    this.takeWheel()
     this.hold=true
     this.walk.enter(true);this.nav.clear();this.cam.mode=0;this.cam.reset()
     this.car.place(this.net.getStart())

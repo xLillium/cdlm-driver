@@ -49,7 +49,7 @@ await inspect('audio', async ({page, log, out}) => {
   await key('Escape')
   await key('Escape')
   await on()
-  for (const k of ['v','m','j']) {
+  for (const k of ['v','m','o']) {
     await key(k)
     await off()
     await key(k)

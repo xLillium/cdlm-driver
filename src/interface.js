@@ -6,7 +6,7 @@ const keyBindings=[
  ['Accelerate · reverse / brake','W · S  /  ↑ · ↓'],['Steer left · right','A · D  /  ← · →'],
  ['Handbrake','Space'],['Look behind','Shift'],['Look around','Drag'],['Cycle cameras','C'],
  ['Park and get out · get in','F'],['Walk · run','WASD · Shift'],['Recover car · return to car','R'],
- ['Map · GPS display','M · N'],['Toggle HUD · photo mode','H · J'],
+ ['Map · GPS display','M · N'],['Toggle HUD · photo mode','H · O'],['Bridge to château · take the wheel','J'],
  ['Headlights · time of day','L · T'],['Wet weather · mute','G · V'],['Pause · confirm','Esc · Enter']
 ]
 const padBindings=[
@@ -180,8 +180,9 @@ export class Interface {
     this.timer=Math.max(0,this.timer-dt)
     if(!this.timer)el('toast').classList.remove('visible')
     if(state!=='play')return
-    document.body.classList.toggle('nohud',!settings.hud)
-    if(!settings.hud)return
+    const show=settings.hud&&!this.game.promenade.active
+    document.body.classList.toggle('nohud',!show)
+    if(!show)return
     this.lastHud+=dt
     el('controlsHint').style.opacity=clamp(7-playTime,0,1)*(!walk.active&&!controls.gamepad?1:0)
     el('instruments').hidden=walk.active||cam.mode===2

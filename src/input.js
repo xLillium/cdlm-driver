@@ -2,7 +2,7 @@ import {clamp} from './math.js'
 const actions={
   Enter:'accept',NumpadEnter:'accept',Escape:'pause',KeyP:'pause',KeyC:'camera',
   KeyR:'reset',KeyL:'lights',KeyT:'time',KeyG:'weather',KeyM:'map',KeyH:'hud',
-  KeyN:'gps',KeyF:'walk',KeyJ:'photo',KeyX:'cancel',
+  KeyN:'gps',KeyF:'walk',KeyO:'photo',KeyJ:'promenade',KeyX:'cancel',
   KeyV:'mute',KeyK:'controls',KeyZ:'fovMinus',KeyY:'fovPlus',
   ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'
 }

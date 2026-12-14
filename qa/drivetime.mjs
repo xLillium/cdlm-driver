@@ -33,8 +33,10 @@ try{
     const trace=await build({entryPoints:['qa/drive-trace.mjs'],bundle:true,format:'iife',globalName:'driveTrace',write:false})
     await page.addScriptTag({content:trace.outputFiles[0].text})
   }
-  await page.keyboard.press('Enter')
-  const config=evidence.config={
+  const guided=env.QA_TOUR==='1'
+  if(guided)await page.evaluate(()=>{window.langeais.hold=true})
+  await page.keyboard.press(guided?'j':'Enter')
+  const config=evidence.config={guided,
     from:+(env.QA_FROM||0),to:+(env.QA_TO||0),seconds:+(env.QA_DURATION||210),
     pace:+(env.QA_PACE||.85),view:env.QA_VIEW||'',weather:env.QA_WEATHER||'',
     trace:!!env.QA_TRACE,measure:env.QA_METRICS==='1',isolate:env.QA_ISOLATE||'',destination:env.QA_DEST||'',traffic:env.QA_TRAFFIC!=='0',events:env.QA_EVENTS||''
@@ -48,7 +50,13 @@ try{
     const {renderer}=stage
     const {from,to,seconds,pace,view,weather,destination,events}=opts
     game.settings.traffic=opts.traffic
-    await game.setShot('at'+from+view+weather)
+    const ride=opts.guided?game.promenade:null
+    if(ride){
+      if(!ride.active)throw Error('J did not start the tour')
+      game.weather.night=weather.includes('night');stage.hour=+game.weather.night
+      game.weather.dusk=weather.includes('dusk');stage.dusk=+game.weather.dusk
+      game.weather.rain=stage.wetness=stage.rain=+weather.includes('rain')
+    }else await game.setShot('at'+from+view+weather)
     if(destination){
       const goal=nav.places.find(p=>p.id===destination)
       if(!goal)throw Error('Unknown destination '+destination)
@@ -56,7 +64,7 @@ try{
       if(!nav.route)throw Error('No road to '+destination)
     }
     const route=destination?nav.route:game.tour
-    const pilot=roadTest.pilot(route,car,pace,destination?0:from)
+    const pilot=ride?null:roadTest.pilot(route,car,pace,destination?0:from)
     const endpoint=Math.min(to||Infinity,route.length-3)
     const actions=events.split(',').filter(Boolean).map(s=>s.split('/'))
     const modes=opts.isolate.split(',')
@@ -105,7 +113,8 @@ try{
         return draw.call(this,ro,...args)
       }
     }
-    controls.poll=function(){
+    if(ride)cmd=ride
+    else controls.poll=function(){
       const input=poll.call(controls)
       cmd=pilot(stage.wetness,game.traffic.near)
       return Object.assign(input,cmd)
@@ -125,14 +134,15 @@ try{
             if(previous!=null)records.push([round(t-previous),round(duration),round(cmd.s),round(car.speed*3.6),
               i.drawCalls,i.triangles,game.frame,round(stage.rain),round(stage.hour),round(stage.dusk),
               renderer.info.memory.geometries,renderer.info.memory.textures,renderer.info.memory.programs,
-              Math.round(renderer.info.memory.total/1048576),round(begin-t),round(begin-lastBegin),round(begin-lastEnd)])
+              Math.round(renderer.info.memory.total/1048576),round(begin-t),round(begin-lastBegin),round(begin-lastEnd),ride?.cut??-1,game.cam.mode])
             lastBegin=begin;lastEnd=end
             metrics?.record()
             previous=t
             progress=cmd.s
-            off=Math.max(off,cmd.off)
+            off=Math.max(off,ride?ride.offset:cmd.off)
             peak=Math.max(peak,car.speed*3.6)
-            if(progress>=endpoint||elapsed>=seconds||cmd.off>12||game.state!=='play')resolve()
+            const ended=ride?!ride.active:progress>=endpoint
+            if(ended||elapsed>=seconds||off>12||game.state!=='play')resolve()
           }catch(e){reject(e)}
         }
         window.__THREE_GAME_TEST_HOOKS__.setPausedForScreenshot(false)
@@ -147,7 +157,7 @@ try{
     const canvas=renderer.domElement
     const timings=metrics&&{labels:metrics.labels,rows:metrics.rows.slice(1),top:metrics.top}
     return {start,end:game.diagnostics(),records,resources,timings,endpoint,progress,off,peak,
-      finished:progress>=endpoint,output:[canvas.width,canvas.height]}
+      finished:progress>=endpoint&&(!ride||ride.over&&!ride.active),output:[canvas.width,canvas.height]}
   },config)
   const {records,...result}=trial
   const sorted=(a,b)=>a-b
@@ -172,7 +182,7 @@ try{
   const intervals=Object.fromEntries(Object.entries(groups).map(([k,rows])=>[k,summary(rows)]))
   const spikes=[...records].sort((a,b)=>b[0]-a[0]).slice(0,20)
   Object.assign(evidence,{...result,stats,intervals,spikes,fields:[
-    'ms','cpu','metres','kmh','draws','triangles','frame','rain','night','dusk','geometries','textures','programs','gpuMB','callbackDelay','beginInterval','betweenLoops'],records})
+    'ms','cpu','metres','kmh','draws','triangles','frame','rain','night','dusk','geometries','textures','programs','gpuMB','callbackDelay','beginInterval','betweenLoops','cut','camera'],records})
   console.log(result.end.backend,result.output,result.end.quality,round(result.progress),'of',round(result.endpoint),
     'm, peak',round(result.peak),'km/h, off',round(result.off),'m,',result.end.collisions,'hits')
   console.log(stats)
@@ -182,6 +192,11 @@ try{
   assert.equal(errors.length,0)
   if(!new URLSearchParams(evidence.params).has('silent') && !config.events.includes('/mute'))
     assert.equal(result.end.audio,'running','Drive should include the live sound graph')
+  if(config.guided){
+    assert.ok(result.finished,'Tour failed to hand back at the château')
+    assert.ok(result.end.speed<.5)
+    assert.equal(result.end.collisions,result.start.collisions)
+  }
   if(env.QA_STRICT==='1'){
     assert.ok(!sampling&&!config.measure&&!config.isolate,'Use an unmodified driving run for a strict timing result')
     assert.equal(result.finished,true)

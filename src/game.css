@@ -212,3 +212,20 @@ body.starting #loader{background:radial-gradient(ellipse at 50% 40%,#153337fc,#0
   .brand{top:3%}
 }
 [hidden]{display:none!important}
+
+#menu #tourLabel{font:inherit;color:inherit}
+#takeWheel{display:none}
+@media (pointer:coarse){
+  [data-state=play].promenade #takeWheel{display:flex;position:absolute;bottom:max(20px,env(safe-area-inset-bottom));right:var(--gutter)}
+}
+@media(max-width:1260px) and (min-aspect-ratio:6/5){
+  .title{left:auto;right:var(--gutter)}
+  .intro-buttons button{padding:0 12px;min-width:0}
+}
+@media(max-width:570px){
+  .title{right:var(--gutter);left:var(--gutter)}
+  .intro-buttons{gap:7px;max-width:380px}
+  .intro-buttons kbd{display:none}
+  .intro-buttons button,.intro-buttons #start{min-width:0;gap:6px;flex:auto;padding:0 12px;justify-content:center}
+  .intro-buttons #start{flex:1 0 25%}
+}
