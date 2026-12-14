@@ -37,7 +37,7 @@ class Langeais {
   constructor(){
     this.settings=readPreferences()
     this.stage=new Stage(el('world'),{webgl:options.has('webgl'),quality:this.settings.quality,
-      packIndices:options.has('qa')&&options.has('packed'),logDepth:options.has('qa')&&options.has('logdepth'),
+      sunSurvey:options.has('qa')?options.get('solar'):null,packIndices:options.has('qa')&&options.has('packed'),logDepth:options.has('qa')&&options.has('logdepth'),
       timings:options.has('qa')&&options.has('timings')})
     this.state='loading';this.weather={rain:0,night:false,dusk:false}
     this.playTime=0;this.sceneTime=0;this.lightSwitch=null;this.frame=0

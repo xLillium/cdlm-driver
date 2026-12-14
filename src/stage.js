@@ -17,6 +17,7 @@ import {assembleArchitecture} from './architecture.js'
 import {streetLights} from './lamplight.js'
 import {lightField,Skylight} from './skylight.js'
 import {StreetVisibility} from './visibility.js'
+import {solarSurvey} from './solar-survey.js'
 import {installRuns} from './ranges.js'
 import {WetStreet} from './wet-street.js'
 import {Optics} from './optics.js'
@@ -56,6 +57,7 @@ export class Stage {
     this.sunVector=sunPosition.clone()
     this.batches=[];this.landmarks=[]
     this.focus=new V()
+    this.sunSurvey=settings.sunSurvey
     this.resident=!settings.packIndices
     this.resize()
   }
@@ -118,6 +120,7 @@ export class Stage {
     this.visibility=new StreetVisibility(this)
     this.resident=this.resident&&installRuns(this.renderer.backend,
       [...this.surfaces,...this.architecture].filter(o=>o.layers.isEnabled(STREET_LAYER)))
+    if(this.resident&&this.sunSurvey!=='off')this.solar=solarSurvey(this,this.sunSurvey==='inspect')
     this.water.ready()
   }
   async landmark(name,position,yaw=0,distance=450){
