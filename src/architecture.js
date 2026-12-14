@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {copyPositions,copyNormals,fillPairs} from './landmark-streams.js'
 import {architecturePages,mappedMaterial} from './architecture-maps.js'
 import {attribute,uniformArray,cameraViewMatrix,positionGeometry,vec4} from 'three/tsl'
 import {SUN_LAYER,boundSurveyMesh} from './shadows.js'
@@ -43,21 +44,22 @@ function collect(parts,local=false,kind){
   if(kind==='maps')streams.siteLayer=new T.BufferAttribute(new Float32Array(2*n),2)
   if(local)streams.siteFrame=new T.BufferAttribute(new Float32Array(n),1)
   const tiles=[]
-  const matrix=new T.Matrix3(),v=new T.Vector3()
+  const matrix=new T.Matrix3()
   let offset=0
   for(const {mesh,root,layer} of parts){
     const {index,attributes:a}=mesh.geometry
     matrix.getNormalMatrix(mesh.matrixWorld)
-    for(let i=0;i<a.position.count;i++){
-      const j=offset+i
-      if(streams.siteLayer)streams.siteLayer.setXY(j,layer.index,layer.tint)
-      if(palette)uv.setXY(j,mesh.material.metalness,mesh.material.roughness)
-      if(local){
-        position.copyAt(j,a.position,i)
-        streams.siteFrame.setX(j,tiles.length)
-      }else v.fromBufferAttribute(a.position,i).applyMatrix4(mesh.matrixWorld).toArray(position.array,j*3)
-      v.fromBufferAttribute(a.normal,i).applyNormalMatrix(matrix).toArray(normal.array,j*3)
-    }
+    const end=offset+a.position.count
+    if(streams.siteLayer)fillPairs(streams.siteLayer.array,offset,end,layer.index,layer.tint)
+    if(palette)fillPairs(uv.array,offset,end,mesh.material.metalness,mesh.material.roughness)
+    if(local){
+      streams.siteFrame.array.fill(tiles.length,offset,end)
+      const p=a.position
+      if(p.isInterleavedBufferAttribute||p.normalized){
+        for(let i=0;i<p.count;i++)position.setXYZ(offset+i,p.getX(i),p.getY(i),p.getZ(i))
+      }else position.array.set(p.array,offset*3)
+    }else copyPositions(position.array,offset,a.position,mesh.matrixWorld)
+    copyNormals(normal.array,offset,a.normal,matrix)
     if(uv&&!palette)uv.array.set(a.uv.array,offset*2)
     color.array.set(a.color.array,offset*4)
     const indices=new Uint32Array(index.count)

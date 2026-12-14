@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {copyPositions} from './landmark-streams.js'
 
 // Layer zero is the visible scene. Depth-only hulls must never appear in
 // the driver's camera, mirrors, river reflections or exported photographs.
@@ -71,14 +72,12 @@ export function prepareLandmark(root){
     const vertices=new Float32Array(3*n)
     const indices=n>65535?new Uint32Array(count):new Uint16Array(count)
     const inverse=root.matrixWorld.clone().invert()
-    const transform=new T.Matrix4(),v=new T.Vector3()
+    const transform=new T.Matrix4()
     let base=0,k=0
     for(const o of parts){
       const {index,attributes:{position}}=o.geometry
       transform.multiplyMatrices(inverse,o.matrixWorld)
-      for(let j=0;j<position.count;j++){
-        v.fromBufferAttribute(position,j).applyMatrix4(transform).toArray(vertices,(base+j)*3)
-      }
+      copyPositions(vertices,base,position,transform)
       for(let j=0;j<index.count;j++)indices[k++]=base+index.getX(j)
       base+=position.count
       o.castShadow=false
