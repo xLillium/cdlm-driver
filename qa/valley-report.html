@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101617">
+<title>Light on the Loire · Langeais 0.5.0</title>
+<style>
+:root{color-scheme:dark;--base:#101617;--ink:#f7efdf;--line:#344042;--pale:#bac5c1;--sun:#ffbf7e;--accent:#bbebd9;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace;font:16px/1.45 'Segoe UI',system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--base);font-variant-numeric:tabular-nums}
+a,button{font:inherit;color:inherit;text-underline-offset:.25em}
+button{border:none;background:none;cursor:pointer;padding:0}
+button:hover,a:hover{color:white}
+:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
+main{width:min(1552px,94%);margin:auto;padding:20px 0}
+#bar,.wordmark,.drive,.title,.size,.meta,.numbers,.lens,footer,.shelf,.labels,.place,.times,nav{display:flex;align-items:center}
+#bar,.title,.meta,footer,.labels,.shelf,nav{justify-content:space-between}
+#bar{padding-bottom:18px;border-bottom:1px solid var(--line);gap:10px}
+.wordmark{font-weight:750;letter-spacing:.18em;font-size:15px;text-transform:uppercase;gap:14px}
+.badge{height:20px;width:33px;transform:skewX(-19deg);background:linear-gradient(90deg,#63cab6 0 39%,transparent 39% 48%,#fcf3df 48% 64%,transparent 64% 73%,var(--sun) 73%)}
+.tag,.labels,.kicker,.version,.size,.idx,.hours,.stamp{font:12px/1.36 var(--mono);letter-spacing:.09em;text-transform:uppercase}
+.tag{color:var(--pale);letter-spacing:.06em;border-left:1px solid var(--line);padding-left:14px}
+nav{gap:26px;font-size:14px}
+nav a,.drive{font-weight:600;text-decoration:none}
+.drive{gap:25px;padding:11px 17px;border-radius:4px;background:var(--sun);color:#182323}
+.drive:hover{background:#ffcf99;color:#101617}
+.title{padding:24px 0;gap:20px}
+h1,h2,p{margin:0}
+h1{font:normal clamp(38px,4vw,70px)/1.08 Georgia,serif;letter-spacing:-.05em}
+h1 em{color:var(--sun)}
+.size{color:var(--pale);gap:11px}
+.size:before{content:"";width:6px;aspect-ratio:1;border-radius:50%;background:var(--accent)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(254px,20vw,325px);gap:clamp(20px,2.1vw,38px)}
+#viewer{aspect-ratio:16/9;width:100%;isolation:isolate;position:relative;background:#1e292b;--at:38%;overflow:hidden;touch-action:pan-y}
+#viewer img,.range{position:absolute;inset:0;width:100%;height:100%;user-select:none;pointer-events:none}
+#left{clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+.rule{position:absolute;top:0;bottom:0;left:var(--at);width:2px;transform:translateX(-1px);background:#fffaf0;box-shadow:0 0 7px #1a232868;pointer-events:none}
+.knob{position:absolute;left:clamp(23px,var(--at),100% - 23px);top:50%;translate:-50% -50%;width:43px;aspect-ratio:1;background:#fffafe;color:#132020;border-radius:50%;box-shadow:0 2px 15px #1c232655;display:grid;place-items:center;pointer-events:none}
+.range{opacity:0;pointer-events:auto;cursor:ew-resize;margin:0;padding:0;touch-action:pan-y}
+#viewer:focus-within .knob{outline:3px solid #162727;outline-offset:1px}
+.version{position:absolute;top:15px;background:#0d191cdb;color:#fff4de;padding:7px 10px 6px;border-radius:3px;letter-spacing:.05em;pointer-events:none}
+.before{left:16px}.now{right:16px;color:var(--sun)}
+#pending{position:absolute;inset:auto 0 0;height:3px;background:var(--sun);pointer-events:none}
+#problem{position:absolute;inset:42% 0 auto;text-align:center;background:#101617de;padding:16px}
+.meta{gap:15px;color:var(--pale);font-size:13px;padding:13px 0}
+.numbers{gap:18px}.numbers button{color:var(--ink);font-weight:600;white-space:nowrap}
+.numbers button:hover{color:var(--sun)}
+.shelf{border-top:1px solid var(--line);margin-top:5px;padding-top:18px;gap:15px}
+.times{gap:8px;flex:1}
+.time{color:var(--pale);padding:10px 14px;min-height:62px;text-align:left;flex:1;border:1px solid var(--line);border-radius:4px;font-size:14px;line-height:1.3}
+.time:hover{background:#1d2525}
+.time[aria-pressed=true]{color:var(--ink);border-color:#f1bd86;background:#f6cb8d10}
+.hours{color:var(--ink);display:block;font-size:16px;margin-bottom:3px}
+.time[aria-pressed=true] .hours{color:var(--sun)}
+aside{display:flex;flex-direction:column;justify-content:space-between;gap:15px}
+.labels,.kicker{color:var(--pale)}
+#which{color:var(--sun)}
+#places{display:grid;gap:4px}
+.place{width:100%;color:var(--pale);gap:12px;border-block-start:1px solid transparent;text-align:left;border-radius:3px;padding:7px 9px 8px;line-height:1.24}
+.place img{aspect-ratio:1.66;object-fit:cover;width:31%;max-width:89px;opacity:.76;border-radius:2px}
+.place[aria-pressed=true]{background:#213032;color:var(--ink);box-shadow:inset 3px 0 var(--sun)}
+.place:hover img,.place[aria-pressed=true] img{opacity:1}
+.place:hover{background:#1b2526}
+.place b,.place small{display:block}
+.place b{font-size:15px;font-weight:600}
+.place small{margin-top:5px;font-size:13px;color:#aab8b7}
+.editor{border-top:1px solid var(--line);padding-top:18px}
+#memo{color:var(--ink);font:20px/1.34 Georgia,serif;min-height:4em;letter-spacing:-.012em}
+.lens{justify-content:flex-start;flex-wrap:wrap;column-gap:13px;row-gap:5px;margin:12px 0 20px;font:13px/1.45 var(--mono);color:var(--pale)}
+.lens b{color:var(--accent);font-weight:500;white-space:nowrap}
+#inspect{font-size:14px;color:var(--sun)}
+footer{gap:18px;border-top:1px solid var(--line);margin:26px 0 10px;padding-top:16px;color:#a5b2b1;font-size:13px}
+footer a{white-space:nowrap}
+@media(min-width:1000px) and (max-height:900px){main{max-width:1396px;padding-top:14px}.title{padding:18px 0}#bar{padding-bottom:12px}.place img{width:27%}.shelf{padding-top:13px}.editor{padding-top:12px}.lens{margin:8px 0 13px}#memo{font-size:18px}.time{min-height:55px;padding:7px 10px}#places{gap:1px}}
+@media(max-width:1100px){.time{padding:8px}.place{gap:9px}.place b,.time{font-size:13px}.place small{font-size:12px}.place img{width:26%}.shelf .kicker{display:none}.meta{font-size:12px}.numbers{gap:12px}#memo{font-size:17px}.place{padding:6px}.layout{gap:16px}.size{font-size:10px}}
+@media(max-width:900px){.layout{grid-template-columns:1fr;gap:24px}#places{grid-template-columns:repeat(3,1fr)}.place img{width:34%}.place{gap:12px}#memo{min-height:0}.editor{padding-top:13px}.title{padding:18px 0}.size{display:none}aside{gap:10px}.lens{margin:9px 0}.shelf{padding-top:12px}main{width:92%}.tag{display:none}}
+@media(max-width:610px){main{padding-top:14px}.badge{width:24px;height:16px}.wordmark{font-size:12px;gap:9px}.drive{font-size:13px;gap:11px;padding:10px 12px}nav>a:first-child{display:none}#bar{padding-bottom:12px}#places{grid-template-columns:1fr 1fr}.place img{width:30%}.place{gap:8px}.place b{font-size:13px}.place small{font-size:11px}.version{font-size:10px;top:8px;padding:4px 6px}.before{left:8px}.now{right:8px}.times{gap:4px}.time{padding:7px 1px;text-align:center;font-size:11px;min-height:54px}.hours{font-size:13px}.meta{padding:10px 0;flex-direction:column;gap:8px}.numbers{width:100%;justify-content:space-evenly}.numbers button{padding:4px;min-width:50px}#hint{order:2}.shelf{margin-top:0}.layout{gap:18px}footer{align-items:flex-start;flex-direction:column}.knob{width:34px}.labels{font-size:11px}}
+@media(max-width:365px){.place img{width:25%}.place small{display:none}.place{padding:6px 5px}.time{font-size:10px}.hours{font-size:12px}h1{font-size:34px}}
+</style>
+</head>
+
+<body>
+<main>
+<header id="bar">
+  <div class="wordmark"><span class="badge"></span>Langeais <span class="tag">RIVE 37 GT &nbsp; / &nbsp; v0.5.0</span></div>
+  <nav><a href="https://github.com/xLillium/cdlm-driver/releases/tag/v0.5.0">Release notes</a>
+    <a class="drive" href="https://cdlm-driver.vercel.app/?place=bridge&amp;evening">Drive here <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<div class="title">
+  <h1>Light on the <em>Loire</em></h1>
+  <span class="size">In game &nbsp; / &nbsp; WebGPU &nbsp; / &nbsp; 1920 × 1080</span>
+</div>
+<div class="layout">
+  <section aria-label="Compare releases">
+    <div id="viewer">
+      <img id="right" alt="The same place in 0.5.0" width="1920" height="1080">
+      <img id="left" alt="The original view in 0.4.3" width="1920" height="1080">
+      <div class="rule"></div>
+      <span class="knob" aria-hidden="true"><svg width="26" height="14" viewBox="0 0 26 14" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M9 2 4 7l5 5M17 2l5 5-5 5"/></svg></span>
+      <span class="version before">v0.4.3</span><span class="version now">v0.5.0</span>
+      <input id="line" class="range" type="range" min="0" max="100" step="1" value="38" aria-label="Percentage of v0.4.3 visible" aria-describedby="hint">
+      <div id="pending" hidden></div>
+      <div id="problem" role="alert" hidden>Couldn’t load this pair. Choose a different view or reload.</div>
+    </div>
+    <div class="meta">
+      <span id="hint">Drag the divider or use the arrow keys.</span>
+      <div class="numbers" aria-label="Image controls">
+        <button data-pos="100">Before</button><button data-pos="50">Split</button><button data-pos="0">After</button>
+      </div>
+    </div>
+    <div class="shelf">
+      <div class="kicker">25 Aug 2026<br>Local time</div>
+      <div class="times" role="group" aria-label="Light and weather"></div>
+    </div>
+  </section>
+  <aside>
+    <div class="labels"><span>Viewpoint</span><span id="which"></span></div>
+    <div id="places" role="group" aria-label="Viewpoint"></div>
+    <div class="editor" aria-live="polite">
+      <p id="memo"></p>
+      <div class="lens"></div>
+      <a id="inspect" href="rive-gold-050.webp" target="_blank" rel="noopener">Open full-size frame ↗</a>
+    </div>
+  </aside>
+</div>
+<footer><span>Same car, lens, weather and in-game time in each pair. The view above the heights uses a raised camera. Each frame is compressed for the gallery.</span><a href="https://github.com/xLillium/cdlm-driver/blob/v0.5.0/docs/releases/v0.5.0/checks.json">Driving tests ↗</a></footer>
+</main>
+<script>
+const frames=/*frames*/null
+const times=[
+  ['day','Morning'],['gold','Golden hour'],['sundown','Low sun'],['blue','Twilight'],['rain','Rain']
+]
+const places=[
+  ['rive','RIVE 37 GT','Pont suspendu','bridge','Look past the RIVE’s gold wheels to the hills between the cables. The nearest 18 metres stay clear.'],
+  ['west','Facing west','La Loire','bridge','Compare the trees with their reflection below. The virtual camera starts counting haze at the waterline.'],
+  ['north','Into town','Northbound','bridge','Look through the first arch. Each successive tower recedes into the valley air.'],
+  ['towers','The château','Rue Gambetta','gambetta','The roofs screen much of the low sun here. Look for the slit windows and stonework on the distant towers.'],
+  ['heights','Above the rooftops','Champ de la Motte','motte','The camera sits above the canopy. Look down at the château, then across the valley to the far bank.'],
+  ['wheel','At the wheel','Driver’s seat','bridge','Check the small rear-view mirror. The road behind the RIVE has its own view through the haze.']
+]
+const $=q=>document.querySelector(q),all=q=>[...document.querySelectorAll(q)]
+const line=$('#line'),viewer=$('#viewer'),placesPanel=$('#places'),hours=$('.times')
+let selected,moment,request=0
+for(const [id,title,sub] of places){
+  const button=document.createElement('button')
+  button.dataset.place=id;button.className='place'
+  button.innerHTML='<img alt="" width="90" height="54" src="'+id+'-small.webp"><span><b>'+title+'</b><small>'+sub+'</small></span>'
+  button.onclick=()=>show(id,moment)
+  placesPanel.append(button)
+}
+for(const [id,name] of times){
+  const button=document.createElement('button')
+  button.dataset.time=id;button.className='time'
+  button.innerHTML='<span class="hours">'+frames['rive-'+id].time+'</span>'+name
+  button.onclick=()=>show(selected,id)
+  hours.append(button)
+}
+function split(value){
+  line.value=value
+  viewer.style.setProperty('--at',value+'%')
+  $('.before').hidden=value<20
+  $('.now').hidden=value>80
+  line.setAttribute('aria-valuetext',value+'% before, '+(100-value)+'% after')
+}
+line.oninput=()=>split(+line.value)
+all('[data-pos]').forEach(button=>button.onclick=()=>split(+button.dataset.pos))
+function picture(path){
+  const img=new Image()
+  img.src=path
+  return img.decode().then(()=>img)
+}
+async function show(place,time){
+  const id=++request
+  const p=places.findIndex(x=>x[0]===place)
+  selected=places[Math.max(p,0)][0]
+  moment=times.some(x=>x[0]===time)?time:'gold'
+  const [,title,sub,bookmark,note]=places[Math.max(p,0)]
+  const key=selected+'-'+moment
+  const frame=frames[key]
+  const hash='#'+selected+'/'+moment
+  if(hash!==location.hash)history.replaceState(null,'',hash)
+  for(const button of all('[data-time]'))button.setAttribute('aria-pressed',String(button.dataset.time===moment))
+  for(const button of all('[data-place]'))button.setAttribute('aria-pressed',String(button.dataset.place===selected))
+  $('#pending').hidden=false
+  viewer.setAttribute('aria-busy','true')
+  $('#problem').hidden=true
+  try{
+    const before=key+'-043.webp',after=key+'-050.webp'
+    const images=await Promise.all([picture(before),picture(after)])
+    if(id!==request)return
+    for(const [i,name] of ['left','right'].entries()){
+      const img=images[i]
+      img.id=name;img.alt=title+', '+sub+', '+frame.time+' in '+(i?'v0.5.0':'v0.4.3')
+      $('#'+name).replaceWith(img)
+    }
+    $('#memo').textContent=note
+    $('#which').textContent='0'+(Math.max(p,0)+1)+' / 06'
+    $('.lens').innerHTML='<span>Sun <b>'+frame.altitude+'°</b></span><span>Camera <b>'+frame.elevation+' m NGF</b></span>'
+    $('#inspect').href=after
+    const light=moment==='day'?'':moment==='rain'?'&rain':'&evening'
+    $('.drive').href='https://cdlm-driver.vercel.app/?place='+bookmark+light+(selected==='wheel'?'&cockpit':'')
+    viewer.dataset.ready=key
+    document.title=title+' · '+frame.time+' · Light on the Loire'
+  }catch{
+    if(id===request)$('#problem').hidden=false
+  }finally{
+    if(id===request){$('#pending').hidden=true;viewer.setAttribute('aria-busy','false')}
+  }
+}
+function restore(){show(...location.hash.slice(1).split('/'))}
+addEventListener('hashchange',restore)
+split(+line.value)
+restore()
+</script>
+</body>
+</html>
