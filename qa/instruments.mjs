@@ -16,7 +16,7 @@ await inspect('dials',async({page,out,log,shot})=>{
     const ctx=c.getContext('2d',{willReadFrequently:true})
     for(const o of scene.children)if(o!==root)o.visible=false
     root.traverse(o=>{if(o.isMesh||o.isSprite)o.visible=o===screen})
-    scene.backgroundNode=null;scene.background=null;scene.environment=null;scene.environmentNode=null;scene.fog=null
+    scene.backgroundNode=null;scene.background=null;scene.environment=null;scene.environmentNode=null;scene.fogNode=null
     const a=camera.position.clone().sub(root.position)
     const capture=async (x,y,z)=>{
       root.position.set(x,y,z)

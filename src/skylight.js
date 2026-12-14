@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {Fn,uniform,renderGroup,texture,texture3DLevel,vec2,vec3,positionWorld,normalWorldGeometry,
   dot,mix,log2,smoothstep} from 'three/tsl'
 import {compressed} from './assets.js'
+import {SkyAccess} from './sky-access.js'
 
 function linear(image,name){
   image.name=name
@@ -22,17 +23,19 @@ export async function lightField(net){
   const volume=linear(new T.Data3DTexture(new Uint8Array(bytes,40),w,h,d),'Langeais · open sky')
   const cm=new Uint8Array(net.ground.buffer,net.ground.byteOffset,net.ground.byteLength)
   const elevation=linear(new T.DataTexture(cm,net.width,net.depth,T.RGFormat),'Langeais · elevation')
-  return Fn(([p])=>{
+  const sample=Fn(([p])=>{
     const uv=p.xz.sub(vec2(net.ox-1,net.oz-1)).div(vec2(2*net.width,2*net.depth))
     const ground=dot(texture(elevation,uv).level(0).rg,vec2(2.55,652.8))
     const level=log2(p.y.sub(ground).sub(first).max(0).div(base).add(1)).div(Math.log2(ratio))
     const at=p.xz.sub(vec2(x-spacing*.5,z-spacing*.5)).div(vec2(spacing*w,spacing*h))
     return texture3DLevel(volume,vec3(at,level.add(.5).div(d)),0)
   })
+  return {sample,access:new SkyAccess(net,bytes)}
 }
 
 export class Skylight {
-  constructor(stage,sample){
+  constructor(stage,{sample,access}){
+    this.access=access
     // Offset out of the wall, then interpolate eight surrounding probes.
     this.at=sample
     const field=sample(positionWorld.add(normalWorldGeometry.mul(.68))).toVar()

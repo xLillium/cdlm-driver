@@ -3,6 +3,7 @@ import * as T from 'three/webgpu'
 import {pmremTexture,renderGroup,uniform} from 'three/tsl'
 import {compressed,loadModel,materials,readBatches,releaseLandmarkCache,tex} from './assets.js'
 import {Daylight} from './daylight.js'
+import {ValleyLight,valleyFog} from './valley.js'
 import {damp} from './math.js'
 import {roadWater} from './weather.js'
 import {Shower} from './shower.js'
@@ -89,7 +90,8 @@ export class Stage {
     this.scene.add(this.sun,this.sun.target)
     this.hemisphere=new T.HemisphereLight(0xe4eeff,0xd4b68b,1.08)
     this.scene.add(this.hemisphere)
-    this.scene.fog=new T.FogExp2(0xd0d5d6,.0011)
+    this.air=new ValleyLight(volume.lut)
+    this.scene.fogNode=valleyFog(this,this.air)
     sky.mapping=T.EquirectangularReflectionMapping
     this.optics=new Optics(this,volume,this.sunVector)
     this.scene.backgroundRotation.y=2.27
@@ -216,7 +218,7 @@ export class Stage {
     this.renderer.info.reset()
     this.inFrame=true
     this.advanceWeather(dt,weather)
-    const {sun,hemisphere,scene,hour,dusk,daylight:sky,rain,overcast:cover,wetness:wet}=this
+    const {sun,hemisphere,hour,dusk,daylight:sky,rain,overcast:cover,wetness:wet}=this
     const day=1-hour
     this.time+=dt;this.frame++
     this.focus.copy(focus)
@@ -234,14 +236,12 @@ export class Stage {
       sun.intensity=3.82*sky.beam*(1-cover*.91)*(1+sky.warm*.38)*strength
       sun.color.setRGB(1,y*(1.074-.206*sky.warm)*unit,z*(1.073-.427*sky.warm)*unit)
     }
-    const {fill,blue,red}=sky
+    const {fill,blue}=sky
     hemisphere.intensity=.173+(.487-.086*dusk+cover*.31)*fill
     hemisphere.color.setRGB(.775-.39*hour-.136*blue,.855-.276*hour-.058*blue,1)
     hemisphere.groundColor.setRGB(.658-.336*hour,.468-.107*hour,.258+.167*hour)
     this.ambientGain.value=.149+(.591-.068*dusk)*fill
-    scene.fog.color.setRGB(.545+.261*dusk+.17*red-.282*blue,.65-.162*dusk-.082*red-.17*blue,.79-.395*dusk+.16*blue)
-      .multiplyScalar((1-.52*cover)*(.044+.956*fill))
-    scene.fog.density=.00063+cover*.00051+rain*.00080+hour*.00063+dusk*.00027
+    this.air.update(sky,cover,rain,this.skylight.access,this.camera.position)
     this.lamps.strength.value=hour+dusk*.29+rain*day*.21
     this.skylight.update()
     this.optics.update()
