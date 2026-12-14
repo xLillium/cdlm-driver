@@ -7,7 +7,7 @@ const keyBindings=[
  ['Handbrake','Space'],['Look behind','Shift'],['Look around','Drag'],['Cycle cameras','C'],
  ['Park and get out · get in','F'],['Walk · run','WASD · Shift'],['Recover car · return to car','R'],
  ['Map · GPS display','M · N'],['Toggle HUD · photo mode','H · J'],
- ['Headlights · time of day','L · T'],['Wet weather','G'],['Pause · confirm','Esc · Enter']
+ ['Headlights · time of day','L · T'],['Wet weather · mute','G · V'],['Pause · confirm','Esc · Enter']
 ]
 const padBindings=[
  ['Accelerate · brake / reverse','RT · LT'],['Steer · walk','Left stick'],['Look around','Right stick'],
@@ -81,7 +81,20 @@ export class Interface {
     this.tach=new Tachometer()
     this.atlas=new Atlas(game.nav,intent=>game.action(intent))
     this.menu=[...el('menu').children]
-    this.menu.forEach((b,i)=>b.addEventListener('pointerenter',()=>this.focus(i)))
+    this.audio=[...el('mix').children]
+    this.audio.forEach((row,index)=>{
+      const range=row.querySelector('input')
+      // A newly opened panel may appear under a stationary mouse. Keep
+      // keyboard and gamepad selection until the pointer actually moves.
+      row.addEventListener('pointermove',()=>{if(this.level!==index)this.audioFocus(index)})
+      row.addEventListener('pointerdown',()=>this.audioFocus(index))
+      if(!range)return
+      range.addEventListener('input',()=>{
+        game.settings.audio[range.dataset.level]=+range.value
+        game.saveSettings()
+      })
+    })
+    this.menu.forEach((b,i)=>b.addEventListener('pointermove',()=>{if(this.selected!==i)this.focus(i)}))
     this.timer=0;this.lastHud=0
     this.refresh()
     for(const button of document.querySelectorAll('[data-do]')){
@@ -106,11 +119,35 @@ export class Interface {
   }
   refresh(){
     const {settings,stage,weather}=this.game
+    el('audioSetting').textContent=settings.mute?'Muted':'On'
+    el('muteSetting').textContent=settings.mute?'On':'Off'
+    el('audioStatus').textContent=this.game.sound?.fault?'Audio unavailable · '+this.game.sound.fault:'Use ← and → to adjust levels'
+    for(const input of el('mix').querySelectorAll('input')){
+      const value=settings.audio[input.dataset.level]
+      input.value=value
+      input.style.setProperty('--level',value+'%')
+      input.parentElement.querySelector('output').value=value+'%'
+    }
     el('carsSetting').textContent=settings.traffic?'On':'Off'
     el('weatherSetting').textContent=weather.rain?'Rain':'Clear'
     el('lightSetting').textContent=weather.night?'Night':weather.dusk?'Golden hour':'Day'
     el('qualitySetting').textContent=stage.quality[0].toUpperCase()+stage.quality.slice(1)
     el('device').textContent=stage.backend+'   ·   RIVE 37 GT   ·   120 Hz physics'
+  }
+  audioFocus(i){
+    this.level=(i+this.audio.length)%this.audio.length
+    this.audio.forEach((row,index)=>row.classList.toggle('selected',index===this.level))
+    this.audio[this.level].scrollIntoView({block:'nearest'})
+  }
+  audioInput(k){
+    if(k==='down'||k==='up'){this.audioFocus(this.level+(k==='down'?1:-1));return}
+    const input=this.audio[this.level].querySelector('input')
+    if(!input&&['accept','left','right'].includes(k)){this.game.action('mute','menu');return}
+    if(k==='accept'){this.game.change('pause');return}
+    if(input&&(k==='left'||k==='right')){
+      input.value=clamp(+input.value+(k==='left'?-5:5),0,100)
+      input.dispatchEvent(new Event('input'))
+    }
   }
   focus(i){
     this.selected=(i+this.menu.length)%this.menu.length
@@ -132,6 +169,7 @@ export class Interface {
   state(name){
     document.body.dataset.state=name
     if(name==='pause')this.focus(0)
+    if(name==='audio'){this.refresh();this.audioFocus(0)}
     if(name==='map')this.atlas.open(this.game.focus)
     if(name==='controls')this.bindings(this.game.controls.gamepad)
     if(name!=='play')this.timer=0

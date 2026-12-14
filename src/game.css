@@ -76,7 +76,7 @@ kbd svg{width:1.2em;height:1.2em;stroke-width:2}
 #guidance svg{width:28px;height:28px;color:var(--gold);stroke-width:2.6}
 #guidance span{display:block;font-size:.86em;opacity:.89}
 #guidance b{font-size:1.14em}
-[data-state=pause] #pause,[data-state=controls] #controls{display:flex}
+[data-state=pause] #pause,[data-state=audio] #audio,[data-state=controls] #controls{display:flex}
 .overlay{align-items:center;padding:5.6vh var(--gutter);background:linear-gradient(90deg,#05191dec,#06181ee0 29%,#05192163 62%,#09192011)}
 .panel{width:clamp(325px,31vw,560px);max-width:100%;max-height:100%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:5px}
 .panel h2,.mapHead h2{font-size:clamp(55px,5.25vw,100px);margin:2vh 0 4vh}
@@ -85,7 +85,16 @@ kbd svg{width:1.2em;height:1.2em;stroke-width:2}
 #menu button:is(:hover,.selected){background:var(--cream);color:var(--ink)}
 #menu span{color:var(--gold);font-size:.86em}
 #menu button:is(:hover,.selected) span{color:#106b64}
-#device{display:block;margin:3.5vh 0 1vh;color:#d4dfdc;font-size:13px;letter-spacing:.03em}
+#mix label,#mix button{display:grid;align-items:center;grid-template-columns:1fr auto;gap:5px 15px;font-size:clamp(16px,1.26vw,23px);border-top:1px solid #fff3;padding:clamp(9px,1.4vh,20px) 15px}
+#mix output,#mix button span{font-variant-numeric:tabular-nums;color:var(--gold);font-size:.87em}
+#mix input{grid-column:span 2;width:100%;margin:0;height:26px;cursor:pointer;touch-action:none;padding:0;
+  background:linear-gradient(to right,var(--sea) var(--level),#fff4 var(--level)) center / 100% 4px no-repeat}
+#mix input::-webkit-slider-thumb{appearance:none;width:15px;height:15px;background:var(--cream);border-radius:50%}
+#mix input::-moz-range-thumb{width:15px;height:15px;background:var(--cream);border-radius:50%;border:0}
+#mix button{grid-template-columns:auto 1fr auto;width:100%;min-height:50px}
+#mix kbd{justify-self:start}
+#mix .selected{background:#d9ffff18;box-shadow:inset 3px 0 var(--sea)}
+#device,#audioStatus{display:block;margin:3.5vh 0 1vh;color:#d4dfdc;font-size:13px;letter-spacing:.03em}
 .binding{min-height:31px;height:4.55vh;font-size:clamp(13px,1vw,20px)}
 .binding b{font-weight:500;color:var(--gold)}
 [data-state=map] #atlas{display:block;background:#0d2227}

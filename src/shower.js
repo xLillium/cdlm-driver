@@ -128,6 +128,7 @@ export class Shower {
     const vx=2.58+Math.sin(t*.81)*.44+Math.sin(t*1.63)*.14
     const vz=-.92+Math.cos(t*1.16)*.28
     this.wind.value.set(vx,vz)
+    this.shelter=0
     if(stage.rain<.012){
       mesh.visible=false
       return
@@ -147,6 +148,7 @@ export class Shower {
       if(side<best){best=side;roof=r}
     }
     this.level.value=roof?.ceiling??-3000
+    if(roof&&eye.y<roof.ceiling)this.shelter=Math.min(1,Math.max(0,.82-best*.37))
     if(roof)for(let i=0;i<4;i++)this.edges[i].value.copy(roof.planes[i])
   }
   dispose(){

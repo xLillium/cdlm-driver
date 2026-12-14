@@ -223,7 +223,7 @@ export class RoadNetwork {
         const water=this.water[idx]
         const wet=water===1?hit.y<35.605+.00035*x:water>0
         return {y:this.floorAt(x,z,hit.y),curb,road:n,asphalt:on&&(n?.way.paved??true),wet:!on&&!bridge&&!curb&&wet,
-          gravel:code===3||code===6||!on&&this.surface[idx]===2,bridge}
+          gravel:code===3||code===6||!on&&this.surface[idx]===2,cobbles:code===5,bridge}
       }
     }
     const on=n && n.edge<=.025

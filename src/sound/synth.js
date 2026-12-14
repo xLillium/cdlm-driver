@@ -1,0 +1,42 @@
+import {Motor} from './motor.js'
+import {Road} from './road.js'
+import {Strikes} from './strikes.js'
+import {Weather} from './weather.js'
+
+// One sample clock for the motor, contact patches and weather. Each bus
+// leaves the processor separately for gain control and spatial routing.
+export class DriveSynth {
+  constructor(rate) {
+    this.motor = new Motor(rate)
+    this.road = new Road(rate)
+    this.strikes = new Strikes(rate)
+    this.weather = new Weather(rate)
+    this.active = false
+  }
+  message(data) {
+    switch (data.type) {
+      case 'drive':
+        this.motor.set(data)
+        this.road.set(data)
+        this.weather.set(data)
+        this.active = true
+        break
+      case 'hit':
+        if (!this.active) return
+        if (data.kind === 'shift') this.motor.shift(data.power)
+        this.strikes.hit(data.kind, data.power, data.pan)
+        break
+      case 'stop':
+        this.strikes.clear()
+        this.active = false
+        break
+    }
+  }
+  render(out) {
+    if (!this.active) return
+    this.motor.render(out[0][0], out[0][1])
+    this.road.render(out[1][0], out[1][1])
+    this.strikes.add(out[1][0], out[1][1])
+    this.weather.render(out[2][0], out[2][1])
+  }
+}

@@ -1,3 +1,5 @@
+import {SoundStage} from './sound.js'
+import {readLevels} from './sound/mix.js'
 import {FrameTimes} from './pacing.js'
 import {prepareDrive} from './warmup.js'
 import {Stage} from './stage.js'
@@ -24,6 +26,7 @@ function readPreferences(){
   let stored
   try{stored=JSON.parse(localStorage.getItem(prefs)||'{}')}catch{}
   const settings={mute:false,hud:true,gps:true,traffic:true,quality:matchMedia('(pointer:coarse)').matches?'performance':'high',...stored}
+  settings.audio=readLevels(stored?.audio)
   if(options.has('quality'))settings.quality=options.get('quality')
   if(!qualities.includes(settings.quality))settings.quality='high'
   return settings
@@ -36,6 +39,7 @@ const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 class Langeais {
   constructor(){
     this.settings=readPreferences()
+    if(!(options.has('qa')&&options.has('silent')))this.sound=new SoundStage(this.settings)
     this.stage=new Stage(el('world'),{webgl:options.has('webgl'),quality:this.settings.quality,
       sunSurvey:options.has('qa')?options.get('solar'):null,packIndices:options.has('qa')&&options.has('packed'),logDepth:options.has('qa')&&options.has('logdepth'),
       timings:options.has('qa')&&options.has('timings')})
@@ -56,6 +60,7 @@ class Langeais {
     const net=this.net=new RoadNetwork(map,ground)
     const car=this.car=new Driver(net)
     this.nav=new Exploration(net,car,this.notify)
+    this.sound?.prepare()
     this.cam=new CameraRig(stage.camera,net)
     this.traffic=new Traffic(net)
     this.rail=new RailTraffic(net)
@@ -101,7 +106,7 @@ class Langeais {
     await tick()
     this.residents.prepare()
     this.civilians.prepare()
-    await prepareDrive(stage,this.model,this.observation)
+    await Promise.all([prepareDrive(stage,this.model,this.observation),this.sound?.ready])
     progress(99,'Ready to drive')
     this.render(0,this.controls.poll(),true)
     this.change('title')
@@ -124,9 +129,11 @@ class Langeais {
     })
     document.addEventListener('visibilitychange',()=>{
       this.last=performance.now();this.acc=0;this.pacing.resume()
+      this.sound?.sync()
       if(document.hidden&&this.state==='play'&&!options.has('qa'))this.change('pause')
     })
     for(const k of ['pointerdown','keydown'])window.addEventListener(k,()=>this.sound?.start(),{capture:true})
+    window.addEventListener('pagehide',e=>{if(!e.persisted)this.sound?.dispose()})
     const game=this
     window.__THREE_GAME_DIAGNOSTICS__=()=>game.diagnostics()
     window.__THREE_GAME_TEST_HOOKS__={
@@ -139,7 +146,7 @@ class Langeais {
   diagnostics(){
     const {stage,car,focus,cam}=this
     return {...stage.stats,renderer:stage.backend,residentIndices:stage.resident,depth:stage.renderer.reversedDepthBuffer?'reversed':'logarithmic',frame:this.frame,frames:this.frame,screen:this.state,
-      state:this.shot||this.state,paused:this.hold,speed:car.speed*3.6,rpm:car.rpm,gear:car.gear,
+      state:this.shot||this.state,paused:this.hold,audio:this.sound?.fault||this.sound?.ctx?.state||'inactive',speed:car.speed*3.6,rpm:car.rpm,gear:car.gear,
       x:focus.x,z:focus.z,y:focus.y,yaw:focus.yaw,street:focus.road?.way.name,car:car.id,
       camera:this.walk.active?'Walk':cam.names[cam.mode],fps:this.pacing.fps,pacing:this.pacing.summary(),odometer:car.odometer,collisions:car.collisions,
       rain:stage.rain,wetness:stage.wetness,night:stage.hour,dusk:stage.dusk,
@@ -194,6 +201,11 @@ class Langeais {
       if(k==='pause'||k==='controls')this.change(k)
       return
     }
+    if(state==='audio'){
+      if(k==='pause'||k==='cancel')this.change('pause')
+      else ui.audioInput(k)
+      return
+    }
     if(state==='controls'){
       if(['pause','cancel','accept','controls'].includes(k))this.change('pause')
       return
@@ -224,6 +236,7 @@ class Langeais {
         if(!this.started&&k!=='accept')this.change('title');else this.launch()
         return
       }
+      if(k==='audio'){this.change(k);return}
       if(k==='traffic'){settings.traffic=!settings.traffic;this.traffic.frame=0;this.saveSettings();return}
       if(k==='quality'){
         settings.quality=stage.quality=qualities[(qualities.indexOf(stage.quality)+1)%qualities.length]
@@ -278,7 +291,7 @@ class Langeais {
         this.playTime+=STEP;this.acc-=STEP
       }
     }
-    if(this.state==='map'||this.state==='controls'){
+    if(this.state==='map'||this.state==='controls'||this.state==='audio'){
       this.ui.draw(dt)
       return
     }

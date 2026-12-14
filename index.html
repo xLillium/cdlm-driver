@@ -73,11 +73,34 @@
         <button data-do="weather">Weather <span id="weatherSetting">Clear</span></button>
         <button data-do="traffic">Traffic <span id="carsSetting">On</span></button>
         <button data-do="quality">Graphics <span id="qualitySetting">High</span></button>
+        <button data-do="audio">Sound <span id="audioSetting">On</span></button>
         <button data-do="controls">Controls <kbd>K</kbd></button>
       </nav>
       <small id="device"></small>
     </div>
   </aside>
+  <section id="audio" class="screen overlay">
+    <div class="panel">
+      <button class="basic" data-do="pause"><svg><use href="#i-left"/></svg> Back</button>
+      <h2>Sound</h2>
+      <div id="mix">
+        <label><span>Master volume</span><output for="vol-master"></output>
+          <input id="vol-master" type="range" min="0" max="100" step="1" data-level="master">
+        </label>
+        <label><span>RIVE engine</span><output for="vol-motor"></output>
+          <input id="vol-motor" type="range" min="0" max="100" step="1" data-level="motor">
+        </label>
+        <label><span>Road &amp; footsteps</span><output for="vol-tyres"></output>
+          <input id="vol-tyres" type="range" min="0" max="100" step="1" data-level="tyres">
+        </label>
+        <label><span>Town &amp; weather</span><output for="vol-world"></output>
+          <input id="vol-world" type="range" min="0" max="100" step="1" data-level="world">
+        </label>
+        <button data-do="mute">Mute <kbd>V</kbd><span id="muteSetting">Off</span></button>
+      </div>
+      <small id="audioStatus"></small>
+    </div>
+  </section>
   <section id="controls" class="screen overlay">
     <div class="panel">
       <button class="basic" data-do="pause"><svg><use href="#i-left"/></svg> Back</button>
