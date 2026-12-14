@@ -7,6 +7,7 @@ import {gpuSamples} from './gpu-samples.mjs'
 import {chromium} from 'playwright'
 import {build} from 'esbuild'
 import {beginProfile,endProfile} from './profile.mjs'
+import {beginHeap} from './heap.mjs'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const env=process.env
@@ -80,6 +81,7 @@ try{
   const sampling=env.QA_PROFILE==='1'
   if(sampling)console.log('Sampling CPU stacks. Use a separate run for frame times.')
   const session=sampling?await beginProfile(page):null
+  const closeHeap=env.QA_HEAP==='1'&&await beginHeap(page,out)
   const closeTrace=config.traceWindow&&await windowTrace(browser,out,config.traceWindow)
   const trial=await page.evaluate(async opts=>{
     const game=window.langeais
@@ -213,6 +215,10 @@ try{
   }
   assert.ok(records.length,'No driving frames')
   const stats=summary(records)
+  if(closeHeap){
+    evidence.sampling=true
+    await closeHeap(stats.frames)
+  }
   if(session){
     evidence.sampling=true
     await endProfile(session,out,{frames:stats.frames,time:stats.seconds*1000},trial.start,errors)
@@ -238,7 +244,7 @@ try{
     assert.equal(result.end.collisions,result.start.collisions)
   }
   if(env.QA_STRICT==='1'){
-    assert.ok(!eager&&!closeCard&&!sampling&&!config.measure&&!config.isolate&&!config.traceWindow&&!config.trace,'Use an unmodified driving run for a strict timing result')
+    assert.ok(!eager&&!closeCard&&!sampling&&!closeHeap&&!config.measure&&!config.isolate&&!config.traceWindow&&!config.trace,'Use an unmodified driving run for a strict timing result')
     assert.equal(result.finished,true)
     assert.equal(result.end.collisions,result.start.collisions)
     assert.equal(stats.late,0)
