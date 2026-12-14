@@ -16,3 +16,6 @@
 *.webp binary
 *.jpg binary
 *.png binary
+
+# The human-readable viewer and generator live in qa/drive-lens.*.
+public/releases/*/drive.html -diff linguist-generated=true
