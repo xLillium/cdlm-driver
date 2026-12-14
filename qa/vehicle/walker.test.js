@@ -81,6 +81,17 @@ test('street LOD follows perspective focal length, hysteresis and main-camera sh
   choose(12,55,false)
   choose(11,55,true)
   choose(12,55,true)
+  const river = new PerspectiveCamera(55)
+  river.position.z = 24
+  river.updateMatrixWorld(true)
+  actor.lod.update(river)
+  assert.equal(low.visible,true)
+  choose(12,55,true)
+  river.position.z = 12
+  river.updateMatrixWorld(true)
+  actor.lod.update(river)
+  assert.equal(low.visible,true)
+  choose(12,55,true)
   choose(45,55,false)
   choose(45,12,true)
   choose(120,12,false)

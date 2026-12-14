@@ -126,12 +126,18 @@ function clothes(mesh, idx, seed, resources) {
 // Keep portraits for a long lens. Both draws use one pose and bone texture,
 // and only one of them is submitted by WebGPU or its WebGL backend.
 class PortraitLOD extends THREE.LOD {
+  // Three uses the last visible level for its hysteresis band. A reflected
+  // eye below the Loire must not change a face seen through the windscreen.
+  streetByCamera = new WeakMap()
   update(camera) {
     // Keep the main lens choice during orthographic sun shadow passes.
     if (!camera.isPerspectiveCamera) return
     const factor = Math.tan(Math.PI * camera.fov / 360)
-    this.levels[1].distance = clamp(6.7 / factor, 8, 92)
+    const street = this.levels[1]
+    street.distance = clamp(6.7 / factor, 8, 92)
+    street.object.visible = this.streetByCamera.get(camera) ?? false
     super.update(camera)
+    this.streetByCamera.set(camera, street.object.visible)
   }
 }
 
