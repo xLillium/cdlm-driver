@@ -19,3 +19,6 @@
 
 # The human-readable viewer and generator live in qa/drive-lens.*.
 public/releases/*/drive.html -diff linguist-generated=true
+
+# The colour comparison is generated from qa/colour-viewer.html and the release readings.
+public/releases/*/colour.html -diff linguist-generated=true

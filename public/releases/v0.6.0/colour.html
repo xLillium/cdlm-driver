@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111a1b">
+<title>Bleu paon · Langeais 0.6.0</title>
+<style>
+:root{color-scheme:dark;--base:#111a1b;--panel:#172426;--line:#364646;--ink:#f8efdc;--muted:#aec1bd;--honey:#ffc47d;--ice:#95ded6;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace;font:16px/1.48 'Segoe UI',system-ui,sans-serif}
+*{box-sizing:border-box}
+body,h1,h2,p,figure,ol{margin:0}
+body{background:var(--base);color:var(--ink);font-variant-numeric:tabular-nums}
+a,button{font:inherit;color:inherit;text-underline-offset:.2em;cursor:pointer}
+button{background:none;border:0;padding:0}
+button:hover,a:hover{color:white}
+:focus-visible{outline:2px solid var(--honey);outline-offset:3px}
+main{width:min(1552px,95vw);margin:auto}
+header,.brand,nav,#heading,.bar,.legend,footer,.view,.head,.compare,.meta,#inspect,.eyebrow,.sample,.read,.numbers{display:flex;align-items:center}
+header,#heading,.bar,footer,.head,.numbers{justify-content:space-between}
+header{height:74px;border-bottom:1px solid var(--line)}
+.brand{gap:15px;letter-spacing:.15em;font-weight:750}
+.mark{width:39px;height:20px;transform:skewX(-19deg);background:linear-gradient(90deg,#7ad2c2 0 42%,transparent 42% 50%,var(--ink) 50% 67%,transparent 67% 75%,var(--honey) 75%)}
+small,.mono,.eyebrow,.place i,.sample i,.stamp,.jump{font:12px/1.32 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+small,.mono,.meta,.bar,footer,.note{color:var(--muted)}
+small{border-left:1px solid var(--line);padding-left:16px}
+nav{gap:24px;font:600 14px/1.4 'Segoe UI',system-ui,sans-serif}
+nav a,.place{text-decoration:none}
+#drive{padding:10px 15px;color:#0c2021;border-radius:4px;background:var(--honey);display:flex;gap:25px;align-items:center}
+#drive:hover{background:#ffdbad}
+#heading{padding:19px 0;gap:22px}
+h1{font:normal clamp(38px,4.2vw,70px)/1.06 Georgia,serif;letter-spacing:-.043em}
+h1 em{color:var(--ice)}
+.meta{gap:12px;font-size:14px}
+.legend{gap:7px}
+.legend b{width:26px;height:23px;border:1px solid #ffffff24}
+#places{display:grid;grid-template-columns:repeat(7,1fr);margin:0 0 19px}
+.place{display:flex;align-items:baseline;gap:10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:13px 0;justify-content:center;line-height:1.2;font-size:15px;color:var(--muted);white-space:nowrap;position:relative}
+.place i,.sample i{font-style:normal;color:var(--muted)}
+.place[aria-pressed=true]{color:var(--honey);background:linear-gradient(0deg,#ffbf7715,transparent);border-bottom-color:currentColor;box-shadow:0 1px var(--honey)}
+.place[aria-pressed=true] i{color:inherit}
+article{display:grid;grid-template-columns:minmax(0,1fr) clamp(282px,22vw,332px);column-gap:clamp(20px,2.1vw,38px);align-items:start}
+.look{min-width:0}
+#frame{aspect-ratio:16/9;position:relative;border-radius:3px;background:#1f3031;overflow:hidden;isolation:isolate;--x:48%}
+#frame img{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+#new{clip-path:inset(0 0 0 var(--x))}
+#divider{position:absolute;left:var(--x);height:100%;width:2px;transform:translateX(-1px);background:#fff7e6;box-shadow:0 1px 5px #0009;pointer-events:none}
+#divider b{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;color:#0a1e21;background:var(--ink);width:38px;height:38px;display:grid;place-items:center;box-shadow:0 4px 11px #0004}
+input[type=range]{position:absolute;inset:0;margin:0;width:100%;height:100%;cursor:ew-resize;opacity:0;z-index:3;touch-action:pan-y}
+#frame:focus-within{outline:2px solid var(--honey);outline-offset:4px}
+.stamp{position:absolute;top:15px;background:#0a171cdc;border-radius:3px;letter-spacing:.05em;padding:6px 9px;color:#fff4df;pointer-events:none;box-shadow:0 2px 6px #0002}
+#prior{left:15px}#now{right:15px}
+#now b{color:var(--honey)}
+#pin{position:absolute;transform:translate(-50%,-50%);pointer-events:none;width:1.25%;height:1.48148%;border:1px solid white;box-shadow:0 0 0 2px #0f1414}
+#pin b{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 10px);background:var(--ink);color:var(--base);font:700 12px/23px var(--mono);width:23px;text-align:center;border-radius:50%}
+#pin b:after{content:'';position:absolute;bottom:-10px;left:11px;width:2px;height:11px;background:var(--ink)}
+#feedback{position:absolute;inset:0;display:grid;place-items:center;background:#111a1b9c;pointer-events:none;padding:10px;font-weight:600;z-index:4}
+#feedback:empty,#frame [hidden]{display:none}
+.bar{margin:13px 0 16px;gap:12px}
+.compare{gap:3px}
+.compare button{padding:7px 16px;border:1px solid var(--line);border-radius:3px;color:var(--muted);font:600 14px/1.32 'Segoe UI',system-ui,sans-serif}
+.compare button[aria-pressed=true]{border-color:#82c3bc;background:#24413f;color:#c0f1e7}
+.compare button:hover{border-color:var(--ice)}
+#inspect{gap:8px;font-size:14px;text-decoration:none}
+#times{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(5px,.78vw,14px)}
+.time{text-align:left;color:var(--muted);line-height:1.14;position:relative}
+.time img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:2px;border:1px solid var(--line);margin-bottom:9px}
+.time[aria-pressed=true] img{outline:2px solid var(--honey);outline-offset:1px}
+.time[aria-pressed=true]{color:var(--honey)}
+.time span{display:block;font-weight:600;font-size:clamp(12px,1vw,15px)}
+.time b{font:12px/1.48 var(--mono);letter-spacing:.035em}
+aside{min-width:0}
+.eyebrow{gap:8px;color:var(--honey);margin-bottom:8px}
+.eyebrow:before{content:'';width:17px;border-top:1px solid}
+h2{font:normal clamp(27px,2.35vw,41px)/1.06 Georgia,serif;letter-spacing:-.03em}
+#copy{font-size:clamp(14px,1vw,16px);color:#c5d3cf;line-height:1.54;padding:13px 0 22px}
+#meter{border-top:1px solid #596969;padding-top:16px}
+.head{font-weight:600;font-size:16px;margin-bottom:10px}
+#toggle{font-size:13px;font-weight:600;color:var(--ice);padding:5px 0}
+#list{border-block:1px solid var(--line)}
+.sample{width:100%;gap:13px;min-height:77px;text-align:left;padding:9px 5px;line-height:1.2}
+.sample+.sample{border-top:1px solid var(--line)}
+.sample i{font-size:14px}
+.sample[aria-pressed=true]{background:var(--panel)}
+.sample[aria-pressed=true] i,.sample:hover i{color:var(--honey)}
+.read{flex:1;gap:14px;min-width:0}
+.read>span:last-child{flex:1}
+.read strong{font-weight:600;font-size:15px;color:#edf2e8}
+.swatch{width:61px;height:38px;display:flex;gap:2px;flex-shrink:0}
+.swatch b{flex:1;border:1px solid #ffffff2a}
+.numbers{margin-top:5px;justify-content:flex-start;gap:10px;color:var(--muted);font:14px/1.2 var(--mono)}
+.numbers em{font-style:normal;color:var(--honey)}
+.note{margin-top:13px;font-size:13px;line-height:1.55}
+footer{padding:16px 0 25px;margin-top:24px;border-top:1px solid var(--line);font-size:13px;gap:14px}
+@media(min-width:1650px){#copy{padding-bottom:28px}.sample{min-height:87px}}
+@media(max-width:1190px){.sample{min-height:65px}.place{gap:5px;font-size:14px}.place i,.meta span.extra{display:none}.time span{font-size:12px}}
+@media(min-width:981px) and (max-height:970px){
+  header{height:56px}#heading{padding:10px 0}h1{font-size:clamp(38px,3.8vw,52px)}
+  .place{padding:10px 0}#places{margin:0 0 12px}.bar{margin:9px 0 12px}
+  .time img{height:clamp(42px,6.6vh,68px);margin-bottom:5px}.time b{font-size:11px}
+  .sample{min-height:67px}#copy{padding:10px 0 18px}
+}
+@media(min-width:981px) and (max-height:790px){
+  main{max-width:max(1060px,calc(155vh + 36px))}
+  header{height:49px}#heading{padding:9px 0}h1{font-size:35px}
+  #drive{padding:8px 13px}.place{padding:8px 0;font-size:13px}.place i{display:none}
+  .bar{margin:8px 0 10px}.compare button{font-size:13px;padding:5px 13px}
+  article{grid-template-columns:minmax(0,1fr) 278px}#meter{padding-top:8px}
+  .head{margin-bottom:6px}.sample{min-height:59px;padding:5px}
+  #copy{padding:7px 0 12px;font-size:14px}.time span{font-size:12px}
+}
+@media(max-width:980px){
+  article{display:block}main{max-width:900px}aside{margin-top:24px;display:grid;grid-template-columns:.75fr 1.25fr;gap:24px}
+  #meter{padding-top:0;border-top:none}.place{font-size:14px}
+  .bar{margin:10px 0 13px}#places{margin:0 0 16px}
+  header{height:62px}#heading{padding:15px 0}.time span{font-size:14px}
+}
+@media(max-width:720px){
+  main{width:94vw}.meta{display:none}.brand{gap:9px;font-size:13px}.mark{width:28px;height:17px}
+  nav a:first-child,nav a span,small{display:none}#drive{padding:8px 11px;gap:10px}header{height:56px}
+  #places{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+  .place{border:1px solid var(--line);border-radius:3px;padding:7px 9px;font-size:13px;flex:1 0 auto}
+  .place[aria-pressed=true]{box-shadow:none;border-color:var(--honey)}
+  aside{display:block;margin-top:18px}#copy{padding:8px 0 15px}
+  #list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sample{gap:6px;padding:9px 5px}.sample:nth-child(2){border:0}.read{gap:6px}
+  .swatch{width:32px;height:30px}.read strong{font-size:13px}.sample i{font-size:11px}
+  .numbers{font-size:12px;gap:5px}
+  .stamp{font-size:10px;padding:4px 6px;top:8px}#now{right:8px}#prior{left:8px}
+  #divider b{width:29px;height:29px}.time span{font-size:11px}.time img{margin-bottom:6px}
+  .time b{font-size:10px}.compare button{font-size:13px;padding:6px 12px}
+  .bar{gap:6px}#inspect{font-size:13px;gap:5px}#inspect span{display:none}
+  footer{flex-direction:column;align-items:flex-start}.note{font-size:12px}
+}
+@media(max-width:510px){#times{grid-template-columns:repeat(4,1fr);gap:8px}.time img{margin-bottom:4px}
+  .time span{font-size:12px}.time b{display:none}#heading{padding:12px 0}h1{font-size:32px}
+  .read strong{font-size:12px}.swatch{width:27px}.sample{gap:5px}
+}
+@media(max-width:380px){.place{font-size:12px;padding:7px 5px}.compare button{font-size:12px;padding:6px 9px}.sample i{display:none}.swatch{width:20px}.time span{font-size:11px}}
+</style>
+
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><i aria-hidden="true" class="mark"></i>LANGEAIS<small>0.6.0</small></div>
+  <nav><a href="https://github.com/xLillium/cdlm-driver/releases/tag/v0.6.0">Release notes</a>
+    <a id="drive" href="https://cdlm-driver.vercel.app/?place=gambetta">Drive nearby <b aria-hidden="true">↗</b></a></nav>
+</header>
+<div id="heading">
+  <h1>Bleu paon <em>à Langeais</em></h1>
+  <div class="meta"><span class="extra">Seven views &nbsp; / &nbsp; Seven moods</span>
+    <div class="legend" aria-hidden="true"></div>
+  </div>
+</div>
+<div id="places" role="group" aria-label="Viewpoint"></div>
+<article>
+  <div class="look">
+    <figure id="frame" aria-label="Matching WebGPU views" aria-busy="true">
+      <img id="old" alt=""><img id="new" alt="">
+      <span class="stamp" id="prior">A · 0.5.0</span><span class="stamp" id="now"><b>B</b> · 0.6.0</span>
+      <span id="divider" aria-hidden="true"><b><svg width="20" height="14" viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 2 2 7l5 5m6-10 5 5-5 5"/></svg></b></span>
+      <input id="line" aria-label="Share of the image showing the earlier version" type="range" min="0" max="100" step="1" value="48">
+      <span id="pin" aria-hidden="true" hidden><b></b></span>
+      <p id="feedback" role="status">Loading both views…</p>
+    </figure>
+    <div class="bar">
+      <div class="compare" role="group" aria-label="Comparison">
+        <button data-pos="100">Before</button><button data-pos="48">Split</button><button data-pos="0">After</button>
+      </div>
+      <a id="inspect" href="gambetta-day-b.webp">1920 × 1080<span> · After</span> ↗</a>
+    </div>
+    <div id="times" role="group" aria-label="Light and weather"></div>
+  </div>
+  <aside>
+    <div aria-live="polite">
+      <p class="eyebrow" id="when"></p>
+      <h2 id="where"></h2>
+      <p id="copy"></p>
+    </div>
+    <section id="meter" aria-labelledby="measure">
+      <div class="head"><span id="measure">Lightness · L*</span><button id="toggle" aria-pressed="false">Show point</button></div>
+      <div id="list" role="group" aria-label="Show a sample on the image"></div>
+      <p class="note">Select a row to locate its 24 × 16 pixel sample. Each pair shows the old and new colours, with average lightness from black (0) to white (100).</p>
+    </section>
+  </aside>
+</article>
+<footer>
+  <p>WebGPU · High · Traffic off for the stills. The same camera, weather and clock in each pair.</p>
+  <a href="https://github.com/xLillium/cdlm-driver/blob/v0.6.0/docs/releases/v0.6.0/readings.json">Measurements on both renderers ↗</a>
+</footer>
+</main>
+<script>
+const readings={"marks":{"gambetta":[["Peacock enamel",900,764],["Asphalt",696,893],["Right façade",1508,275],["Left façade",82,124]],"pont":[["Peacock enamel",900,764],["Bridge deck",433,903],["Tuffeau",690,297],["Far bank",397,378]],"clocher":[["Peacock enamel",900,764],["Setts",624,915],["Château wall",517,528],["Church spire",1063,175]],"coteau":[["Peacock enamel",900,764],["Asphalt",502,855],["Render",362,353],["Hedge",386,509]],"volant":[["Bonnet",768,646],["Road",963,539],["Tower",935,407],["Dash",1361,787]],"ailes":[["Wing",1104,662],["Asphalt",1455,922],["Stones",357,132],["Shop sign",828,95]],"quai":[["Sky",913,93],["Water",309,883],["Hillside",1390,622],["Far shore",319,699]]},"views":{"gambetta-day":{"before":[{"rgb":[0,19,20],"lightness":4.73,"sigma":0.14},{"rgb":[18,24,31],"lightness":8.11,"sigma":1.77},{"rgb":[207,198,180],"lightness":80.1,"sigma":2.2},{"rgb":[121,125,119],"lightness":51.92,"sigma":3.17}],"after":[{"rgb":[0,40,43],"lightness":13.73,"sigma":0.2},{"rgb":[9,19,32],"lightness":5.8,"sigma":1.22},{"rgb":[212,195,167],"lightness":79.6,"sigma":2.57},{"rgb":[80,99,108],"lightness":40.84,"sigma":3.1}],"local":"11:20"},"pont-day":{"before":[{"rgb":[0,56,56],"lightness":20.52,"sigma":0.5},{"rgb":[77,80,83],"lightness":33.86,"sigma":5.07},{"rgb":[204,197,183],"lightness":79.73,"sigma":2.38},{"rgb":[115,137,144],"lightness":55.65,"sigma":4.84}],"after":[{"rgb":[0,73,76],"lightness":27.45,"sigma":0.49},{"rgb":[66,76,84],"lightness":31.56,"sigma":4.9},{"rgb":[210,196,173],"lightness":79.85,"sigma":2.49},{"rgb":[101,130,144],"lightness":52.8,"sigma":4.99}],"local":"11:20"},"clocher-day":{"before":[{"rgb":[14,42,35],"lightness":14.91,"sigma":0.31},{"rgb":[107,108,103],"lightness":45.52,"sigma":3.28},{"rgb":[202,192,170],"lightness":77.97,"sigma":2.89},{"rgb":[187,180,165],"lightness":73.43,"sigma":5.88}],"after":[{"rgb":[0,58,55],"lightness":21.11,"sigma":0.2},{"rgb":[73,87,93],"lightness":36.02,"sigma":3.03},{"rgb":[207,190,158],"lightness":77.68,"sigma":3.14},{"rgb":[186,176,158],"lightness":72.21,"sigma":7.1}],"local":"11:20"},"coteau-day":{"before":[{"rgb":[1,27,32],"lightness":8,"sigma":3.03},{"rgb":[100,103,107],"lightness":43.51,"sigma":3.52},{"rgb":[211,204,188],"lightness":82.29,"sigma":0.81},{"rgb":[41,68,29],"lightness":25.68,"sigma":6.6}],"after":[{"rgb":[0,46,54],"lightness":16.49,"sigma":3.43},{"rgb":[88,98,107],"lightness":41.03,"sigma":3.43},{"rgb":[215,201,175],"lightness":81.6,"sigma":0.85},{"rgb":[29,64,19],"lightness":23.47,"sigma":6.46}],"local":"11:20"},"volant-day":{"before":[{"rgb":[4,42,75],"lightness":16.29,"sigma":2.76},{"rgb":[44,52,61],"lightness":21.36,"sigma":6.99},{"rgb":[216,207,189],"lightness":83.34,"sigma":2.25},{"rgb":[4,9,15],"lightness":2.42,"sigma":0.3}],"after":[{"rgb":[0,82,119],"lightness":32.49,"sigma":1.83},{"rgb":[33,48,66],"lightness":19.33,"sigma":7.55},{"rgb":[222,206,178],"lightness":83.5,"sigma":2.21},{"rgb":[1,6,13],"lightness":1.46,"sigma":0.17}],"local":"11:20"},"ailes-day":{"before":[{"rgb":[9,24,22],"lightness":7.17,"sigma":1.67},{"rgb":[24,31,38],"lightness":11.54,"sigma":1.92},{"rgb":[212,201,180],"lightness":81.19,"sigma":5.98},{"rgb":[47,76,99],"lightness":30.8,"sigma":12.58}],"after":[{"rgb":[0,42,44],"lightness":14.47,"sigma":0.97},{"rgb":[14,26,39],"lightness":8.85,"sigma":1.49},{"rgb":[215,198,166],"lightness":80.36,"sigma":6.46},{"rgb":[35,72,102],"lightness":29.11,"sigma":12.9}],"local":"11:20"},"quai-day":{"before":[{"rgb":[157,176,213],"lightness":71.67,"sigma":0.17},{"rgb":[136,160,181],"lightness":64.61,"sigma":4.36},{"rgb":[105,126,129],"lightness":51.15,"sigma":6.52},{"rgb":[149,169,176],"lightness":67.98,"sigma":4.59}],"after":[{"rgb":[132,164,215],"lightness":66.73,"sigma":0.16},{"rgb":[111,149,182],"lightness":60.07,"sigma":5.18},{"rgb":[91,120,131],"lightness":48.4,"sigma":6.6},{"rgb":[141,164,173],"lightness":65.78,"sigma":4.92}],"local":"11:20"},"gambetta-gold":{"before":[{"rgb":[0,14,14],"lightness":3.13,"sigma":0.05},{"rgb":[17,20,25],"lightness":6.31,"sigma":1.49},{"rgb":[117,115,106],"lightness":48.39,"sigma":1.32},{"rgb":[116,113,104],"lightness":47.61,"sigma":3.15}],"after":[{"rgb":[0,37,38],"lightness":12.25,"sigma":0.19},{"rgb":[16,19,30],"lightness":6.09,"sigma":1.29},{"rgb":[104,103,107],"lightness":43.71,"sigma":1.31},{"rgb":[102,99,104],"lightness":42.29,"sigma":3.15}],"local":"19:40"},"pont-gold":{"before":[{"rgb":[0,16,18],"lightness":3.74,"sigma":0.01},{"rgb":[50,47,48],"lightness":19.6,"sigma":3.47},{"rgb":[94,94,89],"lightness":39.66,"sigma":3.82},{"rgb":[176,137,111],"lightness":60.07,"sigma":3.34}],"after":[{"rgb":[0,38,41],"lightness":12.82,"sigma":0.19},{"rgb":[49,45,55],"lightness":19.4,"sigma":3.31},{"rgb":[83,83,92],"lightness":35.59,"sigma":3.79},{"rgb":[168,134,120],"lightness":58.77,"sigma":3.55}],"local":"19:40"},"clocher-gold":{"before":[{"rgb":[5,23,20],"lightness":6.28,"sigma":0.02},{"rgb":[84,87,85],"lightness":36.82,"sigma":3},{"rgb":[91,93,84],"lightness":39.21,"sigma":2.86},{"rgb":[122,106,91],"lightness":45.98,"sigma":4.84}],"after":[{"rgb":[0,42,43],"lightness":14.69,"sigma":0.19},{"rgb":[69,75,87],"lightness":31.77,"sigma":2.82},{"rgb":[79,82,86],"lightness":34.71,"sigma":2.69},{"rgb":[112,97,95],"lightness":42.46,"sigma":5.6}],"local":"19:40"},"coteau-gold":{"before":[{"rgb":[0,34,30],"lightness":10.89,"sigma":1.05},{"rgb":[32,44,56],"lightness":17.31,"sigma":2.07},{"rgb":[113,119,113],"lightness":49.44,"sigma":1.28},{"rgb":[8,24,7],"lightness":6.67,"sigma":2.71}],"after":[{"rgb":[0,55,54],"lightness":19.87,"sigma":1.92},{"rgb":[28,41,64],"lightness":16.37,"sigma":1.75},{"rgb":[98,105,115],"lightness":44.23,"sigma":1.27},{"rgb":[4,20,5],"lightness":5.01,"sigma":2.1}],"local":"19:40"},"volant-gold":{"before":[{"rgb":[21,44,64],"lightness":17.04,"sigma":2.55},{"rgb":[46,47,51],"lightness":19.36,"sigma":3.41},{"rgb":[151,131,110],"lightness":56.09,"sigma":3.55},{"rgb":[6,10,13],"lightness":2.46,"sigma":0.29}],"after":[{"rgb":[83,110,132],"lightness":45.05,"sigma":2.86},{"rgb":[46,48,62],"lightness":20.14,"sigma":3.02},{"rgb":[144,121,110],"lightness":52.75,"sigma":3.59},{"rgb":[4,8,14],"lightness":1.99,"sigma":0.23}],"local":"19:40"},"ailes-gold":{"before":[{"rgb":[15,25,19],"lightness":7.55,"sigma":0.92},{"rgb":[21,26,31],"lightness":8.84,"sigma":1.75},{"rgb":[122,116,101],"lightness":48.73,"sigma":7.35},{"rgb":[17,33,47],"lightness":11.72,"sigma":10.58}],"after":[{"rgb":[10,44,41],"lightness":15.48,"sigma":0.67},{"rgb":[21,25,38],"lightness":9.04,"sigma":1.49},{"rgb":[110,103,101],"lightness":44.06,"sigma":6.96},{"rgb":[11,28,50],"lightness":9.96,"sigma":10.07}],"local":"19:40"},"quai-gold":{"before":[{"rgb":[193,175,197],"lightness":73.57,"sigma":0.24},{"rgb":[140,122,133],"lightness":53.09,"sigma":1.53},{"rgb":[221,176,139],"lightness":75.11,"sigma":1.99},{"rgb":[211,176,154],"lightness":74.37,"sigma":3.26}],"after":[{"rgb":[194,165,191],"lightness":71.1,"sigma":0.26},{"rgb":[137,117,137],"lightness":51.55,"sigma":1.55},{"rgb":[220,178,149],"lightness":75.7,"sigma":2.07},{"rgb":[209,176,157],"lightness":74.17,"sigma":3.5}],"local":"19:40"},"gambetta-apricot":{"before":[{"rgb":[0,11,12],"lightness":2.46,"sigma":0.1},{"rgb":[14,17,21],"lightness":4.96,"sigma":1.19},{"rgb":[105,104,96],"lightness":43.78,"sigma":1.3},{"rgb":[104,102,95],"lightness":43.07,"sigma":3.08}],"after":[{"rgb":[0,35,37],"lightness":11.43,"sigma":0.19},{"rgb":[13,16,26],"lightness":4.81,"sigma":1.02},{"rgb":[91,91,98],"lightness":38.77,"sigma":1.25},{"rgb":[90,87,95],"lightness":37.43,"sigma":2.98}],"local":"20:30"},"pont-apricot":{"before":[{"rgb":[0,11,14],"lightness":2.53,"sigma":0.1},{"rgb":[19,26,34],"lightness":8.95,"sigma":2.09},{"rgb":[84,84,80],"lightness":35.65,"sigma":4.47},{"rgb":[190,114,63],"lightness":55.52,"sigma":3.63}],"after":[{"rgb":[0,35,39],"lightness":11.46,"sigma":0.21},{"rgb":[17,25,41],"lightness":8.63,"sigma":1.73},{"rgb":[73,73,83],"lightness":31.43,"sigma":4.45},{"rgb":[179,113,81],"lightness":53.97,"sigma":3.83}],"local":"20:30"},"clocher-apricot":{"before":[{"rgb":[1,15,15],"lightness":3.46,"sigma":0},{"rgb":[71,76,75],"lightness":31.78,"sigma":2.79},{"rgb":[79,82,74],"lightness":34.25,"sigma":2.67},{"rgb":[115,93,77],"lightness":41.17,"sigma":4.21}],"after":[{"rgb":[0,36,40],"lightness":12.2,"sigma":0.21},{"rgb":[56,63,76],"lightness":26.69,"sigma":2.56},{"rgb":[66,70,77],"lightness":29.65,"sigma":2.47},{"rgb":[103,83,80],"lightness":37.23,"sigma":4.27}],"local":"20:30"},"coteau-apricot":{"before":[{"rgb":[0,12,17],"lightness":2.97,"sigma":1.51},{"rgb":[27,37,48],"lightness":14.22,"sigma":1.88},{"rgb":[99,106,102],"lightness":44.23,"sigma":1.25},{"rgb":[6,20,5],"lightness":5.07,"sigma":2.14}],"after":[{"rgb":[0,36,42],"lightness":12.24,"sigma":2.83},{"rgb":[23,35,56],"lightness":13.53,"sigma":1.56},{"rgb":[83,92,104],"lightness":38.75,"sigma":1.21},{"rgb":[3,16,4],"lightness":3.7,"sigma":1.57}],"local":"20:30"},"volant-apricot":{"before":[{"rgb":[16,35,47],"lightness":12.71,"sigma":1.85},{"rgb":[48,47,48],"lightness":19.38,"sigma":4.09},{"rgb":[153,127,101],"lightness":54.85,"sigma":3.65},{"rgb":[5,8,11],"lightness":2.2,"sigma":0.25}],"after":[{"rgb":[75,104,125],"lightness":42.47,"sigma":2.61},{"rgb":[49,47,58],"lightness":20.06,"sigma":3.63},{"rgb":[145,117,101],"lightness":51.4,"sigma":3.69},{"rgb":[4,7,12],"lightness":1.78,"sigma":0.2}],"local":"20:30"},"ailes-apricot":{"before":[{"rgb":[11,19,15],"lightness":5.24,"sigma":0.51},{"rgb":[18,21,26],"lightness":6.79,"sigma":1.47},{"rgb":[107,103,91],"lightness":43.49,"sigma":7.72},{"rgb":[17,31,43],"lightness":10.84,"sigma":10.23}],"after":[{"rgb":[4,39,39],"lightness":13.49,"sigma":0.64},{"rgb":[17,21,33],"lightness":7.1,"sigma":1.24},{"rgb":[93,89,92],"lightness":38.33,"sigma":7.24},{"rgb":[12,27,46],"lightness":9.14,"sigma":9.64}],"local":"20:30"},"quai-apricot":{"before":[{"rgb":[165,129,153],"lightness":58.14,"sigma":0.19},{"rgb":[112,82,88],"lightness":38.24,"sigma":1.1},{"rgb":[207,124,69],"lightness":60.01,"sigma":3.78},{"rgb":[184,123,83],"lightness":57.02,"sigma":3.68}],"after":[{"rgb":[161,116,150],"lightness":54.33,"sigma":0.24},{"rgb":[107,77,92],"lightness":36.38,"sigma":1.07},{"rgb":[197,124,89],"lightness":59.04,"sigma":4},{"rgb":[174,120,96],"lightness":55.42,"sigma":3.9}],"local":"20:30"},"gambetta-blue":{"before":[{"rgb":[0,10,9],"lightness":2.23,"sigma":0.12},{"rgb":[13,12,14],"lightness":3.6,"sigma":0.97},{"rgb":[89,83,73],"lightness":35.49,"sigma":1.18},{"rgb":[92,84,73],"lightness":36,"sigma":2.91}],"after":[{"rgb":[0,33,37],"lightness":10.87,"sigma":0.24},{"rgb":[12,12,18],"lightness":3.6,"sigma":0.87},{"rgb":[80,74,77],"lightness":32.13,"sigma":1.14},{"rgb":[81,73,76],"lightness":31.93,"sigma":2.79}],"local":"21:20"},"pont-blue":{"before":[{"rgb":[0,5,9],"lightness":1.15,"sigma":0.01},{"rgb":[6,12,18],"lightness":3.09,"sigma":0.79},{"rgb":[81,76,71],"lightness":32.58,"sigma":9.22},{"rgb":[84,85,104],"lightness":36.74,"sigma":3.47}],"after":[{"rgb":[0,29,37],"lightness":9.19,"sigma":0.18},{"rgb":[5,12,25],"lightness":3.38,"sigma":0.7},{"rgb":[73,69,76],"lightness":29.84,"sigma":9.2},{"rgb":[78,81,109],"lightness":35.29,"sigma":3.37}],"local":"21:20"},"clocher-blue":{"before":[{"rgb":[0,5,6],"lightness":1.11,"sigma":0.01},{"rgb":[35,42,45],"lightness":16.63,"sigma":1.97},{"rgb":[41,47,46],"lightness":18.82,"sigma":1.92},{"rgb":[131,105,91],"lightness":46.48,"sigma":10.35}],"after":[{"rgb":[0,29,35],"lightness":8.83,"sigma":0.2},{"rgb":[26,36,49],"lightness":13.75,"sigma":1.83},{"rgb":[33,41,51],"lightness":16.09,"sigma":1.77},{"rgb":[122,99,97],"lightness":43.94,"sigma":10.51}],"local":"21:20"},"coteau-blue":{"before":[{"rgb":[0,5,7],"lightness":1.05,"sigma":0.68},{"rgb":[10,18,27],"lightness":5.2,"sigma":0.95},{"rgb":[60,74,79],"lightness":30.61,"sigma":1.07},{"rgb":[1,8,2],"lightness":1.67,"sigma":0.74}],"after":[{"rgb":[0,29,37],"lightness":9.2,"sigma":2.61},{"rgb":[8,18,35],"lightness":5.57,"sigma":0.83},{"rgb":[50,65,85],"lightness":26.94,"sigma":1.01},{"rgb":[1,6,1],"lightness":1.27,"sigma":0.58}],"local":"21:20"},"volant-blue":{"before":[{"rgb":[0,34,39],"lightness":11.1,"sigma":1.17},{"rgb":[82,69,56],"lightness":30.06,"sigma":7.14},{"rgb":[191,154,117],"lightness":65.99,"sigma":3.39},{"rgb":[10,11,10],"lightness":2.99,"sigma":0.29}],"after":[{"rgb":[30,91,120],"lightness":36.15,"sigma":2.18},{"rgb":[79,68,65],"lightness":29.89,"sigma":6.7},{"rgb":[187,148,118],"lightness":64.24,"sigma":3.59},{"rgb":[8,10,11],"lightness":2.64,"sigma":0.27}],"local":"21:20"},"ailes-blue":{"before":[{"rgb":[36,39,30],"lightness":15.17,"sigma":2.09},{"rgb":[14,15,16],"lightness":4.34,"sigma":1.01},{"rgb":[89,82,70],"lightness":35.19,"sigma":7.57},{"rgb":[30,39,43],"lightness":14.57,"sigma":10.62}],"after":[{"rgb":[33,55,53],"lightness":21.31,"sigma":1.78},{"rgb":[13,16,23],"lightness":4.69,"sigma":0.91},{"rgb":[79,73,73],"lightness":31.51,"sigma":7.2},{"rgb":[26,36,46],"lightness":13.31,"sigma":10.29}],"local":"21:20"},"quai-blue":{"before":[{"rgb":[16,54,112],"lightness":23.33,"sigma":0.13},{"rgb":[46,55,88],"lightness":23.75,"sigma":0.92},{"rgb":[75,77,91],"lightness":33.07,"sigma":4.6},{"rgb":[117,119,145],"lightness":50.67,"sigma":3.73}],"after":[{"rgb":[1,50,123],"lightness":22.76,"sigma":0.15},{"rgb":[41,51,95],"lightness":22.62,"sigma":0.89},{"rgb":[70,74,97],"lightness":31.84,"sigma":4.46},{"rgb":[110,115,149],"lightness":49.03,"sigma":3.73}],"local":"21:20"},"gambetta-night":{"before":[{"rgb":[1,14,11],"lightness":3.08,"sigma":0.17},{"rgb":[17,15,15],"lightness":4.63,"sigma":1.28},{"rgb":[100,90,77],"lightness":38.9,"sigma":1.24},{"rgb":[104,92,78],"lightness":39.73,"sigma":3.03}],"after":[{"rgb":[0,24,23],"lightness":6.55,"sigma":0.28},{"rgb":[18,15,16],"lightness":4.72,"sigma":1.28},{"rgb":[100,89,76],"lightness":38.46,"sigma":1.24},{"rgb":[103,88,75],"lightness":38.49,"sigma":3}],"local":"23:30"},"pont-night":{"before":[{"rgb":[0,8,15],"lightness":1.9,"sigma":0.07},{"rgb":[7,13,21],"lightness":3.65,"sigma":0.99},{"rgb":[98,94,91],"lightness":39.92,"sigma":9.9},{"rgb":[22,32,48],"lightness":12.04,"sigma":1.81}],"after":[{"rgb":[0,19,26],"lightness":4.88,"sigma":0.01},{"rgb":[6,13,22],"lightness":3.63,"sigma":0.94},{"rgb":[98,92,90],"lightness":39.45,"sigma":10.14},{"rgb":[24,32,46],"lightness":12.14,"sigma":1.83}],"local":"23:30"},"clocher-night":{"before":[{"rgb":[0,11,16],"lightness":2.5,"sigma":0.03},{"rgb":[42,50,54],"lightness":20.15,"sigma":2.3},{"rgb":[43,51,52],"lightness":20.51,"sigma":2.19},{"rgb":[147,119,98],"lightness":51.97,"sigma":11.72}],"after":[{"rgb":[0,21,27],"lightness":5.57,"sigma":0.02},{"rgb":[39,48,53],"lightness":19.31,"sigma":2.24},{"rgb":[41,50,53],"lightness":19.95,"sigma":2.16},{"rgb":[146,119,100],"lightness":51.72,"sigma":11.9}],"local":"23:30"},"coteau-night":{"before":[{"rgb":[0,4,8],"lightness":1.03,"sigma":0.43},{"rgb":[9,17,26],"lightness":4.81,"sigma":0.88},{"rgb":[77,96,106],"lightness":39.67,"sigma":1.21},{"rgb":[3,16,5],"lightness":3.76,"sigma":1.64}],"after":[{"rgb":[0,16,21],"lightness":3.84,"sigma":1.4},{"rgb":[8,17,28],"lightness":4.9,"sigma":0.86},{"rgb":[72,93,106],"lightness":38.33,"sigma":1.19},{"rgb":[2,15,4],"lightness":3.53,"sigma":1.55}],"local":"23:30"},"volant-night":{"before":[{"rgb":[0,37,33],"lightness":12.38,"sigma":1.19},{"rgb":[102,85,68],"lightness":37.17,"sigma":8.24},{"rgb":[208,172,132],"lightness":72.63,"sigma":2.99},{"rgb":[14,16,13],"lightness":4.37,"sigma":0.41}],"after":[{"rgb":[16,68,77],"lightness":26.05,"sigma":1.69},{"rgb":[106,86,68],"lightness":37.96,"sigma":8.26},{"rgb":[210,172,129],"lightness":72.77,"sigma":2.97},{"rgb":[15,16,13],"lightness":4.42,"sigma":0.41}],"local":"23:30"},"ailes-night":{"before":[{"rgb":[47,49,37],"lightness":19.76,"sigma":2.57},{"rgb":[18,17,17],"lightness":5.25,"sigma":1.27},{"rgb":[100,90,75],"lightness":38.68,"sigma":7.9},{"rgb":[41,49,51],"lightness":19.38,"sigma":11.09}],"after":[{"rgb":[50,57,45],"lightness":22.78,"sigma":2.46},{"rgb":[18,17,19],"lightness":5.36,"sigma":1.26},{"rgb":[99,88,73],"lightness":37.86,"sigma":7.85},{"rgb":[41,49,51],"lightness":19.28,"sigma":11.04}],"local":"23:30"},"quai-night":{"before":[{"rgb":[0,6,25],"lightness":1.83,"sigma":0.02},{"rgb":[10,20,40],"lightness":6.61,"sigma":0.21},{"rgb":[19,28,40],"lightness":9.93,"sigma":2.33},{"rgb":[36,49,74],"lightness":20.43,"sigma":2.46}],"after":[{"rgb":[0,6,27],"lightness":1.89,"sigma":0},{"rgb":[10,20,41],"lightness":6.57,"sigma":0.17},{"rgb":[21,28,39],"lightness":10.12,"sigma":2.37},{"rgb":[39,49,72],"lightness":20.5,"sigma":2.47}],"local":"23:30"},"gambetta-rain":{"before":[{"rgb":[2,19,20],"lightness":4.89,"sigma":0.87},{"rgb":[28,35,42],"lightness":13.23,"sigma":1.86},{"rgb":[153,152,143],"lightness":62.63,"sigma":1.49},{"rgb":[139,139,133],"lightness":57.77,"sigma":3.13}],"after":[{"rgb":[0,40,42],"lightness":13.55,"sigma":0.86},{"rgb":[19,33,44],"lightness":11.9,"sigma":1.76},{"rgb":[137,146,139],"lightness":59.77,"sigma":1.54},{"rgb":[117,132,130],"lightness":53.83,"sigma":3.23}],"local":"11:20"},"pont-rain":{"before":[{"rgb":[3,26,29],"lightness":7.69,"sigma":1.1},{"rgb":[46,56,65],"lightness":23.02,"sigma":3.06},{"rgb":[131,132,127],"lightness":54.84,"sigma":3.48},{"rgb":[137,150,160],"lightness":61.27,"sigma":1.35}],"after":[{"rgb":[0,45,49],"lightness":15.92,"sigma":1},{"rgb":[35,52,65],"lightness":20.76,"sigma":2.88},{"rgb":[115,127,125],"lightness":52.18,"sigma":3.54},{"rgb":[129,147,159],"lightness":60,"sigma":1.39}],"local":"11:20"},"clocher-rain":{"before":[{"rgb":[10,32,31],"lightness":10.52,"sigma":0.61},{"rgb":[118,121,119],"lightness":50.53,"sigma":2.71},{"rgb":[134,134,123],"lightness":55.53,"sigma":3.22},{"rgb":[139,139,137],"lightness":57.83,"sigma":2.73}],"after":[{"rgb":[0,49,50],"lightness":17.65,"sigma":0.37},{"rgb":[100,115,115],"lightness":47.1,"sigma":2.69},{"rgb":[118,129,119],"lightness":52.73,"sigma":3.22},{"rgb":[125,134,135],"lightness":55.24,"sigma":2.75}],"local":"11:20"},"coteau-rain":{"before":[{"rgb":[4,25,30],"lightness":7.4,"sigma":3.04},{"rgb":[45,60,75],"lightness":24.7,"sigma":1.97},{"rgb":[160,161,153],"lightness":65.92,"sigma":1.21},{"rgb":[20,38,18],"lightness":13.09,"sigma":4.42}],"after":[{"rgb":[0,45,51],"lightness":15.93,"sigma":3.51},{"rgb":[32,56,76],"lightness":22.48,"sigma":1.86},{"rgb":[143,155,149],"lightness":62.9,"sigma":1.28},{"rgb":[9,37,10],"lightness":11.84,"sigma":4.18}],"local":"11:20"},"volant-rain":{"before":[{"rgb":[44,69,81],"lightness":27.69,"sigma":3.06},{"rgb":[107,113,112],"lightness":46.96,"sigma":5.66},{"rgb":[168,161,149],"lightness":66.34,"sigma":3.34},{"rgb":[7,12,17],"lightness":3.17,"sigma":0.37}],"after":[{"rgb":[39,98,112],"lightness":38.35,"sigma":3.13},{"rgb":[92,109,112],"lightness":44.69,"sigma":5.55},{"rgb":[158,156,145],"lightness":64.34,"sigma":3.43},{"rgb":[4,11,18],"lightness":2.79,"sigma":0.33}],"local":"11:20"},"ailes-rain":{"before":[{"rgb":[27,37,35],"lightness":13.8,"sigma":1.56},{"rgb":[42,54,64],"lightness":22.1,"sigma":3.22},{"rgb":[156,152,140],"lightness":62.79,"sigma":7.87},{"rgb":[28,45,61],"lightness":17.25,"sigma":12}],"after":[{"rgb":[16,53,51],"lightness":19.78,"sigma":1.35},{"rgb":[31,51,64],"lightness":20.05,"sigma":3},{"rgb":[142,147,134],"lightness":59.95,"sigma":7.8},{"rgb":[15,42,66],"lightness":16.09,"sigma":11.79}],"local":"11:20"},"quai-rain":{"before":[{"rgb":[170,178,187],"lightness":72.23,"sigma":1},{"rgb":[97,112,125],"lightness":46.37,"sigma":1.39},{"rgb":[124,137,146],"lightness":56.28,"sigma":2.07},{"rgb":[164,174,183],"lightness":70.57,"sigma":2.33}],"after":[{"rgb":[163,176,188],"lightness":71.16,"sigma":1.03},{"rgb":[84,108,127],"lightness":44.55,"sigma":1.4},{"rgb":[116,135,146],"lightness":55.12,"sigma":2.1},{"rgb":[159,172,182],"lightness":69.56,"sigma":2.43}],"local":"11:20"},"gambetta-lamp":{"before":[{"rgb":[4,14,12],"lightness":3.33,"sigma":0.98},{"rgb":[17,17,18],"lightness":5.05,"sigma":0.95},{"rgb":[97,90,81],"lightness":38.67,"sigma":1.24},{"rgb":[102,92,82],"lightness":39.7,"sigma":3.03}],"after":[{"rgb":[1,25,23],"lightness":6.93,"sigma":1.19},{"rgb":[17,17,18],"lightness":5.1,"sigma":0.96},{"rgb":[100,89,78],"lightness":38.62,"sigma":1.23},{"rgb":[103,89,77],"lightness":38.85,"sigma":3.01}],"local":"23:30"},"pont-lamp":{"before":[{"rgb":[0,5,8],"lightness":1.06,"sigma":0.19},{"rgb":[12,17,22],"lightness":4.94,"sigma":1.22},{"rgb":[89,83,78],"lightness":35.48,"sigma":11.18},{"rgb":[22,30,46],"lightness":11.21,"sigma":0.62}],"after":[{"rgb":[0,16,21],"lightness":3.78,"sigma":0.31},{"rgb":[11,17,23],"lightness":4.84,"sigma":1.21},{"rgb":[92,82,76],"lightness":35.56,"sigma":11.41},{"rgb":[24,30,46],"lightness":11.53,"sigma":0.66}],"local":"23:30"},"clocher-lamp":{"before":[{"rgb":[1,7,9],"lightness":1.56,"sigma":0.37},{"rgb":[71,65,61],"lightness":28.07,"sigma":6.05},{"rgb":[41,47,48],"lightness":18.8,"sigma":1.97},{"rgb":[130,106,91],"lightness":46.55,"sigma":12.32}],"after":[{"rgb":[0,18,22],"lightness":4.38,"sigma":0.49},{"rgb":[73,64,59],"lightness":27.9,"sigma":6.19},{"rgb":[39,47,49],"lightness":18.6,"sigma":1.97},{"rgb":[133,106,89],"lightness":46.82,"sigma":12.45}],"local":"23:30"},"coteau-lamp":{"before":[{"rgb":[0,4,7],"lightness":0.9,"sigma":0.87},{"rgb":[9,17,25],"lightness":4.88,"sigma":0.66},{"rgb":[62,75,81],"lightness":31.1,"sigma":1.08},{"rgb":[3,10,4],"lightness":2.27,"sigma":0.99}],"after":[{"rgb":[0,15,20],"lightness":3.72,"sigma":1.63},{"rgb":[8,17,27],"lightness":4.84,"sigma":0.65},{"rgb":[59,74,83],"lightness":30.44,"sigma":1.07},{"rgb":[2,10,2],"lightness":2.21,"sigma":0.96}],"local":"23:30"},"volant-lamp":{"before":[{"rgb":[9,35,31],"lightness":11.47,"sigma":4.21},{"rgb":[60,58,56],"lightness":24.52,"sigma":4.46},{"rgb":[199,168,138],"lightness":70.75,"sigma":3.27},{"rgb":[14,15,14],"lightness":4.36,"sigma":0.41}],"after":[{"rgb":[10,56,58],"lightness":20.96,"sigma":3.61},{"rgb":[63,59,55],"lightness":24.96,"sigma":4.59},{"rgb":[206,168,128],"lightness":71.22,"sigma":3.21},{"rgb":[15,16,14],"lightness":4.51,"sigma":0.42}],"local":"23:30"},"ailes-lamp":{"before":[{"rgb":[54,55,44],"lightness":22.48,"sigma":4.2},{"rgb":[19,23,26],"lightness":7.38,"sigma":1.44},{"rgb":[97,90,79],"lightness":38.28,"sigma":8.07},{"rgb":[42,49,51],"lightness":19.32,"sigma":11.08}],"after":[{"rgb":[59,63,50],"lightness":25.68,"sigma":4.08},{"rgb":[19,22,27],"lightness":7.33,"sigma":1.44},{"rgb":[99,88,74],"lightness":37.83,"sigma":8.05},{"rgb":[42,49,51],"lightness":19.51,"sigma":11.04}],"local":"23:30"},"quai-lamp":{"before":[{"rgb":[0,2,12],"lightness":0.68,"sigma":0.08},{"rgb":[9,15,28],"lightness":4.35,"sigma":0.11},{"rgb":[19,26,40],"lightness":9.15,"sigma":0.9},{"rgb":[29,38,59],"lightness":15.29,"sigma":1.09}],"after":[{"rgb":[0,3,15],"lightness":0.82,"sigma":0.1},{"rgb":[8,15,31],"lightness":4.42,"sigma":0.12},{"rgb":[20,27,40],"lightness":9.56,"sigma":0.92},{"rgb":[31,39,59],"lightness":15.64,"sigma":1.12}],"local":"23:30"}}}
+const locations={
+  gambetta:['Gambetta','Rue Gambetta','gambetta','Follow the line of shade past the shop windows to the château. Look at the warm stone on the right, then the blue return on the opposite wall.'],
+  pont:['Pont suspendu','Pont suspendu','bridge','Watch the hangers cast long shadows across the deck. Through the arch, the far tower shares the colour of the low air over the river.'],
+  clocher:['Saint-Jean','Saint-Jean-Baptiste','eglise','Beyond the château steps, the church spire rises over the slate roofs. Compare its colour with the setts beneath the RIVE.'],
+  coteau:['Champ de la Motte','Champ de la Motte','motte','Look over the long hedges to the open sky above the plateau. The sun picks out a pale gable at the left of the road.'],
+  volant:['Cockpit','Behind the wheel','gambetta','Watch the two front wings carry a ribbon of light through the shadow of the shops. The château sits just above the bonnet.'],
+  ailes:['RIVE 37 GT','Café du Château','gambetta','Follow the reflection over the front wings and across the ivory stripes. The blue of the sky gives way to the café lights after sunset.'],
+  quai:['Loire','Looking west','bridge','The water catches a second strip of the sky. Follow the colour from the bank to the ridge as the sun drops behind the hillside.']
+}
+const moods={day:'Morning',gold:'Golden hour',apricot:'Sunset',blue:'Blue hour',night:'Night',rain:'Shower',lamp:'Night rain'}
+const el=id=>document.getElementById(id)
+const line=el('line'),frame=el('frame'),pin=el('pin')
+const select=(key,tag,callback)=>{
+  const b=document.createElement('button')
+  b.type='button';b.className=tag;b.dataset[tag]=key
+  b.addEventListener('click',callback)
+  return b
+}
+const pressed=(button,active)=>button.setAttribute('aria-pressed',String(active))
+const num=n=>String(n+1).padStart(2,'0')
+const rgb=values=>'rgb('+values.join(',')+')'
+let shot='gambetta',wanted=shot,cue='day',point=-1,revision=0
+for(const [i,[key,item]] of Object.entries(locations).entries()){
+  const b=select(key,'place',()=>change(key,cue))
+  b.innerHTML='<i>'+num(i)+'</i>'+item[0];el('places').append(b)
+}
+for(const [key,label] of Object.entries(moods)){
+  const b=select(key,'time',()=>change(wanted,key))
+  b.innerHTML='<img alt=""><span>'+label+'</span><b>'+readings.views['gambetta-'+key].local+'</b>'
+  el('times').append(b)
+}
+function split(value){
+  const n=Number(value)
+  line.value=n;frame.style.setProperty('--x',n+'%')
+  line.setAttribute('aria-valuetext',n+'% before and '+(100-n)+'% after')
+  el('prior').hidden=n<26;el('now').hidden=n>74
+  el('divider').hidden=n===0||n===100
+  for(const button of document.querySelectorAll('[data-pos]')){
+    const v=Number(button.dataset.pos)
+    pressed(button,v===n||(v===48&&n>0&&n<100))
+  }
+}
+line.addEventListener('input',()=>split(line.value))
+for(const b of document.querySelectorAll('[data-pos]'))b.onclick=()=>split(b.dataset.pos)
+function locate(which){
+  point=which
+  pin.hidden=point<0
+  if(point>=0){
+    const [,x,y]=readings.marks[shot][point]
+    pin.style.left=x/19.2+'%';pin.style.top=y/10.8+'%'
+    pin.firstElementChild.textContent=num(point)
+  }
+  el('toggle').textContent=point<0?'Show point':'Hide point'
+  pressed(el('toggle'),point>=0)
+  for(const [i,b] of [...el('list').children].entries())pressed(b,i===point)
+}
+el('toggle').onclick=()=>locate(point>=0?-1:0)
+function measure(key){
+  const {before,after}=readings.views[key]
+  const target=el('list')
+  target.replaceChildren()
+  readings.marks[shot].forEach(([name],i)=>{
+    const a=before[i],b=after[i]
+    const button=select(i,'sample',()=>locate(point===i?-1:i))
+    button.innerHTML='<i>'+num(i)+'</i><span class="read"><span class="swatch"><b style="background:'+rgb(a.rgb)+'"></b><b style="background:'+rgb(b.rgb)+'"></b></span><span><strong>'+name+'</strong><span class="numbers">'+a.lightness.toFixed(1)+' <span>→</span> <em>'+b.lightness.toFixed(1)+'</em></span></span></span>'
+    button.setAttribute('aria-label',name+', lightness '+a.lightness+' before and '+b.lightness+' after')
+    target.append(button)
+  })
+  locate(point)
+  const legend=document.querySelector('.legend')
+  legend.replaceChildren()
+  for(const c of after){
+    const chip=document.createElement('b');chip.style.background=rgb(c.rgb);legend.append(chip)
+  }
+}
+const decode=async url=>{
+  const img=new Image()
+  img.src=url
+  await img.decode()
+  return img
+}
+async function loadView(where,when){
+  const r=++revision
+  wanted=where;cue=when
+  frame.setAttribute('aria-busy','true')
+  el('feedback').textContent='Loading both views…'
+  const id=where+'-'+when
+  try{
+    const pair=await Promise.all(['a','b'].map(s=>decode(id+'-'+s+'.webp')))
+    if(revision!==r)return
+    if(shot!==where)point=-1
+    shot=where
+    const [,name,place,detail]=locations[where]
+    const stamp=readings.views[id].local+' · '+moods[when]
+    for(const [i,img] of pair.entries()){
+      img.id=i?'new':'old'
+      img.alt=name+', '+stamp+(i?', now':', before')
+      el(img.id).replaceWith(img)
+    }
+    el('when').textContent=stamp;el('where').textContent=name;el('copy').textContent=detail
+    el('inspect').href=pair[1].src
+    const weather=['gold','apricot','blue'].includes(when)?'&evening':when==='night'?'&night':when==='rain'?'&rain':when==='lamp'?'&night&rain':''
+    el('drive').href='https://cdlm-driver.vercel.app/?place='+place+weather+(where==='volant'?'&cockpit':'')
+    for(const btn of el('places').children)pressed(btn,btn.dataset.place===where)
+    for(const btn of el('times').children){
+      const k=btn.dataset.time
+      const img=btn.querySelector('img')
+      const url=where+'-'+k+'-s.webp'
+      if(img.getAttribute('src')!==url)img.src=url
+      pressed(btn,k===when)
+    }
+    measure(id)
+    frame.dataset.ready=id
+    el('feedback').textContent=''
+  }catch(error){
+    if(revision===r)el('feedback').textContent='Couldn’t load the comparison. Try another view or reload the page.'
+  }finally{if(revision===r)frame.setAttribute('aria-busy','false')}
+}
+function change(where,when){
+  wanted=where;cue=when
+  const key='#'+where+'/'+when
+  if(location.hash===key)loadView(where,when)
+  else location.hash=key
+}
+function fromLink(){
+  const [where,when]=location.hash.slice(1).split('/')
+  loadView(Object.hasOwn(locations,where)?where:'gambetta',Object.hasOwn(moods,when)?when:'day')
+}
+window.addEventListener('hashchange',fromLink)
+split(line.value)
+fromLink()
+</script>
+</body>
+</html>

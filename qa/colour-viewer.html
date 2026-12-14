@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111a1b">
+<title>Bleu paon · Langeais 0.6.0</title>
+<style>
+:root{color-scheme:dark;--base:#111a1b;--panel:#172426;--line:#364646;--ink:#f8efdc;--muted:#aec1bd;--honey:#ffc47d;--ice:#95ded6;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace;font:16px/1.48 'Segoe UI',system-ui,sans-serif}
+*{box-sizing:border-box}
+body,h1,h2,p,figure,ol{margin:0}
+body{background:var(--base);color:var(--ink);font-variant-numeric:tabular-nums}
+a,button{font:inherit;color:inherit;text-underline-offset:.2em;cursor:pointer}
+button{background:none;border:0;padding:0}
+button:hover,a:hover{color:white}
+:focus-visible{outline:2px solid var(--honey);outline-offset:3px}
+main{width:min(1552px,95vw);margin:auto}
+header,.brand,nav,#heading,.bar,.legend,footer,.view,.head,.compare,.meta,#inspect,.eyebrow,.sample,.read,.numbers{display:flex;align-items:center}
+header,#heading,.bar,footer,.head,.numbers{justify-content:space-between}
+header{height:74px;border-bottom:1px solid var(--line)}
+.brand{gap:15px;letter-spacing:.15em;font-weight:750}
+.mark{width:39px;height:20px;transform:skewX(-19deg);background:linear-gradient(90deg,#7ad2c2 0 42%,transparent 42% 50%,var(--ink) 50% 67%,transparent 67% 75%,var(--honey) 75%)}
+small,.mono,.eyebrow,.place i,.sample i,.stamp,.jump{font:12px/1.32 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+small,.mono,.meta,.bar,footer,.note{color:var(--muted)}
+small{border-left:1px solid var(--line);padding-left:16px}
+nav{gap:24px;font:600 14px/1.4 'Segoe UI',system-ui,sans-serif}
+nav a,.place{text-decoration:none}
+#drive{padding:10px 15px;color:#0c2021;border-radius:4px;background:var(--honey);display:flex;gap:25px;align-items:center}
+#drive:hover{background:#ffdbad}
+#heading{padding:19px 0;gap:22px}
+h1{font:normal clamp(38px,4.2vw,70px)/1.06 Georgia,serif;letter-spacing:-.043em}
+h1 em{color:var(--ice)}
+.meta{gap:12px;font-size:14px}
+.legend{gap:7px}
+.legend b{width:26px;height:23px;border:1px solid #ffffff24}
+#places{display:grid;grid-template-columns:repeat(7,1fr);margin:0 0 19px}
+.place{display:flex;align-items:baseline;gap:10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:13px 0;justify-content:center;line-height:1.2;font-size:15px;color:var(--muted);white-space:nowrap;position:relative}
+.place i,.sample i{font-style:normal;color:var(--muted)}
+.place[aria-pressed=true]{color:var(--honey);background:linear-gradient(0deg,#ffbf7715,transparent);border-bottom-color:currentColor;box-shadow:0 1px var(--honey)}
+.place[aria-pressed=true] i{color:inherit}
+article{display:grid;grid-template-columns:minmax(0,1fr) clamp(282px,22vw,332px);column-gap:clamp(20px,2.1vw,38px);align-items:start}
+.look{min-width:0}
+#frame{aspect-ratio:16/9;position:relative;border-radius:3px;background:#1f3031;overflow:hidden;isolation:isolate;--x:48%}
+#frame img{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+#new{clip-path:inset(0 0 0 var(--x))}
+#divider{position:absolute;left:var(--x);height:100%;width:2px;transform:translateX(-1px);background:#fff7e6;box-shadow:0 1px 5px #0009;pointer-events:none}
+#divider b{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;color:#0a1e21;background:var(--ink);width:38px;height:38px;display:grid;place-items:center;box-shadow:0 4px 11px #0004}
+input[type=range]{position:absolute;inset:0;margin:0;width:100%;height:100%;cursor:ew-resize;opacity:0;z-index:3;touch-action:pan-y}
+#frame:focus-within{outline:2px solid var(--honey);outline-offset:4px}
+.stamp{position:absolute;top:15px;background:#0a171cdc;border-radius:3px;letter-spacing:.05em;padding:6px 9px;color:#fff4df;pointer-events:none;box-shadow:0 2px 6px #0002}
+#prior{left:15px}#now{right:15px}
+#now b{color:var(--honey)}
+#pin{position:absolute;transform:translate(-50%,-50%);pointer-events:none;width:1.25%;height:1.48148%;border:1px solid white;box-shadow:0 0 0 2px #0f1414}
+#pin b{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 10px);background:var(--ink);color:var(--base);font:700 12px/23px var(--mono);width:23px;text-align:center;border-radius:50%}
+#pin b:after{content:'';position:absolute;bottom:-10px;left:11px;width:2px;height:11px;background:var(--ink)}
+#feedback{position:absolute;inset:0;display:grid;place-items:center;background:#111a1b9c;pointer-events:none;padding:10px;font-weight:600;z-index:4}
+#feedback:empty,#frame [hidden]{display:none}
+.bar{margin:13px 0 16px;gap:12px}
+.compare{gap:3px}
+.compare button{padding:7px 16px;border:1px solid var(--line);border-radius:3px;color:var(--muted);font:600 14px/1.32 'Segoe UI',system-ui,sans-serif}
+.compare button[aria-pressed=true]{border-color:#82c3bc;background:#24413f;color:#c0f1e7}
+.compare button:hover{border-color:var(--ice)}
+#inspect{gap:8px;font-size:14px;text-decoration:none}
+#times{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(5px,.78vw,14px)}
+.time{text-align:left;color:var(--muted);line-height:1.14;position:relative}
+.time img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:2px;border:1px solid var(--line);margin-bottom:9px}
+.time[aria-pressed=true] img{outline:2px solid var(--honey);outline-offset:1px}
+.time[aria-pressed=true]{color:var(--honey)}
+.time span{display:block;font-weight:600;font-size:clamp(12px,1vw,15px)}
+.time b{font:12px/1.48 var(--mono);letter-spacing:.035em}
+aside{min-width:0}
+.eyebrow{gap:8px;color:var(--honey);margin-bottom:8px}
+.eyebrow:before{content:'';width:17px;border-top:1px solid}
+h2{font:normal clamp(27px,2.35vw,41px)/1.06 Georgia,serif;letter-spacing:-.03em}
+#copy{font-size:clamp(14px,1vw,16px);color:#c5d3cf;line-height:1.54;padding:13px 0 22px}
+#meter{border-top:1px solid #596969;padding-top:16px}
+.head{font-weight:600;font-size:16px;margin-bottom:10px}
+#toggle{font-size:13px;font-weight:600;color:var(--ice);padding:5px 0}
+#list{border-block:1px solid var(--line)}
+.sample{width:100%;gap:13px;min-height:77px;text-align:left;padding:9px 5px;line-height:1.2}
+.sample+.sample{border-top:1px solid var(--line)}
+.sample i{font-size:14px}
+.sample[aria-pressed=true]{background:var(--panel)}
+.sample[aria-pressed=true] i,.sample:hover i{color:var(--honey)}
+.read{flex:1;gap:14px;min-width:0}
+.read>span:last-child{flex:1}
+.read strong{font-weight:600;font-size:15px;color:#edf2e8}
+.swatch{width:61px;height:38px;display:flex;gap:2px;flex-shrink:0}
+.swatch b{flex:1;border:1px solid #ffffff2a}
+.numbers{margin-top:5px;justify-content:flex-start;gap:10px;color:var(--muted);font:14px/1.2 var(--mono)}
+.numbers em{font-style:normal;color:var(--honey)}
+.note{margin-top:13px;font-size:13px;line-height:1.55}
+footer{padding:16px 0 25px;margin-top:24px;border-top:1px solid var(--line);font-size:13px;gap:14px}
+@media(min-width:1650px){#copy{padding-bottom:28px}.sample{min-height:87px}}
+@media(max-width:1190px){.sample{min-height:65px}.place{gap:5px;font-size:14px}.place i,.meta span.extra{display:none}.time span{font-size:12px}}
+@media(min-width:981px) and (max-height:970px){
+  header{height:56px}#heading{padding:10px 0}h1{font-size:clamp(38px,3.8vw,52px)}
+  .place{padding:10px 0}#places{margin:0 0 12px}.bar{margin:9px 0 12px}
+  .time img{height:clamp(42px,6.6vh,68px);margin-bottom:5px}.time b{font-size:11px}
+  .sample{min-height:67px}#copy{padding:10px 0 18px}
+}
+@media(min-width:981px) and (max-height:790px){
+  main{max-width:max(1060px,calc(155vh + 36px))}
+  header{height:49px}#heading{padding:9px 0}h1{font-size:35px}
+  #drive{padding:8px 13px}.place{padding:8px 0;font-size:13px}.place i{display:none}
+  .bar{margin:8px 0 10px}.compare button{font-size:13px;padding:5px 13px}
+  article{grid-template-columns:minmax(0,1fr) 278px}#meter{padding-top:8px}
+  .head{margin-bottom:6px}.sample{min-height:59px;padding:5px}
+  #copy{padding:7px 0 12px;font-size:14px}.time span{font-size:12px}
+}
+@media(max-width:980px){
+  article{display:block}main{max-width:900px}aside{margin-top:24px;display:grid;grid-template-columns:.75fr 1.25fr;gap:24px}
+  #meter{padding-top:0;border-top:none}.place{font-size:14px}
+  .bar{margin:10px 0 13px}#places{margin:0 0 16px}
+  header{height:62px}#heading{padding:15px 0}.time span{font-size:14px}
+}
+@media(max-width:720px){
+  main{width:94vw}.meta{display:none}.brand{gap:9px;font-size:13px}.mark{width:28px;height:17px}
+  nav a:first-child,nav a span,small{display:none}#drive{padding:8px 11px;gap:10px}header{height:56px}
+  #places{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+  .place{border:1px solid var(--line);border-radius:3px;padding:7px 9px;font-size:13px;flex:1 0 auto}
+  .place[aria-pressed=true]{box-shadow:none;border-color:var(--honey)}
+  aside{display:block;margin-top:18px}#copy{padding:8px 0 15px}
+  #list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sample{gap:6px;padding:9px 5px}.sample:nth-child(2){border:0}.read{gap:6px}
+  .swatch{width:32px;height:30px}.read strong{font-size:13px}.sample i{font-size:11px}
+  .numbers{font-size:12px;gap:5px}
+  .stamp{font-size:10px;padding:4px 6px;top:8px}#now{right:8px}#prior{left:8px}
+  #divider b{width:29px;height:29px}.time span{font-size:11px}.time img{margin-bottom:6px}
+  .time b{font-size:10px}.compare button{font-size:13px;padding:6px 12px}
+  .bar{gap:6px}#inspect{font-size:13px;gap:5px}#inspect span{display:none}
+  footer{flex-direction:column;align-items:flex-start}.note{font-size:12px}
+}
+@media(max-width:510px){#times{grid-template-columns:repeat(4,1fr);gap:8px}.time img{margin-bottom:4px}
+  .time span{font-size:12px}.time b{display:none}#heading{padding:12px 0}h1{font-size:32px}
+  .read strong{font-size:12px}.swatch{width:27px}.sample{gap:5px}
+}
+@media(max-width:380px){.place{font-size:12px;padding:7px 5px}.compare button{font-size:12px;padding:6px 9px}.sample i{display:none}.swatch{width:20px}.time span{font-size:11px}}
+</style>
+
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><i aria-hidden="true" class="mark"></i>LANGEAIS<small>0.6.0</small></div>
+  <nav><a href="https://github.com/xLillium/cdlm-driver/releases/tag/v0.6.0">Release notes</a>
+    <a id="drive" href="https://cdlm-driver.vercel.app/?place=gambetta">Drive nearby <b aria-hidden="true">↗</b></a></nav>
+</header>
+<div id="heading">
+  <h1>Bleu paon <em>à Langeais</em></h1>
+  <div class="meta"><span class="extra">Seven views &nbsp; / &nbsp; Seven moods</span>
+    <div class="legend" aria-hidden="true"></div>
+  </div>
+</div>
+<div id="places" role="group" aria-label="Viewpoint"></div>
+<article>
+  <div class="look">
+    <figure id="frame" aria-label="Matching WebGPU views" aria-busy="true">
+      <img id="old" alt=""><img id="new" alt="">
+      <span class="stamp" id="prior">A · 0.5.0</span><span class="stamp" id="now"><b>B</b> · 0.6.0</span>
+      <span id="divider" aria-hidden="true"><b><svg width="20" height="14" viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 2 2 7l5 5m6-10 5 5-5 5"/></svg></b></span>
+      <input id="line" aria-label="Share of the image showing the earlier version" type="range" min="0" max="100" step="1" value="48">
+      <span id="pin" aria-hidden="true" hidden><b></b></span>
+      <p id="feedback" role="status">Loading both views…</p>
+    </figure>
+    <div class="bar">
+      <div class="compare" role="group" aria-label="Comparison">
+        <button data-pos="100">Before</button><button data-pos="48">Split</button><button data-pos="0">After</button>
+      </div>
+      <a id="inspect" href="gambetta-day-b.webp">1920 × 1080<span> · After</span> ↗</a>
+    </div>
+    <div id="times" role="group" aria-label="Light and weather"></div>
+  </div>
+  <aside>
+    <div aria-live="polite">
+      <p class="eyebrow" id="when"></p>
+      <h2 id="where"></h2>
+      <p id="copy"></p>
+    </div>
+    <section id="meter" aria-labelledby="measure">
+      <div class="head"><span id="measure">Lightness · L*</span><button id="toggle" aria-pressed="false">Show point</button></div>
+      <div id="list" role="group" aria-label="Show a sample on the image"></div>
+      <p class="note">Select a row to locate its 24 × 16 pixel sample. Each pair shows the old and new colours, with average lightness from black (0) to white (100).</p>
+    </section>
+  </aside>
+</article>
+<footer>
+  <p>WebGPU · High · Traffic off for the stills. The same camera, weather and clock in each pair.</p>
+  <a href="https://github.com/xLillium/cdlm-driver/blob/v0.6.0/docs/releases/v0.6.0/readings.json">Measurements on both renderers ↗</a>
+</footer>
+</main>
+<script>
+const readings=/*READINGS*/
+const locations={
+  gambetta:['Gambetta','Rue Gambetta','gambetta','Follow the line of shade past the shop windows to the château. Look at the warm stone on the right, then the blue return on the opposite wall.'],
+  pont:['Pont suspendu','Pont suspendu','bridge','Watch the hangers cast long shadows across the deck. Through the arch, the far tower shares the colour of the low air over the river.'],
+  clocher:['Saint-Jean','Saint-Jean-Baptiste','eglise','Beyond the château steps, the church spire rises over the slate roofs. Compare its colour with the setts beneath the RIVE.'],
+  coteau:['Champ de la Motte','Champ de la Motte','motte','Look over the long hedges to the open sky above the plateau. The sun picks out a pale gable at the left of the road.'],
+  volant:['Cockpit','Behind the wheel','gambetta','Watch the two front wings carry a ribbon of light through the shadow of the shops. The château sits just above the bonnet.'],
+  ailes:['RIVE 37 GT','Café du Château','gambetta','Follow the reflection over the front wings and across the ivory stripes. The blue of the sky gives way to the café lights after sunset.'],
+  quai:['Loire','Looking west','bridge','The water catches a second strip of the sky. Follow the colour from the bank to the ridge as the sun drops behind the hillside.']
+}
+const moods={day:'Morning',gold:'Golden hour',apricot:'Sunset',blue:'Blue hour',night:'Night',rain:'Shower',lamp:'Night rain'}
+const el=id=>document.getElementById(id)
+const line=el('line'),frame=el('frame'),pin=el('pin')
+const select=(key,tag,callback)=>{
+  const b=document.createElement('button')
+  b.type='button';b.className=tag;b.dataset[tag]=key
+  b.addEventListener('click',callback)
+  return b
+}
+const pressed=(button,active)=>button.setAttribute('aria-pressed',String(active))
+const num=n=>String(n+1).padStart(2,'0')
+const rgb=values=>'rgb('+values.join(',')+')'
+let shot='gambetta',wanted=shot,cue='day',point=-1,revision=0
+for(const [i,[key,item]] of Object.entries(locations).entries()){
+  const b=select(key,'place',()=>change(key,cue))
+  b.innerHTML='<i>'+num(i)+'</i>'+item[0];el('places').append(b)
+}
+for(const [key,label] of Object.entries(moods)){
+  const b=select(key,'time',()=>change(wanted,key))
+  b.innerHTML='<img alt=""><span>'+label+'</span><b>'+readings.views['gambetta-'+key].local+'</b>'
+  el('times').append(b)
+}
+function split(value){
+  const n=Number(value)
+  line.value=n;frame.style.setProperty('--x',n+'%')
+  line.setAttribute('aria-valuetext',n+'% before and '+(100-n)+'% after')
+  el('prior').hidden=n<26;el('now').hidden=n>74
+  el('divider').hidden=n===0||n===100
+  for(const button of document.querySelectorAll('[data-pos]')){
+    const v=Number(button.dataset.pos)
+    pressed(button,v===n||(v===48&&n>0&&n<100))
+  }
+}
+line.addEventListener('input',()=>split(line.value))
+for(const b of document.querySelectorAll('[data-pos]'))b.onclick=()=>split(b.dataset.pos)
+function locate(which){
+  point=which
+  pin.hidden=point<0
+  if(point>=0){
+    const [,x,y]=readings.marks[shot][point]
+    pin.style.left=x/19.2+'%';pin.style.top=y/10.8+'%'
+    pin.firstElementChild.textContent=num(point)
+  }
+  el('toggle').textContent=point<0?'Show point':'Hide point'
+  pressed(el('toggle'),point>=0)
+  for(const [i,b] of [...el('list').children].entries())pressed(b,i===point)
+}
+el('toggle').onclick=()=>locate(point>=0?-1:0)
+function measure(key){
+  const {before,after}=readings.views[key]
+  const target=el('list')
+  target.replaceChildren()
+  readings.marks[shot].forEach(([name],i)=>{
+    const a=before[i],b=after[i]
+    const button=select(i,'sample',()=>locate(point===i?-1:i))
+    button.innerHTML='<i>'+num(i)+'</i><span class="read"><span class="swatch"><b style="background:'+rgb(a.rgb)+'"></b><b style="background:'+rgb(b.rgb)+'"></b></span><span><strong>'+name+'</strong><span class="numbers">'+a.lightness.toFixed(1)+' <span>→</span> <em>'+b.lightness.toFixed(1)+'</em></span></span></span>'
+    button.setAttribute('aria-label',name+', lightness '+a.lightness+' before and '+b.lightness+' after')
+    target.append(button)
+  })
+  locate(point)
+  const legend=document.querySelector('.legend')
+  legend.replaceChildren()
+  for(const c of after){
+    const chip=document.createElement('b');chip.style.background=rgb(c.rgb);legend.append(chip)
+  }
+}
+const decode=async url=>{
+  const img=new Image()
+  img.src=url
+  await img.decode()
+  return img
+}
+async function loadView(where,when){
+  const r=++revision
+  wanted=where;cue=when
+  frame.setAttribute('aria-busy','true')
+  el('feedback').textContent='Loading both views…'
+  const id=where+'-'+when
+  try{
+    const pair=await Promise.all(['a','b'].map(s=>decode(id+'-'+s+'.webp')))
+    if(revision!==r)return
+    if(shot!==where)point=-1
+    shot=where
+    const [,name,place,detail]=locations[where]
+    const stamp=readings.views[id].local+' · '+moods[when]
+    for(const [i,img] of pair.entries()){
+      img.id=i?'new':'old'
+      img.alt=name+', '+stamp+(i?', now':', before')
+      el(img.id).replaceWith(img)
+    }
+    el('when').textContent=stamp;el('where').textContent=name;el('copy').textContent=detail
+    el('inspect').href=pair[1].src
+    const weather=['gold','apricot','blue'].includes(when)?'&evening':when==='night'?'&night':when==='rain'?'&rain':when==='lamp'?'&night&rain':''
+    el('drive').href='https://cdlm-driver.vercel.app/?place='+place+weather+(where==='volant'?'&cockpit':'')
+    for(const btn of el('places').children)pressed(btn,btn.dataset.place===where)
+    for(const btn of el('times').children){
+      const k=btn.dataset.time
+      const img=btn.querySelector('img')
+      const url=where+'-'+k+'-s.webp'
+      if(img.getAttribute('src')!==url)img.src=url
+      pressed(btn,k===when)
+    }
+    measure(id)
+    frame.dataset.ready=id
+    el('feedback').textContent=''
+  }catch(error){
+    if(revision===r)el('feedback').textContent='Couldn’t load the comparison. Try another view or reload the page.'
+  }finally{if(revision===r)frame.setAttribute('aria-busy','false')}
+}
+function change(where,when){
+  wanted=where;cue=when
+  const key='#'+where+'/'+when
+  if(location.hash===key)loadView(where,when)
+  else location.hash=key
+}
+function fromLink(){
+  const [where,when]=location.hash.slice(1).split('/')
+  loadView(Object.hasOwn(locations,where)?where:'gambetta',Object.hasOwn(moods,when)?when:'day')
+}
+window.addEventListener('hashchange',fromLink)
+split(line.value)
+fromLink()
+</script>
+</body>
+</html>
