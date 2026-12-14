@@ -49,6 +49,10 @@ car.ground(network)
 
 The native model faces −X. A −π/2 yaw and a 15.5 mm longitudinal offset centre the original 2.613 m wheelbase. The game separates the existing handwheel and wiper triangles in memory. It lowers the rear parcel shelf 26 mm under the added liner to clear the deck. Original paint, light stripes, gold wheels, upholstery and markings remain intact.
 
+The driving build groups each finish on the original moving parts. A [second pair of surfaces](../src/vehicle_cabin.js) indexes the live arm, helmet, upholstery, wheel and mirror mounts. The cabin draw range ends before the helmet in cockpit view and before all clothing when parked. The mirrors and dials keep independent textures. [Camera-relative transforms](../src/vehicle_precision.js) use double precision for the RIVE before the final matrix reaches the GPU. This keeps small dial markings steady even kilometres from the Lambert origin.
+
+To verify these paths, run `node qa/cabin.mjs` and `node qa/instruments.mjs` against the local game on port 5188. The first compares 22 paired poses, including both steering locks. The second isolates the instrument faces, moves the camera and vehicle together to eight positions and compares every RGB channel. Use the environment variable `QA_PARAM=webgl` for WebGL2.
+
 | Input | Meaning |
 | --- | --- |
 | `speed`, `v`, `omega` | Forward m/s, leftward m/s and left yaw rate in rad/s. Local hub travel accounts for different inside and outside paths. |

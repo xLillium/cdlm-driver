@@ -1,3 +1,4 @@
+import {steadyCockpit} from './vehicle_precision.js'
 import {instanceViews} from './instance-view.js'
 import {SoundStage} from './sound.js'
 import {readLevels} from './sound/mix.js'
@@ -89,6 +90,7 @@ class Langeais {
     progress(78,'Preparing the RIVE 37 GT')
     await tick()
     this.observation=new Observation(this)
+    if(!(options.has('qa')&&options.has('medium')))steadyCockpit(this.model,this.observation.mirror.texture)
     this.ui=new Interface(this)
     this.tour=net.getIntro(true)
     this.hero=this.tour.at(335)

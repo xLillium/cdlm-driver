@@ -51,7 +51,7 @@ await inspect('cabin',async({page,out,log,width,height,shot})=>{
       log.rows.push({name,steer,...row})
     }
   }
-  assert.ok(log.rows.every(r=>r.mean<.04&&r.large<width*height*.0005))
+  assert.ok(log.rows.every(r=>r.mean<.004&&r.large<width*height*.00005))
   assert.ok(log.rows.every(r=>r.draws>=0))
   if(!process.argv.slice(2).length)assert.ok(log.rows.some(r=>r.draws>=20))
 })
