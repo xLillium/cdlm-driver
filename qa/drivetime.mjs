@@ -2,6 +2,7 @@
 // QA_FROM and QA_TO are metres on the bridge approach, not frame numbers.
 // All timing rows refer to consecutive game callbacks, including first use
 // of GPU resources. No screenshots or console traffic during the sample.
+import {windowTrace} from './frame-trace.mjs'
 import {chromium} from 'playwright'
 import {build} from 'esbuild'
 import {beginProfile,endProfile} from './profile.mjs'
@@ -12,10 +13,13 @@ const out=env.QA_OUT||'qa/tmp/drive'
 const width=+(env.QA_W||1920),height=+(env.QA_H||1080)
 mkdirSync(out,{recursive:true})
 const code=await build({entryPoints:['qa/pilot.mjs'],bundle:true,format:'iife',globalName:'roadTest',write:false})
+const eager=env.QA_EAGER_GPU_INFO==='1'
+if(eager)console.log('Diagnostic Chromium process with early Dawn information collection')
 const browser=await chromium.launch({channel:'chromium',headless:true,args:[
+  ...(eager?['--collect-dawn-info-eagerly']:[]),
   '--enable-gpu','--enable-unsafe-webgpu','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
 const page=await browser.newPage({viewport:{width,height}})
-const evidence={width,height,browser:browser.version(),params:env.QA_PARAM||'',budget:1000/60,errors:[],warnings:[]}
+const evidence={width,height,eager,browser:browser.version(),params:env.QA_PARAM||'',budget:1000/60,errors:[],warnings:[]}
 const {errors,warnings}=evidence
 page.on('pageerror',err=>errors.push(err.stack))
 page.on('response',r=>{if(r.status()>=400)errors.push([r.status(),r.url()])})
@@ -28,6 +32,35 @@ try{
   await page.waitForFunction(()=>window.langeais||window.loadError,null,{timeout:160000})
   const fail=await page.evaluate(()=>window.loadError)
   if(fail)throw Error(fail)
+  // Separate an already-running browser from a cold Chromium process.
+  // Drive the real tour before reloading the same tab, so the measured
+  // second drive starts with identical positions, traffic and game time.
+  if(env.QA_PRIOR_TOUR==='1'){
+    await page.keyboard.press('j')
+    evidence.prior=await page.evaluate(async()=>{
+      const g=window.langeais
+      if(!g.promenade.active)throw Error('Warm-up tour did not start')
+      const intervals=[]
+      await new Promise(resolve=>{
+        let previous
+        function sample(now){
+          if(previous!=null)intervals.push(now-previous)
+          previous=now
+          if(g.promenade.active&&g.playTime<230)requestAnimationFrame(sample)
+          else resolve()
+        }
+        requestAnimationFrame(sample)
+      })
+      return {duration:g.playTime,s:g.promenade.s,collisions:g.car.collisions,finished:!g.promenade.active,
+        frames:intervals.length,late:intervals.filter(ms=>ms>1000/60).length,worst:Math.max(...intervals)}
+    })
+    console.log('Prior drive',evidence.prior)
+    assert.ok(evidence.prior.finished&&evidence.prior.s>1575&&evidence.prior.collisions===0)
+    await page.reload({waitUntil:'domcontentloaded'})
+    await page.waitForFunction(()=>window.langeais||window.loadError,null,{timeout:160000})
+    const error=await page.evaluate(()=>window.loadError)
+    if(error)throw Error(error)
+  }
   await page.addScriptTag({content:code.outputFiles[0].text})
   if(env.QA_METRICS==='1'){
     const trace=await build({entryPoints:['qa/drive-trace.mjs'],bundle:true,format:'iife',globalName:'driveTrace',write:false})
@@ -37,6 +70,7 @@ try{
   if(guided)await page.evaluate(()=>{window.langeais.hold=true})
   await page.keyboard.press(guided?'j':'Enter')
   const config=evidence.config={guided,
+    traceWindow:env.QA_WINDOW||'',
     from:+(env.QA_FROM||0),to:+(env.QA_TO||0),seconds:+(env.QA_DURATION||210),
     pace:+(env.QA_PACE||.85),view:env.QA_VIEW||'',weather:env.QA_WEATHER||'',
     trace:!!env.QA_TRACE,measure:env.QA_METRICS==='1',isolate:env.QA_ISOLATE||'',destination:env.QA_DEST||'',traffic:env.QA_TRAFFIC!=='0',events:env.QA_EVENTS||''
@@ -44,6 +78,7 @@ try{
   const sampling=env.QA_PROFILE==='1'
   if(sampling)console.log('Sampling CPU stacks. Use a separate run for frame times.')
   const session=sampling?await beginProfile(page):null
+  const closeTrace=config.traceWindow&&await windowTrace(browser,out,config.traceWindow)
   const trial=await page.evaluate(async opts=>{
     const game=window.langeais
     const {car,stage,nav,controls}=game
@@ -136,6 +171,7 @@ try{
               i.drawCalls,i.triangles,game.frame,round(stage.rain),round(stage.hour),round(stage.dusk),
               renderer.info.memory.geometries,renderer.info.memory.textures,renderer.info.memory.programs,
               Math.round(renderer.info.memory.total/1048576),round(begin-t),round(begin-lastBegin),round(begin-lastEnd),ride?.cut??-1,game.cam.mode])
+            if(opts.traceWindow&&previous!=null&&t-previous>1000/60)performance.mark('drive:'+game.frame)
             lastBegin=begin;lastEnd=end
             metrics?.record()
             previous=t
@@ -160,6 +196,7 @@ try{
     return {start,end:game.diagnostics(),records,resources,timings,endpoint,progress,off,peak,
       finished:progress>=endpoint&&(!ride||ride.over&&!ride.active),output:[canvas.width,canvas.height]}
   },config)
+  if(closeTrace)await closeTrace()
   const {records,...result}=trial
   const sorted=(a,b)=>a-b
   const quant=(a,p)=>a[Math.floor((a.length-1)*p)]
@@ -199,7 +236,7 @@ try{
     assert.equal(result.end.collisions,result.start.collisions)
   }
   if(env.QA_STRICT==='1'){
-    assert.ok(!sampling&&!config.measure&&!config.isolate,'Use an unmodified driving run for a strict timing result')
+    assert.ok(!eager&&!sampling&&!config.measure&&!config.isolate&&!config.traceWindow&&!config.trace,'Use an unmodified driving run for a strict timing result')
     assert.equal(result.finished,true)
     assert.equal(result.end.collisions,result.start.collisions)
     assert.equal(stats.late,0)
