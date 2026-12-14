@@ -7,6 +7,7 @@ import {Loire,waterResources} from './loire.js'
 import {Wind} from './wind.js'
 import {Woodland} from './woodland.js'
 import {cloudField} from './atmosphere.js'
+import {SUN_LAYER} from './shadows.js'
 import {Optics} from './optics.js'
 
 const V=T.Vector3
@@ -51,6 +52,7 @@ export class Stage {
     this.sun.castShadow=true
     this.sun.shadow.mapSize.setScalar(this.quality==='ultra'?4096:2048)
     Object.assign(this.sun.shadow.camera,{near:3,far:300,left:-64,right:64,bottom:-64,top:64})
+    this.sun.shadow.camera.layers.enable(SUN_LAYER)
     this.sun.shadow.camera.updateProjectionMatrix()
     this.sun.shadow.bias=-.00022
     this.sun.shadow.normalBias=.027

@@ -56,6 +56,7 @@ class Langeais {
     this.rail=new RailTraffic(net)
     this.civilians=new TrafficModels(stage,factory)
     this.model=factory('rive')
+    this.model.batchFinishes()
     stage.player=this.model.root
     this.stage.scene.add(this.model.root)
     this.walk=new Walk(stage,net,walker,car,this.cam,this.notify)

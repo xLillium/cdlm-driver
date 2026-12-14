@@ -3,14 +3,17 @@
  * node qa/vehicle/render.mjs --webgpu rive_front rive_cockpit hatch_side
  */
 import { chromium } from 'playwright'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const local = path.dirname(fileURLToPath(import.meta.url))
 const project = path.resolve(local, '../..')
+const output = process.env.QA_OUT || local
+await mkdir(output, { recursive: true })
 const gpu = process.argv.includes('--webgpu') || process.argv.includes('--fallback')
 const fallback = process.argv.includes('--fallback')
+const batched = gpu && !process.argv.includes('--original')
 const explore = process.argv.includes('--explore')
 const contact = process.argv.includes('--contact')
 const views = process.argv.slice(2).filter(s => !s.startsWith('-'))
@@ -29,6 +32,7 @@ page.on('console', m => {
 })
 const map = {
   three: '/node_modules/three/build/three.module.js',
+  'three/tsl': '/node_modules/three/build/three.tsl.js',
   'three/webgpu': '/node_modules/three/build/three.webgpu.js',
   'three/addons/': '/node_modules/three/examples/jsm/',
 }
@@ -42,7 +46,7 @@ await page.route('**/*', async route => {
   if (file === 'favicon.ico') return route.fulfill({ status: 204 })
   if (contact && /^map\/(ground\.bin|land\.bin|world\.json)\.gz$/.test(file))
     return route.fulfill({ contentType: 'application/octet-stream', body: await readFile(path.join(project,'public',file)) })
-  if (!/^(src\/(vehicle\w*|camera|math|driving|network|contact|priority)\.js|node_modules\/three\/.+\.js|assets\/(vehicle_\w+|Rive37)\.glb)$/.test(file))
+  if (!/^(src\/(vehicle\w*|shadows|camera|math|driving|network|contact|priority)\.js|node_modules\/three\/.+\.js|assets\/(vehicle_\w+|Rive37)\.glb)$/.test(file))
     return route.fulfill({ status: 404 })
   const asset = file.endsWith('.glb')
   const body = await readFile(path.join(project, asset ? 'public' : '', file))
@@ -50,7 +54,7 @@ await page.route('**/*', async route => {
 })
 try {
   await page.goto(origin)
-  const backend = await page.evaluate(async ({ gpu, fallback, explore }) => {
+  const backend = await page.evaluate(async ({ gpu, fallback, explore, batched }) => {
     const THREE = await import(gpu ? 'three/webgpu' : 'three')
     const { loadVehicles } = await import('/src/vehicles.js')
     const { CameraRig } = await import('/src/camera.js')
@@ -69,6 +73,7 @@ try {
       net.contact = new SurfaceIndex(geometryParts(land))
       const road = net.getIntro(true)
       const car = make()
+      if (batched) car.batchFinishes()
       const driver = new Driver(net)
       const samples = [], errors = [], before = []
       const worst = []
@@ -144,6 +149,8 @@ try {
     const sun = new THREE.DirectionalLight(0xfff0d7, 2.45)
     sun.position.set(-5, 6, 3)
     sun.castShadow = true
+    const { SUN_LAYER } = await import('/src/shadows.js')
+    sun.shadow.camera.layers.enable(SUN_LAYER)
     sun.shadow.mapSize.set(1536, 1536)
     sun.shadow.normalBias = .002
     sun.shadow.bias = -.00015
@@ -399,6 +406,7 @@ try {
       const key = id + low
       if (!cars.has(key)) {
         const c = make(id, low)
+        if (batched) c.batchFinishes()
         scene.add(c.root)
         cars.set(key, c)
       }
@@ -454,7 +462,7 @@ try {
       return stats
     }
     return renderer.backend?.isWebGPUBackend ? 'webgpu' : gpu ? 'fallback' : 'webgl'
-  }, { gpu, fallback, explore })
+  }, { gpu, fallback, explore, batched })
   if (explore) {
     const files = await page.evaluate(() => performance.getEntriesByType('resource')
       .filter(e => e.name.endsWith('.glb')).map(e => new URL(e.name).pathname))
@@ -465,17 +473,17 @@ try {
   if (contact) {
     const report = await page.evaluate(() => window.contactCheck())
     console.log(backend, report)
-    await writeFile(path.join(local, backend + '_contact.json'), JSON.stringify({ backend, report, errors }, null, 2)+'\n')
+    await writeFile(path.join(output, backend + '_contact.json'), JSON.stringify({ backend, report, errors }, null, 2)+'\n')
     if (report.residualMM.p99 > 1 || report.contacts < 2000) process.exitCode = 1
   }
   for (const name of views) {
     const data = await page.evaluate(name => window.drawCar(name), name)
-    const file = path.join(local, backend + '_' + name + '.png')
+    const file = path.join(output, backend + '_' + name + '.png')
     await page.screenshot({ path: file })
     results.push({ ...data, shot:name })
     console.log(backend, data)
   }
-  if (views.length) await writeFile(path.join(local, backend + '_views.json'), JSON.stringify({ backend, results, errors }, null, 2)+'\n')
+  if (views.length) await writeFile(path.join(output, backend + '_views.json'), JSON.stringify({ backend, results, errors }, null, 2)+'\n')
   if (errors.length) process.exitCode = 1
 } finally {
   await browser.close()

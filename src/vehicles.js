@@ -6,6 +6,7 @@ import { separateRiveWheel, cockpitRig, mountMirrors } from './vehicle_driver.js
 import { instruments } from './vehicle_instruments.js'
 import { separateWipers, wetWindscreen } from './vehicle_glass.js'
 import { parkedVehicles } from './vehicle_parking.js'
+import { batchRive } from './vehicle_finish.js'
 import { tyreContact } from './vehicle_contact.js'
 
 const V = THREE.Vector3
@@ -299,8 +300,15 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     }
   }
   update({}, 0)
+  // Contact width is measured on the supplied rubber before render batching.
+  const ground = tyreContact(wheels)
+  let batched = false
   return {
-    root, body, native, wheels, cockpit, hood, mirrors, setMirrorTexture, update, ground: tyreContact(wheels),
+    batchFinishes() {
+      if (!batched && !low && spec.id === 'rive') batchRive(native, resources)
+      batched = true
+    },
+    root, body, native, wheels, cockpit, hood, mirrors, setMirrorTexture, update, ground,
     headlights: light.spot, controls: rig, screen: dash?.screen, shadow, paint: mats.Paint, glass,
     wheelbase: spec.wheelbase, width: spec.width, length: spec.length, spec,
     setPaint(color) { mats.Paint?.color.set(color) },

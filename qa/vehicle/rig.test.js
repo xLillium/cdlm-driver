@@ -388,3 +388,59 @@ for (const id of Object.keys(vehicleSpecs)) {
     car.dispose()
   })
 }
+
+test('RIVE batching retains all triangles, original pivots, tyre width and per-vertex finishes', () => {
+  const car = make(), original = make()
+  const counts = root => {
+    let calls = 0, indices = 0
+    root.traverse(m => {
+      if (!m.isMesh || !m.layers.isEnabled(0)) return
+      calls++
+      indices += m.geometry.index?.count ?? m.geometry.attributes.position.count
+    })
+    return { calls, indices }
+  }
+  const old = counts(car.native)
+  car.batchFinishes()
+  car.batchFinishes()
+  const fresh = counts(car.native)
+  assert.equal(fresh.indices, old.indices)
+  assert.ok(fresh.calls < old.calls - 46)
+  assert.ok(car.paint && car.paint !== original.paint)
+  const state = { speed: 17, steer: .38, pitch: .012, roll: -.027,
+    compression: [.015, -.018, .032, -.005], rpm: 3920 }
+  const road = { height: (x, z) => .022 * x - .012 * z }
+  for (const model of [car, original]) {
+    model.update(state, STEP)
+    model.ground(road)
+    model.root.updateMatrixWorld(true)
+  }
+  for (const [k, w] of car.wheels.entries()) {
+    const other = original.wheels[k]
+    assert.equal(w.tread, other.tread)
+    assert.deepEqual(w.wheel.matrixWorld.elements, other.wheel.matrixWorld.elements)
+    const source = other.wheel.getObjectByName(other.wheel.name + '_Surface')
+    const result = w.wheel.getObjectByName(w.wheel.name + '_Surface · fittings')
+    const attrs = result.geometry.attributes
+    let j = 0
+    for (const part of source.children) {
+      const m = part.material
+      near(m.color.r, attrs.color.getX(j))
+      near(m.color.g, attrs.color.getY(j))
+      near(m.color.b, attrs.color.getZ(j))
+      near(m.metalness, attrs.finish.getX(j))
+      near(m.roughness, attrs.finish.getY(j))
+      near(m.clearcoat, attrs.finish.getZ(j))
+      near(m.clearcoatRoughness, attrs.finish.getW(j))
+      const p = part.geometry.attributes.position
+      for (let i = 0; i < p.count; i++, j++) {
+        near(p.getX(i), attrs.position.getX(j))
+        near(p.getY(i), attrs.position.getY(j))
+        near(p.getZ(i), attrs.position.getZ(j))
+      }
+    }
+    assert.equal(attrs.position.count, j)
+  }
+  car.dispose()
+  original.dispose()
+})
