@@ -38,6 +38,7 @@ export function instrumentDrive(game){
   time('residents',residents)
   time('mirrors',observation,'mirrors')
   time('water',water)
+  time('coach',stage.coach)
   time('visibility',visibility)
   time('optics',optics,'render')
   time('ui',ui,'draw')

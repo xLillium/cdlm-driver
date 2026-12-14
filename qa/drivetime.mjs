@@ -62,6 +62,7 @@ try{
     const modes=opts.isolate.split(',')
     if(modes.includes('visibility'))stage.visibility.enabled=false
     if(modes.includes('walls'))stage.visibility.occlusion=false
+    if(modes.includes('coach'))stage.coach.enabled=false
     if(modes.includes('mist'))stage.mist.update=()=>{}
     if(modes.includes('droplets'))stage.mist.spray.update=()=>{}
     const metrics=opts.measure?driveTrace.instrumentDrive(game):null

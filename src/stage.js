@@ -17,6 +17,8 @@ import {assembleArchitecture} from './architecture.js'
 import {streetLights} from './lamplight.js'
 import {lightField,Skylight} from './skylight.js'
 import {StreetVisibility} from './visibility.js'
+import {Coachwork} from './coachwork.js'
+import {reflectionGeometry} from './reflection-geometry.js'
 import {solarSurvey} from './solar-survey.js'
 import {installRuns} from './ranges.js'
 import {WetStreet} from './wet-street.js'
@@ -115,12 +117,14 @@ export class Stage {
         .map(q=>this.landmark(q.asset,q.position,q.yaw??0,q.range)),
       load('land'),load('roadwork'),load('houses'),load('valley'),load('railway'),this.woodland.init()
     ])
+    const proxies=this.resident&&this.player?reflectionGeometry(this):null
     this.surfaces=assembleSurvey(this.survey,this.batches)
     this.architecture=assembleArchitecture(this.survey,this.landmarks)
     this.visibility=new StreetVisibility(this)
     this.resident=this.resident&&installRuns(this.renderer.backend,
       [...this.surfaces,...this.architecture].filter(o=>o.layers.isEnabled(STREET_LAYER)))
     if(this.resident&&this.sunSurvey!=='off')this.solar=solarSurvey(this,this.sunSurvey==='inspect')
+    if(this.resident&&proxies)this.coach=new Coachwork(this,proxies)
     this.water.ready()
   }
   async landmark(name,position,yaw=0,distance=450){
@@ -214,6 +218,7 @@ export class Stage {
   draw(){
     if(!this.inFrame)this.renderer.info.reset()
     this.inFrame=false
+    this.coach?.update()
     this.water.update()
     this.visibility?.update(this.camera)
     this.optics.render()

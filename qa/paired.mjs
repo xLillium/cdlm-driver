@@ -34,6 +34,7 @@ await inspect('paired',async({page,shot,log})=>{
       const preview=mist.preview.visible,alpha=mist.alpha.value,drops=mist.spray.mesh.visible
       const apply=active=>{
         switch(kind){
+          case 'coach':stage.coach.enabled=active;break
           case 'solar':stage.solar.enable(active);break
           case 'mist':mist.alpha.value=active?alpha:0;mist.preview.visible=active&&preview;break
           case 'drops':mist.spray.mesh.visible=active&&drops;break
@@ -47,6 +48,7 @@ await inspect('paired',async({page,shot,log})=>{
         let previous=0
         for(let i=0;i<5+n;i++){
           const t=await tick()
+          if(kind==='coach'&&active)stage.coach.last=-Infinity
           const begin=performance.now()
           stage.draw()
           const dt=performance.now()-begin

@@ -22,19 +22,20 @@ export async function lightField(net){
   const volume=linear(new T.Data3DTexture(new Uint8Array(bytes,40),w,h,d),'Langeais · open sky')
   const cm=new Uint8Array(net.ground.buffer,net.ground.byteOffset,net.ground.byteLength)
   const elevation=linear(new T.DataTexture(cm,net.width,net.depth,T.RGFormat),'Langeais · elevation')
-  return Fn(()=>{
-    // Offset out of the wall, then interpolate eight surrounding probes.
-    const p=positionWorld.add(normalWorldGeometry.mul(.68))
+  return Fn(([p])=>{
     const uv=p.xz.sub(vec2(net.ox-1,net.oz-1)).div(vec2(2*net.width,2*net.depth))
     const ground=dot(texture(elevation,uv).level(0).rg,vec2(2.55,652.8))
     const level=log2(p.y.sub(ground).sub(first).max(0).div(base).add(1)).div(Math.log2(ratio))
     const at=p.xz.sub(vec2(x-spacing*.5,z-spacing*.5)).div(vec2(spacing*w,spacing*h))
     return texture3DLevel(volume,vec3(at,level.add(.5).div(d)),0)
-  })().toVar()
+  })
 }
 
 export class Skylight {
-  constructor(stage,field){
+  constructor(stage,sample){
+    // Offset out of the wall, then interpolate eight surrounding probes.
+    this.at=sample
+    const field=sample(positionWorld.add(normalWorldGeometry.mul(.68))).toVar()
     this.stage=stage
     const sun=this.sun=uniform(new T.Vector3())
     const sky=this.sky=uniform(new T.Vector3())

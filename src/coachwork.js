@@ -1,0 +1,232 @@
+import * as T from 'three/webgpu'
+import {Fn,If,uniform,vec2,vec3,vec4,dot,cross,attribute,cameraPosition,positionWorld,
+  positionGeometry,normalWorldGeometry,texture,uv,pmremTexture,cubeTexture,mix,smoothstep,dFdx,dFdy,Discard} from 'three/tsl'
+import {ReflectionMesh,captureDistance} from './reflection-geometry.js'
+
+function townMaterial(stage,light,ambient){
+  const mat=new T.MeshBasicNodeMaterial({name:'RIVE · silhouette urbaine',side:T.DoubleSide,fog:false})
+  const {sunDir}=stage.optics
+  mat.fragmentNode=Fn(()=>{
+    const p=positionWorld
+    const toEye=cameraPosition.sub(p)
+    const range=toEye.length()
+    const plane=cross(dFdx(p),dFdy(p))
+    const n=plane.mul(dot(plane,toEye).sign()).div(dot(plane,plane).max(1e-20).sqrt())
+    const dye=attribute('pigment','vec4')
+    const albedo=dye.rgb.mul(dye.rgb)
+    const offset=p.add(n.mul(.57))
+    const sky=stage.skylight.at(offset)
+    const facing=dot(sky.gb.sub(128/255),sunDir.xz)
+    const access=smoothstep(.205,.67,sky.r.add(facing.mul(1.71)))
+    const lit=dot(n,sunDir).max(0).mul(access.mul(.88).add(.12))
+    const lamps=stage.lamps.at(offset)
+    const radiance=lamps.w.mul(dot(lamps.xyz,n).max(0).mul(.87).add(.21))
+    const practical=vec3(1,.551,.247).mul(radiance)
+    const water=dye.a.greaterThan(.16).and(dye.a.lessThan(.22))
+    const glow=dye.a.mul(dye.a).mul(stage.lamps.strength).mul(vec3(5,2.77,1.19)).mul(water.select(0,1))
+    const soft=ambient.mul(n.y.mul(.35).add(.75)).mul(sky.r.mul(.55).add(.45))
+    const incident=light.mul(lit).add(soft).add(practical)
+    const river=ambient.mul(vec3(.44,.62,.75)).add(light.mul(.054))
+    const surface=water.select(river,albedo.mul(incident).add(glow))
+    const haze=smoothstep(captureDistance*.71,captureDistance,range)
+    const horizon=ambient.mul(vec3(.71,.81,1))
+    return vec4(mix(surface,horizon,haze),range.div(256).min(.999))
+  })()
+  return mat
+}
+
+// Reuse the same surveyed crowns, ground heights and species atlas as the
+// long-distance landscape, this time always facing the reflection centre.
+class ReflectedTrees extends T.Mesh {
+  constructor(stage,ambient,light){
+    const material=new T.MeshBasicNodeMaterial({side:T.DoubleSide,name:'RIVE · frondaisons',fog:false})
+    const start=attribute('stem','vec4'),form=attribute('form','vec4')
+    material.positionNode=Fn(()=>{
+      const toward=cameraPosition.xz.sub(start.xz)
+      const side=vec2(toward.y,toward.x.negate()).div(dot(toward,toward).max(.001).sqrt())
+      const off=side.mul(positionGeometry.x.mul(form.x))
+      return start.xyz.add(vec3(off.x,positionGeometry.y.mul(start.w),off.y))
+    })()
+    material.fragmentNode=Fn(()=>{
+      const st=uv().mul(vec2(.243,.494)).add(form.yz)
+      const leaf=texture(stage.woodland.imp.map,st).level(1)
+      If(leaf.a.lessThan(.32),()=>{Discard()})
+      const tint=leaf.rgb.mul(form.w).mul(light.mul(.45).add(ambient))
+      const range=positionWorld.sub(cameraPosition).length()
+      return vec4(tint,range.div(256).min(.999))
+    })()
+    const geo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(2,1).translate(0,.5,0))
+    super(geo,material)
+    this.name='RIVE · peupleraie'
+    this.matrixAutoUpdate=this.frustumCulled=false
+    this.stage=stage
+    const limit=4096
+    geo.setAttribute('stem',new T.InstancedBufferAttribute(new Float32Array(limit*4),4))
+    geo.setAttribute('form',new T.InstancedBufferAttribute(new Float32Array(limit*4),4))
+    geo.instanceCount=0
+  }
+  select(centre){
+    const {cells,net}=this.stage.woodland
+    const {stem,form}=this.geometry.attributes
+    let count=0
+    const u=Math.floor(centre.x/48),v=Math.floor(centre.z/48)
+    outer:for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+      const rows=cells.get(u+i+512*(v+j))
+      if(!rows)continue
+      for(const id of rows){
+        const [x,z,y,h,r,kind]=net.map.trees[id]
+        if((x-centre.x)**2+(z-centre.z)**2>(captureDistance+6+r)**2)continue
+        const style=kind===5?3:kind
+        stem.setXYZW(count,x,y-.05,z,h)
+        form.setXYZW(count,r*(style===4?1.18:1.04),style%4*.25+.003,style===4?.003:.503,
+          .649+.204*Math.sin(13.13*x+z*28.69))
+        if(++count===stem.count)break outer
+      }
+    }
+    this.visible=count>0
+    this.geometry.instanceCount=count
+    if(count)for(const a of [stem,form]){
+      a.clearUpdateRanges()
+      a.addUpdateRange(0,count*4)
+      a.needsUpdate=true
+    }
+  }
+}
+
+// The colour attachment also carries radial distance. Start with the
+// uncorrected hit and intersect the reflected ray with that distance shell.
+// Reproject from the actual position on the bonnet, roof or rear glass.
+function environment(stage,probe){
+  const distant=pmremTexture(stage.scene.environment)
+  const {origins,gain,maps,phase}=probe
+  return Fn(builder=>{
+    const dir=builder.context.getUV()
+    const lobe=builder.context.getTextureLevel()
+    // The diffuse term keeps the full hemispherical prefilter.
+    if(lobe.isConstNode)return distant
+    const result=distant.toVar()
+    If(gain.greaterThan(.0001).and(lobe.lessThan(.49)),()=>{
+      const width=lobe.mul(lobe).mul(.326).add(.0036)
+      const lookup=i=>{
+        const delta=positionWorld.sub(origins[i])
+        const sample=q=>cubeTexture(maps[i].texture,q).level(0)
+        const d=sample(dir).a.mul(256)
+        const along=dot(dir,delta)
+        const radius=d.mul(d).sub(dot(delta,delta)).add(along.mul(along))
+        const t=radius.max(.005).sqrt().sub(along).max(.45)
+        const q=delta.add(dir.mul(t)).normalize()
+        // Symmetric cone over the reflection keeps slim details legible
+        // without sharp shimmer or a full cubemap mip chain on every update.
+        const aa=sample(q.add(vec3(1,1,1).mul(width))).rgb
+        const bb=sample(q.add(vec3(1,-1,-1).mul(width))).rgb
+        const cc=sample(q.add(vec3(-1,1,-1).mul(width))).rgb
+        const dd=sample(q.add(vec3(-1,-1,1).mul(width))).rgb
+        return aa.add(bb).add(cc).add(dd).mul(.25)
+      }
+      const local=vec3(0).toVar()
+      If(phase.lessThan(1),()=>{local.assign(lookup(0))})
+      If(phase.greaterThan(0),()=>{local.assign(mix(local,lookup(1),phase))})
+      const amount=smoothstep(.04,.44,lobe).oneMinus().mul(.94)
+      result.assign(mix(result,local.mul(gain),amount))
+    })
+    return result
+  })()
+}
+
+export class Coachwork {
+  origins=[uniform(new T.Vector3()),uniform(new T.Vector3())]
+  phase=uniform(0)
+  current=0
+  fade=0
+  get target(){return this.maps[this.current]}
+  get origin(){return this.origins[this.current]}
+  gain=uniform(0)
+  light=uniform(new T.Vector3())
+  ambient=uniform(new T.Vector3())
+  centre=new T.Vector3()
+  scene=new T.Scene()
+  last=-Infinity
+  enabled=true
+  captures=0
+  constructor(stage,data){
+    this.stage=stage
+    const size=stage.quality==='ultra'?192:128
+    this.maps=[0,1].map(i=>{
+      const target=new T.CubeRenderTarget(size,{type:T.HalfFloatType,depthBuffer:true,
+        generateMipmaps:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter})
+      target.texture.name='RIVE · environnement local '+i
+      return target
+    })
+    this.camera=new T.CubeCamera(.11,captureDistance,this.target)
+    this.town=new ReflectionMesh(data,townMaterial(stage,this.light,this.ambient))
+    this.trees=new ReflectedTrees(stage,this.ambient,this.light)
+    this.scene.add(this.town,this.trees)
+    // Close gaps below the horizon outside the captured pavement, e.g.
+    // under grass, with a ground estimate instead of a second blue sky.
+    const d=normalWorldGeometry.normalize()
+    const mask=smoothstep(-.17,.003,d.y)
+    const floor=this.ambient.mul(vec3(.145,.147,.105)).add(this.light.mul(.047))
+    const distance=d.y.negate().max(.0042).reciprocal()
+    const ground=vec4(floor,distance.div(256))
+    this.scene.backgroundNode=mix(ground,vec4(stage.scene.backgroundNode.min(3.35),1),mask)
+    const env=environment(stage,this)
+    const converted=new Map()
+    stage.player.traverse(mesh=>{
+      if(!mesh.isMesh||(!/^01 |^13 /.test(mesh.material.name)&&!mesh.material.name.startsWith('RIVE · metal')))return
+      const original=mesh.material
+      let node=converted.get(original)
+      if(!node){
+        node=stage.renderer.library.fromMaterial(original)
+        if(!node)return
+        node.envNode=env
+        converted.set(original,node)
+      }
+      mesh.material=node
+    })
+    this.materials=converted
+  }
+  update(){
+    const {stage,camera,centre,light,ambient}=this
+    const {player,renderer,sun,hemisphere,time,rain,hour,dusk}=stage
+    if(!this.enabled||stage.quality==='performance'||player.position.distanceToSquared(stage.camera.position)>42**2){
+      this.gain.value=0;this.last=-Infinity
+      return
+    }
+    centre.copy(player.position)
+    centre.y+=1.04
+    this.gain.value=1/Math.max(.09,stage.scene.environmentIntensity)
+    const changed=Math.max(Math.abs(this.hour-hour),Math.abs(this.dusk-dusk),Math.abs(this.rain-rain))
+    const elapsed=time-this.last
+    const distance=this.origin.value.distanceTo(centre)
+    const stride=stage.quality==='ultra'?.18:.34
+    if(elapsed<.41&&changed<.033&&distance<stride){
+      if(this.fade>0){
+        const weight=Math.min(1,this.lead+elapsed/this.fade)
+        this.phase.value=this.current?weight:1-weight
+      }
+      return
+    }
+    // Both samples are corrected for parallax in the shader. Blend across
+    // short movements but never carry another street or time of day along
+    // after a cut. Each shader binding stays fixed, including in photo mode.
+    const blend=elapsed<.53&&distance<1.38&&changed<.16
+    this.current=1-this.current
+    this.lead=blend?(distance>.05?.34:0):1
+    this.fade=blend?(distance>.05?.031:.18):0
+    this.phase.value=this.current?this.lead:1-this.lead
+    this.last=time;this.rain=rain;this.dusk=dusk;this.hour=hour
+    camera.position.copy(centre);this.origin.value.copy(centre)
+    light.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(sun.intensity*.39)
+    ambient.value.set(hemisphere.color.r,hemisphere.color.g,hemisphere.color.b)
+      .multiplyScalar(hemisphere.intensity*.43+stage.scene.environmentIntensity*.37)
+    if(this.town.select(centre))this.trees.select(centre)
+    // Prepare both attachment sets before the first public frame.
+    if(!this.captures){
+      camera.renderTarget=this.maps[1-this.current]
+      camera.update(renderer,this.scene)
+    }
+    camera.renderTarget=this.target
+    camera.update(renderer,this.scene)
+    this.captures++
+  }
+}

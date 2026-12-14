@@ -26,3 +26,24 @@ The street field is ray traced offline with Embree. Light centres are extracted 
 The bake uses opaque landmark, building and ground triangles for visibility and computes secondary sources on lit surface patches. One-metre probes store square-root encoded intensity and a directional moment. A lookup grid points into a sparse texture of 12 m cubes with one extra sample on every face. Empty cells share a dark page. A branch skips the lookup in daylight. At runtime this costs two texture lookups in lit cells, independent of the number of sources. Chromatic variation follows the dominant light direction. This approximation smooths narrow beams and does not resolve every sharp edge.
 
 Moving objects can receive this light. They do not cast new shadows into a precomputed field. The directional sun map, screen-space occlusion and the car's projected passing beam are calculated while the game runs. The moving headlight uses the vehicle's sprung transform, even when an auxiliary camera hides the car. There is no hardware ray-tracing requirement in the browser.
+
+## Vehicle reflections
+
+At High and Ultra the RIVE builds a local HDR cubemap of the glass, awnings, stonework, paving and greenery around the car. A small second scene uses the large faces of the same survey geometry and the same tree positions. It combines vertex colour, mean material colour, a sky visibility lookup, direct sun and the street light volume. The captures use a radial distance channel to reproject reflections separately at each point on the bonnet, body and glazing. The full prefiltered environment still supplies broad diffuse light. Performance mode and the compatibility path use the prefiltered environment alone.
+
+In a narrow street the painted panels can see buildings behind the camera. The two most recent local captures blend during continuous travel. A large jump in distance or lighting resets the history immediately. The near field extends about 104 m. Fine lettering, passing vehicles, people and individual blades of grass are omitted. Cloud reflections and approximate ground colour fill the horizon. This is a reduced reflection scene, so lighting and occlusion can differ from the main view.
+
+## Wet roads and the Loire
+
+Water collects and evaporates independently of the visible shower. The car, local traffic and tyre effects share the same retained water level. Street finishes mark their response in the HDR colour attachment. A depth search in screen space reflects visible objects, while the car's lamp positions and the street light probes retain highlights from out-of-frame light sources. Off-screen geometry cannot be recovered by the screen-space pass. The Loire and the Roumer use a separate reflected camera with a clip plane at the water surface.
+
+To check the lighting and reflection changes, run the game locally on port 5188 and use these Chromium comparisons. Set `QA_PARAM=webgl` for the WebGL2 runs.
+
+```powershell
+node qa/solar.mjs
+node qa/wet-street.mjs
+node qa/rain.mjs
+node qa/plumes.mjs
+node qa/coachwork.mjs
+node qa/coach-motion.mjs
+```
