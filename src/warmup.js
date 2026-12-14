@@ -79,7 +79,9 @@ export async function prepareDrive(stage,model,observation){
       }
       if(o.isLOD&&o.autoUpdate){automatic.push(o);o.autoUpdate=false}
     })
-    if(optics.fx&&optics.image&&stage.quality!=='performance'){
+    if(optics.fx&&stage.quality!=='performance'){
+      if(!optics.renderPipeline)optics.setup()
+      optics.image.setup({renderer})
       await optics.image.compileAsync(renderer)
     }else{
       await renderer.compileAsync(scene,camera)

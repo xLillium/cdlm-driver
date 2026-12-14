@@ -116,13 +116,17 @@ class Langeais {
       }
     }
     await tick()
-    progress(90,'Warming up the engine')
-    this.render(0,this.controls.poll(),true)
-    progress(94,'Preparing the town and residents')
+    progress(82,'Warming up the engine')
+    this.arrange(0,this.controls.poll(),true)
+    stage.coach?.update()
+    progress(86,'Preparing the town and residents')
     await tick()
     this.residents.prepare()
     this.civilians.prepare()
     await Promise.all([prepareDrive(stage,this.model,this.observation),this.sound?.ready])
+    progress(95,'Focusing the camera')
+    await tick()
+    stage.draw()
     // Prime the isolated stills pipeline behind the loader. Never pay
     // the first full-screen compilation at the instant a shot is framed.
     if(stage.optics.fx){
@@ -393,6 +397,12 @@ class Langeais {
     this.render(dt,input)
   }
   render(dt,input,preview=false){
+    this.arrange(dt,input,preview)
+    this.stage.draw();this.frame++
+    this.sound?.update(this,dt)
+    this.ui.draw(dt)
+  }
+  arrange(dt,input,preview){
     const {stage,car,cam,walk,model,traffic,weather,observation,state}=this
     const title=preview||state==='title'||!this.started&&state==='pause'
     const live=state==='play'
@@ -430,9 +440,6 @@ class Langeais {
     this.rail.draw(focus,stage,sim)
     this.residents.update(this.focus,this.playTime,sim,!title&&this.settings.traffic)
     observation.mirrors(dt)
-    stage.draw();this.frame++
-    this.sound?.update(this,dt)
-    this.ui.draw(dt)
   }
   async setShot(name){
     this.takeWheel()

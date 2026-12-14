@@ -66,7 +66,7 @@ export class Stage {
     this.resize()
   }
   async init(){
-    await this.renderer.init()
+    const [,sky,volume]=await Promise.all([this.renderer.init(),tex('touraine',true,false),cloudField()])
     this.backend=this.renderer.backend.isWebGPUBackend?'WebGPU':'WebGL2'
     // Keep shader-written log depth on implementations without clip control.
     // Reversed 32-bit floating depth lets the GPU reject hidden fragments
@@ -86,7 +86,6 @@ export class Stage {
     this.hemisphere=new T.HemisphereLight(0xe4eeff,0xd4b68b,1.08)
     this.scene.add(this.hemisphere)
     this.scene.fog=new T.FogExp2(0xd0d5d6,.0011)
-    const [sky,volume]=await Promise.all([tex('touraine',true,false),cloudField()])
     sky.mapping=T.EquirectangularReflectionMapping
     this.optics=new Optics(this,volume,this.sunVector)
     this.scene.backgroundRotation.y=2.27
@@ -98,7 +97,7 @@ export class Stage {
     this.ambientGain=uniform(.80).setGroup(renderGroup)
     this.scene.environmentNode=pmremTexture(sky).mul(this.ambientGain)
   }
-  async world(net){
+  async palette(net){
     const [palette,water,field,lamps]=await Promise.all([
       materials(!!net.map.enclosures),waterResources(),lightField(net),streetLights()
     ])
@@ -111,7 +110,11 @@ export class Stage {
     this.wetStreet=new WetStreet(this)
     this.shower=new Shower(this,net)
     this.mist=new Mist(this)
-    const load=async file=>this.batches.push(...await readBatches(file,this.mats,net))
+    return this.mats
+  }
+  async world(net){
+    const palette=this.palette(net)
+    const load=async file=>this.batches.push(...await readBatches(file,palette,net))
     this.wind=new Wind()
     this.woodland=new Woodland(this,net)
     if(net.map.enclosures)this.plants=new Planting(this)
@@ -139,8 +142,9 @@ export class Stage {
     this.water.ready()
   }
   async landmark(name,position,yaw=0,distance=450){
-    const high=await loadModel('landmark_'+name)
-    const low=distance>0?await loadModel('landmark_'+name+'_lod'):null
+    const [high,low]=await Promise.all([
+      loadModel('landmark_'+name),distance>0?loadModel('landmark_'+name+'_lod'):null
+    ])
     for(const obj of [high,low]){
       if(!obj)continue
       obj.rotation.y=yaw
