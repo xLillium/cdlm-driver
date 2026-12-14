@@ -1,3 +1,6 @@
+import {spatialSources} from './acoustics.js'
+import {spatialOutput, StreetReflections} from './reflections.js'
+
 export const levels = {master: 90, motor: 100, tyres: 95, world: 100}
 
 export function readLevels(stored) {
@@ -30,7 +33,7 @@ function ceiling(ctx) {
 }
 
 export class Mix {
-  constructor(ctx, source) {
+  constructor(ctx, source, hrtf) {
     this.ctx = ctx
     this.output = ceiling(ctx)
     this.master = channel(ctx, this.output, 0)
@@ -40,6 +43,19 @@ export class Mix {
     source.connect(this.motor, 0)
     source.connect(this.tyres, 1)
     source.connect(this.world, 2)
+    this.panners = spatialSources.map((_, i) => spatialOutput(ctx,source,i,this.world,hrtf))
+    this.walls = new StreetReflections(ctx,this)
+  }
+  position(frame) {
+    const time=this.ctx.currentTime
+    this.walls.set(time,frame.room)
+    for (let i=0; i<this.panners.length; i++) {
+      const v=frame.voices[i], p=this.panners[i]
+      if (v.gain < .00001) continue
+      p.positionX.setTargetAtTime(v.x,time,.019)
+      p.positionY.setTargetAtTime(v.y,time,.019)
+      p.positionZ.setTargetAtTime(v.z,time,.019)
+    }
   }
   route(values, enabled) {
     for (const key in levels) {

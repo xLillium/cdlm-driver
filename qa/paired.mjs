@@ -9,6 +9,7 @@ if(kind==='solar')process.env.QA_PARAM=(process.env.QA_PARAM||'')+'&solar=inspec
 await inspect('paired',async({page,shot,log})=>{
   const names=process.argv.slice(2)
   if(!names.length)names.push('at1334nightrain','at1466','thiers')
+  if(kind==='audio')await page.keyboard.press('Enter')
   log.kind=kind
   log.rows=[]
   const frames=+(process.env.QA_BLOCK||36)
@@ -34,6 +35,7 @@ await inspect('paired',async({page,shot,log})=>{
       const preview=mist.preview.visible,alpha=mist.alpha.value,drops=mist.spray.mesh.visible
       const apply=active=>{
         switch(kind){
+          case 'audio':return active?g.sound.ctx.resume():g.sound.ctx.suspend()
           case 'coach':stage.coach.enabled=active;break
           case 'solar':stage.solar.enable(active);break
           case 'mist':mist.alpha.value=active?alpha:0;mist.preview.visible=active&&preview;break
@@ -43,13 +45,14 @@ await inspect('paired',async({page,shot,log})=>{
       }
       const blocks=[]
       const run=async(active,n)=>{
-        apply(active)
+        await apply(active)
         const cpu=[],interval=[]
         let previous=0
         for(let i=0;i<5+n;i++){
           const t=await tick()
           if(kind==='coach'&&active)stage.coach.last=-Infinity
           const begin=performance.now()
+          if(kind==='audio'&&active)g.sound.update(g,previous?(t-previous)*.001:1/60)
           stage.draw()
           const dt=performance.now()-begin
           if(i>=5){cpu.push(+dt.toFixed(2));interval.push(+(t-previous).toFixed(2))}
@@ -63,7 +66,7 @@ await inspect('paired',async({page,shot,log})=>{
         for(let j=0;j<repeats;j++){
           for(const active of [false,true,true,false])blocks.push(await run(active,frames))
         }
-      }finally{apply(true)}
+      }finally{await apply(true)}
       return blocks
     },{kind,frames,repeats})
     const means=a=>a.reduce((sum,n)=>sum+n,0)/a.length
@@ -78,6 +81,7 @@ await inspect('paired',async({page,shot,log})=>{
     })
     log.rows.push({name,summary,result})
     console.log(name,kind,'CPU median, mean and p95 in ms, calls',...summary.map(s=>[...s.cpu,s.calls]))
-    if(kind==='solar')assert.equal(summary[0].tris,summary[1].tris)
+    if(kind==='audio')console.log('Audio off and on, frame intervals in ms',summary.map(s=>s.ms))
+    if(kind==='solar'||kind==='audio')assert.equal(summary[0].tris,summary[1].tris)
   }
 })

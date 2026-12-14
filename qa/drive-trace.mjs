@@ -37,6 +37,7 @@ export function instrumentDrive(game){
   time('train',rail,'draw')
   time('residents',residents)
   time('mirrors',observation,'mirrors')
+  time('sound',game.sound)
   time('water',water)
   time('coach',stage.coach)
   time('visibility',visibility)

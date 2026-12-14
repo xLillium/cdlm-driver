@@ -2,6 +2,7 @@ import {Motor} from './motor.js'
 import {Road} from './road.js'
 import {Strikes} from './strikes.js'
 import {Weather} from './weather.js'
+import {spatialVoices} from './sources.js'
 
 // One sample clock for the motor, contact patches and weather. Each bus
 // leaves the processor separately for gain control and spatial routing.
@@ -11,6 +12,7 @@ export class DriveSynth {
     this.road = new Road(rate)
     this.strikes = new Strikes(rate)
     this.weather = new Weather(rate)
+    this.sources = spatialVoices(rate)
     this.active = false
   }
   message(data) {
@@ -19,6 +21,7 @@ export class DriveSynth {
         this.motor.set(data)
         this.road.set(data)
         this.weather.set(data)
+        if (data.voices) for (let i=0; i<this.sources.length; i++) this.sources[i].set(data.voices[i])
         this.active = true
         break
       case 'hit':
@@ -38,5 +41,6 @@ export class DriveSynth {
     this.road.render(out[1][0], out[1][1])
     this.strikes.add(out[1][0], out[1][1])
     this.weather.render(out[2][0], out[2][1])
+    for (let i=3; i<out.length; i++) this.sources[i-3].render(out[i][0])
   }
 }

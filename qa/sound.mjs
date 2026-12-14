@@ -77,7 +77,7 @@ await inspect('audio', async ({page, log, out}) => {
   assert.ok(log.runtime.events.some(e=>e[0]==='door'))
   console.log(log.runtime.rate,'Hz',log.runtime.events.map(e=>e[0]).join(' '),'verified audio controls, pause and resume')
   await key('g')
-  if (process.env.QA_CAPTURE) {
+  if (process.env.QA_CAPTURE==='1') {
     await page.evaluate(async () => {
       const g = window.langeais
       await g.setShot('at286')

@@ -60,7 +60,7 @@ class Langeais {
     const net=this.net=new RoadNetwork(map,ground)
     const car=this.car=new Driver(net)
     this.nav=new Exploration(net,car,this.notify)
-    this.sound?.prepare()
+    this.sound?.prepare(net)
     this.cam=new CameraRig(stage.camera,net)
     this.traffic=new Traffic(net)
     this.rail=new RailTraffic(net)

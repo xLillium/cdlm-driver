@@ -1,5 +1,6 @@
 import processor from './sound/processor.js?worker&url'
 import {Mix} from './sound/mix.js'
+import {Acoustics, spatialSources} from './sound/acoustics.js'
 
 const foot = (sample, wet) => {
   if (wet > .34 && (sample.asphalt || sample.curb)) return 'splash'
@@ -23,7 +24,8 @@ export class SoundStage {
   }
   // Device negotiation can take a tenth of a second. Prepare a suspended
   // graph under the load screen and activate playback only on a user gesture.
-  prepare() {
+  prepare(net) {
+    if (net) this.acoustics = new Acoustics(net)
     if (this.ctx || this.fault || this.settings.mute) return
     if (!globalThis.AudioContext || !globalThis.AudioWorkletNode) {
       this.fail('AudioWorklet needs HTTPS or localhost')
@@ -48,12 +50,13 @@ export class SoundStage {
   async install(ctx) {
     await ctx.audioWorklet.addModule(processor)
     if (ctx !== this.ctx) return
+    const channels = [2, 2, 2, ...spatialSources.map(() => 1)]
     const node = new AudioWorkletNode(ctx, 'rive37', {
-      numberOfInputs: 0, numberOfOutputs: 3, outputChannelCount: [2, 2, 2]
+      numberOfInputs: 0, numberOfOutputs: channels.length, outputChannelCount: channels
     })
     node.onprocessorerror = () => this.fail('The audio processor stopped')
     this.source = node
-    this.mix = new Mix(ctx, node)
+    this.mix = new Mix(ctx, node, this.settings.quality !== 'performance')
     this.mix.output.connect(ctx.destination)
     this.sync()
   }
@@ -136,6 +139,8 @@ export class SoundStage {
       this.hit(foot(ground, stage.wetness), Math.min(1, .41 + .13 * walk.speed), half ? .24 : -.24)
     }
     this.half = half
+    this.acoustics.update(game, f, this.elapsed)
+    this.mix.position(f)
     this.source.port.postMessage(f)
     this.elapsed = 0
   }

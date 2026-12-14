@@ -180,6 +180,8 @@ try{
   if(env.QA_SHOTS)await page.screenshot({path:out+'/end.jpg',quality:94})
   assert.ok(records.every((r,i)=>i===0||records[i-1][6]+1===r[6]),'Missing game frames')
   assert.equal(errors.length,0)
+  if(!new URLSearchParams(evidence.params).has('silent') && !config.events.includes('/mute'))
+    assert.equal(result.end.audio,'running','Drive should include the live sound graph')
   if(env.QA_STRICT==='1'){
     assert.ok(!sampling&&!config.measure&&!config.isolate,'Use an unmodified driving run for a strict timing result')
     assert.equal(result.finished,true)
