@@ -1,3 +1,4 @@
+import {FrameTimes} from './pacing.js'
 import {prepareDrive} from './warmup.js'
 import {Stage} from './stage.js'
 import {RoadNetwork} from './network.js'
@@ -39,7 +40,8 @@ class Langeais {
       timings:options.has('qa')&&options.has('timings')})
     this.state='loading';this.weather={rain:0,night:false,dusk:false}
     this.playTime=0;this.sceneTime=0;this.lightSwitch=null;this.frame=0
-    this.last=0;this.acc=0;this.hold=false;this.fps=0;this.stateTime=0
+    this.last=0;this.acc=0;this.hold=false;this.stateTime=0
+    this.pacing=new FrameTimes()
     this.notify=s=>this.ui?.notify(s)
     this.controls=new Controls((k,source)=>this.action(k,source))
     this.begin=performance.now()
@@ -117,7 +119,7 @@ class Langeais {
       if(this.state==='map')this.ui.atlas.resize()
     })
     document.addEventListener('visibilitychange',()=>{
-      this.last=performance.now();this.acc=0
+      this.last=performance.now();this.acc=0;this.pacing.resume()
       if(document.hidden&&this.state==='play'&&!options.has('qa'))this.change('pause')
     })
     for(const k of ['pointerdown','keydown'])window.addEventListener(k,()=>this.sound?.start(),{capture:true})
@@ -125,7 +127,7 @@ class Langeais {
     window.__THREE_GAME_DIAGNOSTICS__=()=>game.diagnostics()
     window.__THREE_GAME_TEST_HOOKS__={
       setState:async name=>this.setShot(name),
-      setPausedForScreenshot:paused=>{this.hold=!!paused;this.last=performance.now()},
+      setPausedForScreenshot:paused=>{this.hold=!!paused;this.last=performance.now();if(!paused)this.pacing.resume()},
       getState:()=>this.diagnostics(),getDiagnostics:()=>this.diagnostics()
     }
     if(options.has('qa'))window.langeais=game
@@ -135,7 +137,7 @@ class Langeais {
     return {...stage.stats,renderer:stage.backend,frame:this.frame,frames:this.frame,screen:this.state,
       state:this.shot||this.state,paused:this.hold,speed:car.speed*3.6,rpm:car.rpm,gear:car.gear,
       x:focus.x,z:focus.z,y:focus.y,yaw:focus.yaw,street:focus.road?.way.name,car:car.id,
-      camera:this.walk.active?'Walk':cam.names[cam.mode],fps:this.fps,odometer:car.odometer,collisions:car.collisions,
+      camera:this.walk.active?'Walk':cam.names[cam.mode],fps:this.pacing.fps,pacing:this.pacing.summary(),odometer:car.odometer,collisions:car.collisions,
       time:this.playTime,route:this.nav.goal?.name||null,quality:stage.quality,loadMs:this.loadMs,
       traffic:this.traffic.near.length,pedestrians:this.residents.live.size,walking:this.walk.active}
   }
@@ -254,7 +256,7 @@ class Langeais {
       this.launch();this.controls.keys=down
     }
     if(this.hold)return
-    this.fps=this.fps===0?1/raw:this.fps*.94+.06/raw
+    this.pacing.record(now)
     this.stateTime+=dt
     if(this.state==='play'){
       this.acc+=dt

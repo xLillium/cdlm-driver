@@ -1,3 +1,45 @@
+import * as T from 'three'
+
+// Compiling a program can still leave buffer bindings and device-specific
+// work until the first draw. Submit one triangle per batch, using the real
+// render targets for both sunlight and the driver's view before launch.
+function submitFirstUse(stage){
+  const {scene,renderer,camera,water,optics,sun}=stage
+  const ranges=new Map(),instances=[]
+  const auxiliary=new T.RenderTarget(4,4,{type:T.HalfFloatType})
+  const own=optics.fx&&stage.quality!=='performance'?optics.image?.renderTarget:null
+  const target=own??new T.RenderTarget(4,4,{type:T.HalfFloatType,samples:renderer.samples})
+  const viewport=target.viewport.clone()
+  const original=renderer.getRenderTarget(),shadows=sun.shadow.autoUpdate
+  const eye=water.image.eye
+  try{
+    scene.traverse(o=>{
+      if(!o.isMesh)return
+      const g=o.geometry
+      if(!ranges.has(g)){
+        ranges.set(g,g.drawRange.count)
+        g.drawRange.count=3
+      }
+      if(o.isInstancedMesh){instances.push([o,o.count]);o.count=1}
+    })
+    target.viewport.set(0,0,4,4)
+    renderer.setRenderTarget(target)
+    renderer.render(scene,camera)
+    sun.shadow.autoUpdate=false
+    // Also upload the coarse tile indices used by auxiliary cameras.
+    renderer.setRenderTarget(auxiliary)
+    renderer.render(scene,eye)
+  }finally{
+    renderer.setRenderTarget(original)
+    target.viewport.copy(viewport)
+    sun.shadow.autoUpdate=shadows
+    for(const [g,n] of ranges)g.drawRange.count=n
+    for(const [o,n] of instances)o.count=n
+    if(!own)target.dispose()
+    auxiliary.dispose()
+  }
+}
+
 // A street corner is too late to allocate a skinned character or compile its
 // material for the first time. Prepare the real scene with the same camera,
 // light set and MSAA targets used by the game. No test frame is displayed.
@@ -22,6 +64,7 @@ export async function prepareDrive(stage){
     }else{
       await renderer.compileAsync(scene,camera)
     }
+    submitFirstUse(stage)
   }finally{
     renderer.setRenderTarget(target)
     renderer.setMRT(mrt)
