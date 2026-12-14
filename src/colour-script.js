@@ -39,8 +39,12 @@ export class ColourScript {
     }
     const solar=1.1*direct.x
     const scale=1/Math.max(.0001,solar)
-    this.beam=sky.lunar?.26*beam*(1-cover*.62):
-      4.65*beam*(1-cover*.924)*(1+warm*.295)*solar
+    // The warm boost and the spectral falloff overlap as the Sun
+    // passes 16 degrees. Roll off the peak with unit slope at the join,
+    // preserving the authored morning and golden-hour endpoints.
+    const level=4.65*beam*(1-cover*.924)*(1+warm*.295)*solar
+    const excess=Math.max(0,level-4.88)
+    this.beam=sky.lunar?.26*beam*(1-cover*.62):level-excess*excess/(.12+excess)
     this.green=sky.lunar?.63:direct.y*mix(1.007,.856,warm)*scale
     this.blue=sky.lunar?1:direct.z*mix(.931,.723,warm)*scale
     this.red=sky.lunar?.39:1

@@ -65,3 +65,20 @@ test('both light rigs share the clock and reuse their render uniforms after fast
   }
   assert.equal(JSON.stringify(script),clear)
 })
+
+test('the strongest direct key stays inside the sky budget between presets',()=>{
+  const sky=new Daylight(),script=new ColourScript()
+  let strongest=0,previous
+  for(let second=7*3600;second<=23*3600;second+=5){
+    const light=script.at(sky.at(second/3600),0)
+    assert.ok(light.beam>=0&&light.beam<5)
+    strongest=Math.max(strongest,light.beam)
+    if(previous!==undefined)assert.ok(Math.abs(light.beam-previous)<.06)
+    previous=light.beam
+  }
+  assert.ok(strongest>4.9)
+  for(const time of [DAY,GOLD]){
+    script.at(sky.at(time),0)
+    assert.ok(Math.abs(script.beam-4.65*sky.direct.x*1.1*(1+sky.warm*.295))<1e-8)
+  }
+})
