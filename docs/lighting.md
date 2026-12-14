@@ -72,6 +72,41 @@ node qa/night-drive.mjs
 
 The paired frames use one frozen scene with the new lighting disabled and enabled. The braking pair varies only the brake input. Two controls check for unintended changes. One uses daylight with the brakes released and the other an empty crossing with the headlights off. The test checks geometry, draw counts, repeated frames and the direction of changes in the image. The second test uses the ordinary play link, enters photo mode, resumes and accelerates. For the release film, run `node qa/night-film.mjs` with FFmpeg on the path. Set `QA_CONTACT=1` for selected frames and the stereo track. The 60 Hz recording advances two simulation steps per frame, independent of the [real-time drive tests](frame-times.md).
 
+### Measure the night drive
+
+Run each route in a fresh browser. For the WebGL2 repeat change `QA_PARAM` to `webgl` and give the output directories different names. The driver records every callback before saving an image at the end. Use the same build and a separate process for the film.
+
+```powershell
+$env:QA_URL = 'http://127.0.0.1:4188/'
+$env:QA_PARAM = ''
+$env:QA_WEATHER = 'nightrain'
+$env:QA_TRAFFIC = '1'
+$env:QA_TOUR = '0'
+$env:QA_VIEW = 'hood'
+$env:QA_FROM = '335'
+$env:QA_TO = '578'
+$env:QA_OUT = 'qa/tmp/night-bridge'
+node qa/drivetime.mjs
+
+$env:QA_VIEW = ''
+$env:QA_FROM = '1270'
+$env:QA_TO = '1565'
+$env:QA_OUT = 'qa/tmp/night-centre'
+node qa/drivetime.mjs
+
+$env:QA_TOUR = '1'
+$env:QA_OUT = 'qa/tmp/night-tour'
+node qa/drivetime.mjs
+node qa/review-drive.mjs qa/tmp/night-tour
+```
+
+Generate the route chart with `node qa/tour-chart.mjs qa/tmp/night-tour qa/tmp/night-tour-webgl` after both runs. It checks the full frame sequence, drive settings, peak and count against each report. To reproduce the v0.4.0 figure directly, extract the [measurements and captures](https://github.com/xLillium/cdlm-driver/releases/download/v0.4.0/Langeais-v0.4.0-captures-and-timings.zip) to `qa/tmp/crossing` and use the two CSV files with the accompanying `checks.json` in place.
+
+```powershell
+$env:QA_OUT = 'qa/tmp/night-chart'
+node qa/tour-chart.mjs qa/tmp/crossing/timings/WebGPU-beamTourGPU.csv qa/tmp/crossing/timings/WebGL2-beamTourwebgl.csv
+```
+
 ## Vehicle reflections
 
 At High and Ultra the RIVE builds a local HDR cubemap of the glass, awnings, stonework, paving and greenery around the car. A small second scene uses the large faces of the same survey geometry and the same tree positions. It combines vertex colour, mean material colour, a sky visibility lookup, direct sun and the street light volume. The captures use a radial distance channel to reproject reflections separately at each point on the bonnet, body and glazing. The full prefiltered environment still supplies broad diffuse light. Performance mode and the compatibility path use the prefiltered environment alone.
