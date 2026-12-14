@@ -3,6 +3,8 @@ import {IndexRuns} from './ranges.js'
 
 export const captureDistance=104
 const step=24,margin=4
+// A second bin keeps small, nearby faces out of distant cube views.
+const localOffset=2**32,localReach=24+margin
 const district=96,reach=captureDistance+margin
 const block=x=>Math.floor(x/district)
 // Mean linear colours of our own tileable maps and Blender library. Keep
@@ -43,7 +45,7 @@ export class ReflectionGeometry {
     v.set(this.vertices);c.set(this.colors)
     this.vertices=v;this.colors=c
   }
-  source(label,position,indices,attribute,base,matrix,minimum){
+  source(label,position,indices,attribute,base,matrix,minimum,close=minimum){
     const xyz=position.array
     if(position.isInterleavedBufferAttribute||position.itemSize!==3)throw Error('Unexpected survey positions')
     const m=matrix?.elements
@@ -69,7 +71,7 @@ export class ReflectionGeometry {
       map[i]=index+1
       return index
     }
-    const limit=4*minimum*minimum
+    const limit=4*minimum*minimum,small=4*close*close
     let current=null,last=Infinity
     for(let i=0;i<indices.length;i+=3){
       const a=3*indices[i],b=3*indices[i+1],d=3*indices[i+2]
@@ -77,9 +79,10 @@ export class ReflectionGeometry {
       const u=xyz[b]-x,w=xyz[b+1]-y,q=xyz[b+2]-z
       const l=xyz[d]-x,t=xyz[d+1]-y,h=xyz[d+2]-z
       const nx=w*h-t*q,ny=q*l-h*u,nz=u*t-l*w
-      if(nx*nx+ny*ny+nz*nz<limit)continue
+      const area=nx*nx+ny*ny+nz*nz
+      if(area<small)continue
       const p=convert(indices[i]),r=convert(indices[i+1]),s=convert(indices[i+2])
-      const id=key((v[p*3]+v[r*3]+v[s*3])/3,(v[p*3+2]+v[r*3+2]+v[s*3+2])/3)
+      const id=(area<limit?localOffset:0)+key((v[p*3]+v[r*3]+v[s*3])/3,(v[p*3+2]+v[r*3+2]+v[s*3+2])/3)
       if(id!==last){
         current=this.cells.get(id)
         if(!current)this.cells.set(id,current=[])
@@ -105,14 +108,14 @@ export class ReflectionGeometry {
       const indices=all.subarray(cursor,cursor+list.length)
       indices.set(list);cursor+=list.length
       for(const i of indices)box.expandByPoint(point.fromBufferAttribute(pos,i))
-      tiles.push({indices,box,c:box.getCenter(new T.Vector3())})
+      tiles.push({indices,box,c:box.getCenter(new T.Vector3()),local:id>localOffset*.5})
     }
     return {geometry:geo,tiles}
   }
 }
 
 export function reflectionGeometry(stage){
-  const field=new ReflectionGeometry()
+  const field=new ReflectionGeometry(),detail=stage.reflections.detail
   for(const row of stage.batches){
     const {g,pos,index,color}=row.part
     const label=g.finish??g.m
@@ -120,7 +123,8 @@ export function reflectionGeometry(stage){
     const wall=row.obj.name.startsWith('houses /')
     const paving=label==='sidewalk'||label==='paving'||label==='kerb'||label==='cobbles'||label==='calade'||label==='ruban'||label==='fonte'
     field.source(label,new T.BufferAttribute(pos,3),index,new T.BufferAttribute(color,4,true),
-      row.obj.material.color||new T.Color(),null,paving?.022:wall?.065:.18)
+      row.obj.material.color||new T.Color(),null,paving?.022:wall?.065:.18,
+      detail?(paving||label==='road'?.0008:.014):undefined)
   }
   for(const {high} of stage.landmarks)high.traverse(o=>{
     if(!o.isMesh||!o.layers.isEnabled(0)||!o.geometry.index)return
@@ -129,7 +133,9 @@ export function reflectionGeometry(stage){
     if(o.material.alphaTest||label==='Type'||label==='Mailles'||label==='Rameaux')return
     const min=label==='Lampes'?.001:label==='Iron'||label==='Paint'?.051:(label==='Glass'||label==='Logis')?.034:.13
     const a=o.geometry.attributes
-    field.source(label,a.position,o.geometry.index.array,a.color,o.material.color,o.matrixWorld,min)
+    const threshold=label==='Iron'||label==='Paint'?.0035:.012
+    field.source(label,a.position,o.geometry.index.array,a.color,o.material.color,o.matrixWorld,min,
+      detail?Math.min(min,threshold):undefined)
   })
   return field.finish()
 }
@@ -165,7 +171,7 @@ export class ReflectionMesh extends T.Mesh {
     this.origin.copy(centre);this.nearby.length=0
     const group=this.blocks.get(block(centre.x)+block(centre.z)*65536)
     if(group)for(const tile of group){
-      if(tile.box.distanceToPoint(centre)<reach)this.nearby.push(tile)
+      if(tile.box.distanceToPoint(centre)<(tile.local?localReach:reach))this.nearby.push(tile)
     }
     return true
   }

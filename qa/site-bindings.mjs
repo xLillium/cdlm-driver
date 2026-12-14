@@ -43,6 +43,9 @@ await inspect('site-bindings',async({page,log})=>{
       unique.add(o)
       view.reused++
       if(ro.camera===stage.sun.shadow.camera)view.shadows++
+      if(ro.camera===stage.splits?.far.shadow.camera)view.valley++
+      if(ro.camera===stage.water.image.eye)view.river++
+      if(ro.camera===game.observation.mirrorCam)view.rear++
       if(o.isInstancedMesh)view.instances++
       for(const set of ro.getBindings())for(const b of set.bindings){
         if(b.isUniformBuffer&&!b.groupNode?.shared&&!uploaded.has(b))uploaded.set(b,bytes(b).slice())
@@ -62,7 +65,7 @@ await inspect('site-bindings',async({page,log})=>{
     const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve))
     try{
       for(const name of list){
-        view={name,reused:0,instances:0,shadows:0,divergent:0,identical:0}
+        view={name,valley:0,river:0,rear:0,reused:0,instances:0,shadows:0,divergent:0,identical:0}
         views.push(view)
         await game.setShot(name)
         for(let i=0;i<20;i++){
@@ -91,5 +94,9 @@ await inspect('site-bindings',async({page,log})=>{
   console.log(views.length,'views',objects,'objects',sum('reused'),'full rechecks',sum('shadows'),
     'shadow draws',sum('instances'),'instance draws',sum('identical'),'identical uploads',sum('divergent'),'unexpected updates')
   assert.ok(sum('reused')>1000&&sum('instances')&&sum('shadows'))
+  if(new URLSearchParams(process.env.QA_PARAM).get('reflect')?.split(',').includes('cache')){
+    console.log('Auxiliary checks',sum('valley'),sum('river'),sum('rear'))
+    assert.ok(sum('valley')&&sum('river')&&sum('rear'))
+  }
   assert.deepEqual(errors,[])
 })

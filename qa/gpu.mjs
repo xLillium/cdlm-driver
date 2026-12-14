@@ -24,16 +24,18 @@ try{
     g.stage.wind.speed.value=0
   })
   for(const name of (shots.length?shots:['at335gps','at1466','thiers','at1464nightrain'])){
-    const result=await page.evaluate(async({name,n,frozen})=>{
+    const result=await page.evaluate(async({name,n,frozen,reflections})=>{
       const g=window.langeais,{stage}=g,{renderer:r}=stage,{backend:b}=r
       const hold=window.__THREE_GAME_TEST_HOOKS__.setPausedForScreenshot
       const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve))
       if(frozen)stage.time=14
+      if(reflections&&stage.coach)stage.coach.last=-Infinity
       await g.setShot(name)
-      if(frozen&&name.endsWith('Tyres')){
+      if(frozen&&(name.endsWith('Tyres')||name.endsWith('Quarter'))){
         const cam=stage.camera,car=g.model.root
-        cam.position.set(-3.56,.54,3.27).applyMatrix4(car.matrixWorld)
-        cam.lookAt(cam.position.clone().set(.07,.53,.44).applyMatrix4(car.matrixWorld))
+        const close=name.endsWith('Quarter')
+        cam.position.set(...(close?[1.96,1.61,4.18]:[-3.56,.54,3.27])).applyMatrix4(car.matrixWorld)
+        cam.lookAt(cam.position.clone().set(.07,close?.79:.53,.44).applyMatrix4(car.matrixWorld))
         cam.fov=48;cam.updateProjectionMatrix();cam.updateMatrixWorld()
         stage.wetStreet.update(g.model,g.car)
       }
@@ -42,7 +44,16 @@ try{
         if(!stage.optics.fx||stage.backend!=='WebGPU')throw Error('WebGPU pipeline unavailable')
         // Replay the complete pass graph from one simulation tick. No car,
         // weather, sunlight or dynamic resolution step between samples.
-        g.loop=()=>{if(!g.hold)stage.draw()}
+        g.loop=()=>{
+          if(g.hold)return
+          // Measure worst-case shared work rather than a warmed stationary
+          // probe. Keep the camera and lighting identical across variants.
+          if(reflections){
+            if(stage.coach)stage.coach.last=-Infinity
+            if(g.cam.mode===2)g.observation.mirrors(.1)
+          }
+          stage.draw()
+        }
       }
       const stop=+(name.match(/photo.*-stop(\d+)/)?.[1]||0)
       if(stop){
@@ -67,7 +78,7 @@ try{
         if(b.timestampQueryPool.compute?.trackTimestamp)await r.resolveTimestampsAsync('compute')
       }
       inspector.beginRender=function(uid,scene,camera,rt){
-        const label=camera===stage.camera?'street':camera===stage.sun.shadow.camera?'sun':camera===stage.splits?.far.shadow.camera?'sunFar':
+        const label=scene===stage.coach?.scene?'paint':camera===stage.camera?'street':camera===stage.sun.shadow.camera?'sun':camera===stage.splits?.far.shadow.camera?'sunFar':
           camera===stage.water.image.eye?'reflection':camera===g.observation.mirrorCam?'rear':
           rt?.texture?.name||scene?.name||(!rt?'composite':'target '+rt.width+'x'+rt.height)
         tags.set(uid,label)
@@ -106,9 +117,14 @@ try{
         record.size=[stage.canvas.width,stage.canvas.height,stage.optics.viewport.scale]
         record.samples=r.samples;record.worldTime=stage.time
         record.experiment=stage.transport
+        if(reflections){
+          record.reflections=location.search
+          record.mirror=g.cam.mode===2
+          record.faceWidth=stage.coach?.target.width
+        }
       }
       return record
-    },{name,n:+(env.QA_FRAMES||60),frozen})
+    },{name,n:+(env.QA_FRAMES||60),frozen,reflections:env.QA_REFLECTIONS==='1'})
     if(frozen){
       writeFileSync(out+'/'+name+'.png',Buffer.from(result.png,'base64'))
       delete result.png
@@ -128,7 +144,8 @@ try{
     const driver=await build({entryPoints:['qa/pilot.mjs'],bundle:true,format:'iife',globalName:'roadTest',write:false})
     await page.addScriptTag({content:driver.outputFiles[0].text})
     const frames=[]
-    for(const state of ['at1423','at1423nightrain']){
+    const lens=env.QA_CABIN==='1'?'cockpit':''
+    for(const state of ['at1423'+lens,'at1423nightrain'+lens]){
       await page.evaluate(async({state,subframes})=>{
         const g=window.langeais,{stage,car}=g
         stage.time=14

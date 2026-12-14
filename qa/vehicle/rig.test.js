@@ -669,3 +669,27 @@ test('each low beam and stop lamp stays at its two lens centres on a grade',()=>
     model.dispose()
   }
 })
+
+test('the dashboard sample is built from the cabin without changing the original RIVE', async () => {
+  const { dashboardMap } = await import('../../src/dash-reflection.js')
+  const car = make('rive')
+  const panel = car.root.getObjectByName('RIVE_37_GT_Surface')
+  const cabin = car.root.getObjectByName('RIVE cabin')
+  const snapshot = () => {
+    const hash = createHash('sha256')
+    car.root.traverse(o => {
+      if (!o.isMesh) return
+      hash.update(o.geometry.attributes.position.array)
+      if (o.geometry.index) hash.update(o.geometry.index.array)
+    })
+    return hash.digest('hex')
+  }
+  const before = snapshot()
+  const { width, height, pixels } = dashboardMap(panel, cabin)
+  assert.equal(pixels.length, 4 * width * height)
+  const heights = pixels.filter((_, i) => i % 4 === 3)
+  const covered = heights.filter(x => x > 0).length / heights.length
+  assert.ok(covered > .1 && covered < .98, 'dashboard coverage ' + covered)
+  assert.ok(new Set(heights).size > 30)
+  assert.equal(snapshot(), before)
+})

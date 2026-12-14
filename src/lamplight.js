@@ -3,6 +3,18 @@ import {Fn,If,uniform,renderGroup,texture3DLevel,vec3,vec4,positionWorld,normalW
   dot,mix,smoothstep} from 'three/tsl'
 import {compressed} from './assets.js'
 
+// Direction and irradiance must agree in the material shader and in
+// the small environment capture used by the RIVE.
+export function lampIncident(sample,n){
+  const scattered=dot(sample.xyz,sample.xyz).clamp(0,1).oneMinus()
+  const cosine=dot(n,sample.xyz).max(0)
+  const incident=sample.w.mul(cosine.mul(.91).add(scattered.mul(.31)).add(.08))
+  const tungsten=vec3(1,.485,.192)
+  const globe=vec3(1,.66,.368)
+  const color=mix(tungsten,globe,smoothstep(-.8,.72,sample.y))
+  return {color,diffuse:color.mul(incident)}
+}
+
 // A page per occupied 12 m cube. The one-probe border around every page
 // keeps interpolation continuous across address changes. Page zero is dark.
 export async function streetLights(){
@@ -39,11 +51,5 @@ export async function streetLights(){
   const sample=at(positionWorld.add(normalWorldGeometry.mul(.68))).toVar()
   // First directional moment of incident flux. A soft isotropic term
   // represents the portion arriving from multiple opposing directions.
-  const scattered=dot(sample.xyz,sample.xyz).clamp(0,1).oneMinus()
-  const cosine=dot(normalWorldGeometry,sample.xyz).max(0)
-  const incident=sample.w.mul(cosine.mul(.91).add(scattered.mul(.31)).add(.08))
-  const tungsten=vec3(1,.485,.192)
-  const globe=vec3(1,.66,.368)
-  const color=mix(tungsten,globe,smoothstep(-.8,.72,sample.y))
-  return {strength,at,sample,color,diffuse:color.mul(incident)}
+  return {strength,at,sample,...lampIncident(sample,normalWorldGeometry)}
 }

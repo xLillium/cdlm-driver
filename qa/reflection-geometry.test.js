@@ -60,3 +60,20 @@ test('centre movement and each cube face clip the same immutable buffer conserva
   }
   assert.equal(mesh.geometry.index.version,0)
 })
+
+test('small faces stay in a separate close-range bin and cannot leak into distant probe views',()=>{
+  const capture=new ReflectionGeometry()
+  const p=new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0,.1,0,0,0,.1,0],3)
+  const index=new Uint32Array([0,1,2,0,3,4])
+  capture.source('Iron',p,index,null,new T.Color(),null,.051,.0035)
+  const data=capture.finish()
+  assert.equal(data.tiles.length,2)
+  assert.equal(data.tiles.filter(t=>t.local).length,1)
+  const mesh=new ReflectionMesh(data,new T.MeshBasicMaterial())
+  mesh.select(new T.Vector3())
+  assert.equal(mesh.nearby.length,2)
+  mesh.select(new T.Vector3(40,0,0))
+  assert.equal(mesh.nearby.length,1)
+  assert.equal(mesh.nearby[0].local,false)
+  assert.deepEqual([...index],[0,1,2,0,3,4])
+})

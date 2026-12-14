@@ -27,6 +27,8 @@ import {streetLights} from './lamplight.js'
 import {lightField,Skylight} from './skylight.js'
 import {StreetVisibility} from './visibility.js'
 import {Coachwork} from './coachwork.js'
+import {windscreenReflection} from './dash-reflection.js'
+import {reflectionOptions} from './vehicle-reflections.js'
 import {reflectionGeometry} from './reflection-geometry.js'
 import {solarSurvey} from './solar-survey.js'
 import {installRuns} from './ranges.js'
@@ -77,6 +79,7 @@ export class Stage {
     const [,sky,volume]=await Promise.all([this.renderer.init(),tex('touraine',true,false),cloudField()])
     this.backend=this.renderer.backend.isWebGPUBackend?'WebGPU':'WebGL2'
     this.transport=transportOptions(this.backend,this.renderer)
+    this.reflections=reflectionOptions(this.backend)
     renderStorage(this.renderer.backend)
     // Keep shader-written log depth on implementations without clip control.
     // Reversed 32-bit floating depth lets the GPU reject hidden fragments
@@ -171,6 +174,7 @@ export class Stage {
     if(this.resident&&this.sunSurvey!=='off')this.solar=solarSurvey(this,this.sunSurvey==='inspect')
     this.region=new SurveyRegion(this.surfaces,this.solar?.combined)
     if(this.resident&&proxies)this.coach=new Coachwork(this,proxies)
+    if(this.coach&&this.reflections.dash)this.screenReflection=windscreenReflection(this)
     this.paintRain?.install(this)
     this.water.ready()
   }

@@ -1,4 +1,5 @@
 import {CAPTURE_LAYER} from './survey.js'
+import {RearVisibility} from './rear-visibility.js'
 import * as T from 'three/webgpu'
 import {clamp,damp} from './math.js'
 import {StillCamera} from './still-camera.js'
@@ -8,9 +9,11 @@ export class Observation {
     this.game=game
     this.mirrorCam=new T.PerspectiveCamera(32,3.38,.22,480)
     this.mirrorCam.layers.enable(CAPTURE_LAYER)
+    game.stage.rearEye=this.mirrorCam
     this.mirror=new T.RenderTarget(536,158,{type:T.HalfFloatType})
     this.mirror.texture.name='RIVE panoramic mirrors'
     this.mirrorClock=1
+    if(game.stage.reflections.rear)this.rearVisibility=new RearVisibility(game.stage)
     this.hidden=[];this.proxies=[]
     this.omit=game.stage.batches.filter(b=>['hero','street','edge','moulding'].includes(b.layer)).map(b=>b.obj)
     this.on=false
@@ -89,6 +92,7 @@ export class Observation {
   mirrors(dt){
     const {stage,car,model,walk,cam,state}=this.game
     const visible=(state==='play'||state==='photo'&&this.still.locked)&&!walk.active&&cam.mode===2
+    if(stage.screenReflection)stage.screenReflection.visible=visible&&stage.quality!=='performance'
     if(visible!==this.on){
       model.setMirrorTexture(visible?this.mirror.texture:null)
       this.on=visible;this.mirrorClock=1
@@ -122,9 +126,11 @@ export class Observation {
       shadow.autoUpdate=false
       model.root.visible=false
       renderer.setRenderTarget(this.mirror)
+      this.rearVisibility?.begin(rear)
       renderer.render(stage.scene,rear)
       stage.mirrorFrame=stage.frame
     }finally{
+      this.rearVisibility?.end()
       renderer.setRenderTarget(old);model.root.visible=visibleBody;shadow.autoUpdate=original
       near.value=prior
       for(const m of hidden)m.visible=true

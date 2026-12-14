@@ -1,9 +1,25 @@
 import * as T from 'three/webgpu'
 import {Fn,If,uniform,vec2,vec3,vec4,dot,cross,attribute,cameraPosition,positionWorld,
   positionGeometry,normalWorldGeometry,texture,uv,pmremTexture,cubeTexture,mix,smoothstep,dFdx,dFdy,Discard} from 'three/tsl'
+import {lampIncident} from './lamplight.js'
+import {solarGlass} from './solar-glass.js'
 import {ReflectionMesh,captureDistance} from './reflection-geometry.js'
 
-function townMaterial(stage,light,ambient){
+// Sample an already-rendered shadow camera. This avoids drawing the sun
+// six more times inside the reflection capture. Shadow matrix and depth
+// both belong to the last completed main frame.
+function sunAt(light,point,n,reversed,outside){
+  const s=light.shadow
+  const proj=uniform(s.matrix).mul(vec4(point.add(n.mul(s.normalBias)),1))
+  const coords=proj.xyz.div(proj.w).toVar()
+  const at=vec2(coords.x,coords.y.oneMinus())
+  const z=reversed?coords.z.sub(s.bias):coords.z.add(s.bias)
+  const lit=texture(s.map.depthTexture,at).compare(z)
+  const edge=at.sub(.5).abs().max(at.sub(.5).abs().yx)
+  return mix(lit,outside,smoothstep(.43,.49,edge.x))
+}
+
+function townMaterial(stage,light,ambient,shadowed=false){
   const mat=new T.MeshBasicNodeMaterial({name:'RIVE · silhouette urbaine',side:T.DoubleSide,fog:false})
   const {sunDir}=stage.optics
   mat.fragmentNode=Fn(()=>{
@@ -18,10 +34,19 @@ function townMaterial(stage,light,ambient){
     const sky=stage.skylight.at(offset)
     const facing=dot(sky.gb.sub(128/255),sunDir.xz)
     const access=smoothstep(.205,.67,sky.r.add(facing.mul(1.71)))
-    const lit=dot(n,sunDir).max(0).mul(access.mul(.88).add(.12))
+    let transmission=access.mul(.88).add(.12)
+    if(shadowed){
+      const backwards=stage.renderer.reversedDepthBuffer
+      if(stage.splits)transmission=sunAt(stage.splits.far,p,n,backwards,transmission)
+      transmission=sunAt(stage.sun,p,n,backwards,transmission)
+    }
+    const lit=dot(n,sunDir).max(0).mul(transmission)
     const lamps=stage.lamps.at(offset)
     const radiance=lamps.w.mul(dot(lamps.xyz,n).max(0).mul(.87).add(.21))
-    const practical=vec3(1,.551,.247).mul(radiance)
+    // The volume stores incident flux. The main material applies
+    // Lambert's 1/pi, so the proxy must do that exactly once as well.
+    const practical=stage.reflections.flux?lampIncident(lamps,n).diffuse.div(Math.PI)
+      :vec3(1,.551,.247).mul(radiance)
     const water=dye.a.greaterThan(.16).and(dye.a.lessThan(.22))
     const glow=dye.a.mul(dye.a).mul(stage.lamps.strength).mul(vec3(5,2.77,1.19)).mul(water.select(0,1))
     const soft=ambient.mul(n.y.mul(.35).add(.75)).mul(sky.r.mul(.55).add(.45))
@@ -150,7 +175,8 @@ export class Coachwork {
   captures=0
   constructor(stage,data){
     this.stage=stage
-    const size=stage.quality==='ultra'?192:128
+    this.enabled=!stage.reflections.static
+    const size=stage.reflections.wide?256:stage.quality==='ultra'?192:128
     this.maps=[0,1].map(i=>{
       const target=new T.CubeRenderTarget(size,{type:T.HalfFloatType,depthBuffer:true,
         generateMipmaps:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter})
@@ -179,6 +205,7 @@ export class Coachwork {
         node=stage.renderer.library.fromMaterial(original)
         if(!node)return
         node.envNode=env
+        if(stage.reflections.glass&&original.name.startsWith('13 '))solarGlass(node)
         converted.set(original,node)
       }
       mesh.material=node
@@ -194,6 +221,14 @@ export class Coachwork {
     }
     centre.copy(player.position)
     centre.y+=1.04
+    if(stage.reflections.shade&&!this.shadowed&&sun.shadow.map?.depthTexture&&
+        (!stage.splits||stage.splits.far.shadow.map?.depthTexture)){
+      const old=this.town.material
+      this.town.material=townMaterial(stage,light,ambient,true)
+      this.shadowed=true
+      this.last=-Infinity
+      old.dispose()
+    }
     this.gain.value=1/Math.max(.09,stage.ambientGain.value)
     const utc=stage.daylight.utc
     const changed=Math.max(Math.abs(this.hour-hour),Math.abs(this.dusk-dusk),
@@ -201,7 +236,11 @@ export class Coachwork {
     const elapsed=time-this.last
     const distance=this.origin.value.distanceTo(centre)
     const stride=stage.quality==='ultra'?.18:.34
-    if(elapsed<.41&&changed<.033&&distance<stride){
+    // A teleport can precede this frame's main shadow render. Replace
+    // that first estimate once both depth maps cover the new position.
+    const settle=this.resample
+    this.resample=this.shadowed&&(distance>1.38||changed>.16)
+    if(!settle&&elapsed>=0&&elapsed<.41&&changed<.033&&distance<stride){
       if(this.fade>0){
         const weight=Math.min(1,this.lead+elapsed/this.fade)
         this.phase.value=this.current?weight:1-weight
@@ -211,14 +250,14 @@ export class Coachwork {
     // Both samples are corrected for parallax in the shader. Blend across
     // short movements but never carry another street or time of day along
     // after a cut. Each shader binding stays fixed, including in photo mode.
-    const blend=elapsed<.53&&distance<1.38&&changed<.16
+    const blend=!settle&&elapsed>=0&&elapsed<.53&&distance<1.38&&changed<.16
     this.current=1-this.current
     this.lead=blend?(distance>.05?.34:0):1
     this.fade=blend?(distance>.05?.031:.18):0
     this.phase.value=this.current?this.lead:1-this.lead
     this.last=time;this.overcast=overcast;this.dusk=dusk;this.hour=hour;this.utc=utc
     camera.position.copy(centre);this.origin.value.copy(centre)
-    light.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(sun.intensity*.39)
+    light.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(sun.intensity*(stage.reflections.flux?1/Math.PI:.39))
     ambient.value.set(hemisphere.color.r,hemisphere.color.g,hemisphere.color.b)
       .multiplyScalar(hemisphere.intensity*.43+stage.ambientGain.value*.37)
     if(this.town.select(centre))this.trees.select(centre)

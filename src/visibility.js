@@ -159,7 +159,13 @@ export class StreetVisibility {
   frustum=new Frustum()
   current=new Frustum()
   matrix=new Matrix4()
-  constructor(stage){
+  constructor(stage,walls=null){
+    if(walls){
+      this.grid=walls.grid
+      this.size=walls.size
+      this.occlusion=walls.occlusion
+      return
+    }
     // Thin triangles with interpolated log depth can cover stray horizon
     // samples at grazing angles. Keep frustum culling on that fallback,
     // but only use opaque walls as occluders with hardware depth.

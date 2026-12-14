@@ -67,6 +67,7 @@ export class WetStreet {
     stage.renderer.contextNode.value.getOutput=(color,builder)=>{
       if(builder.material.userData.polishedPaint){
         const lit=color.rgb.add(stage.passing.gloss)
+        if(stage.reflections.bare)return vec4(lit,color.a)
         return vec4(lit.add(builder.material.userData.primaryPaint?body:livery),color.a)
       }
       if(!builder.material.userData.surfaceFilm)return color

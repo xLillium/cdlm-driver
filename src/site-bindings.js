@@ -1,7 +1,7 @@
 import {REVISION,RenderObjectRefreshType} from 'three'
 import {Node,UniformNode,ModelNode,MaterialReferenceNode,ReferenceNode} from 'three/webgpu'
 import {objectGroup,renderGroup} from 'three/tsl'
-import {STREET_LAYER} from './survey.js'
+import {STREET_LAYER,CAPTURE_LAYER} from './survey.js'
 
 // The survey meshes have fixed transforms, vertex streams and material
 // maps. The camera, sun, lamps, cloud light and wind live in renderGroup.
@@ -9,19 +9,19 @@ import {STREET_LAYER} from './survey.js'
 // A switch to a new render target, material, GPU allocation or planting
 // district must prepare the complete draw again.
 export class SiteState {
-  reusable(mesh,target,shadow,disposed){
+  reusable(mesh,target,shadow,disposed,distant){
     const m=mesh.material
     const index=mesh.geometry.index?.version
     const matrices=mesh.instanceMatrix?.version
     const dyes=mesh.instanceColor?.version
     const {color,roughness,emissiveIntensity}=m
     const wet=m.userData.wet?.value
-    if(this.ready&&this.target===target&&this.shadow===shadow&&this.disposed===disposed&&
+    if(this.ready&&this.target===target&&this.shadow===shadow&&this.distant===distant&&this.disposed===disposed&&
       this.index===index&&this.matrices===matrices&&this.dyes===dyes&&
       this.material===m&&this.version===m.version&&this.roughness===roughness&&
       this.emission===emissiveIntensity&&this.wet===wet&&
       this.r===color?.r&&this.g===color?.g&&this.b===color?.b)return true
-    this.target=target;this.shadow=shadow;this.disposed=disposed
+    this.target=target;this.shadow=shadow;this.distant=distant;this.disposed=disposed
     this.index=index;this.matrices=matrices;this.dyes=dyes
     this.material=m;this.version=m.version;this.roughness=roughness
     this.emission=emissiveIntensity;this.wet=wet
@@ -112,15 +112,18 @@ function updateFixed(nodes,states,view){
 // Three r187 selects FULL for all node materials, including those whose
 // only animation comes from the shared sky. Narrow that decision to the
 // known scene streams. Retain the stock path for other versions, arbitrary
-// meshes, mirrors, water, imposter billboards and moving actors.
+// meshes, water, imposter billboards and moving actors.
 export function siteBindings(stage){
   const {renderer,camera,sun}=stage,nodes=renderer._nodes
   if(REVISION!=='187'||!stage.resident||typeof nodes?.needsRefresh!=='function'||
     typeof renderer._bindings?.updateSharedForRender!=='function')return false
+  const capture=stage.reflections.cache
   const fixed=new WeakSet()
   for(const mesh of [...stage.surfaces,...stage.architecture,...stage.details.parts]){
-    if(mesh.layers.isEnabled(STREET_LAYER)&&mesh.runs&&mesh.material!==stage.mats.river)fixed.add(mesh)
+    if((mesh.layers.isEnabled(STREET_LAYER)||capture&&mesh.layers.isEnabled(CAPTURE_LAYER))&&
+        mesh.runs&&mesh.material!==stage.mats.river)fixed.add(mesh)
   }
+  if(capture)for(const mesh of stage.solar?.combined??[])fixed.add(mesh)
   for(const part of stage.woodland.parts)fixed.add(part)
   for(const part of stage.plants?.meshes??[])fixed.add(part)
   stage.parking?.root.traverse(o=>{if(o.isInstancedMesh)fixed.add(o)})
@@ -131,11 +134,15 @@ export function siteBindings(stage){
   const check=nodes.needsRefresh
   nodes.needsRefresh=function(ro){
     const mesh=ro.object
-    if(fixed.has(mesh)&&(ro.camera===camera||ro.camera===sun.shadow.camera)){
+    // Each RenderObject is camera-specific. The river can swap its clip
+    // plane and the rear view can turn without touching static vertex data.
+    if(fixed.has(mesh)&&(ro.camera===camera||ro.camera===sun.shadow.camera||
+        capture&&(ro.camera===stage.rearEye||ro.camera===stage.water.image.eye||
+          ro.camera===stage.splits?.far.shadow.camera))){
       let state=states.get(ro)
       if(!state)states.set(ro,state=new SiteState())
       const shadow=sun.shadow.map?.depthTexture
-      state.shared=state.reusable(mesh,renderer.getRenderTarget(),shadow,ro._geometries.attributes.disposeVersion)
+      state.shared=state.reusable(mesh,renderer.getRenderTarget(),shadow,ro._geometries.attributes.disposeVersion,stage.splits?.far.shadow.map?.depthTexture)
       if(state.shared){
         this.getNodeFrameForRender(ro)
         return RenderObjectRefreshType.SHARED
