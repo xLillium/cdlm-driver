@@ -1,79 +1,83 @@
 // Compare the finished view with and without water rejection. Render the
 // very same frozen pose twice so changes in vegetation and traffic do not
 // mask a missing reflection. Save any changed pairs for inspection.
-import {chromium} from 'playwright'
-import {PNG} from 'pngjs'
-import {mkdirSync,writeFileSync} from 'node:fs'
+import {inspect} from './session.mjs'
+import {writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-const env=process.env,output=env.QA_OUT||'qa/tmp/river'
-mkdirSync(output,{recursive:true})
-const browser=await chromium.launch({channel:'chromium',headless:true,args:[
-  '--enable-gpu','--enable-unsafe-webgpu','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
-const page=await browser.newPage({viewport:{width:1920,height:1080}})
-const errors=[]
-page.on('pageerror',err=>errors.push(err.stack))
-page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
-const results=[]
-try{
-  await page.goto((env.QA_URL||'http://127.0.0.1:5188/')+'?qa&'+(env.QA_PARAM||''),{waitUntil:'domcontentloaded'})
-  await page.waitForFunction(()=>window.langeais||window.loadError,null,{timeout:160000})
-  const fail=await page.evaluate(()=>window.loadError)
-  if(fail)throw Error(fail)
+
+await inspect('river',async ({page,out,log,shot})=>{
   const shots=process.argv.slice(2)
   const standard=shots.length===0
   if(standard){
     shots.push('at0','at195','at335','at481','at615','at710','at920','at1010','gare','bus','mairie')
     for(let i=1040;i<=1330;i+=8)shots.push('at'+i)
     for(let i=1434;i<=1492;i+=2)shots.push('at'+i)
+    for(let i=1185;i<=1245;i+=3)shots.push('at'+i+'cockpit')
+    for(let i=715;i<=1150;i+=9)shots.push('at'+i+'hood')
+    shots.push('at1200cockpitrain','at1210nightraincockpit','at1215duskcockpit',
+      'at1010cockpit','at520nightrain','at710photo','at335cockpit','at920photo','at1448night')
   }
+  const results=log.rows=[]
   for(const name of shots){
-    const row=await page.evaluate(async name=>{
-      const g=window.langeais,{stage}=g,{water}=stage
-      await g.setShot(name)
-      water.image.frame=-500
-      stage.draw()
-      const used=water.image.strength.value>0
-      return {name,used,h:water.level.value.x}
-    },name)
-    results.push(row)
-    if(row.used)continue
-    const enabled=await page.screenshot()
-    const was=await page.evaluate(()=>{
-      const {stage}=window.langeais,{water}=stage
-      const visible=water.view.visible
-      try{
-        water.view.visible=()=>true
+    await shot(name)
+    const row=await page.evaluate(async ()=>{
+      const {stage}=window.langeais,{water,canvas}=stage
+      const {width:w,height:h}=canvas
+      async function render(){
+        await new Promise(resolve=>requestAnimationFrame(resolve))
         water.image.frame=-500
         stage.draw()
         return water.image.strength.value>0
+      }
+      function read(){
+        const frame=document.createElement('canvas')
+        frame.width=w;frame.height=h
+        const ctx=frame.getContext('2d',{willReadFrequently:true})
+        ctx.drawImage(canvas,0,0)
+        return {image:ctx.getImageData(0,0,w,h).data,frame}
+      }
+      const used=await render()
+      const row={used,h:water.level.value.x}
+      if(used)return row
+      const visible=water.view.visible,b=read()
+      try{
+        water.view.visible=()=>true
+        if(!await render())return row
+        const a=read()
+        let changed=0,peak=0,total=0
+        for(let i=0;i<a.image.length;i+=4){
+          const d=Math.max(Math.abs(a.image[i]-b.image[i]),Math.abs(a.image[i+1]-b.image[i+1]),Math.abs(a.image[i+2]-b.image[i+2]))
+          total+=a.image[i+1]
+          if(d>peak)peak=d
+          if(d>3)changed++
+        }
+        if(total<w*h)throw Error('Empty frame')
+        Object.assign(row,{rejected:true,changed,peak})
+        if(changed>12)row.images=[a.frame.toDataURL(),b.frame.toDataURL()]
+        return row
       }finally{water.view.visible=visible}
     })
-    if(!was)continue
-    const original=await page.screenshot()
-    const a=PNG.sync.read(original).data,b=PNG.sync.read(enabled).data
-    let changed=0,peak=0
-    for(let i=0;i<a.length;i+=4){
-      const diff=Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]))
-      if(diff>3)changed++
-      if(diff>peak)peak=diff
+    if(row.images){
+      console.log('Inspect',name,row.changed,row.peak)
+      for(const [i,image] of row.images.entries()){
+        writeFileSync(out+'/'+name+(i?'-after.png':'-before.png'),Buffer.from(image.split(',')[1],'base64'))
+      }
+      delete row.images
     }
-    Object.assign(row,{rejected:true,changed,peak})
-    if(changed>12){
-      console.log('Inspect',name,changed,peak)
-      writeFileSync(output+'/'+name+'-before.png',original)
-      writeFileSync(output+'/'+name+'-after.png',enabled)
-    }
+    results.push({name,...row})
   }
   const rejected=results.filter(s=>s.rejected)
   console.log(results.length,'views,',results.filter(r=>r.used).length,'with planar reflections,',
     rejected.length,'hidden views saved,',rejected.reduce((v,r)=>v+r.changed,0),'pixels over 3 levels')
-  writeFileSync(output+'/results.json',JSON.stringify({results,errors},null,2))
+  writeFileSync(out+'/results.json',JSON.stringify({results,errors:log.errors},null,2))
   if(standard){
     assert.ok(rejected.length>=20,'The rivers should be hidden by the levee or out of view in town')
     for(const name of ['at195','at335','at481','at1448']){
       assert.ok(results.find(s=>s.name===name)?.used,name+' should see a reflection')
     }
+    for(const name of ['at1010','at1200cockpit','at1206cockpit','at1215cockpit']){
+      assert.ok(results.find(s=>s.name===name)?.rejected,name+' should be screened by the embankment')
+    }
   }
   assert.ok(rejected.every(s=>s.changed<=12),'A visible reflection was culled')
-  assert.deepEqual(errors,[])
-}finally{await browser.close()}
+})

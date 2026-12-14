@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {pass,uniform,vec2,vec3,vec4,dot,mix,smoothstep,uv,screenSize,float,Fn,exp,abs,logarithmicDepthToViewZ,perspectiveDepthToViewZ,reference,clamp} from 'three/tsl'
+import {ContactNormal} from './contact-light.js'
 import {Atmosphere} from './atmosphere.js'
 import {ao} from 'three/addons/tsl/display/GTAONode.js'
 import {bloom} from 'three/addons/tsl/display/BloomNode.js'
@@ -23,7 +24,7 @@ export class Optics {
     const color=image.getTextureNode('output')
     const depth=image.getTextureNode('depth')
     stage.mist.connect(image)
-    const gtao=this.gtao=ao(depth,null,camera)
+    const gtao=this.gtao=ao(depth,new ContactNormal(depth,camera,renderer.reversedDepthBuffer),camera)
     gtao.resolutionScale=this.ambientScale()
     gtao.radius.value=1.48
     gtao.thickness.value=1.35

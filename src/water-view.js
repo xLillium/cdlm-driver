@@ -18,7 +18,10 @@ export function channelBounds(row){
 // of the river remains visible. Reject the cell only if a full transverse
 // section of terrain rises above all the rays reaching its 24 m envelope.
 // Only use this for distant Loire cells, far from the bridge and slipways.
-const cuts=[.53,.67,.40,.73,.32]
+// The railway and the lower bank can be much closer to the driver than
+// the far cells of the Loire. Include transverse sections along the near
+// quarter. Off-axis views through Rue Falloux can otherwise miss both.
+const cuts=[.53,.67,.40,.73,.32,.2,.28,.48,.17,.34]
 export function behindLevee(net,eye,row){
   const dx=row.x-eye.x,dz=row.z-eye.z
   const dd=dx*dx+dz*dz

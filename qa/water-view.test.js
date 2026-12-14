@@ -16,6 +16,16 @@ test('the levee needs to screen both banks of the reflection cell',()=>{
   assert.equal(behindLevee(net,eye,row),false)
 })
 
+test('a near embankment must hide the entire distant cell, including its off-axis edges',()=>{
+  const net={index:(x,z)=>Math.round(x/2)+128*(64+Math.round(z/2)),
+    ground:new Int16Array(128*128).fill(3559),water:new Uint8Array(128*128)}
+  const eye={x:0,y:42,z:0},row={x:232,h:35.59,z:0,r:24}
+  for(let i=40;i<=52;i+=2)for(let k=-10;k<=10;k++)net.ground[net.index(i,k)]=4275
+  assert.ok(behindLevee(net,eye,row))
+  for(let i=40;i<=52;i+=2)net.ground[net.index(i,-6)]=3560
+  assert.equal(behindLevee(net,eye,row),false)
+})
+
 test('the Roumer is visible facing the channel and hidden facing up the street',()=>{
   const view=new WaterView(null)
   const camera=new T.PerspectiveCamera(58,16/9,.12,3800)
