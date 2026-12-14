@@ -1,4 +1,5 @@
 import {steadyCockpit} from './vehicle_precision.js'
+import {siteBindings} from './site-bindings.js'
 import {instanceViews} from './instance-view.js'
 import {SoundStage} from './sound.js'
 import {readLevels} from './sound/mix.js'
@@ -147,6 +148,7 @@ class Langeais {
     this.residents.prepare()
     this.civilians.prepare()
     await Promise.all([prepareDrive(stage,this.model,this.observation,progress),this.sound?.ready])
+    if(!(options.has('qa')&&options.has('refresh')))stage.siteBindings=siteBindings(stage)
     progress(91,'Focusing the camera')
     await tick()
     stage.draw()

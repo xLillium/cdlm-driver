@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,If,Loop,Break,uniform,materialReference,vec2,vec3,vec4,float,int,positionWorld,cameraPosition,
+import {Fn,If,Loop,Break,uniform,renderGroup,materialReference,vec2,vec3,vec4,float,int,positionWorld,cameraPosition,
   normalWorldGeometry,texture,texture3DLevel,screenSize,dFdx,dFdy,reflect,cross,
   mix,dot,smoothstep,pow,abs} from 'three/tsl'
 
@@ -37,7 +37,9 @@ export class WetStreet {
     this.lamps=uniform(new T.Vector4())
     this.tails=uniform(new T.Vector4())
     this.gain=uniform(new T.Vector2())
-    this.enabled=uniform(0)
+    // The alpha encoding is a pass setting, including when a photograph
+    // uses the HDR camera while the driver selected Performance mode.
+    this.enabled=uniform(0).setGroup(renderGroup)
     const glint=lampGlint(stage.lamps)
     // The program cache normally shares this PBR layout with slate roofs.
     // Separate the shader but keep weights as per-material uniforms.
