@@ -126,6 +126,8 @@ try{
       return record
     },{name,n:+(env.QA_FRAMES||60),frozen,reflections:env.QA_REFLECTIONS==='1'})
     if(frozen){
+      result.protocol={frames:+(env.QA_FRAMES||60),reflections:env.QA_REFLECTIONS==='1',
+        cabin:env.QA_CABIN==='1',subframes:env.QA_SUBFRAMES==='1',motion:env.QA_ROLL==='1'}
       writeFileSync(out+'/'+name+'.png',Buffer.from(result.png,'base64'))
       delete result.png
     }
