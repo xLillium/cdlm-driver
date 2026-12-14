@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La patine du tuffeau · Rue Gambetta · RIVE 37</title>
+<meta name="theme-color" content="#122e2b">
+<meta name="description" content="Inspect Rue Gambetta in two releases of Langeais. Compare the same spot in a pair of matched WebGPU views.">
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#19342f;--red:#9d3425;--light:#f6f2e9;--line:#c9c4b8;--gold:#ffdf97;--slate:#585e56}
+*{box-sizing:border-box}
+body{margin:0;background:var(--light);color:var(--ink);font:16px/1.45 'Segoe UI',Helvetica,Arial,sans-serif}
+h1,h2,p,figure{margin:0}
+main,.site{width:min(94%,1480px);margin:auto}
+header{background:#102d2a;color:#fff9eb}
+.site,.brand,.street,.tool,.heading,.bar,.session,.actions,footer{display:flex;align-items:center}
+.site,.heading,.bar,.session,footer{justify-content:space-between}
+.site{min-height:60px}
+a{color:inherit;text-underline-offset:4px}
+.brand,.drive{text-decoration:none}
+.brand{font-size:21px;font-weight:850;font-style:italic;letter-spacing:.11em}
+.number{border:1.5px solid var(--gold);border-radius:50%;font:italic 600 16px/29px Georgia;height:31px;width:31px;text-align:center;letter-spacing:-.03em;color:var(--gold);margin-left:7px}
+.street{margin-left:20px;gap:12px;padding-left:20px;border-left:1px solid #fff4d63d;color:#fff4d6c9}
+.tag,.drive,.count,.edition,.tool,.street,.hint,.note,.counter,.label,.zoom{font:650 11px/1.2 'Segoe UI',Helvetica,Arial,sans-serif;letter-spacing:.135em;text-transform:uppercase}
+.drive{display:flex;align-items:center;gap:12px;color:var(--gold);letter-spacing:.09em;border-bottom:1px solid #e8c4776b;padding:5px 0}
+.drive svg{width:15px}
+.site>a:hover{color:white}
+main{padding-top:clamp(18px,2.7vh,34px);padding-bottom:22px}
+.heading{margin-bottom:20px;gap:14px;align-items:end}
+.tag{color:var(--red);margin-bottom:6px;display:flex;gap:10px;align-items:center}
+.tag:before{content:'';background:var(--red);width:25px;height:2px}
+h1,h2{font-family:Georgia,'Times New Roman',serif;font-weight:400;line-height:1.02;letter-spacing:-.039em}
+h1{font-size:clamp(37px,3.8vw,68px)}
+h1 em{font-weight:400}
+.tool{gap:12px;letter-spacing:.06em}
+button{color:inherit;cursor:pointer;background:none;border:0;font:inherit;touch-action:manipulation}
+button:focus-visible,a:focus-visible,#stage:focus-visible{outline:3px solid #b47520;outline-offset:3px}
+#stage:focus-visible{outline-color:#db7315}
+.actions{font:600 14px/1 'Segoe UI',Helvetica,Arial,sans-serif;letter-spacing:normal;text-transform:none;border:1px solid var(--ink)}
+.actions button{padding:10px 16px;min-height:38px}
+.actions [aria-pressed=true]{color:white;background:var(--ink)}
+.actions button:hover:not([aria-pressed=true]),.arrows button:hover:not(:disabled){background:#e5dfd0}
+.images{display:grid;grid-template-columns:71fr 29fr;gap:8px;isolation:isolate}
+#stage,.glass{position:relative;overflow:hidden;background:#d7d0bc}
+#stage{aspect-ratio:16/9;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
+#photo,canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#photo{display:none}
+.ready #photo{display:block}
+#target{position:absolute;border:1px solid white;box-shadow:0 0 0 1px #0007;pointer-events:none;display:none}
+.ready #target{display:block}
+#target:before,#target:after{content:'';position:absolute;inset:-1px;background:linear-gradient(white 0 0) 0 0,
+ linear-gradient(white 0 0) 0 0,linear-gradient(white 0 0) 100% 100%,linear-gradient(white 0 0) 100% 100%;
+ background-size:16px 3px,3px 16px,16px 3px,3px 16px;background-repeat:no-repeat;filter:drop-shadow(0 1px 2px #0005)}
+#target:after{transform:scaleX(-1)}
+#target i{position:absolute;left:50%;top:50%;translate:-50% -50%;width:7px;height:7px;border-radius:50%;background:white;box-shadow:0 0 0 1px #0007}
+.pair{display:grid;grid-template-rows:1fr 1fr;gap:8px;min-width:0}
+.label,.edition{position:absolute;left:12px;top:12px;box-shadow:0 1px 5px #0002;padding:7px 10px;background:#102d2add;color:white;letter-spacing:.08em;pointer-events:none}
+.label.old{background:#373937db}
+.label b{color:var(--gold);font-weight:700}
+.edition{top:auto;bottom:12px;font-variant-numeric:tabular-nums;letter-spacing:.08em}
+#loading{position:absolute;text-align:center;top:49%;left:0;right:0}
+.ready #loading{display:none}
+.bar{margin:11px 0 15px;gap:12px;color:var(--slate)}
+.hint,.note,.zoom{text-transform:none;letter-spacing:.008em;font-size:13px;font-weight:450}
+kbd{font:600 11px/1 Arial;padding:2px 5px;border:1px solid var(--line);border-radius:3px;background:#fcfaf5}
+.zoom{display:flex;align-items:center;gap:12px}
+input[type=range]{accent-color:var(--ink);width:clamp(85px,10vw,194px);cursor:pointer;margin:0}
+output{font-variant-numeric:tabular-nums;color:var(--ink);min-width:3em;font-weight:700}
+#strip{display:grid;grid-template-columns:repeat(10,1fr);gap:clamp(4px,.55vw,10px)}
+#strip button{position:relative;overflow:hidden;aspect-ratio:2.05;background:#c9c4b8;padding:0;line-height:0}
+#strip button[aria-current=true]{outline:2px solid var(--red);outline-offset:2px}
+#strip button:focus-visible{outline-color:#a66500;outline-width:3px}
+#strip img{width:100%;height:100%;object-fit:cover;opacity:.72}
+#strip :is([aria-current=true],button:hover) img{opacity:1}
+.counter{position:absolute;bottom:0;left:0;background:#102d2ace;color:white;padding:3px 7px;font:600 11px/1.3 Consolas,monospace}
+#strip button[aria-current=true] .counter{background:var(--red)}
+.session{gap:20px;padding:22px 0;border-bottom:1px solid var(--line)}
+h2{font-size:clamp(30px,2.4vw,47px);letter-spacing:-.025em}
+.count{color:var(--red);margin:0 0 6px;letter-spacing:.09em}
+#caption{max-width:65ch;color:#394d47;text-wrap:pretty;line-height:1.5;font-size:clamp(15px,1.14vw,17px)}
+#subject{flex-basis:27%;min-width:239px}
+.arrows{display:flex;gap:7px}
+.arrows button{width:45px;height:45px;border:1px solid #999d90;color:var(--ink);display:grid;place-items:center}
+.arrows svg{width:22px;fill:none;stroke:currentColor;stroke-width:1.6}
+footer{padding-top:13px;gap:18px;color:var(--slate)}
+.note{font-size:12px;line-height:1.4}
+.mobile{display:none}
+@media(min-width:1000px) and (max-height:820px){
+ main,.site{width:min(93%,calc(120vh + 258px))}
+ .site{min-height:48px}
+ .heading{margin-bottom:13px}
+ main{padding-top:15px}
+ h1{font-size:38px}
+ .tag{font-size:10px}
+ .session{padding:14px 0}
+}
+@media(max-width:970px){
+ .images{grid-template-columns:1fr}
+ .pair{grid-template-rows:none;grid-template-columns:1fr 1fr}
+ .glass{aspect-ratio:2.04}
+ #strip{grid-template-columns:repeat(5,1fr);gap:8px}
+ .session{display:grid;grid-template-columns:1fr auto;gap:14px;padding-top:18px}
+ #caption{grid-column:span 2;grid-row:2;max-width:78ch}
+ .tool{display:block}
+ .tool>span,.desktop{display:none}
+ .mobile{display:inline}
+}
+@media(max-width:700px){
+ .heading{display:block;margin-bottom:12px}
+ .actions{margin-top:14px}
+ .actions button{flex:1}
+ .drive{font-size:10px}
+ .street{display:none}
+ .site{min-height:53px}
+ .images,.pair{gap:4px}
+ .tag{font-size:10px}
+ .label,.edition{font-size:9px;left:5px;top:5px;padding:4px 6px;letter-spacing:.06em}
+ .edition{top:auto;bottom:5px}
+ .counter{font-size:10px;padding:1px 4px}
+ .bar{margin:9px 0 12px}
+ .hint,.zoom{font-size:12px;line-height:1.3}
+ .zoom{gap:3px}
+ .zoom>span{display:none}
+ .arrows button{width:39px;height:39px}
+ .arrows{gap:4px}
+ #subject{min-width:0}
+ .session{gap:11px}
+ h2{font-size:29px}
+ .count{line-height:1.5;font-size:10px}
+ footer{display:block}
+ footer a{display:inline-block;margin-top:8px}
+}
+</style>
+</head>
+<body>
+<header><div class="site"><div class="brand">RIVE<span class="number">37</span><span class="street">Langeais &nbsp; / &nbsp; France</span></div>
+<a class="drive" href="https://cdlm-driver.vercel.app/?place=gambetta">Drive Rue Gambetta<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg></a></div></header>
+<main>
+<div class="heading">
+ <div><p class="tag">Rue Gambetta &nbsp; / &nbsp; Street study 03</p><h1 lang="fr">La patine <em>du tuffeau</em></h1></div>
+ <div class="tool"><span>Main view</span><div class="actions" role="group" aria-label="Main image">
+  <button id="before" aria-pressed="false">Before · v0.6.2</button><button id="after" aria-pressed="true">Now · v0.6.3</button>
+ </div></div>
+</div>
+<figure>
+ <div class="images">
+ <div id="stage" tabindex="0" role="group" aria-label="Detail selector" aria-describedby="hint">
+   <span id="loading" role="status">Loading both views…</span>
+   <img id="photo" draggable="false" alt="">
+   <span id="target" aria-hidden="true"><i></i></span>
+   <span class="edition" id="edition">v0.6.3</span>
+ </div>
+ <div class="pair">
+   <div class="glass"><canvas id="left" aria-label="Same detail before this release" role="img"></canvas><span class="label old">Before</span></div>
+   <div class="glass"><canvas id="right" aria-label="Same detail in v0.6.3" role="img"></canvas><span class="label"><b>Now</b></span></div>
+ </div>
+ </div>
+ <div class="bar">
+ <p class="hint" id="hint"><span class="desktop">Click or drag on the street to compare a detail. Use the arrow keys to move the box and <kbd>B</kbd> to switch builds.</span><span class="mobile">Tap or drag to compare a detail.</span></p>
+ <label class="zoom"><span>Magnification</span><input id="zoom" aria-label="Magnification" type="range" min="14" max="40" step="1" value="21"><output id="scale" for="zoom">2.1×</output></label>
+ </div>
+ <nav id="strip" aria-label="Ten stops along Rue Gambetta"></nav>
+ <figcaption class="session" aria-live="polite">
+   <div id="subject"><p class="count"></p><h2 lang="fr"></h2></div>
+   <p id="caption"></p>
+   <div class="arrows">
+   <button id="prev" aria-label="Previous stop"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></svg></button>
+   <button id="next" aria-label="Next stop"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18m-8 8 8-8-8-8"/></svg></button>
+   </div>
+ </figcaption>
+</figure>
+<footer class="note"><span>Matched WebGPU captures at 1920 × 1080. Each pair shares a camera, sun angle and weather. Wear and repairs are estimates based on street photographs.</span>
+<a href="https://github.com/xLillium/cdlm-driver/releases/tag/v0.6.3">Release notes ↗</a></footer>
+</main>
+
+<script>
+'use strict'
+const stops=[
+ [
+  "cave",
+  "La cave",
+  "By the château",
+  0.676,
+  0.682,
+  "Follow the narrow moulding around the lower arch. The stone turns honey-coloured below the shutters. Two pale repairs interrupt the older blocks."
+ ],
+ [
+  "marche",
+  "Le perron",
+  "Worn limestone",
+  0.436,
+  0.647,
+  "Four broad steps lead to a short doorstep. Move over the front edges to see the dips and small chips. The dark socket on the left carries the zinc rainwater pipe."
+ ],
+ [
+  "soupiraux",
+  "Les soupiraux",
+  "At pavement height",
+  0.53,
+  0.614,
+  "The two black openings now have real stone returns. Look through the rounded lips to find the iron bars. The damp line slopes down the street."
+ ],
+ [
+  "banque",
+  "Le pignon",
+  "Above the bank",
+  0.535,
+  0.48,
+  "Pale repairs interrupt the darker beds of the gable. The thin pink panels below are fluted in the opposite direction. The round vent sits just above the flashing."
+ ],
+ [
+  "balcon",
+  "Le balcon",
+  "Between two shops",
+  0.264,
+  0.57,
+  "The rail has left a dark line across the projecting slab. The wall behind it has lighter joints. Compare the shutter boards below."
+ ],
+ [
+  "galerie",
+  "La galerie",
+  "Blue shutters",
+  0.589,
+  0.486,
+  "The shutters cast moving shadows, but the pale mortar, old lime patches and drainpipe stains stay fixed to the stone. Look across the pipe to the neighbouring shop."
+ ],
+ [
+  "boucher",
+  "La porte cochère",
+  "Maison De Loof",
+  0.701,
+  0.708,
+  "Follow the rubbed red boards up from the pavement to the outline of a smaller door. A metal knob and a lock catch the light beside the folded letterbox."
+ ],
+ [
+  "halles",
+  "Le côté des Halles",
+  "Across the street",
+  0.447,
+  0.533,
+  "On the quieter restaurant side, the joints almost disappear under the lime finish. The darkest marks sit on the projecting sills below the iron rails."
+ ],
+ [
+  "escalier",
+  "Après la pluie",
+  "The cellar at night",
+  0.485,
+  0.656,
+  "Under the lanterns, each tread casts its own shadow. The pipe and small grille reflect amber light. The worn stone stays matte."
+ ],
+ [
+  "pave",
+  "Depuis la RIVE",
+  "Back at the wheel",
+  0.59,
+  0.316,
+  "The same walls from the driver’s route. Follow the north side from the blue shop sign to the château. The road, rooflines and building footprints are unchanged."
+ ]
+]
+const el=s=>document.querySelector(s)
+const stage=el('#stage'),photo=el('#photo'),target=el('#target'),strip=el('#strip')
+const canvases=[el('#left'),el('#right')],buttons=[el('#before'),el('#after')],zoom=el('#zoom')
+const two=i=>String(i).padStart(2,'0')
+const clamp=(v,d)=>Math.min(1-d/2,Math.max(d/2,v))
+let index=0,mode=1,position=[.5,.5],images,loadId=0
+function detail(){
+  const k=zoom.valueAsNumber/10
+  el('#scale').value=k.toFixed(1)+'×'
+  if(!images)return
+  const w=canvases[0].clientWidth,h=canvases[0].clientHeight
+  const rw=w/stage.clientWidth/k,rh=h/stage.clientHeight/k
+  if(!rw||!rh)return
+  const x=clamp(position[0],rw)-rw/2,y=clamp(position[1],rh)-rh/2
+  Object.assign(target.style,{left:100*x+'%',top:100*y+'%',width:100*rw+'%',height:100*rh+'%'})
+  for(const [j,canvas] of canvases.entries()){
+    const pic=images[j],W=pic.naturalWidth,H=pic.naturalHeight
+    const ratio=Math.min(2,window.devicePixelRatio||1)
+    const pw=Math.round(w*ratio),ph=Math.round(h*ratio)
+    if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}
+    const ctx=canvas.getContext('2d')
+    ctx.imageSmoothingQuality='high'
+    ctx.drawImage(pic,x*W,y*H,rw*W,rh*H,0,0,pw,ph)
+  }
+}
+function select(which){
+  mode=which
+  buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===which)))
+  el('#edition').textContent=which?'v0.6.3':'v0.6.2'
+  if(images){
+    photo.src=images[mode].src
+    photo.alt=stops[index][1]+' · '+(mode?'v0.6.3':'v0.6.2')
+  }
+}
+async function show(i,remember=true){
+  const turn=++loadId
+  index=(i+stops.length)%stops.length
+  const [id,title,sub,x,y,body]=stops[index]
+  const label=two(index+1)+' / '+stops.length+' · '+sub
+  if(location.hash!=='#'+id){
+    if(remember)history.pushState(null,'','#'+id)
+    else history.replaceState(null,'','#'+id)
+  }
+  Array.from(strip.children).forEach((button,j)=>button.setAttribute('aria-current',String(j===index)))
+  el('h2').textContent=title
+  el('.count').textContent=label
+  el('#caption').textContent=body
+  images=null
+  stage.classList.remove('ready')
+  for(const c of canvases)c.getContext('2d').clearRect(0,0,c.width,c.height)
+  el('#loading').textContent='Loading both views…'
+  try{
+    const pair=await Promise.all(['a','b'].map(async side=>{
+      const img=new Image()
+      img.src=id+'-'+side+'.webp'
+      await img.decode()
+      return img
+    }))
+    if(turn!==loadId)return
+    position=[x,y]
+    images=pair
+    select(mode)
+    await photo.decode()
+    if(turn!==loadId)return
+    stage.classList.add('ready')
+    detail()
+  }catch(e){
+    if(turn===loadId)el('#loading').textContent='Unable to load these images. Try again.'
+  }
+}
+for(const [i,[id,title]] of stops.entries()){
+  const b=document.createElement('button')
+  b.title=title
+  b.setAttribute('aria-label',title)
+  const thumb=document.createElement('img')
+  thumb.src=id+'-s.webp'
+  thumb.alt=''
+  const number=document.createElement('span')
+  number.className='counter'
+  number.textContent=two(i+1)
+  b.append(thumb,number)
+  b.onclick=()=>show(i)
+  strip.append(b)
+}
+function aim(e){
+  const r=stage.getBoundingClientRect()
+  position=[clamp((e.clientX-r.left)/r.width,0),clamp((e.clientY-r.top)/r.height,0)]
+  detail()
+}
+stage.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return
+  stage.setPointerCapture(e.pointerId)
+  aim(e)
+})
+stage.addEventListener('pointermove',e=>{if(stage.hasPointerCapture(e.pointerId))aim(e)})
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return
+  if(e.key.toLowerCase()==='b'){if(!e.repeat)select(1-mode);return}
+  if(e.target===zoom)return
+  const keys=['ArrowLeft','ArrowUp','ArrowRight','ArrowDown']
+  const key=keys.indexOf(e.key)
+  if(key<0)return
+  if(e.target!==stage&&key%2===1)return
+  e.preventDefault()
+  if(e.target!==stage){show(index+(key===0?-1:1));return}
+  position[key%2]=clamp(position[key%2]+(key<2?-1:1)*(e.shiftKey ? .10 : .024),0)
+  detail()
+})
+function fromURL(){
+  const n=stops.findIndex(([id])=>id===location.hash.slice(1))
+  show(n<0?0:n,false)
+}
+buttons.forEach((b,i)=>b.onclick=()=>select(i))
+el('#prev').onclick=()=>show(index-1)
+el('#next').onclick=()=>show(index+1)
+zoom.addEventListener('input',detail)
+window.addEventListener('hashchange',fromURL)
+new ResizeObserver(detail).observe(stage)
+fromURL()
+</script>
+</body>
+</html>

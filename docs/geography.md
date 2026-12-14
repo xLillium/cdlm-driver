@@ -108,6 +108,16 @@ node qa/window-depth.mjs qa/tmp/etages
 
 To regenerate the paired motion viewer, point `QA_URL` at each build with a separate `QA_OUT`. Run `node qa/volets-motion.mjs` once per build. Change to a fresh output directory for each run of `node qa/etages.mjs`. Unset `QA_OUT`. Use `node qa/volets-sequence.mjs <first-motion> <second-motion>` and `node qa/volets-plates.mjs <first-stills> <second-stills>` with FFmpeg on the path. Check the viewer with `node qa/volets-review.mjs`.
 
+### Patina on the tuffeau
+
+Look at the [cellar entrance and the carriage gate](https://cdlm-driver.vercel.app/releases/v0.6.3/patine.html#cave). The stone below the left shutter has lost part of its surface. Each side of the drainpipe darkens separately. Across the street, the pale once-rendered stone on the bank gives way to narrow strokes in the pink facing above its sign.
+
+The [Blender detail pass](../blender_src/seuils.py) builds the arch one stone at a time, fits the barred openings below the shutters, and adds threshold stones, pipe brackets, ironwork and a smaller door in the red gate. The source for the silhouettes, finishes and relative positions is the [same ground-level sequence](photo-credits.json) by atchisson on Panoramax, 27 June 2026, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Stone dimensions, metalwork, paint loss, repairs, dirt, colours and unobserved surfaces are estimates. The road and the surveyed wall planes stay fixed. The cellar interior and the drop below pavement level are outside this model.
+
+The [stone generator](../blender_src/patine.py) takes the façade outlines and ground slope from Blender. It uses the actual positions of 78 modelled window sills, 29 mouldings and 21 downpipes for the water tracks. Each elevation has its own continuous area on a 4096 × 2048 sheet, so a streak can cross the edge of a cut panel. The relief image uses half that resolution in each direction. The third map supplies surface grain and roughness. The three images are generated from scratch. There are also four reserved areas for projecting elements. The [layout](../blender_src/patine_layout.json) records the atlas rectangles, scale and a signature of the geometry input. Rerun the measurements and generator after changing openings.
+
+For the comparison, set `QA_URL` to each production preview and use a different `QA_OUT` each time. Run `node qa/patine.mjs` on each build. Clear those variables and run `node qa/patine-plates.mjs <first-folder> <second-folder>` with FFmpeg on the path to produce the pairs, followed by `node qa/patine-review.mjs` to test touch, keyboard, history and the detail panels. The [alignment test](../qa/patine-alignment.py) compares the exported model with the local tag `v0.6.2`. It checks the original vertices and window data independently of Blender. Its error bound describes registration between models. Real survey uncertainty is larger.
+
 ### Rebuilding the frontage
 
 With the project environment active, the [wide survey](#local-street-adjustments) staged and Blender 5.3.1 on the path, the following commands recreate this pass. The targeted roof step preserves all existing wall and ground measurements. The two Blender commands use separate processes to verify that the saved file can be reopened on its own.
@@ -118,11 +128,14 @@ python scripts/historic.py --hips
 python qa/roof-alignment.py
 python scripts/town.py
 python blender_src/modenature.py
+blender -b --factory-startup --python-exit-code 1 -P blender_src/gambetta.py -- --courses
+python blender_src/patine.py
 blender -b --factory-startup --python-exit-code 1 -P blender_src/gambetta.py
 blender -b --factory-startup --python-exit-code 1 -P blender_src/landmarks_packed.py -- gambetta
-node --test qa/stonework.test.js qa/joinery.test.js
+node --test qa/stonework.test.js qa/joinery.test.js qa/patine.test.js qa/interiors.test.js
+python qa/patine-alignment.py
 ```
 
-Run the publication checks above to repack the shared map and both light volumes. For a detail-only change with an unchanged roof and unchanged map layers, rebuild the Blender model and run `python scripts/skyfield.py` followed by `python scripts/lamplight.py`. Check the published map and rebuild the client before using the captures.
+Run the publication checks above to repack the shared map and both light volumes. For a detail-only change with an unchanged roof and unchanged map layers, rebuild the Blender model and run `python scripts/skyfield.py` followed by `python scripts/lamplight.py` and `python scripts/window_probes.py`. Check the published map and rebuild the client before using the captures.
 
 For each production version, set `QA_URL` to the corresponding preview URL, `QA_OUT` to a separate directory and run `node qa/gambetta.mjs`. For a compatibility smoke check, set `QA_FALLBACK=1` for `node qa/deployment.mjs`. It simulates an unavailable WebGPU API on the ordinary URL. The stonework gallery generator compares the two WebGPU folders. It requires identical camera locations, rotations, lenses and clocks. With all three environment overrides removed, run `node qa/gambetta-walk.mjs <before-folder> <after-folder>`. To test the packaged gallery without regenerating it, use `node qa/gambetta-walk.mjs --verify`.

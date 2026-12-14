@@ -76,6 +76,8 @@ Press **O** to stop the action. The tour keeps the shot you were watching. Free 
 
 Press **E** in free roam to move from golden hour to a rainy night in about two and a half minutes. **E** holds the time and weather, then resumes them. **G** takes manual control of the rain while the clock keeps moving. **T** returns to the fixed time presets. The pause menu shows the local summer time during the drive. [Watch the crossing in the changing light](https://cdlm-driver.vercel.app/?tour&evening).
 
+[Take a closer look at the tuffeau](https://cdlm-driver.vercel.app/releases/v0.6.3/patine.html#cave). Move the lens over the cellar arch and compare the old wall with its pale repairs and rain tracks. [How the stone ages](docs/geography.md#patina-on-the-tuffeau).
+
 [Slide along the windows of Rue Gambetta](https://cdlm-driver.vercel.app/releases/v0.6.2/rooms.html#chambre). Watch the flowers, pendant and painting move at different depths. Press **B** in the comparison to switch versions. [How the rooms work](docs/geography.md#behind-the-glass).
 
 [Look above the shop signs](https://cdlm-driver.vercel.app/releases/v0.6.1/walk.html#boucher). Slide between the two versions of Rue Gambetta. Look for the amber canopy at Maison De Loof, the wrought iron at Les Halles and the two corrected slate roofs near the square. [Survey and editable model](docs/geography.md#rue-gambetta).
