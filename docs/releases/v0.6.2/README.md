@@ -32,12 +32,14 @@ We triangulated two details using the final WebGPU pictures. A bulb set 0.904 m 
 
 | Camera and conditions | v0.6.1 | v0.6.2 | Longest in v0.6.2 |
 |:---|---:|---:|---:|
-| Day · chase | 3 / 3,367 | **1 / 3,634** | 20.5 ms |
-| Night rain · cockpit | 4 / 8,505 | **13 / 8,331** | 48.6 ms |
-| Dusk into rain · bonnet | 0 / 3,866 | **2 / 3,977** | 20.8 ms |
-| All eight drives | 7 / 15,738 | **16 / 15,942** | 48.6 ms |
+| Day · chase | 3 / 5,257 | **1 / 5,552** | 20.5 ms |
+| Night rain · cockpit | 4 / 10,747 | **13 / 10,414** | 48.6 ms |
+| Dusk into rain · bonnet | 0 / 5,871 | **3 / 5,994** | 20.8 ms |
+| All 11 drives | 7 / 21,875 | **17 / 21,960** | 48.6 ms |
 
-A rainy cockpit run hit **48.6 ms**. Two extra passes in alternating build order showed 2 / 4,329 late intervals on this build and 4 / 4,102 on the previous build. All four passed the same 10 m section within budget. The cause of the original hitch is unresolved. The table includes it and every replay.
+**Returning players** get the new windows on the next page load without waiting an hour for an old file to expire. The model, two textures and light data have separate content keys. The last three matched drives used those URLs and recorded 1 / 6,018 late intervals on this build. The table includes all runs.
+
+A rainy cockpit run hit **48.6 ms**. Two extra passes in alternating build order showed 2 / 4,329 late intervals on this build and 4 / 4,102 on the previous build. All four passed the same 10 m section within budget. The cause of the original hitch is unresolved.
 
 The median of eight fixed-view GPU medians moved from **2.855 to 2.873 ms**. The two textures add 1.30 MB to the download and about 49 MiB to the renderer’s memory estimate. The near frontage adds two material draws and sheds 660 triangles. The full room geometry stays in Blender.
 
@@ -45,6 +47,6 @@ The median of eight fixed-view GPU medians moved from **2.855 to 2.873 ms**. The
 
 The map checks and 163 tests passed. All 56 packaged landmarks decoded correctly. Automatic WebGL2 fallback passed a smoke test with WebGPU hidden. The gallery pairs **485 camera positions** across five moves. Its 24 fps video uses 1080p game captures reduced to 720p per view. Some cameras are above street level to show the furnishings.
 
-[**Download the offline viewer and data**](https://github.com/xLillium/cdlm-driver/releases/download/v0.6.2/Langeais-v0.6.2-captures-and-timings.zip) and open **stills/rooms.html** after extracting. The archive includes 42 pairs of stills, all 31,680 driving intervals and 1,920 separate GPU samples.
+[**Download the offline viewer and data**](https://github.com/xLillium/cdlm-driver/releases/download/v0.6.2/Langeais-v0.6.2-captures-and-timings.zip) and open **stills/rooms.html** after extracting. The archive includes 42 pairs of stills, all 43,835 driving intervals and 1,920 separate GPU samples.
 
 [Measurements](https://github.com/xLillium/cdlm-driver/blob/v0.6.2/docs/releases/v0.6.2/checks.json) · [Editable rooms](https://github.com/xLillium/cdlm-driver/blob/v0.6.2/blender_out/logis.blend) · [Survey and build steps](https://github.com/xLillium/cdlm-driver/blob/v0.6.2/docs/geography.md#behind-the-glass) · [Changes since 0.6.1](https://github.com/xLillium/cdlm-driver/compare/v0.6.1...v0.6.2)

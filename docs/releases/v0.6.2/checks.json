@@ -1,7 +1,7 @@
 {
   "version": "v0.6.2",
-  "runtime": "608e0bdf281e0ae558b06c11f2941799b1a4ffa4",
-  "conditions": "Chromium, RTX 2080 Ti and Ryzen 7 3800X at 1920x1080 High. Local production builds with traffic, live audio and automatic scene scale. Two series in each camera, plus two extra night cockpit pairs in reverse order. No outliers dropped.",
+  "runtime": "5bc280cad743ad2424426066e95c29e6eec904f9",
+  "conditions": "Chromium, RTX 2080 Ti and Ryzen 7 3800X at 1920x1080 High. Local production builds with traffic, live audio and automatic scene scale. Three series in each camera, plus two extra night cockpit pairs in reverse order. No outliers dropped.",
   "unitTests": 163,
   "driving": [
     {
@@ -1303,6 +1303,427 @@
         "late": 0,
         "samples": 82
       }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1890,
+      "seconds": 13.4,
+      "avgFps": 141.09,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7.1,
+      "p99": 13.9,
+      "worst": 14,
+      "cpu50": 5.5,
+      "cpu95": 8.1,
+      "cpuMax": 13.9,
+      "build": "v0.6.1",
+      "route": "day",
+      "series": "E",
+      "timingFile": "timings/WebGPU-aeday061eGPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 59.199,
+      "maxOffRoute": 0.112,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1890
+      },
+      "scaleChanges": 0,
+      "medianDraws": 518.0,
+      "peakDraws": 652,
+      "medianTriangles": 2462995.0,
+      "peakTriangles": 3438829,
+      "lateFrames": [],
+      "longestLateSequence": 0,
+      "peakRendererMiB": 2056
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1918,
+      "seconds": 13.42,
+      "avgFps": 142.88,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7,
+      "p99": 7.1,
+      "worst": 14,
+      "cpu50": 5.1,
+      "cpu95": 7.4,
+      "cpuMax": 12.5,
+      "build": "v0.6.2",
+      "route": "day",
+      "series": "E",
+      "timingFile": "timings/WebGPU-aeday062eGPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 59.197,
+      "maxOffRoute": 0.113,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1918
+      },
+      "scaleChanges": 0,
+      "medianDraws": 517.0,
+      "peakDraws": 654,
+      "medianTriangles": 2455300.0,
+      "peakTriangles": 3518799,
+      "lateFrames": [],
+      "longestLateSequence": 0,
+      "peakRendererMiB": 2105
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2083,
+      "seconds": 15.95,
+      "avgFps": 130.59,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 14,
+      "cpu50": 6.6,
+      "cpu95": 10.3,
+      "cpuMax": 15.8,
+      "build": "v0.6.2",
+      "route": "nightRain",
+      "series": "E",
+      "timingFile": "timings/WebGPU-aenight062eGPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.269,
+      "maxOffRoute": 0.108,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 2083
+      },
+      "scaleChanges": 0,
+      "medianDraws": 546,
+      "peakDraws": 800,
+      "medianTriangles": 2423829,
+      "peakTriangles": 4194140,
+      "lateFrames": [],
+      "longestLateSequence": 0,
+      "peakRendererMiB": 2105,
+      "replayedMetres1458to1468": {
+        "peakIntervalMs": 14,
+        "late": 0,
+        "samples": 85
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2242,
+      "seconds": 15.94,
+      "avgFps": 140.61,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7.1,
+      "p99": 13.9,
+      "worst": 14.1,
+      "cpu50": 5.7,
+      "cpu95": 8.6,
+      "cpuMax": 14.9,
+      "build": "v0.6.1",
+      "route": "nightRain",
+      "series": "E",
+      "timingFile": "timings/WebGPU-aenight061eGPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.266,
+      "maxOffRoute": 0.107,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 2242
+      },
+      "scaleChanges": 0,
+      "medianDraws": 540.0,
+      "peakDraws": 802,
+      "medianTriangles": 2419637.5,
+      "peakTriangles": 4206412,
+      "lateFrames": [],
+      "longestLateSequence": 0,
+      "peakRendererMiB": 2056,
+      "replayedMetres1458to1468": {
+        "peakIntervalMs": 13.8,
+        "late": 0,
+        "samples": 97
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "hood",
+        "weather": "dusk",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/weather,10/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2005,
+      "seconds": 14.72,
+      "avgFps": 136.19,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 13.8,
+      "p99": 13.9,
+      "worst": 14.1,
+      "cpu50": 6.2,
+      "cpu95": 8.9,
+      "cpuMax": 12.7,
+      "build": "v0.6.1",
+      "route": "duskIntoRain",
+      "series": "E",
+      "timingFile": "timings/WebGPU-aeeve061eGPU.csv",
+      "startCamera": "Hood",
+      "endCamera": "Hood",
+      "audio": "running",
+      "peakKmh": 59.196,
+      "maxOffRoute": 0.112,
+      "reachedActions": [
+        "4/weather",
+        "10/time"
+      ],
+      "scaleCounts": {
+        "1": 2005
+      },
+      "scaleChanges": 0,
+      "medianDraws": 515,
+      "peakDraws": 664,
+      "medianTriangles": 2693117,
+      "peakTriangles": 3605078,
+      "lateFrames": [],
+      "longestLateSequence": 0,
+      "peakRendererMiB": 2056
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "hood",
+        "weather": "dusk",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/weather,10/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2017,
+      "seconds": 14.75,
+      "avgFps": 136.75,
+      "late": 1,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 13.8,
+      "p99": 13.9,
+      "worst": 20.8,
+      "cpu50": 6.1,
+      "cpu95": 9.1,
+      "cpuMax": 18.5,
+      "build": "v0.6.2",
+      "route": "duskIntoRain",
+      "series": "E",
+      "timingFile": "timings/WebGPU-aeeve062eGPU.csv",
+      "startCamera": "Hood",
+      "endCamera": "Hood",
+      "audio": "running",
+      "peakKmh": 59.201,
+      "maxOffRoute": 0.113,
+      "reachedActions": [
+        "4/weather",
+        "10/time"
+      ],
+      "scaleCounts": {
+        "1": 2017
+      },
+      "scaleChanges": 0,
+      "medianDraws": 513,
+      "peakDraws": 668,
+      "medianTriangles": 2686411,
+      "peakTriangles": 3606871,
+      "lateFrames": [
+        {
+          "frameIndex": 466,
+          "metres": 1464.62,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 18.5,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1,
+      "peakRendererMiB": 2105
     }
   ],
   "prior": {
@@ -1316,7 +1737,37 @@
     "actions": "Weather after four seconds and time of day after ten seconds on the dusk drive. Audio runs on all passes.",
     "retest": "C and D repeated the night portion in alternate version order after the first 48.6 ms hitch. No extra image processing or capture run alongside the retest.",
     "comparisons": "WebGPU only. HUD, traffic and wind motion disabled for the pictures. Camera coordinates recorded per frame. The 24 fps player is a presentation format.",
-    "gallery": "Open stills/rooms.html from the extracted archive and use B to switch between editions."
+    "gallery": "Open stills/rooms.html from the extracted archive and use B to switch between editions.",
+    "renderRevision": "608e0bdf281e0ae558b06c11f2941799b1a4ffa4",
+    "assetRevision": "5bc280cad743ad2424426066e95c29e6eec904f9",
+    "revisionNote": "The first two series, night replays, fixed-view GPU captures and motion viewer use the render revision. The asset revision adds digest query strings to the model, street lights and two textures. The last three pairs (E) test that exact release with the same render data.",
+    "cacheVisualCheck": {
+      "views": 42,
+      "identicalPNGs": 40,
+      "differingPixels": {
+        "halles": 30,
+        "soir": 7
+      },
+      "maximum8BitDelta": 1
+    },
+    "cachedFiles": {
+      "assets/landmark_gambetta.glb": {
+        "v": "a6f2aff1ee8f38a5",
+        "payload": "b662ebb00fbe788fecba90f1a992d61bb9fb4040fd899a82e92513c4f8ee27e5"
+      },
+      "map/lamplight.bin.gz": {
+        "v": "0883003896559849",
+        "payload": "088300389655984967e6620ed6d1196ce5843019f9b2815c4986a09fbc914a0e"
+      },
+      "textures/logis.webp": {
+        "v": "0a9d3e9a719facfb",
+        "payload": "0a9d3e9a719facfb6cfb0d85b0dabaea55804554a8bb819459301b96d7220927"
+      },
+      "textures/reflets.webp": {
+        "v": "59b498aae5439649",
+        "payload": "59b498aae5439649c0386a047381c3abb381194b53f2fff1deb639d85cbd768d"
+      }
+    }
   },
   "survey": {
     "unchanged": "31 facade records, their stonework, the distant roof, all map layers except light, landmark anchors and road data",
@@ -1355,6 +1806,17 @@
       "logis.webp": 709346,
       "reflets.webp": 590376
     }
+  },
+  "compatibility": {
+    "renderer": "WebGL2",
+    "apiHidden": true,
+    "tourPhotoDrive": true,
+    "gambetta": true,
+    "resources": 228,
+    "errors": [],
+    "notices": [
+      "THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend."
+    ]
   },
   "renderers": {
     "WebGPU": {
@@ -1569,7 +2031,7 @@
       "drives": {
         "v0.6.1": {
           "all": {
-            "frames": 15738,
+            "frames": 21875,
             "late": 7,
             "worstMs": 21,
             "maxConsecutive": 1,
@@ -1578,7 +2040,7 @@
           },
           "peakRendererMiB": 2056,
           "day": {
-            "frames": 3367,
+            "frames": 5257,
             "late": 3,
             "worstMs": 20.8,
             "maxConsecutive": 1,
@@ -1586,7 +2048,7 @@
             "contacts": 0
           },
           "nightRain": {
-            "frames": 8505,
+            "frames": 10747,
             "late": 4,
             "worstMs": 21,
             "maxConsecutive": 1,
@@ -1594,7 +2056,7 @@
             "contacts": 0
           },
           "duskIntoRain": {
-            "frames": 3866,
+            "frames": 5871,
             "late": 0,
             "worstMs": 14.1,
             "maxConsecutive": 0,
@@ -1608,12 +2070,20 @@
             "maxConsecutive": 1,
             "scaled": 0,
             "contacts": 0
+          },
+          "lastThree": {
+            "frames": 6137,
+            "late": 0,
+            "worstMs": 14.1,
+            "maxConsecutive": 0,
+            "scaled": 0,
+            "contacts": 0
           }
         },
         "v0.6.2": {
           "all": {
-            "frames": 15942,
-            "late": 16,
+            "frames": 21960,
+            "late": 17,
             "worstMs": 48.6,
             "maxConsecutive": 2,
             "scaled": 0,
@@ -1621,7 +2091,7 @@
           },
           "peakRendererMiB": 2105,
           "day": {
-            "frames": 3634,
+            "frames": 5552,
             "late": 1,
             "worstMs": 20.5,
             "maxConsecutive": 1,
@@ -1629,7 +2099,7 @@
             "contacts": 0
           },
           "nightRain": {
-            "frames": 8331,
+            "frames": 10414,
             "late": 13,
             "worstMs": 48.6,
             "maxConsecutive": 2,
@@ -1637,8 +2107,8 @@
             "contacts": 0
           },
           "duskIntoRain": {
-            "frames": 3977,
-            "late": 2,
+            "frames": 5994,
+            "late": 3,
             "worstMs": 20.8,
             "maxConsecutive": 1,
             "scaled": 0,
@@ -1651,20 +2121,17 @@
             "maxConsecutive": 1,
             "scaled": 0,
             "contacts": 0
+          },
+          "lastThree": {
+            "frames": 6018,
+            "late": 1,
+            "worstMs": 20.8,
+            "maxConsecutive": 1,
+            "scaled": 0,
+            "contacts": 0
           }
         }
       }
     }
-  },
-  "compatibility": {
-    "renderer": "WebGL2",
-    "apiHidden": true,
-    "tourPhotoDrive": true,
-    "gambetta": true,
-    "resources": 228,
-    "errors": [],
-    "notices": [
-      "THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend."
-    ]
   }
 }
