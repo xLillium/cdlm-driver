@@ -76,3 +76,82 @@ test('multiple landmarks share stone but keep the same triangles, orientation, g
   main.intersectsFrustum({intersectsBox:b=>b.max.x>0})
   assert.equal(main.geometry.drawRange.count,36)
 })
+
+test('shared lights, leaf cutouts and distant buildings keep their local depth meshes and view masks',async()=>{
+  const {assembleDetails}=await import('../src/architecture.js')
+  const scene=new T.Group(),landmarks=[],lamps=[],leaves=[],far=[]
+  const map=new T.Texture()
+  for(let i=0;i<3;i++){
+    const high=new T.Group(),low=new T.Group()
+    scene.add(high,low)
+    high.position.x=low.position.x=i*119.62
+    const site={high,low,name:'Block '+i}
+    landmarks.push(site)
+    for(const [name,opts,target] of [
+      ['Lampes',{emissive:0xffd096,emissiveIntensity:.37},lamps],
+      ['Rameaux',{alphaTest:.5,map},leaves],
+      ['Matte',{},far]
+    ]){
+      const shape=new T.BoxGeometry(1,2.7,3)
+      shape.clearGroups()
+      if(target===far)shape.deleteAttribute('uv')
+      const a=new Uint16Array(shape.attributes.position.count*4)
+      a.fill(38300+i)
+      shape.setAttribute('color',new T.BufferAttribute(a,4,true))
+      const part=new T.Mesh(shape,new T.MeshStandardMaterial({vertexColors:true,...opts}))
+      part.material.name=site.name+' | '+name
+      part.castShadow=target!==lamps
+      part.receiveShadow=true
+      target.push(part)
+      const root=target===far?low:high
+      root.add(part)
+    }
+    for(const root of [high,low]){
+      root.updateMatrixWorld(true)
+      prepareLandmark(root)
+    }
+    low.visible=false
+  }
+  const sets=assembleDetails(scene,landmarks)
+  assert.equal(sets.parts.length,6)
+  const all={intersectsBox:()=>true}
+  for(const [i,group] of [lamps,leaves,far].entries()){
+    const pair=sets.parts.filter(s=>s.material.name===group[0].material.name)
+    assert.equal(pair.length,2)
+    assert.ok(pair[0].layers.isEnabled(STREET_LAYER))
+    assert.ok(pair[1].layers.isEnabled(CAPTURE_LAYER))
+    for(const object of group){
+      if(i===0)assert.equal(object.parent,null)
+      else{
+        assert.ok(object.parent)
+        assert.ok(object.castShadow)
+        assert.equal(object.layers.mask,1<<SUN_LAYER)
+      }
+    }
+    for(const mesh of pair){
+      const attributes=mesh.geometry.attributes
+      let base=0
+      for(const [index,part] of group.entries()){
+        const p=part.geometry.attributes.position
+        for(let j=0;j<p.count;j++){
+          assert.equal(attributes.siteFrame.getX(base+j),index)
+          assert.deepEqual(new T.Vector3().fromBufferAttribute(attributes.position,base+j),
+            new T.Vector3().fromBufferAttribute(p,j))
+        }
+        base+=p.count
+      }
+      if(i===0){
+        lamps[0].material.emissiveIntensity=3.82
+        mesh.onBeforeRender()
+        assert.equal(mesh.material.emissiveIntensity,3.82)
+      }
+      assert.equal(mesh.intersectsFrustum(all),i!==2)
+      assert.equal(mesh.geometry.drawRange.count,i===2?0:108)
+    }
+  }
+  landmarks[1].high.visible=false;landmarks[1].low.visible=true
+  for(const mesh of sets.parts){
+    assert.ok(mesh.intersectsFrustum(all))
+    assert.equal(mesh.geometry.drawRange.count,mesh.material.name===far[0].material.name?36:72)
+  }
+})

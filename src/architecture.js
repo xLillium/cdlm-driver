@@ -1,35 +1,42 @@
-import * as T from 'three'
+import * as T from 'three/webgpu'
+import {attribute,uniformArray,cameraViewMatrix,positionGeometry,vec4} from 'three/tsl'
+import {SUN_LAYER,boundSurveyMesh} from './shadows.js'
 import {SurveySurface,STREET_LAYER,CAPTURE_LAYER} from './survey.js'
 
 // The GLBs share textures but give each building a separate material.
 // Merge only opaque finishes with the same complete rendering state.
-// Keep depth proxies, glass, cutouts, labels and animated bulbs independent.
-function signature(mesh){
+// Glass stays separate. Handle cutouts, labels, silhouettes and animated
+// bulbs below where their depth geometry and light schedules are retained.
+function state(mesh,detail=false){
   const m=mesh.material,g=mesh.geometry
   if(!m.isMeshStandardMaterial||m.isMeshPhysicalMaterial||m.transparent||
-    m.alphaTest||m.alphaMap||m.emissive.getHex()||m.emissiveMap||
-    mesh.castShadow||!mesh.receiveShadow||!g.index||g.groups.length)return null
+    m.alphaMap||m.emissiveMap||!mesh.receiveShadow||!g.index||g.groups.length)return null
+  if(!detail&&(m.alphaTest||m.emissive.getHex()||mesh.castShadow))return null
   const {position,normal,color,uv}=g.attributes
-  if(!position||!normal||!uv||color?.itemSize!==4||!color.normalized||
+  if(!uv&&(!detail||m.map||m.normalMap||m.aoMap||m.roughnessMap||m.metalnessMap))return null
+  if(!position||!normal||color?.itemSize!==4||!color.normalized||
     !(color.array instanceof Uint16Array||color.array instanceof Uint8Array)||
-    color.isInterleavedBufferAttribute||uv.isInterleavedBufferAttribute||Object.keys(g.attributes).length!==4)return null
+    color.isInterleavedBufferAttribute||uv?.isInterleavedBufferAttribute||Object.keys(g.attributes).length!==(uv?4:3))return null
   if(mesh.matrixWorld.determinant()<=0)return null
   return [
     m.name.split(' | ').at(-1),color.array.BYTES_PER_ELEMENT,m.side,m.color.r,m.color.g,m.color.b,
-    m.metalness,m.roughness,m.vertexColors,m.flatShading,m.opacity,
+    m.metalness,m.roughness,m.vertexColors,m.flatShading,m.opacity,!!uv,
+    m.alphaTest,m.emissive.r,m.emissive.g,m.emissive.b,m.emissiveIntensity,
     m.map?.uuid,m.normalMap?.uuid,m.normalMapType,m.normalScale.x,m.normalScale.y,
     m.roughnessMap?.uuid,m.metalnessMap?.uuid,m.aoMap?.uuid,m.aoMapIntensity,m.envMapIntensity
   ].join('/')
 }
 
-function collect(parts){
+function collect(parts,local=false){
   const n=parts.reduce((sum,p)=>sum+p.mesh.geometry.attributes.position.count,0)
   const position=new T.BufferAttribute(new Float32Array(3*n),3)
   const normal=new T.BufferAttribute(new Float32Array(3*n),3)
-  const uv=new T.BufferAttribute(new Float32Array(2*n),2)
+  const uv=parts[0].mesh.geometry.attributes.uv&&new T.BufferAttribute(new Float32Array(2*n),2)
   const Channel=parts[0].mesh.geometry.attributes.color.array.constructor
   const color=new T.BufferAttribute(new Channel(4*n),4,true)
-  const streams={position,normal,uv,color}
+  const streams={position,normal,color}
+  if(uv)streams.uv=uv
+  if(local)streams.siteFrame=new T.BufferAttribute(new Float32Array(n),1)
   const tiles=[]
   const matrix=new T.Matrix3(),v=new T.Vector3()
   let offset=0
@@ -38,16 +45,20 @@ function collect(parts){
     matrix.getNormalMatrix(mesh.matrixWorld)
     for(let i=0;i<a.position.count;i++){
       const j=offset+i
-      v.fromBufferAttribute(a.position,i).applyMatrix4(mesh.matrixWorld).toArray(position.array,j*3)
+      if(local){
+        position.copyAt(j,a.position,i)
+        streams.siteFrame.setX(j,tiles.length)
+      }else v.fromBufferAttribute(a.position,i).applyMatrix4(mesh.matrixWorld).toArray(position.array,j*3)
       v.fromBufferAttribute(a.normal,i).applyNormalMatrix(matrix).toArray(normal.array,j*3)
     }
-    uv.array.set(a.uv.array,offset*2)
+    if(uv)uv.array.set(a.uv.array,offset*2)
     color.array.set(a.color.array,offset*4)
     const indices=new Uint32Array(index.count)
     for(let i=0;i<index.count;i++)indices[i]=offset+index.getX(i)
     offset+=a.position.count
     tiles.push({obj:root,indices,box:mesh.worldBox,c:mesh.worldBox.getCenter(new T.Vector3())})
-    mesh.removeFromParent()
+    if(mesh.castShadow)mesh.layers.set(SUN_LAYER)
+    else mesh.removeFromParent()
   }
   return {streams,tiles}
 }
@@ -58,7 +69,7 @@ export function assembleArchitecture(scene,landmarks){
   const buildings=landmarks.slice().sort((a,b)=>a.name.localeCompare(b.name))
   for(const {high:root} of buildings)root.traverse(mesh=>{
     if(!mesh.isMesh)return
-    const key=signature(mesh)
+    const key=state(mesh)
     if(!key)return
     let parts=groups.get(key)
     if(!parts)groups.set(key,parts=[])
@@ -77,4 +88,70 @@ export function assembleArchitecture(scene,landmarks){
     }
   }
   return batches
+}
+
+// Retain the order of transformations used for the Blender sources.
+// Rounding the position in map space before projection shifts fine shop
+// lettering, intersecting trim and the silhouette of the leaf cutouts.
+function localFinish(family){
+  const source=family[0].mesh.material
+  const material=new T.MeshStandardNodeMaterial()
+  T.MeshStandardMaterial.prototype.copy.call(material,source)
+  const poses=uniformArray(family.map(({mesh})=>mesh.matrixWorld),'mat4')
+  const transform=poses.element(attribute('siteFrame','float').toInt())
+  const local=vec4(positionGeometry,1)
+  material.positionNode=transform.mul(local).xyz
+  material.setupPositionView=()=>cameraViewMatrix.mul(transform).mul(local).xyz
+  return material
+}
+
+// The same survey also contains simplified landmark silhouettes, lanterns,
+// shop lettering and leaf cutouts. Keep their depth passes in the original
+// local coordinate frame (a small rounding shift shows up on a cutout).
+// Group only the visible colour geometry, preserving each site's LOD owner.
+export function assembleDetails(scene,landmarks,inspect=false){
+  const families=new Map(),parts=[],reference=[]
+  const gather=(root,low)=>root?.traverse(mesh=>{
+    if(!mesh.isMesh||!mesh.layers.isEnabled(0))return
+    const m=mesh.material,key=m.name.split(' | ').at(-1)
+    if(low?key!=='Matte':!['Rameaux','Mailles','Lampes','Piece','Type'].includes(key))return
+    const signature=state(mesh,true)
+    if(!signature)return
+    const k=low?'low/'+signature:signature
+    let list=families.get(k)
+    if(!list)families.set(k,list=[])
+    list.push({root,mesh})
+  })
+  for(const entry of landmarks.slice().sort((a,b)=>a.name.localeCompare(b.name))){
+    gather(entry.high,false);gather(entry.low,true)
+  }
+  for(const family of families.values()){
+    if(family.length<2)continue
+    if(inspect)for(const {mesh} of family){
+      const copy=mesh.clone(false)
+      copy.castShadow=false;copy.layers.set(0)
+      copy.visible=false
+      boundSurveyMesh(copy)
+      mesh.parent.add(copy)
+      reference.push(copy)
+    }
+    const material=localFinish(family)
+    const {streams,tiles}=collect(family,true)
+    for(const layer of [STREET_LAYER,CAPTURE_LAYER]){
+      const group=new SurveySurface('Vues / '+material.name.split(' | ').at(-1),material,tiles,streams,layer)
+      // Keep the original day, dusk and rain schedule on every view.
+      const source=family[0].mesh.material
+      if(source.emissive.getHex())group.onBeforeRender=()=>{
+        material.emissiveIntensity=source.emissiveIntensity
+      }
+      scene.add(group)
+      parts.push(group)
+    }
+  }
+  const sets={parts}
+  if(inspect)sets.enable=active=>{
+    for(const mesh of parts)mesh.visible=active
+    for(const mesh of reference)mesh.visible=!active
+  }
+  return sets
 }

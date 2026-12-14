@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 // and browser lifetime comparable. Skip the transition itself and include
 // both AB and BA orderings. Use drivetime.mjs separately for real frame times.
 const kind=process.env.QA_PAIR||'solar'
+if(kind==='details')process.env.QA_PARAM=(process.env.QA_PARAM||'')+'&details'
 if(kind==='solar')process.env.QA_PARAM=(process.env.QA_PARAM||'')+'&solar=inspect'
 await inspect('paired',async({page,shot,log})=>{
   const names=process.argv.slice(2)
@@ -35,6 +36,7 @@ await inspect('paired',async({page,shot,log})=>{
       const preview=mist.preview.visible,alpha=mist.alpha.value,drops=mist.spray.mesh.visible
       const apply=active=>{
         switch(kind){
+          case 'details':stage.details.enable(active);break
           case 'cabin':g.model.cabin.enable(active);break
           case 'traffic':g.civilians.useBatches(active);break
           case 'instances':stage.cullInstances(active);break
@@ -85,6 +87,6 @@ await inspect('paired',async({page,shot,log})=>{
     log.rows.push({name,summary,result})
     console.log(name,kind,'CPU median, mean and p95 in ms, calls',...summary.map(s=>[...s.cpu,s.calls]))
     if(kind==='audio')console.log('Audio off and on, frame intervals in ms',summary.map(s=>s.ms))
-    if(kind==='solar'||kind==='audio')assert.equal(summary[0].tris,summary[1].tris)
+    if(kind==='solar'||kind==='audio'||kind==='details')assert.equal(summary[0].tris,summary[1].tris)
   }
 })

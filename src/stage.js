@@ -13,7 +13,7 @@ import {Woodland} from './woodland.js'
 import {cloudField} from './atmosphere.js'
 import {SUN_LAYER,alignSun,prepareLandmark,solarCasters} from './shadows.js'
 import {STREET_LAYER,SurveySurface,assembleSurvey} from './survey.js'
-import {assembleArchitecture} from './architecture.js'
+import {assembleArchitecture,assembleDetails} from './architecture.js'
 import {streetLights} from './lamplight.js'
 import {lightField,Skylight} from './skylight.js'
 import {StreetVisibility} from './visibility.js'
@@ -60,6 +60,7 @@ export class Stage {
     this.batches=[];this.landmarks=[]
     this.focus=new V()
     this.sunSurvey=settings.sunSurvey
+    this.inspectDetails=settings.inspectDetails
     this.resident=!settings.packIndices
     this.resize()
   }
@@ -120,6 +121,7 @@ export class Stage {
     const proxies=this.resident&&this.player?reflectionGeometry(this):null
     this.surfaces=assembleSurvey(this.survey,this.batches)
     this.architecture=assembleArchitecture(this.survey,this.landmarks)
+    this.details=assembleDetails(this.survey,this.landmarks,this.inspectDetails)
     this.visibility=new StreetVisibility(this)
     // Mirror, river and street select different triangles but can all
     // reuse the same surveyed index buffers, including the distant crowns.
