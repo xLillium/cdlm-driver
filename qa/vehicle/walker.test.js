@@ -195,3 +195,30 @@ test('walk and run contact phases follow ground speed and bound vertical excursi
   }
   player.dispose()
 })
+
+test('resident shadows share the walking pose and keep the portrait lens independent', async () => {
+  const {residentShadow,SUN_LAYER} = await import('../../src/shadows.js')
+  const driver = walkerFactory(templates)
+  const actor = driver.createLocal(3)
+  const [high,low] = actor.lod.levels.map(l => l.object)
+  const sun = residentShadow(actor.lod)
+  assert.equal(sun.skeleton,high.skeleton)
+  assert.equal(sun.geometry,low.geometry)
+  assert.equal(sun.layers.mask,1 << SUN_LAYER)
+  assert.equal(sun.castShadow,true)
+  assert.equal(high.castShadow,false)
+  assert.equal(low.castShadow,false)
+  const camera = new PerspectiveCamera(55)
+  for(const z of [1.5,35,3.8]){
+    actor.update({speed:1.55,turn:.3},1/60)
+    actor.root.updateMatrixWorld(true)
+    camera.position.z=z
+    camera.updateMatrixWorld(true)
+    actor.lod.update(camera)
+    assert.equal(high.visible,z<12)
+    assert.equal(sun.visible,true)
+    assert.ok(sun.matrixWorld.equals(low.matrixWorld))
+  }
+  actor.dispose()
+  driver.dispose()
+})

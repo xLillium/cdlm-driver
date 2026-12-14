@@ -32,7 +32,7 @@ try{
   const config=evidence.config={
     from:+(env.QA_FROM||0),to:+(env.QA_TO||0),seconds:+(env.QA_DURATION||210),
     pace:+(env.QA_PACE||.85),view:env.QA_VIEW||'',weather:env.QA_WEATHER||'',
-    destination:env.QA_DEST||'',traffic:env.QA_TRAFFIC!=='0',events:env.QA_EVENTS||''
+    trace:!!env.QA_TRACE,destination:env.QA_DEST||'',traffic:env.QA_TRAFFIC!=='0',events:env.QA_EVENTS||''
   }
   const trial=await page.evaluate(async opts=>{
     const game=window.langeais
@@ -55,6 +55,30 @@ try{
     let cmd,progress=0,previous,initial,off=0,peak=0
     const poll=controls.poll,loop=game.loop
     const start=game.diagnostics()
+    const resources=[],backend=renderer.backend
+    const pipeline=backend.createRenderPipeline,draw=backend.draw
+    if(opts.trace){
+      const seen=new WeakSet()
+      const save=(ro,event,duration)=>{
+        const mesh=ro.object
+        let parent=mesh
+        while(parent.parent&&parent.parent!==stage.scene&&parent.parent!==stage.survey)parent=parent.parent
+        const l=stage.landmarks.find(l=>l.high===parent||l.low===parent)
+        resources.push([round(cmd?.s||0),game.frame,event,round(duration),l?.name||parent.name,mesh.name,
+          ro.material.name||ro.material.type,ro.camera===stage.sun.shadow.camera?'sun':ro.camera===stage.camera?'main':'other'])
+      }
+      backend.createRenderPipeline=function(ro,...args){
+        const t=performance.now()
+        try{return pipeline.call(this,ro,...args)}finally{save(ro,'compile',performance.now()-t)}
+      }
+      backend.draw=function(ro,...args){
+        if(!seen.has(ro.geometry)){
+          seen.add(ro.geometry)
+          save(ro,'geometry',0)
+        }
+        return draw.call(this,ro,...args)
+      }
+    }
     controls.poll=function(){
       const input=poll.call(controls)
       cmd=pilot(stage.rain,game.traffic.near)
@@ -86,12 +110,13 @@ try{
         window.__THREE_GAME_TEST_HOOKS__.setPausedForScreenshot(false)
       })
     }finally{
+      if(opts.trace){backend.draw=draw;backend.createRenderPipeline=pipeline}
       controls.poll=poll
       game.loop=loop
       window.__THREE_GAME_TEST_HOOKS__.setPausedForScreenshot(true)
     }
     const canvas=renderer.domElement
-    return {start,end:game.diagnostics(),records,endpoint,progress,off,peak,
+    return {start,end:game.diagnostics(),records,resources,endpoint,progress,off,peak,
       finished:progress>=endpoint,output:[canvas.width,canvas.height]}
   },config)
   const {records,...result}=trial

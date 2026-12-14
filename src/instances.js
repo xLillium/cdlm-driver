@@ -16,11 +16,7 @@ export class District {
     m.name='Langeais · '+(geometry.name||material.name||'District')
     m.castShadow=shadow;m.receiveShadow=receive
     m.matrixAutoUpdate=false;m.frustumCulled=false
-    m.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    if(tint){
-      m.setColorAt(0,new T.Color())
-      m.instanceColor.setUsage(T.DynamicDrawUsage)
-    }
+    if(tint)m.setColorAt(0,new T.Color())
     m.count=0;m.visible=false
     this.stage.scene.add(m)
     this.meshes.push(m)

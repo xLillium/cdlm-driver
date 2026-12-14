@@ -44,8 +44,8 @@ export class Woodland {
     m.matrixAutoUpdate=false;m.frustumCulled=false
     m.castShadow=shadow;m.receiveShadow=receive
     m.setColorAt(0,new T.Color())
-    m.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    m.instanceColor.setUsage(T.DynamicDrawUsage)
+    // finish() marks the changed prefix. DynamicDrawUsage would upload
+    // the entire reserved capacity even between district changes.
     m.count=0;m.visible=false
     this.stage.scene.add(m);this.parts.push(m)
     return m

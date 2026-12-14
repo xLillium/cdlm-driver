@@ -35,7 +35,7 @@ export class Stage {
     this.camera.layers.enable(STREET_LAYER)
     this.scene.add(this.camera)
     this.renderer=new T.WebGPURenderer({canvas,antialias:true,alpha:false,
-      forceWebGL:settings.webgl||false,logarithmicDepthBuffer:true})
+      forceWebGL:settings.webgl||false,logarithmicDepthBuffer:true,trackTimestamp:settings.timings===true})
     this.renderer.toneMapping=T.ACESFilmicToneMapping
     this.renderer.toneMappingExposure=1.04
     this.renderer.shadowMap.enabled=true

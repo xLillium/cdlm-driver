@@ -1,3 +1,4 @@
+import {prepareDrive} from './warmup.js'
 import {Stage} from './stage.js'
 import {RoadNetwork} from './network.js'
 import {Driver,STEP} from './driving.js'
@@ -34,7 +35,8 @@ const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 class Langeais {
   constructor(){
     this.settings=readPreferences()
-    this.stage=new Stage(el('world'),{webgl:options.has('webgl'),quality:this.settings.quality})
+    this.stage=new Stage(el('world'),{webgl:options.has('webgl'),quality:this.settings.quality,
+      timings:options.has('qa')&&options.has('timings')})
     this.state='loading';this.weather={rain:0,night:false,dusk:false}
     this.playTime=0;this.sceneTime=0;this.lightSwitch=null;this.frame=0
     this.last=0;this.acc=0;this.hold=false;this.fps=0;this.stateTime=0
@@ -89,7 +91,12 @@ class Langeais {
     await tick()
     progress(90,'Warming up the engine')
     this.render(0,this.controls.poll(),true)
+    progress(94,'Preparing the town and residents')
     await tick()
+    this.residents.prepare()
+    this.civilians.prepare()
+    await prepareDrive(stage)
+    progress(99,'Ready to drive')
     this.render(0,this.controls.poll(),true)
     this.change('title')
     if(options.has('drive')||options.has('place')){

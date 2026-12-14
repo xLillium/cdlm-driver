@@ -175,6 +175,15 @@ export class TrafficModels {
     this.stage=stage;this.factory=factory
     this.active=new Map();this.pools={}
   }
+  prepare(){
+    for(const id of ['traffic','city','estate','van']){
+      const model=this.factory(id,true)
+      model.root.visible=false
+      this.stage.scene.add(model.root)
+      const bin=this.pools[id]??=[]
+      bin.push(model)
+    }
+  }
   update(dt,player,traffic,extra=[]){
     const list=traffic.near.filter(q=>q.active&&dist(q,player)<195)
     list.push(...extra)
@@ -190,7 +199,9 @@ export class TrafficModels {
       if(!model){
         model=this.pools[agent.id]?.pop()||this.factory(agent.id,true)
         if(agent.paint)model.setPaint(agent.paint)
-        this.active.set(agent,model);world.add(model.root)
+        model.root.visible=true
+        this.active.set(agent,model)
+        if(model.root.parent!==world)world.add(model.root)
       }
       model.root.position.set(agent.x,agent.y+.014,agent.z)
       model.root.rotation.set(agent.pitch||0,agent.yaw,0,'YXZ')

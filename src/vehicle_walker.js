@@ -209,11 +209,17 @@ function leg(get, side) {
   }
 }
 
+class ResidentRoot extends THREE.Group {
+  updateMatrixWorld(force) {
+    if (this.visible) super.updateMatrixWorld(force)
+  }
+}
+
 function character(template, variant, seed) {
   const human = variant < 0
   const rng = random(seed)
   const resources = new Set()
-  const root = new THREE.Group()
+  const root = human ? new THREE.Group() : new ResidentRoot()
   root.name = human ? 'RIVE 37 / On foot' : 'Langeais / Resident ' + seed
   const figure = cloneRig(template)
   const get = name => figure.getObjectByName(name)

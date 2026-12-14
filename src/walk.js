@@ -1,3 +1,4 @@
+import {residentShadow} from './shadows.js'
 import {Vector3} from 'three'
 import {STEP} from './driving.js'
 import {angle,bearing,clamp,damp,dist,mix,project,random,track} from './math.js'
@@ -166,6 +167,24 @@ export class Residents {
       }
     }
   }
+  prepare(){
+    // Pool in reverse order so a fresh walk still receives seeds 121…134.
+    for(let i=13;i>=0;i--){
+      const actor=this.player.createLocal(121+i)
+      if(actor.lod)residentShadow(actor.lod)
+      actor.root.visible=false
+      this.stage.scene.add(actor.root)
+      this.pool.push(actor)
+    }
+    for(const g of this.guests){
+      const actor=g.actor=this.player.createLocal(g.seat.seed)
+      if(actor.lod)residentShadow(actor.lod)
+      actor.root.visible=false
+      actor.root.position.set(g.seat.x,g.seat.y,g.seat.z)
+      actor.root.rotation.y=g.seat.yaw
+      this.stage.scene.add(actor.root)
+    }
+  }
   update(focus,t,dt,traffic=true){
     const range=this.stage.quality==='performance'?60:100
     // The local placement of each occupied chair is part of the Blender
@@ -176,12 +195,6 @@ export class Residents {
       const active=patrons.includes(g)
       if(!active){if(g.actor)g.actor.root.visible=false;continue}
       const {seat}=g
-      if(!g.actor){
-        g.actor=this.player.createLocal(seat.seed)
-        this.stage.scene.add(g.actor.root)
-        g.actor.root.position.set(seat.x,seat.y,seat.z)
-        g.actor.root.rotation.y=seat.yaw
-      }
       g.actor.root.visible=true
       g.actor.update({pose:'seated',seatHeight:.46,tableHeight:.74,look:Math.sin(t*.6+seat.seed)*.071},dt)
     }

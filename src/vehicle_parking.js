@@ -194,11 +194,9 @@ export function parkedVehicles(prototypes, specs, ground, rows, { distance = 195
     m.count = 0
     m.visible = false
     m.frustumCulled = false
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     if (mat !== shadow) {
       if (m.instanceColor === null) {
         m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, count) * 3), 3)
-        m.instanceColor.setUsage(THREE.DynamicDrawUsage)
       }
       m.castShadow = !!shade
       m.receiveShadow = !!shade

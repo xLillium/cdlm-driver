@@ -18,6 +18,21 @@ export function depthMesh(geometry,name,side=T.DoubleSide){
 // The shadow camera has a dedicated layer. Avoid sorting or projecting
 // receivers (roads, decals, glass, sky, etc.) as candidate shadow casters.
 // Actors enter the scene as complete rigs, including pooled traffic.
+// The depth texel is 3–6 cm across. Use the same animated skeleton with
+// the street silhouette, regardless of which lens sees the portrait. The
+// extra mesh references the existing skin without duplicating its buffers.
+export function residentShadow(lod){
+  const [portrait,street]=lod.levels.map(l=>l.object)
+  const depth=street.clone(false)
+  depth.name='Resident · shadow'
+  depth.layers.set(SUN_LAYER)
+  depth.visible=depth.castShadow=true
+  depth.receiveShadow=false
+  portrait.castShadow=street.castShadow=false
+  lod.add(depth)
+  return depth
+}
+
 function register(mesh){
   if(mesh.castShadow&&mesh.isMesh)mesh.layers.enable(SUN_LAYER)
 }
