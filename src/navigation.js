@@ -26,7 +26,9 @@ const PLACES=[
  ['mairie','Mairie de Langeais',109508028,108,-1],
  ['pellet','École Henry Pellet',109508028,67,-1],
  ['kiosque','Kiosque à musique',109508028,31,-1],
- ['bus','Arrêt de bus du Kiosque',171603657,12,-1]
+ ['bus','Arrêt de bus du Kiosque',171603657,12,-1],
+ ['tourisme','Office de Tourisme',39195768,108,-1],
+ ['thiers','Rue Thiers',39195768,51,1]
 ]
 export function metres(d){
   return d>=1000?(d/1000).toFixed(2)+' km':Math.max(0,Math.round(d))+' m'
@@ -120,6 +122,8 @@ export class Exploration {
     if(id==='pellet')point.search+=' ecole elementaire henri pellet clos de la fourche'
     if(id==='kiosque')point.search+=' kiosque manege carousel carrousel poste la fringale'
     if(id==='bus')point.search+=' remi bus gare arret kiosque'
+    if(id==='tourisme')point.search+=' office tourisme hotel errard'
+    if(id==='thiers')point.search+=' pharmacie reinitas bijouterie'
     if(id==='cinema')point.search+=' espace jean hugues anglade place leon boyer parking cinema'
     // OSM maps the only drive in via Place Archambault Boisaubert as
     // motor_vehicle=private. Keep the actual street pinned beyond the entrance.

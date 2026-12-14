@@ -176,6 +176,7 @@ Open the map with **M** and search for **Cinéma**, **École Henry Pellet**, **K
 | --- | --- | --- |
 | Place Léon Boyer | [Anglade](../blender_src/anglade.py), [square](../blender_src/place_boyer.py), [shop row](../blender_src/halles_boyer.py) | Cinema entrances, parking aisles, paving, bakery and adjoining frontages |
 | Place du 14 Juillet | [Pellet](../blender_src/pellet.py), [bandstand](../blender_src/kiosque.py), [gardens](../blender_src/place_juillet.py), [south side](../blender_src/fringale.py) | School wings, passage, balustrades, entrance railings, memorial, terrace and parking |
+| Rue Thiers | [Office de Tourisme and Hôtel Errard](../blender_src/office.py), [both shop rows](../blender_src/thiers.py) | Five intersecting gables, stepped cornices, wrought iron, pharmacy, optician, barber and the Rue Rabelais corner |
 | Place Joseph Martin | [station](../blender_src/landmark_gare.py), [forecourt](../blender_src/parvis.py) | Paired clock, ramp, bus bay, stopping point, bike shelters and station loop |
 
 BD TOPO provides the building boundaries. IGN LiDAR HD roof returns and ground samples determine the sections, street levels and setbacks. Street-level observations inform the openings and signs. Individual ornaments, colours, window stock, hidden garden elevations and interior depth are estimates. Shop names and uses reflect the reference dates and can change. Google Maps street views were used for visual comparison. The meshes, typography, texture maps and window contents are generated locally.
@@ -188,7 +189,8 @@ Use the project Python environment with the cached wide survey. The survey step 
 python scripts/bourg_scan.py
 python scripts/build_quartier.py --district cinema
 python scripts/build_quartier.py --district mairie
-python scripts/build_quartier.py --district gare --publish
+python scripts/build_quartier.py --district gare
+python scripts/build_quartier.py --district thiers --publish
 npm run check:map
 ```
 

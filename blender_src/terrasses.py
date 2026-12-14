@@ -644,11 +644,8 @@ def jardins(S):
             S.block(x,1.188,2.71,.416,.415,.165,'mineral',1.,ch=.023)
         for a,b in [(13.648,5.184),(16.76,3.089),(17.96,2.143)]:
             S.bush(a,b,.105,1.371,3.64,.829,True)
-    with S.section_EN("Hôtel · feuillage du pignon",(158.785,61.029),(166.069,67.287)) as W:
-        # The end wall is already present in the IGN building solid.
-        S.ivy(W*.223,-.19,0,W*.455,4.961,density=1.107)
-        S.ivy(W*.701,-.113,3.979,W*.536,.773,density=1.044)
-        S.bush(.051,-.213,-.01,1.067,4.395,.81,True)
+    # The ivy at the corner belongs to the inset bays of the surveyed
+    # Errard façade in office.py. The independent layer crossed the windows.
     with S.section_EN("Place du 14 Juillet · bornes",(148.881,43.014),(155.648,44.139)) as W:
         for i in range(4):
             with S.ground(i*W/3,0):S.post()

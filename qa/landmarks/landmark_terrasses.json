@@ -1,15 +1,15 @@
 {
   "asset": "landmark_terrasses",
-  "triangles": 160296,
-  "vertices": 148712,
+  "triangles": 154990,
+  "vertices": 142996,
   "minXYZ": [
     -60.73302459716797,
     -17.944625854492188,
     -0.9471206665039062
   ],
   "maxXYZ": [
-    66.24358367919922,
-    27.34773826599121,
+    62.869049072265625,
+    22.31774139404297,
     5.673320293426514
   ],
   "materials": [
@@ -29,9 +29,9 @@
     "Val de Loire | Lampes",
     "Val de Loire | Enduit"
   ],
-  "parts": 20,
+  "parts": 19,
   "zeroAreaTriangles": 0,
-  "bytes": 23254428,
+  "bytes": 22955268,
   "draws": 15,
   "embeddedMaps": 25,
   "localENU": [

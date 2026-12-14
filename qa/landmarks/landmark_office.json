@@ -1,0 +1,52 @@
+{
+  "asset": "landmark_office",
+  "triangles": 80631,
+  "vertices": 68069,
+  "minXYZ": [
+    -44.36153793334961,
+    -16.874588012695312,
+    -3.800680637359619
+  ],
+  "maxXYZ": [
+    55.53976821899414,
+    72.55348205566406,
+    11.97000789642334
+  ],
+  "materials": [
+    "Val de Loire | Ardoise",
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Iron",
+    "Val de Loire | Glass",
+    "Val de Loire | Matte",
+    "Val de Loire | Mineral",
+    "Val de Loire | Paint",
+    "Val de Loire | Brique",
+    "Val de Loire | Crepi",
+    "Val de Loire | Soubassement",
+    "Val de Loire | Lampes",
+    "Val de Loire | Piece",
+    "Val de Loire | Buis",
+    "Val de Loire | Rameaux",
+    "Val de Loire | Chene"
+  ],
+  "parts": 12,
+  "zeroAreaTriangles": 0,
+  "bytes": 16896484,
+  "draws": 15,
+  "embeddedMaps": 27,
+  "position": [
+    175.0,
+    41.45,
+    -73.0
+  ],
+  "buildings": [
+    327590,
+    327749,
+    327747,
+    327750
+  ],
+  "solids": 29,
+  "walkPlanes": 1,
+  "modelNotes": "Rue Thiers et place du 14 Juillet. Office de Tourisme, pavillon à fronton et hôtel Errard. Orientations et profils IGN. Devantures, sculpture et jardin interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

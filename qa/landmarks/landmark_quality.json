@@ -637,6 +637,35 @@
       },
       "maxBoundChangeMetres": 1.1034
     },
+    "office": {
+      "hero": {
+        "pivotENU": [
+          175.0,
+          73.0,
+          41.45
+        ],
+        "triangles": 80631,
+        "primitives": 15,
+        "verticesInGLB": 141021,
+        "packedTextures": 27,
+        "bytes": 16896484,
+        "minTriangleSquareMetres": 1.7655e-07
+      },
+      "lod": {
+        "pivotENU": [
+          175.0,
+          73.0,
+          41.45
+        ],
+        "triangles": 13535,
+        "primitives": 1,
+        "verticesInGLB": 21551,
+        "packedTextures": 0,
+        "bytes": 772084,
+        "minTriangleSquareMetres": 7.982e-06
+      },
+      "maxBoundChangeMetres": 0.2387
+    },
     "parvis": {
       "hero": {
         "pivotENU": [
@@ -723,6 +752,35 @@
         "minTriangleSquareMetres": 8.6571e-05
       },
       "maxBoundChangeMetres": 1.6788
+    },
+    "thiers": {
+      "hero": {
+        "pivotENU": [
+          208.0,
+          118.0,
+          41.45
+        ],
+        "triangles": 179936,
+        "primitives": 18,
+        "verticesInGLB": 324855,
+        "packedTextures": 27,
+        "bytes": 25666428,
+        "minTriangleSquareMetres": 3.8812e-07
+      },
+      "lod": {
+        "pivotENU": [
+          208.0,
+          118.0,
+          41.45
+        ],
+        "triangles": 25551,
+        "primitives": 1,
+        "verticesInGLB": 49865,
+        "packedTextures": 0,
+        "bytes": 1750248,
+        "minTriangleSquareMetres": 8.3953e-06
+      },
+      "maxBoundChangeMetres": 0.3335
     }
   },
   "totals": {

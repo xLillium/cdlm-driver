@@ -288,6 +288,7 @@ class Elevation:
         cuts=[(x,z,b,h+r) for x,z,b,h,r,*_ in self.bays]
         S.envelope(0,w,0,self.base,top,cuts,self.mat,self.wall,.269)
         for (x,a),(y,b) in zip(self.profile,self.profile[1:]):
+            if y-x<.001:continue  # vertical discontinuity along a party wall
             if max(a,b)-top>.001:
                 p=[(x,top),(y,top)]
                 if b>top+.001:p.append((y,b))

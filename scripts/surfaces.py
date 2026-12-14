@@ -5,7 +5,7 @@ from meshpack import MeshPack, Batch, tint
 import triangle as tr
 import cv2, time
 from shapely.ops import substring
-import bridges,paving,stream,vistas,mistrais,lotissements,boyer,juillet,martin
+import bridges,paving,stream,vistas,mistrais,lotissements,boyer,juillet,martin,voie_thiers as thiers
 
 D=BRIDGE_DIR
 R=np.array([-D[1],D[0]])
@@ -75,6 +75,7 @@ def shapes(data):
     road,walk,path,carpark=boyer.geometry(road,walk,path,carpark)
     road,walk,path,carpark=juillet.geometry(road,walk,path,carpark)
     road,walk,path,carpark=martin.geometry(road,walk,path,carpark)
+    road,walk,path,carpark=thiers.geometry(road,walk,path,carpark)
     setts=road.intersection(shp.union_all([Polygon(p).buffer(0) for p in paving.SETTS]))
     road=road.difference(setts)
     return [shp.set_precision(shp.union_all(list(polys(g))) if g.geom_type=='GeometryCollection' else g,.02)
@@ -96,6 +97,8 @@ def tile_mesh(tile,groups,dist,field,shore=None):
             if len(c)>2:edges.append(LineString(c))
     if WIDE and tile.intersects(lotissements.ASPHALT):
         edges.extend(lines(shp.intersection(lotissements.ASPHALT.boundary,tile,grid_size=.02)))
+    if WIDE and tile.intersects(thiers.JOINT):
+        edges.extend(lines(shp.intersection(thiers.JOINT.boundary,tile,grid_size=.02)))
     if WIDE and tile.intersects(juillet.SURROUND):
         edges.extend(lines(shp.intersection(juillet.BOUNDARIES,tile,grid_size=.02)))
     if WIDE and tile.intersects(boyer.SURROUND):
@@ -288,6 +291,9 @@ def main():
                     col=fade[:,None]*np.ones((1,3))
                     uv=xy/[6,4.2,2.46,3.8,4.2,2.46,3.8,3.1][code]
                     if code in [2,5]:uv=uv@np.array([[.9903,.1392],[-.1392,.9903]])
+                if WIDE and code in (1,2,5,7) and area.intersects(thiers.ZONE):
+                    ii=thiers.finish(pack,mat,v,ii,xy,col)
+                    if not len(ii):continue
                 if WIDE and code in (1,2,4,7) and area.intersects(martin.ZONE):
                     ii=martin.finish(pack,mat,v,ii,xy,col)
                     if not len(ii):continue

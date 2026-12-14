@@ -1,23 +1,23 @@
 {
   "world.json.gz": {
-    "sha256": "6fa43b957bb1a6680a27490a22f67cb45b823db3c6d5d0da126bceabafb3df4e",
-    "bytes": 4406345
+    "sha256": "20c03fe9f4ff25555b5a16b6d47deaecb6f762ce52d20144e2bae7e8afb7f9df",
+    "bytes": 4409312
   },
   "ground.bin.gz": {
     "sha256": "384033e2828c4ea65bc6cf203ae27b2c72644b72b6e7860f090fedd39eff155b",
     "bytes": 9601504
   },
   "land.bin.gz": {
-    "sha256": "68f05ce1443a7868fd43cd9b770172aa0ae18970d88d9b509e702236ae52c228",
-    "bytes": 36622719
+    "sha256": "a8bdcc50b83c5910eef6aca9d2e4e35d858ff7df33739c68bfa522a67823da89",
+    "bytes": 36647291
   },
   "houses.bin.gz": {
-    "sha256": "38b1733166296163deb0550cd85fff452e347a65317b957a291cd5c96097963c",
-    "bytes": 23893987
+    "sha256": "d3f18a2d0f5b602ffc3a3b8d7538f13a0f57d87f68f2f3ea411fe1084d165534",
+    "bytes": 23513716
   },
   "roadwork.bin.gz": {
-    "sha256": "efdfec8f43061810cdf844c4b62de0ebd2c74c6ff462c3060447115afbaf7627",
-    "bytes": 5854188
+    "sha256": "9167bd87fb24fd24fdcf1bc02b9d382d4d4c70714105322609397a7e17a50311",
+    "bytes": 5853818
   },
   "valley.bin.gz": {
     "sha256": "50c7378af47249efadd276b12f182c8b26714fd7914ea62296d932f05c8fe426",
@@ -36,19 +36,19 @@
     "bytes": 66609
   },
   "planting.bin.gz": {
-    "sha256": "b44e42a016740328b2c3c77a052e121665ebfc946f71db5d2dfebc0e3c47e42f",
-    "bytes": 807896
+    "sha256": "edf117fd51cb80a7e7fa61ebfd1361495b49728b3024177bdb40cb14674d77d3",
+    "bytes": 807892
   },
   "enclosures.bin.gz": {
-    "sha256": "f2571442fd5b92c1c77f1e86993b82cff9cbaf2b5013bb9f90baa6bb984bc062",
-    "bytes": 6668995
+    "sha256": "83f633268dc4c859c43e40e6ec2235a61373eaabba14e3ab82227f4b74eccfc6",
+    "bytes": 6669376
   },
   "meadow.bin.gz": {
-    "sha256": "60a827afa3082679efb92ddc1266f3b1ae1f39479db5d6e4903b46b6070db91c",
-    "bytes": 8990257
+    "sha256": "3e1e7ebcd01376712e45a2f0e2ad857acf5e656fd642d9312abec5d47e26ac6b",
+    "bytes": 8985953
   },
   "coppice.bin.gz": {
-    "sha256": "842b5b672caa1f36278c88d5c52574f2d57d211d96d3fb473c3fa0836e5641b6",
-    "bytes": 3673812
+    "sha256": "71fe0a14292aa59c4c8f1a56072667a8d2948fc4d0e8982ae46fafee060e31b6",
+    "bytes": 3673668
   }
 }

@@ -1,23 +1,23 @@
 {
   "asset": "landmark_terrasses_lod",
-  "triangles": 19794,
-  "vertices": 11820,
+  "triangles": 19714,
+  "vertices": 11774,
   "minXYZ": [
     -60.72480392456055,
     -17.89699935913086,
     -0.9471206665039062
   ],
   "maxXYZ": [
-    65.993408203125,
-    27.09641456604004,
+    62.38848114013672,
+    22.070552825927734,
     5.1142354011535645
   ],
   "materials": [
     "Val de Loire | Matte"
   ],
-  "parts": 20,
+  "parts": 19,
   "zeroAreaTriangles": 0,
-  "bytes": 895632,
+  "bytes": 892276,
   "draws": 1,
   "embeddedMaps": 0,
   "localENU": [

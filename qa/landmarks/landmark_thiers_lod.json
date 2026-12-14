@@ -1,0 +1,52 @@
+{
+  "asset": "landmark_thiers_lod",
+  "triangles": 25551,
+  "vertices": 20251,
+  "minXYZ": [
+    -37.19999694824219,
+    -37.095001220703125,
+    -3.8006808757781982
+  ],
+  "maxXYZ": [
+    43.09999465942383,
+    44.48947525024414,
+    13.637499809265137
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 36,
+  "zeroAreaTriangles": 0,
+  "bytes": 1750248,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    208.0,
+    41.45,
+    -118.0
+  ],
+  "buildings": [
+    327744,
+    327742,
+    327741,
+    327739,
+    327743,
+    327746,
+    327545,
+    327542,
+    327589,
+    327586,
+    327585,
+    327584,
+    327583,
+    327579,
+    327576,
+    327575,
+    327570,
+    327574
+  ],
+  "solids": 21,
+  "walkPlanes": 0,
+  "modelNotes": "Rue Thiers, de l’office de tourisme au carrefour Rabelais. Contours et toits IGN. Devantures et enseignes interprétées depuis la rue, intérieurs et retours estimés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}
