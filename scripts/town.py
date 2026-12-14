@@ -8,6 +8,7 @@ from shapely.ops import split
 from scipy.spatial import cKDTree
 import shopfronts,random,time,sys,roofmesh,vistas,quartiers
 from historic import SIDES as HANDMADE
+from gambetta_roofs import corrected, unmodelled
 from solids import Frame,colour
 
 R=random.Random(3107)
@@ -309,6 +310,7 @@ def build():
             cut=can[max(0,int(z0)):min(NZ,int(z1)+1),max(0,int(x0)):min(NX,int(x1)+1)]
             top=(np.percentile(cut,82)-b['h'] if cut.size else 0)
             survey=fitted.get(b['id'])
+            if WIDE:survey=corrected(survey,poly)
             finish=finishes.get(b['id'],{})
             roof=None
             if survey:
@@ -317,7 +319,8 @@ def build():
                 if kind=='dark':kind='slate';col=col*.73
                 if kind=='tiles':col=np.array([.92,.76,.61])*R.uniform(.74,1)
                 roof=roofmesh.SurveyRoof(survey,poly,batch,kind,col,old or near)
-                roof_accessories(roof,finish.get('props',[]),uv,style)
+                props=finish.get('props',[])
+                roof_accessories(roof,unmodelled(b['id'],props) if WIDE else props,uv,style)
             else:
                 hfun,origin,side,rise=roofs(poly,eaves,top,batch,b['use'],b['roof'],old)
             if 'portal' in b:arcade(b['base'],poly,b['portal'],batch)

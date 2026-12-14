@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).parent))
 from faubourg import *
+from taille import GambettaFront
 DATA=json.loads((Path(__file__).parent/'gambetta_site.json').read_bytes())
 NAMES={
  'patisserie':'Pâtissier · Chocolatier','rabelais':'Maison de Rabelais','pignon':'Pignon de la pâtisserie',
@@ -97,7 +98,8 @@ def nord(f):
         S.lantern(.18,-.935,4.557,.772,.894)
         top();f.band(3.219,.114,.128)
         f.window(2.413,3.832,1.128,1.779,CLAIR,'slat',pediment=True)
-        f.finish(True,False)
+        f.lucarne_rue(2.64,.054,6.965,1.178,1.669)
+        f.finish(True,True)
         return
     if k=='assurances':
         c=0x43454b
@@ -114,7 +116,7 @@ def nord(f):
         S.slab(2.939,.027,1.137,.591,.702,0xb4bd47)
         top()
         f.window(m,3.799,1.217,2.025,CLAIR,'half',2,trim=.193,pediment=True)
-        f.finish(True,False)
+        f.finish(True,True)
         return
     if k=='apostrophe':
         f.facing='wash';f.tint=0xf5dbc8
@@ -189,6 +191,7 @@ def nord(f):
         f.door(4.411,.954,2.672,0x574e50)
         top()
         for x in [1.213,3.638]:f.window(x,3.818,.924,1.86,0x80999d,'half')
+        f.lucarne_rue(2.982,.132,6.746,1.261,1.876)
         f.finish()
         return
     if k in ('robes','divine'):
@@ -212,7 +215,9 @@ def nord(f):
         f.auvent(m,2.62,w+.148,.995,0xcfc5bb)
         top()
         for t in ([m] if a else [2.826,6.698]):f.window(t,4.18,1.111,1.872,0xd1cdc4,blind=True)
-        if not a:S.lantern(W-.203,-.781,4.371,.78,.705)
+        if not a:
+            S.lantern(W-.203,-.781,4.371,.78,.705)
+            f.stack(5.14,2.27,8.35,11.353,.91,1.014)
         f.finish()
         return
 
@@ -226,7 +231,7 @@ def nord(f):
         for t in (x-2.546,x-1.10,x+.309,x+1.661,x+2.528):
             S.block(t,-.609,3.28,.052,1.348,.093,'iron',FER)
         S.block(x,-1.23,3.281,width+.378,.071,.085,'iron',FER)
-        f.blade(5.346,4.173,.526,1.718,BORDEAUX,'TRAITEUR',True)
+        f.blade(5.346,5.291,.486,2.046,BORDEAUX,'TRAITEUR',True)
         f.door(7.374,2.99,2.794,0x704036,z=.046,style='gate')
         S.block(7.236,-.083,2.956,3.58,.229,.264,'oak',0xb7afac,ch=.035)
         f.plate(10,5.683,3.136)
@@ -261,6 +266,7 @@ def nord(f):
         for i,u in enumerate([1.414,4.475,7.62]):
             f.window(u,4.105,.994,1.77,0x535454,'half' if i in (0,2) else None,grid=3,volet=0xb6b1a9)
         f.lucarne(3.793,-.165,6.55,1.238,1.79,0xd7d1bd,'shed',True)
+        f.stack(.56,2.76,8.21,10.971,.759,.92)
         f.finish(False,True,False)
         return
     raise KeyError(k)
@@ -511,14 +517,16 @@ def sud(f):
 
 def build(low):
     S=Rue('gambetta',low)
+    S.details={}
     R.seed(59931)
     ox,oy,oz=DATA['origin']
     for i,(k,p) in enumerate(DATA['facades'].items()):
         with S.local(*(c-o for c,o in zip(p['origin'],DATA['origin'])),ang=p['angle']):
             S.section('01 · Boutiques et portes',NAMES[k])
-            f=Front(S,k,p)
+            f=GambettaFront(S,k,p)
             (nord if i<15 else sud)(f)
     S.write({'localENU':[ox,oy,oz],'survey':'Panoramax • atchisson • juin 2026. Volumes et arases IGN BD TOPO / LiDAR HD.',
-        'buildingFaces':len(DATA['facades']),'shops':NAMES})
+        'buildingFaces':len(DATA['facades']),'shops':NAMES,
+        **({} if low else {'stonework':S.details})})
 if __name__=='__main__':
     build(False);build(True)

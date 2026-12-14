@@ -10,7 +10,9 @@ from meshpack import Batch
 from roofmesh import SurveyRoof
 from collections import defaultdict
 from transfer import Projection
+import sys
 import inscriptions
+from gambetta_roofs import corrected, HIPS
 
 FRONTS={
  (327507,5):'patisserie',(327522,1):'rabelais',(327522,0):'pignon',
@@ -26,7 +28,7 @@ FRONTS={
  (327722,2):'pavillonrue'
 }
 SIDES={(f'batiment.{n}',j) for n,j in FRONTS}
-def site():
+def site(hips_only=False):
     data=json.loads((WORK/'land.json').read_bytes())
     roofs=json.loads((WORK/'roofs.json').read_bytes())
     field=np.load(WORK/'terrain.npy')
@@ -37,7 +39,7 @@ def site():
         key=f'batiment.{n}'
         b=survey[key]
         poly=shp.orient_polygons(Polygon(b['pts'],b['holes']).simplify(.12))
-        roof=SurveyRoof(roofs[key],poly,defaultdict(Batch),'slate',[1,1,1],True)
+        roof=SurveyRoof(corrected(roofs[key],poly),poly,defaultdict(Batch),'slate',[1,1,1],True)
         a,q=np.array(poly.exterior.coords)[j:j+2]
         cuts=roof.outline(q,a)
         L=math.dist(q,a);dr=(a-q)/L;normal=np.array([-dr[1],dr[0]])
@@ -56,6 +58,17 @@ def site():
         p=Polygon(b['pts'])
         if p.distance(Point(145,-47))<29:extra[b['id']]=b['pts']
     dst=ROOT/'blender_src/gambetta_site.json'
+    if hips_only:
+        # An eave fix must leave every mapped sill, street level and
+        # existing survey frame intact, including millimetre rounding.
+        original=json.loads(dst.read_bytes())
+        for name,f in faces.items():
+            if f['building'] not in HIPS:continue
+            old=original['facades'][name]
+            assert all(old[k]==f[k] for k in ('building','edge','origin','angle','length'))
+            old['outline']=f['outline']
+        dump(dst,original)
+        return
     dump(dst,{'origin':[100,40,41],'facades':faces,'nearby':extra})
     inscriptions.build()
-if __name__=='__main__':site()
+if __name__=='__main__':site('--hips' in sys.argv)

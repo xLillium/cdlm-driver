@@ -194,14 +194,17 @@ class Front:
                     if e>-.08:
                         S.block(q,-.012,(e-.45)/2,b-a,.036,e+.45,'damp',.92)
         if course and H>4.1:
-            for dz,out,h,c in [(-.30,.060,.16,.926),(-.172,.104,.09,.91),(-.095,.148,.063,.95)]:
-                S.block(W/2,-out*.5,H+dz,W+.018,out+.01,h,'mineral',c)
+            self.eaves()
         if pipe and not S.low and H>2:
             x=W-.077 if pipe==True else float(pipe)
             S.lathe(x,-.116,[(-.33,.059),(.77,.059),(.80,.069),(.83,.069),(.85,.052),(H-.36,.052),(H-.24,.070),(H-.18,.078)],'iron',ZINC,n=9)
             for k in np.arange(.71,H-.12,1.82):
                 S.lathe(x,-.116,[(k-.025,.069),(k+.025,.069)],'iron',0x535250,n=8)
                 S.block(x,-.048,k,.163,.115,.024,'iron',0x645f5a)
+    def eaves(self):
+        S=self.S;H=self.H;W=self.W
+        for dz,out,h,c in [(-.30,.060,.16,.926),(-.172,.104,.09,.91),(-.095,.148,.063,.95)]:
+            S.block(W/2,-out*.5,H+dz,W+.018,out+.01,h,'mineral',c)
     def band(self,h,w=.106,d=.09,c=.97):
         self.S.block(self.W/2,-d*.5,h,self.W+.011,d+.007,w,'mineral',c,ch=.006)
     def plate(self,n,x,z=3.12):
@@ -276,6 +279,13 @@ class Front:
         else:
             S.slab(x,d,z+.5*h,w,h,0x352f30,'matte')
             self.shade(x,z,w,h,volet or c,shutter)
+        self.surround(x,z,w,h,trim,arc,c,pediment)
+        if not S.low and bar:
+            S.rail(x,-.197,z+.023,w+.171,.69 if bar==1 else .82,FER if bar!=3 else LIN,bar!=1)
+            for s in (-1,1):
+                S.block(x+s*(w*.5+.086),-.094,z+(.71 if bar==1 else .84),.038,.222,.037,'iron',FER)
+    def surround(self,x,z,w,h,trim,arc,c,pediment):
+        S=self.S;l=x-w*.5;r=x+w*.5
         S.block(x,-.063,z-.063,w+.224,.264,.141,'mineral',.88,ch=.011)
         if not S.low:
             S.block(x,-.049,z-.136,w+.147,.176,.049,'mineral',.67)
@@ -289,10 +299,6 @@ class Front:
                         S.block(x,-.102,z+h+trim*1.55,w+2.9*trim,.21,.091,'mineral',.88,ch=.008)
                         S.block(x,-.063,z+h+trim*1.85,w+2.2*trim,.117,.127,'mineral',.96)
                 else:self.voute(x,z+h,w,arc,trim,c,False)
-            if bar:
-                S.rail(x,-.197,z+.023,w+.171,.69 if bar==1 else .82,FER if bar!=3 else LIN,bar!=1)
-                for s in (-1,1):
-                    S.block(x+s*(w*.5+.086),-.094,z+(.71 if bar==1 else .84),.038,.222,.037,'iron',FER)
     def voute(self,x,z,w,drop,trim,c,fill=True):
         S=self.S
         n=6 if S.low else 12

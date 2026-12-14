@@ -1,15 +1,15 @@
 {
   "asset": "landmark_gambetta",
-  "triangles": 112380,
-  "vertices": 80980,
+  "triangles": 119020,
+  "vertices": 84842,
   "minXYZ": [
     -54.81985092163086,
-    -18.668785095214844,
+    -18.677658081054688,
     -1.0609999895095825
   ],
   "maxXYZ": [
     53.58393859863281,
-    9.892653465270996,
+    10.07947063446045,
     13.458999633789062
   ],
   "materials": [
@@ -26,17 +26,19 @@
     "Val de Loire | Tuffeau",
     "Val de Loire | Glass",
     "Val de Loire | Nuit",
+    "Val de Loire | Taille",
     "Val de Loire | Chene",
     "Val de Loire | Ardoise",
     "Val de Loire | Brique",
+    "Val de Loire | Tuile",
     "Val de Loire | Soubassement",
     "Val de Loire | Enduit"
   ],
   "parts": 85,
   "zeroAreaTriangles": 0,
-  "bytes": 17619568,
-  "draws": 18,
-  "embeddedMaps": 22,
+  "bytes": 19651720,
+  "draws": 20,
+  "embeddedMaps": 28,
   "localENU": [
     100,
     40,
@@ -76,5 +78,259 @@
     "pavillon": "Pavillon",
     "concierge": "La Conciergerie",
     "pavillonrue": "Escalier de la Conciergerie"
+  },
+  "stonework": {
+    "patisserie": {
+      "windows": 1,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 0
+    },
+    "rabelais": {
+      "windows": 1,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 2,
+      "shutters": 0
+    },
+    "pignon": {
+      "windows": 3,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 0
+    },
+    "cave": {
+      "windows": 6,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 0
+    },
+    "vert": {
+      "windows": 1,
+      "hoods": 1,
+      "dentils": 20,
+      "keys": 0,
+      "bands": 1,
+      "shutters": 0,
+      "lucarnes": 1
+    },
+    "assurances": {
+      "windows": 1,
+      "hoods": 1,
+      "dentils": 17,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 0
+    },
+    "apostrophe": {
+      "windows": 2,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 1,
+      "shutters": 0
+    },
+    "banque": {
+      "windows": 2,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 2,
+      "bands": 0,
+      "shutters": 0
+    },
+    "balcon": {
+      "windows": 5,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 0
+    },
+    "galerie": {
+      "windows": 2,
+      "hoods": 0,
+      "dentils": 17,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 4,
+      "lucarnes": 1
+    },
+    "robes": {
+      "windows": 2,
+      "hoods": 0,
+      "dentils": 35,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 0,
+      "stacks": 1
+    },
+    "divine": {
+      "windows": 1,
+      "hoods": 1,
+      "dentils": 17,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 2
+    },
+    "boucher": {
+      "windows": 2,
+      "hoods": 2,
+      "dentils": 31,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 4
+    },
+    "porche": {
+      "windows": 1,
+      "hoods": 1,
+      "dentils": 10,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 2
+    },
+    "cafe": {
+      "windows": 3,
+      "hoods": 3,
+      "dentils": 25,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 6,
+      "stacks": 1
+    },
+    "fromagerie": {
+      "windows": 4,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 3,
+      "shutters": 0
+    },
+    "tourelle": {
+      "windows": 2,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 2,
+      "shutters": 0
+    },
+    "vins": {
+      "windows": 4,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 0
+    },
+    "beaute": {
+      "windows": 2,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 0
+    },
+    "beauterive": {
+      "windows": 2,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 0
+    },
+    "onze": {
+      "windows": 5,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 1,
+      "shutters": 0
+    },
+    "halles": {
+      "windows": 9,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 1,
+      "bands": 2,
+      "shutters": 0
+    },
+    "passage": {
+      "windows": 2,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 0
+    },
+    "pause": {
+      "windows": 3,
+      "hoods": 3,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 1,
+      "shutters": 0
+    },
+    "retour": {
+      "windows": 1,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 0
+    },
+    "boulanger": {
+      "windows": 1,
+      "hoods": 1,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 1,
+      "shutters": 0
+    },
+    "coiffure": {
+      "windows": 4,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 1,
+      "shutters": 0
+    },
+    "roumer": {
+      "windows": 1,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 0
+    },
+    "pavillon": {
+      "windows": 0,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 0
+    },
+    "concierge": {
+      "windows": 2,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 1,
+      "shutters": 0
+    },
+    "pavillonrue": {
+      "windows": 3,
+      "hoods": 0,
+      "dentils": 0,
+      "keys": 0,
+      "bands": 0,
+      "shutters": 0
+    }
   }
 }

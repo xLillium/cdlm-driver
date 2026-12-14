@@ -1,7 +1,7 @@
 {
   "asset": "landmark_gambetta_lod",
-  "triangles": 23928,
-  "vertices": 17940,
+  "triangles": 24340,
+  "vertices": 18232,
   "minXYZ": [
     -54.81985092163086,
     -18.671043395996094,
@@ -9,7 +9,7 @@
   ],
   "maxXYZ": [
     53.50844955444336,
-    9.718351364135742,
+    10.081716537475586,
     13.458999633789062
   ],
   "materials": [
@@ -17,7 +17,7 @@
   ],
   "parts": 85,
   "zeroAreaTriangles": 0,
-  "bytes": 1667376,
+  "bytes": 1696344,
   "draws": 1,
   "embeddedMaps": 0,
   "localENU": [

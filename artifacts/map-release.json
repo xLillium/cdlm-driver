@@ -12,8 +12,8 @@
     "bytes": 36704955
   },
   "houses.bin.gz": {
-    "sha256": "d3f18a2d0f5b602ffc3a3b8d7538f13a0f57d87f68f2f3ea411fe1084d165534",
-    "bytes": 23513716
+    "sha256": "f09621b6f49950dff574bbb06bba9bb1cba243f487d3fa8c349d6c6f6e59cc6a",
+    "bytes": 23515628
   },
   "roadwork.bin.gz": {
     "sha256": "9167bd87fb24fd24fdcf1bc02b9d382d4d4c70714105322609397a7e17a50311",
@@ -52,15 +52,15 @@
     "bytes": 3673723
   },
   "skyfield.bin.gz": {
-    "sha256": "329507b01be7d725d76564d60627678da9769b8dc0caee6a7834365eff2e8578",
-    "bytes": 16160392,
-    "inputs": "b8a3193ee30bded3a3a9a49cf73c64d3775ac3d861ef269c22d27abc8f0f446a",
+    "sha256": "7469bc015df198281ad8f9dba293de8a74cb6e762d10cdc8e47392321bad0d34",
+    "bytes": 16160375,
+    "inputs": "7fdfd41ed88164f94ebedc9221660d73bc2905f1072b49493740386316acd1d8",
     "probes": 10321920
   },
   "lamplight.bin.gz": {
-    "sha256": "a092fcc42b2eb34284bea49fc7f250eb59f92e1af2887231eb8b12eea0c9ddcd",
-    "bytes": 4465444,
-    "inputs": "b8a3193ee30bded3a3a9a49cf73c64d3775ac3d861ef269c22d27abc8f0f446a",
+    "sha256": "203782fd527a4288e93b8a779e9a84aa20b0e6f45e4ca6a12a29e7d0a5b7dcb8",
+    "bytes": 4464221,
+    "inputs": "7fdfd41ed88164f94ebedc9221660d73bc2905f1072b49493740386316acd1d8",
     "land": "ec630498a56f0352a0399ec5a58ec4c163d33e34f679a1487137f2d772823e4d",
     "cells": 1451,
     "lights": 289,
