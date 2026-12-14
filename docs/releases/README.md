@@ -6,6 +6,7 @@ Each row links the change you can see or feel to the evidence behind it. The gam
 
 | Version | What changed for the driver | Try it | Evidence |
 |:---|:---|:---|:---|
+| [**0.4.0**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.4.0) | Headlights sweep across the Pont suspendu and the wet paint of the RIVE. Brake lights turn the paving red. | [Meet an oncoming car](https://cdlm-driver.vercel.app/?place=bridge&night&rain&hood) | [Film and comparisons](v0.4.0) · [Night drives](v0.4.0/checks.json) |
 | [**0.3.1**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.3.1) | Less CPU work on the château approach. WebGPU stayed within budget on the measured drives. WebGL2 still had late frames. | [Start at the mairie](https://cdlm-driver.vercel.app/?place=mairie&rain) | [Route chart](v0.3.1) · [Drives and image checks](v0.3.1/checks.json) |
 | [**0.3.0**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.3.0) | Rain beads across the RIVE’s paint, follows the door curves and sheds as you accelerate. | [Start in a shower](https://cdlm-driver.vercel.app/?drive&rain&hood) | [Matched views](v0.3.0) · [Frame times](v0.3.0/checks.json) |
 | [**0.2.1**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.2.1) | Median first launch improved by 25% on WebGPU and 37% on WebGL2 on the test PC. | [Open the title screen](https://cdlm-driver.vercel.app/) | [24 launches](v0.2.1) · [Measurements](v0.2.1/checks.json) |

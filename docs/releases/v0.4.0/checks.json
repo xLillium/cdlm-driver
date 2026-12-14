@@ -1,0 +1,2988 @@
+{
+  "version": "v0.4.0",
+  "runtime": "306208f251c561923202dc3115ff724671b3addc",
+  "conditions": "High, 1920 x 1080 on an RTX 2080 Ti. Chromium 160 with local production files, traffic and audio. The first pair used v0.3.1. Next a matched bridge drive, then a separate town drive and two full J tours with steady rain at night in v0.4.0. All runs used newly launched browsers.",
+  "unitTests": 132,
+  "driving": [
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 335,
+        "to": 578,
+        "seconds": 48,
+        "pace": 0.85,
+        "view": "hood",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2091,
+      "seconds": 15.68,
+      "avgFps": 133.34,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 7.7,
+      "worst": 7.8,
+      "cpu50": 4.1,
+      "cpu95": 6,
+      "cpuMax": 10,
+      "build": "v0.3.1",
+      "path": "Pont suspendu (baseline)",
+      "timingFile": "timings/WebGPU-beamOldGPU.csv",
+      "lateIntervals": []
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 335,
+        "to": 578,
+        "seconds": 48,
+        "pace": 0.85,
+        "view": "hood",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2079,
+      "seconds": 15.68,
+      "avgFps": 132.63,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 7.6,
+      "worst": 15.1,
+      "cpu50": 4.6,
+      "cpu95": 6.7,
+      "cpuMax": 10.5,
+      "build": "v0.3.1",
+      "path": "Pont suspendu (baseline)",
+      "timingFile": "timings/WebGL2-beamOldwebgl.csv",
+      "lateIntervals": []
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 335,
+        "to": 578,
+        "seconds": 48,
+        "pace": 0.85,
+        "view": "hood",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2083,
+      "seconds": 15.68,
+      "avgFps": 132.82,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 7.7,
+      "worst": 15,
+      "cpu50": 4.5,
+      "cpu95": 7.7,
+      "cpuMax": 10.8,
+      "build": "v0.4.0",
+      "path": "Pont suspendu",
+      "timingFile": "timings/WebGPU-beamFinalGPU.csv",
+      "lateIntervals": []
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Pont suspendu de Langeais",
+      "toStreet": "Pont suspendu de Langeais",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 335,
+        "to": 578,
+        "seconds": 48,
+        "pace": 0.85,
+        "view": "hood",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2063,
+      "seconds": 15.68,
+      "avgFps": 131.55,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 15,
+      "worst": 15.1,
+      "cpu50": 5.3,
+      "cpu95": 8.2,
+      "cpuMax": 13.1,
+      "build": "v0.4.0",
+      "path": "Pont suspendu",
+      "timingFile": "timings/WebGL2-beamFinalwebgl.csv",
+      "lateIntervals": []
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Place du 14 Juillet",
+      "toStreet": "Place Pierre de Brosse",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1270,
+        "to": 1565,
+        "seconds": 51,
+        "pace": 0.85,
+        "view": "",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 4097,
+      "seconds": 30.99,
+      "avgFps": 132.2,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 7.7,
+      "worst": 15.2,
+      "cpu50": 5.7,
+      "cpu95": 8,
+      "cpuMax": 13,
+      "build": "v0.4.0",
+      "path": "Place du 14 Juillet to the chateau",
+      "timingFile": "timings/WebGPU-beamCentreGPU.csv",
+      "lateIntervals": []
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Place du 14 Juillet",
+      "toStreet": "Place Pierre de Brosse",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1270,
+        "to": 1565,
+        "seconds": 51,
+        "pace": 0.85,
+        "view": "",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 3842,
+      "seconds": 30.93,
+      "avgFps": 124.21,
+      "late": 2,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 15,
+      "p99": 15,
+      "worst": 22.5,
+      "cpu50": 6.6,
+      "cpu95": 9.7,
+      "cpuMax": 15.3,
+      "build": "v0.4.0",
+      "path": "Place du 14 Juillet to the chateau",
+      "timingFile": "timings/WebGL2-beamCentrewebgl.csv",
+      "lateIntervals": [
+        {
+          "frame": 20,
+          "routeM": 1270,
+          "intervalMs": 22.5,
+          "previousGameMs": 11,
+          "gapBetweenCallbacksMs": 12.2,
+          "currentGameMs": 12.9
+        },
+        {
+          "frame": 23,
+          "routeM": 1270.01,
+          "intervalMs": 22.5,
+          "previousGameMs": 12.7,
+          "gapBetweenCallbacksMs": 5.8,
+          "currentGameMs": 12.3
+        }
+      ]
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Route de Lignières",
+      "toStreet": "Rue Charles VIII",
+      "config": {
+        "guided": true,
+        "traceWindow": "",
+        "from": 0,
+        "to": 0,
+        "seconds": 235,
+        "pace": 0.85,
+        "view": "",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 24386,
+      "seconds": 184.79,
+      "avgFps": 131.96,
+      "late": 5,
+      "overTwo": 1,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 7.9,
+      "worst": 45.1,
+      "cpu50": 5.4,
+      "cpu95": 8.1,
+      "cpuMax": 45,
+      "build": "v0.4.0",
+      "path": "Full night tour",
+      "timingFile": "timings/WebGPU-beamTourGPU.csv",
+      "lateIntervals": [
+        {
+          "frame": 13006,
+          "routeM": 1139.94,
+          "intervalMs": 45.1,
+          "previousGameMs": 45,
+          "gapBetweenCallbacksMs": 0.7,
+          "currentGameMs": 12.6
+        },
+        {
+          "frame": 13302,
+          "routeM": 1152.59,
+          "intervalMs": 22.5,
+          "previousGameMs": 7.1,
+          "gapBetweenCallbacksMs": 0.5,
+          "currentGameMs": 5.9
+        },
+        {
+          "frame": 14077,
+          "routeM": 1187.42,
+          "intervalMs": 29.9,
+          "previousGameMs": 5.4,
+          "gapBetweenCallbacksMs": 25.3,
+          "currentGameMs": 10.6
+        },
+        {
+          "frame": 18699,
+          "routeM": 1353.03,
+          "intervalMs": 30,
+          "previousGameMs": 6.5,
+          "gapBetweenCallbacksMs": 19,
+          "currentGameMs": 6.2
+        },
+        {
+          "frame": 18702,
+          "routeM": 1353.32,
+          "intervalMs": 30.1,
+          "previousGameMs": 4.8,
+          "gapBetweenCallbacksMs": 30.4,
+          "currentGameMs": 5.8
+        }
+      ],
+      "shots": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21
+      ]
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Route de Lignières",
+      "toStreet": "Rue Charles VIII",
+      "config": {
+        "guided": true,
+        "traceWindow": "",
+        "from": 0,
+        "to": 0,
+        "seconds": 235,
+        "pace": 0.85,
+        "view": "",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 23787,
+      "seconds": 184.83,
+      "avgFps": 128.7,
+      "late": 3,
+      "overTwo": 2,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 15,
+      "worst": 135,
+      "cpu50": 6,
+      "cpu95": 9,
+      "cpuMax": 37.2,
+      "build": "v0.4.0",
+      "path": "Full night tour",
+      "timingFile": "timings/WebGL2-beamTourwebgl.csv",
+      "lateIntervals": [
+        {
+          "frame": 12331,
+          "routeM": 1121.63,
+          "intervalMs": 37.5,
+          "previousGameMs": 37.2,
+          "gapBetweenCallbacksMs": 0.4,
+          "currentGameMs": 9.4
+        },
+        {
+          "frame": 13408,
+          "routeM": 1168.47,
+          "intervalMs": 135,
+          "previousGameMs": 7.1,
+          "gapBetweenCallbacksMs": 132.5,
+          "currentGameMs": 12.9
+        },
+        {
+          "frame": 15468,
+          "routeM": 1248.97,
+          "intervalMs": 22.4,
+          "previousGameMs": 11.9,
+          "gapBetweenCallbacksMs": 15,
+          "currentGameMs": 11
+        }
+      ],
+      "shots": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21
+      ]
+    }
+  ],
+  "budget": "Every consecutive animation callback interval over 1000/60 ms counts. Waiting on the browser and driver is included. GPU timestamps below use independent stationary sessions and exclude presentation.",
+  "lampInputs": {
+    "trafficBodyModels": 4,
+    "uniformSlots": {
+      "performance": 2,
+      "high": 4,
+      "ultra": 6
+    },
+    "rows": 7,
+    "horizontalSamples": 160,
+    "channels": 2,
+    "visibilityBytes": 2240,
+    "trafficRangesM": [
+      36,
+      5.2
+    ],
+    "riveVisibilityM": 52,
+    "analyticalTestRays": 32000,
+    "cellComparisonViews": 138
+  },
+  "images": [
+    {
+      "width": 1920,
+      "height": 1080,
+      "params": "",
+      "errors": [],
+      "warnings": [],
+      "backend": "WebGPU",
+      "depth": "reversed",
+      "views": [
+        {
+          "name": "bridge",
+          "state": "at402nightrainhood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              16.29,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              60.79,
+              true,
+              false,
+              0.37,
+              0.107
+            ]
+          ],
+          "visible": 364297,
+          "unstable": 0,
+          "peak": 178,
+          "brighter": 200331,
+          "dimmer": 30002,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            220,
+            220
+          ],
+          "tris": [
+            1298221,
+            1298221
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "interior",
+          "state": "at397nightcockpit",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              21.14,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              55.71,
+              true,
+              false,
+              0.736,
+              0.213
+            ]
+          ],
+          "visible": 203561,
+          "unstable": 0,
+          "peak": 179,
+          "brighter": 46699,
+          "dimmer": 16152,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            221,
+            221
+          ],
+          "tris": [
+            1344770,
+            1344770
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "dry",
+          "state": "at397night",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              21.05,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              55.63,
+              true,
+              false,
+              0.981,
+              0.284
+            ]
+          ],
+          "visible": 236648,
+          "unstable": 0,
+          "peak": 143,
+          "brighter": 68826,
+          "dimmer": 13435,
+          "redder": 2,
+          "quality": "high",
+          "draws": [
+            217,
+            217
+          ],
+          "tris": [
+            1263018,
+            1263018
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "levee",
+          "state": "at779nightrainhood",
+          "street": "D 952",
+          "lights": [
+            [
+              "estate",
+              20.21,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              30.98,
+              true,
+              false,
+              1,
+              0.29
+            ]
+          ],
+          "visible": 277407,
+          "unstable": 0,
+          "peak": 157,
+          "brighter": 159755,
+          "dimmer": 3101,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            258,
+            258
+          ],
+          "tris": [
+            1280427,
+            1280427
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "underpass",
+          "state": "at937nightraincockpit",
+          "street": "Rue François Villon",
+          "lights": [
+            [
+              "van",
+              19.98,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "estate",
+              46.59,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "estate",
+              50.06,
+              true,
+              true,
+              0.963,
+              1.705
+            ],
+            [
+              "estate",
+              57.04,
+              true,
+              true,
+              0.645,
+              1.142
+            ]
+          ],
+          "visible": 280102,
+          "unstable": 0,
+          "peak": 156,
+          "brighter": 184987,
+          "dimmer": 19759,
+          "redder": 16,
+          "quality": "high",
+          "draws": [
+            416,
+            416
+          ],
+          "tris": [
+            1886364,
+            1886364
+          ],
+          "emitters": [
+            0,
+            4
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "ahead",
+          "state": "at326nightrain",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "van",
+              20.56,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "traffic",
+              15.6,
+              true,
+              false,
+              1,
+              0.29
+            ]
+          ],
+          "visible": 462864,
+          "unstable": 0,
+          "peak": 189,
+          "brighter": 168150,
+          "dimmer": 80651,
+          "redder": 963,
+          "quality": "high",
+          "draws": [
+            221,
+            221
+          ],
+          "tris": [
+            1340654,
+            1340654
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "falloux",
+          "state": "at1189nightrain",
+          "street": "Rue Falloux",
+          "lights": [
+            [
+              "estate",
+              18.5,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 50776,
+          "unstable": 0,
+          "peak": 138,
+          "brighter": 4523,
+          "dimmer": 19173,
+          "redder": 3394,
+          "quality": "high",
+          "draws": [
+            418,
+            418
+          ],
+          "tris": [
+            2140292,
+            2140292
+          ],
+          "emitters": [
+            0,
+            1
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "braking",
+          "state": "at1189nightrain",
+          "street": "Rue Falloux",
+          "lights": [
+            [
+              "estate",
+              18.6,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 6880,
+          "unstable": 0,
+          "peak": 128,
+          "brighter": 971,
+          "dimmer": 0,
+          "redder": 3229,
+          "quality": "high",
+          "draws": [
+            418,
+            418
+          ],
+          "tris": [
+            2140292,
+            2140292
+          ],
+          "emitters": [
+            1,
+            1
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "gambetta",
+          "state": "at1438nightrain",
+          "street": "Rue Gambetta",
+          "lights": [
+            [
+              "traffic",
+              15.51,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "city",
+              37.09,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "city",
+              62.75,
+              true,
+              true,
+              0.61,
+              1.079
+            ]
+          ],
+          "visible": 134936,
+          "unstable": 0,
+          "peak": 180,
+          "brighter": 1672,
+          "dimmer": 77857,
+          "redder": 3667,
+          "quality": "high",
+          "draws": [
+            446,
+            446
+          ],
+          "tris": [
+            2866475,
+            2866475
+          ],
+          "emitters": [
+            0,
+            3
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "shops",
+          "state": "at1466nightrain",
+          "street": "Rue Gambetta",
+          "lights": [
+            [
+              "traffic",
+              12.44,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 559438,
+          "unstable": 0,
+          "peak": 231,
+          "brighter": 383410,
+          "dimmer": 29674,
+          "redder": 4080,
+          "quality": "high",
+          "draws": [
+            482,
+            482
+          ],
+          "tris": [
+            2580359,
+            2580359
+          ],
+          "emitters": [
+            0,
+            1
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "daylight",
+          "state": "at402hood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [],
+          "visible": 0,
+          "unstable": 0,
+          "peak": 0,
+          "brighter": 0,
+          "dimmer": 0,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            213,
+            213
+          ],
+          "tris": [
+            1254601,
+            1254601
+          ],
+          "emitters": [
+            0,
+            0
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "empty",
+          "state": "at402nightrainhood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [],
+          "visible": 0,
+          "unstable": 0,
+          "peak": 0,
+          "brighter": 0,
+          "dimmer": 0,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            206,
+            206
+          ],
+          "tris": [
+            1259013,
+            1259013
+          ],
+          "emitters": [
+            0,
+            0
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        }
+      ],
+      "comparison": "Each pair toggles the new street lighting at a fixed instant. The braking pair uses a released and a pressed pedal with lighting on. Visible pixel threshold is more than four levels in any RGB channel. Unstable threshold is more than one level between two identical submissions."
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "params": "webgl",
+      "errors": [],
+      "warnings": [],
+      "backend": "WebGL2",
+      "depth": "reversed",
+      "views": [
+        {
+          "name": "bridge",
+          "state": "at402nightrainhood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              16.29,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              60.79,
+              true,
+              false,
+              0.37,
+              0.107
+            ]
+          ],
+          "visible": 363580,
+          "unstable": 0,
+          "peak": 178,
+          "brighter": 200523,
+          "dimmer": 29695,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            100,
+            100
+          ],
+          "tris": [
+            1298221,
+            1298221
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "interior",
+          "state": "at397nightcockpit",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              21.14,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              55.71,
+              true,
+              false,
+              0.736,
+              0.213
+            ]
+          ],
+          "visible": 203609,
+          "unstable": 0,
+          "peak": 179,
+          "brighter": 46829,
+          "dimmer": 16185,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            102,
+            102
+          ],
+          "tris": [
+            1344770,
+            1344770
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "dry",
+          "state": "at397night",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              21.05,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              55.63,
+              true,
+              false,
+              0.981,
+              0.284
+            ]
+          ],
+          "visible": 236763,
+          "unstable": 0,
+          "peak": 143,
+          "brighter": 68885,
+          "dimmer": 13308,
+          "redder": 2,
+          "quality": "high",
+          "draws": [
+            111,
+            111
+          ],
+          "tris": [
+            1263018,
+            1263018
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "levee",
+          "state": "at779nightrainhood",
+          "street": "D 952",
+          "lights": [
+            [
+              "estate",
+              20.21,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              30.98,
+              true,
+              false,
+              1,
+              0.29
+            ]
+          ],
+          "visible": 277519,
+          "unstable": 0,
+          "peak": 154,
+          "brighter": 159700,
+          "dimmer": 3068,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            134,
+            134
+          ],
+          "tris": [
+            1280427,
+            1280427
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "underpass",
+          "state": "at937nightraincockpit",
+          "street": "Rue François Villon",
+          "lights": [
+            [
+              "van",
+              19.98,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "estate",
+              46.59,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "estate",
+              50.06,
+              true,
+              true,
+              0.963,
+              1.705
+            ],
+            [
+              "estate",
+              57.04,
+              true,
+              true,
+              0.645,
+              1.142
+            ]
+          ],
+          "visible": 279681,
+          "unstable": 0,
+          "peak": 156,
+          "brighter": 184551,
+          "dimmer": 19846,
+          "redder": 13,
+          "quality": "high",
+          "draws": [
+            167,
+            167
+          ],
+          "tris": [
+            1886364,
+            1886364
+          ],
+          "emitters": [
+            0,
+            4
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "ahead",
+          "state": "at326nightrain",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "van",
+              20.56,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "traffic",
+              15.6,
+              true,
+              false,
+              1,
+              0.29
+            ]
+          ],
+          "visible": 462611,
+          "unstable": 0,
+          "peak": 188,
+          "brighter": 167635,
+          "dimmer": 80163,
+          "redder": 945,
+          "quality": "high",
+          "draws": [
+            112,
+            112
+          ],
+          "tris": [
+            1340654,
+            1340654
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "falloux",
+          "state": "at1189nightrain",
+          "street": "Rue Falloux",
+          "lights": [
+            [
+              "estate",
+              18.5,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 50834,
+          "unstable": 0,
+          "peak": 138,
+          "brighter": 4404,
+          "dimmer": 19161,
+          "redder": 3369,
+          "quality": "high",
+          "draws": [
+            186,
+            186
+          ],
+          "tris": [
+            2140292,
+            2140292
+          ],
+          "emitters": [
+            0,
+            1
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "braking",
+          "state": "at1189nightrain",
+          "street": "Rue Falloux",
+          "lights": [
+            [
+              "estate",
+              18.6,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 6861,
+          "unstable": 0,
+          "peak": 128,
+          "brighter": 941,
+          "dimmer": 0,
+          "redder": 3178,
+          "quality": "high",
+          "draws": [
+            186,
+            186
+          ],
+          "tris": [
+            2140292,
+            2140292
+          ],
+          "emitters": [
+            1,
+            1
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "gambetta",
+          "state": "at1438nightrain",
+          "street": "Rue Gambetta",
+          "lights": [
+            [
+              "traffic",
+              15.51,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "city",
+              37.09,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "city",
+              62.75,
+              true,
+              true,
+              0.61,
+              1.079
+            ]
+          ],
+          "visible": 134880,
+          "unstable": 0,
+          "peak": 178,
+          "brighter": 1666,
+          "dimmer": 77776,
+          "redder": 3613,
+          "quality": "high",
+          "draws": [
+            179,
+            179
+          ],
+          "tris": [
+            2866475,
+            2866475
+          ],
+          "emitters": [
+            0,
+            3
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "shops",
+          "state": "at1466nightrain",
+          "street": "Rue Gambetta",
+          "lights": [
+            [
+              "traffic",
+              12.44,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 559195,
+          "unstable": 0,
+          "peak": 228,
+          "brighter": 383580,
+          "dimmer": 29594,
+          "redder": 4079,
+          "quality": "high",
+          "draws": [
+            165,
+            165
+          ],
+          "tris": [
+            2580359,
+            2580359
+          ],
+          "emitters": [
+            0,
+            1
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "daylight",
+          "state": "at402hood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [],
+          "visible": 0,
+          "unstable": 0,
+          "peak": 0,
+          "brighter": 0,
+          "dimmer": 0,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            93,
+            93
+          ],
+          "tris": [
+            1254601,
+            1254601
+          ],
+          "emitters": [
+            0,
+            0
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "empty",
+          "state": "at402nightrainhood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [],
+          "visible": 0,
+          "unstable": 0,
+          "peak": 0,
+          "brighter": 0,
+          "dimmer": 0,
+          "redder": 0,
+          "quality": "high",
+          "draws": [
+            86,
+            86
+          ],
+          "tris": [
+            1259013,
+            1259013
+          ],
+          "emitters": [
+            0,
+            0
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        }
+      ],
+      "comparison": "Each pair toggles the new street lighting at a fixed instant. The braking pair uses a released and a pressed pedal with lighting on. Visible pixel threshold is more than four levels in any RGB channel. Unstable threshold is more than one level between two identical submissions."
+    }
+  ],
+  "gpuQueries": [
+    {
+      "renderer": "WebGL2",
+      "state": "at1189nightrain",
+      "v0.3.1": {
+        "samples": 120,
+        "medianMs": 7.853,
+        "p95Ms": 10.852
+      },
+      "v0.4.0": {
+        "samples": 120,
+        "medianMs": 6.919,
+        "p95Ms": 9.144
+      }
+    },
+    {
+      "renderer": "WebGL2",
+      "state": "at1438nightrain",
+      "v0.3.1": {
+        "samples": 120,
+        "medianMs": 7.857,
+        "p95Ms": 10.217
+      },
+      "v0.4.0": {
+        "samples": 120,
+        "medianMs": 6.953,
+        "p95Ms": 9.046
+      }
+    },
+    {
+      "renderer": "WebGL2",
+      "state": "at1466",
+      "v0.3.1": {
+        "samples": 120,
+        "medianMs": 7.418,
+        "p95Ms": 10.043
+      },
+      "v0.4.0": {
+        "samples": 120,
+        "medianMs": 6.245,
+        "p95Ms": 8.309
+      }
+    },
+    {
+      "renderer": "WebGL2",
+      "state": "at1563nightrain",
+      "v0.3.1": {
+        "samples": 120,
+        "medianMs": 6.651,
+        "p95Ms": 9.222
+      },
+      "v0.4.0": {
+        "samples": 120,
+        "medianMs": 6.318,
+        "p95Ms": 8.288
+      }
+    },
+    {
+      "renderer": "WebGL2",
+      "state": "at402nightrainhood",
+      "v0.3.1": {
+        "samples": 120,
+        "medianMs": 5.502,
+        "p95Ms": 7.499
+      },
+      "v0.4.0": {
+        "samples": 120,
+        "medianMs": 5.723,
+        "p95Ms": 8.141
+      }
+    },
+    {
+      "renderer": "WebGL2",
+      "state": "at937nightraincockpit",
+      "v0.3.1": {
+        "samples": 120,
+        "medianMs": 6.885,
+        "p95Ms": 10.6
+      },
+      "v0.4.0": {
+        "samples": 120,
+        "medianMs": 6.398,
+        "p95Ms": 9.994
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "state": "at1189nightrain",
+      "v0.3.1": {
+        "samples": 120,
+        "medianMs": 2.811,
+        "p95Ms": 2.858
+      },
+      "v0.4.0": {
+        "samples": 120,
+        "medianMs": 2.986,
+        "p95Ms": 3.431
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "state": "at1438nightrain",
+      "v0.3.1": {
+        "samples": 120,
+        "medianMs": 3.144,
+        "p95Ms": 3.192
+      },
+      "v0.4.0": {
+        "samples": 120,
+        "medianMs": 3.515,
+        "p95Ms": 3.588
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "state": "at1466",
+      "v0.3.1": {
+        "samples": 120,
+        "medianMs": 2.718,
+        "p95Ms": 2.769
+      },
+      "v0.4.0": {
+        "samples": 120,
+        "medianMs": 2.776,
+        "p95Ms": 2.845
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "state": "at1563nightrain",
+      "v0.3.1": {
+        "samples": 120,
+        "medianMs": 2.351,
+        "p95Ms": 2.394
+      },
+      "v0.4.0": {
+        "samples": 120,
+        "medianMs": 2.554,
+        "p95Ms": 2.609
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "state": "at402nightrainhood",
+      "v0.3.1": {
+        "samples": 120,
+        "medianMs": 2.118,
+        "p95Ms": 2.265
+      },
+      "v0.4.0": {
+        "samples": 120,
+        "medianMs": 2.248,
+        "p95Ms": 2.381
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "state": "at937nightraincockpit",
+      "v0.3.1": {
+        "samples": 120,
+        "medianMs": 2.94,
+        "p95Ms": 3.264
+      },
+      "v0.4.0": {
+        "samples": 120,
+        "medianMs": 3.257,
+        "p95Ms": 3.57
+      }
+    }
+  ],
+  "film": {
+    "renderer": "WebGPU",
+    "width": 1920,
+    "height": 1080,
+    "samplesPerSecond": 48000,
+    "audio": [
+      {
+        "rms": -16.4,
+        "peak": -1.5,
+        "dc": 0,
+        "delta": 0.47897
+      },
+      {
+        "rms": -16.5,
+        "peak": -0.9,
+        "dc": 1e-05,
+        "delta": 0.51912
+      }
+    ],
+    "frames": 720,
+    "shots": 5,
+    "capture": "Fixed 60 Hz with two 120 Hz physics steps per frame, five camera positions and an offline stereo mix of the game sources. No frame timing data is taken from the film."
+  },
+  "scalability": [
+    {
+      "width": 1920,
+      "height": 1080,
+      "params": "quality=performance",
+      "errors": [],
+      "warnings": [],
+      "backend": "WebGPU",
+      "depth": "reversed",
+      "views": [
+        {
+          "name": "bridge",
+          "state": "at402nightrainhood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              16.29,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              60.79,
+              true,
+              false,
+              0.37,
+              0.107
+            ]
+          ],
+          "visible": 176920,
+          "unstable": 0,
+          "peak": 191,
+          "brighter": 97892,
+          "dimmer": 11767,
+          "redder": 0,
+          "quality": "performance",
+          "draws": [
+            175,
+            175
+          ],
+          "tris": [
+            1155670,
+            1155670
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            169,
+            169
+          ]
+        },
+        {
+          "name": "underpass",
+          "state": "at937nightraincockpit",
+          "street": "Rue François Villon",
+          "lights": [
+            [
+              "van",
+              20.27,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "estate",
+              46.59,
+              true,
+              true,
+              0.67,
+              1.186
+            ]
+          ],
+          "visible": 127023,
+          "unstable": 0,
+          "peak": 184,
+          "brighter": 88791,
+          "dimmer": 7551,
+          "redder": 12,
+          "quality": "performance",
+          "draws": [
+            307,
+            307
+          ],
+          "tris": [
+            1404270,
+            1404270
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            169,
+            169
+          ]
+        },
+        {
+          "name": "interior",
+          "state": "at397nightcockpit",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              21.05,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              55.63,
+              true,
+              false,
+              0.74,
+              0.215
+            ]
+          ],
+          "visible": 76883,
+          "unstable": 0,
+          "peak": 177,
+          "brighter": 15929,
+          "dimmer": 7139,
+          "redder": 0,
+          "quality": "performance",
+          "draws": [
+            178,
+            178
+          ],
+          "tris": [
+            1212853,
+            1212853
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            169,
+            169
+          ]
+        },
+        {
+          "name": "falloux",
+          "state": "at1189nightrain",
+          "street": "Rue Falloux",
+          "lights": [
+            [
+              "estate",
+              18.19,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 23524,
+          "unstable": 0,
+          "peak": 171,
+          "brighter": 2012,
+          "dimmer": 6594,
+          "redder": 2795,
+          "quality": "performance",
+          "draws": [
+            339,
+            339
+          ],
+          "tris": [
+            1572380,
+            1572380
+          ],
+          "emitters": [
+            0,
+            1
+          ],
+          "programs": [
+            169,
+            169
+          ]
+        },
+        {
+          "name": "braking",
+          "state": "at1189nightrain",
+          "street": "Rue Falloux",
+          "lights": [
+            [
+              "estate",
+              18.3,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 4225,
+          "unstable": 0,
+          "peak": 151,
+          "brighter": 122,
+          "dimmer": 0,
+          "redder": 2272,
+          "quality": "performance",
+          "draws": [
+            339,
+            339
+          ],
+          "tris": [
+            1572380,
+            1572380
+          ],
+          "emitters": [
+            1,
+            1
+          ],
+          "programs": [
+            169,
+            169
+          ]
+        },
+        {
+          "name": "daylight",
+          "state": "at402hood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [],
+          "visible": 0,
+          "unstable": 0,
+          "peak": 0,
+          "brighter": 0,
+          "dimmer": 0,
+          "redder": 0,
+          "quality": "performance",
+          "draws": [
+            169,
+            169
+          ],
+          "tris": [
+            1134898,
+            1134898
+          ],
+          "emitters": [
+            0,
+            0
+          ],
+          "programs": [
+            169,
+            169
+          ]
+        },
+        {
+          "name": "empty",
+          "state": "at402nightrainhood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [],
+          "visible": 0,
+          "unstable": 0,
+          "peak": 0,
+          "brighter": 0,
+          "dimmer": 0,
+          "redder": 0,
+          "quality": "performance",
+          "draws": [
+            161,
+            161
+          ],
+          "tris": [
+            1116462,
+            1116462
+          ],
+          "emitters": [
+            0,
+            0
+          ],
+          "programs": [
+            169,
+            169
+          ]
+        }
+      ]
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "params": "quality=ultra",
+      "errors": [],
+      "warnings": [],
+      "backend": "WebGPU",
+      "depth": "reversed",
+      "views": [
+        {
+          "name": "bridge",
+          "state": "at402nightrainhood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              16.29,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              60.79,
+              true,
+              false,
+              0.37,
+              0.107
+            ]
+          ],
+          "visible": 364377,
+          "unstable": 0,
+          "peak": 178,
+          "brighter": 200520,
+          "dimmer": 30001,
+          "redder": 0,
+          "quality": "ultra",
+          "draws": [
+            280,
+            280
+          ],
+          "tris": [
+            1516214,
+            1516214
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "underpass",
+          "state": "at937nightraincockpit",
+          "street": "Rue François Villon",
+          "lights": [
+            [
+              "van",
+              20.27,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "estate",
+              46.59,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "estate",
+              50.05,
+              true,
+              true,
+              0.963,
+              1.705
+            ],
+            [
+              "estate",
+              56.79,
+              true,
+              true,
+              0.659,
+              1.166
+            ],
+            [
+              "van",
+              67.9,
+              true,
+              false,
+              0.06,
+              0.017
+            ]
+          ],
+          "visible": 267881,
+          "unstable": 0,
+          "peak": 151,
+          "brighter": 176712,
+          "dimmer": 20422,
+          "redder": 12,
+          "quality": "ultra",
+          "draws": [
+            486,
+            486
+          ],
+          "tris": [
+            2320258,
+            2320258
+          ],
+          "emitters": [
+            0,
+            5
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "interior",
+          "state": "at397nightcockpit",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              21.05,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              55.63,
+              true,
+              false,
+              0.74,
+              0.215
+            ]
+          ],
+          "visible": 200088,
+          "unstable": 0,
+          "peak": 181,
+          "brighter": 45781,
+          "dimmer": 14351,
+          "redder": 0,
+          "quality": "ultra",
+          "draws": [
+            284,
+            284
+          ],
+          "tris": [
+            1557052,
+            1557052
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "falloux",
+          "state": "at1189nightrain",
+          "street": "Rue Falloux",
+          "lights": [
+            [
+              "estate",
+              18.19,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 52402,
+          "unstable": 0,
+          "peak": 137,
+          "brighter": 4292,
+          "dimmer": 20373,
+          "redder": 3794,
+          "quality": "ultra",
+          "draws": [
+            474,
+            474
+          ],
+          "tris": [
+            2876723,
+            2876723
+          ],
+          "emitters": [
+            0,
+            1
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "braking",
+          "state": "at1189nightrain",
+          "street": "Rue Falloux",
+          "lights": [
+            [
+              "estate",
+              18.3,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 7377,
+          "unstable": 0,
+          "peak": 127,
+          "brighter": 1064,
+          "dimmer": 0,
+          "redder": 3509,
+          "quality": "ultra",
+          "draws": [
+            474,
+            474
+          ],
+          "tris": [
+            2876723,
+            2876723
+          ],
+          "emitters": [
+            1,
+            1
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "daylight",
+          "state": "at402hood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [],
+          "visible": 0,
+          "unstable": 0,
+          "peak": 0,
+          "brighter": 0,
+          "dimmer": 0,
+          "redder": 0,
+          "quality": "ultra",
+          "draws": [
+            273,
+            273
+          ],
+          "tris": [
+            1452114,
+            1452114
+          ],
+          "emitters": [
+            0,
+            0
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        },
+        {
+          "name": "empty",
+          "state": "at402nightrainhood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [],
+          "visible": 0,
+          "unstable": 0,
+          "peak": 0,
+          "brighter": 0,
+          "dimmer": 0,
+          "redder": 0,
+          "quality": "ultra",
+          "draws": [
+            266,
+            266
+          ],
+          "tris": [
+            1477006,
+            1477006
+          ],
+          "emitters": [
+            0,
+            0
+          ],
+          "programs": [
+            174,
+            174
+          ]
+        }
+      ]
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "params": "webgl&quality=performance",
+      "errors": [],
+      "warnings": [],
+      "backend": "WebGL2",
+      "depth": "reversed",
+      "views": [
+        {
+          "name": "bridge",
+          "state": "at402nightrainhood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              16.29,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              60.79,
+              true,
+              false,
+              0.37,
+              0.107
+            ]
+          ],
+          "visible": 176957,
+          "unstable": 0,
+          "peak": 191,
+          "brighter": 97962,
+          "dimmer": 11759,
+          "redder": 0,
+          "quality": "performance",
+          "draws": [
+            82,
+            82
+          ],
+          "tris": [
+            1155670,
+            1155670
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            171,
+            171
+          ]
+        },
+        {
+          "name": "underpass",
+          "state": "at937nightraincockpit",
+          "street": "Rue François Villon",
+          "lights": [
+            [
+              "van",
+              20.27,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "estate",
+              46.59,
+              true,
+              true,
+              0.67,
+              1.186
+            ]
+          ],
+          "visible": 127250,
+          "unstable": 0,
+          "peak": 184,
+          "brighter": 88726,
+          "dimmer": 7583,
+          "redder": 13,
+          "quality": "performance",
+          "draws": [
+            141,
+            141
+          ],
+          "tris": [
+            1404270,
+            1404270
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            171,
+            171
+          ]
+        },
+        {
+          "name": "interior",
+          "state": "at397nightcockpit",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              21.05,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              55.63,
+              true,
+              false,
+              0.74,
+              0.215
+            ]
+          ],
+          "visible": 76920,
+          "unstable": 0,
+          "peak": 177,
+          "brighter": 15995,
+          "dimmer": 7149,
+          "redder": 0,
+          "quality": "performance",
+          "draws": [
+            86,
+            86
+          ],
+          "tris": [
+            1212853,
+            1212853
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            171,
+            171
+          ]
+        },
+        {
+          "name": "falloux",
+          "state": "at1189nightrain",
+          "street": "Rue Falloux",
+          "lights": [
+            [
+              "estate",
+              18.19,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 23601,
+          "unstable": 0,
+          "peak": 171,
+          "brighter": 2014,
+          "dimmer": 6602,
+          "redder": 2794,
+          "quality": "performance",
+          "draws": [
+            152,
+            152
+          ],
+          "tris": [
+            1572380,
+            1572380
+          ],
+          "emitters": [
+            0,
+            1
+          ],
+          "programs": [
+            171,
+            171
+          ]
+        },
+        {
+          "name": "braking",
+          "state": "at1189nightrain",
+          "street": "Rue Falloux",
+          "lights": [
+            [
+              "estate",
+              18.3,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 4212,
+          "unstable": 0,
+          "peak": 153,
+          "brighter": 122,
+          "dimmer": 0,
+          "redder": 2270,
+          "quality": "performance",
+          "draws": [
+            152,
+            152
+          ],
+          "tris": [
+            1572380,
+            1572380
+          ],
+          "emitters": [
+            1,
+            1
+          ],
+          "programs": [
+            171,
+            171
+          ]
+        },
+        {
+          "name": "daylight",
+          "state": "at402hood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [],
+          "visible": 0,
+          "unstable": 0,
+          "peak": 0,
+          "brighter": 0,
+          "dimmer": 0,
+          "redder": 0,
+          "quality": "performance",
+          "draws": [
+            76,
+            76
+          ],
+          "tris": [
+            1134898,
+            1134898
+          ],
+          "emitters": [
+            0,
+            0
+          ],
+          "programs": [
+            171,
+            171
+          ]
+        },
+        {
+          "name": "empty",
+          "state": "at402nightrainhood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [],
+          "visible": 0,
+          "unstable": 0,
+          "peak": 0,
+          "brighter": 0,
+          "dimmer": 0,
+          "redder": 0,
+          "quality": "performance",
+          "draws": [
+            68,
+            68
+          ],
+          "tris": [
+            1116462,
+            1116462
+          ],
+          "emitters": [
+            0,
+            0
+          ],
+          "programs": [
+            171,
+            171
+          ]
+        }
+      ]
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "params": "webgl&quality=ultra",
+      "errors": [],
+      "warnings": [],
+      "backend": "WebGL2",
+      "depth": "reversed",
+      "views": [
+        {
+          "name": "bridge",
+          "state": "at402nightrainhood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              16.29,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              60.79,
+              true,
+              false,
+              0.37,
+              0.107
+            ]
+          ],
+          "visible": 363548,
+          "unstable": 0,
+          "peak": 178,
+          "brighter": 200805,
+          "dimmer": 29691,
+          "redder": 0,
+          "quality": "ultra",
+          "draws": [
+            117,
+            117
+          ],
+          "tris": [
+            1516214,
+            1516214
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "underpass",
+          "state": "at937nightraincockpit",
+          "street": "Rue François Villon",
+          "lights": [
+            [
+              "van",
+              20.27,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "estate",
+              46.59,
+              true,
+              true,
+              1,
+              1.77
+            ],
+            [
+              "estate",
+              50.05,
+              true,
+              true,
+              0.963,
+              1.705
+            ],
+            [
+              "estate",
+              56.79,
+              true,
+              true,
+              0.659,
+              1.166
+            ],
+            [
+              "van",
+              67.9,
+              true,
+              false,
+              0.06,
+              0.017
+            ]
+          ],
+          "visible": 267512,
+          "unstable": 0,
+          "peak": 150,
+          "brighter": 176294,
+          "dimmer": 20585,
+          "redder": 12,
+          "quality": "ultra",
+          "draws": [
+            174,
+            174
+          ],
+          "tris": [
+            2320258,
+            2320258
+          ],
+          "emitters": [
+            0,
+            5
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "interior",
+          "state": "at397nightcockpit",
+          "street": "Pont suspendu de Langeais",
+          "lights": [
+            [
+              "traffic",
+              21.05,
+              true,
+              false,
+              1,
+              0.29
+            ],
+            [
+              "traffic",
+              55.63,
+              true,
+              false,
+              0.74,
+              0.215
+            ]
+          ],
+          "visible": 200098,
+          "unstable": 0,
+          "peak": 181,
+          "brighter": 45924,
+          "dimmer": 14346,
+          "redder": 0,
+          "quality": "ultra",
+          "draws": [
+            120,
+            120
+          ],
+          "tris": [
+            1557052,
+            1557052
+          ],
+          "emitters": [
+            0,
+            2
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "falloux",
+          "state": "at1189nightrain",
+          "street": "Rue Falloux",
+          "lights": [
+            [
+              "estate",
+              18.19,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 52365,
+          "unstable": 0,
+          "peak": 137,
+          "brighter": 4162,
+          "dimmer": 20286,
+          "redder": 3790,
+          "quality": "ultra",
+          "draws": [
+            194,
+            194
+          ],
+          "tris": [
+            2876723,
+            2876723
+          ],
+          "emitters": [
+            0,
+            1
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "braking",
+          "state": "at1189nightrain",
+          "street": "Rue Falloux",
+          "lights": [
+            [
+              "estate",
+              18.3,
+              true,
+              true,
+              1,
+              1.77
+            ]
+          ],
+          "visible": 7339,
+          "unstable": 0,
+          "peak": 127,
+          "brighter": 1072,
+          "dimmer": 0,
+          "redder": 3495,
+          "quality": "ultra",
+          "draws": [
+            194,
+            194
+          ],
+          "tris": [
+            2876723,
+            2876723
+          ],
+          "emitters": [
+            1,
+            1
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "daylight",
+          "state": "at402hood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [],
+          "visible": 0,
+          "unstable": 0,
+          "peak": 0,
+          "brighter": 0,
+          "dimmer": 0,
+          "redder": 0,
+          "quality": "ultra",
+          "draws": [
+            110,
+            110
+          ],
+          "tris": [
+            1452114,
+            1452114
+          ],
+          "emitters": [
+            0,
+            0
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        },
+        {
+          "name": "empty",
+          "state": "at402nightrainhood",
+          "street": "Pont suspendu de Langeais",
+          "lights": [],
+          "visible": 0,
+          "unstable": 0,
+          "peak": 0,
+          "brighter": 0,
+          "dimmer": 0,
+          "redder": 0,
+          "quality": "ultra",
+          "draws": [
+            103,
+            103
+          ],
+          "tris": [
+            1477006,
+            1477006
+          ],
+          "emitters": [
+            0,
+            0
+          ],
+          "programs": [
+            176,
+            176
+          ]
+        }
+      ]
+    }
+  ]
+}
