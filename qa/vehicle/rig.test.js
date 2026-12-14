@@ -232,6 +232,7 @@ test('RIVE sweeps the original opposed wipers in rain and parks them when dry', 
   const blade = car.glass.group.getObjectByName('Blade_10')
   const position = () => blade.geometry.attributes.position.array
   const initial = position().slice()
+  const originalNormals = blade.geometry.attributes.normal.array.slice()
   car.glass.prepare()
   const geo=blade.geometry
   const drops=car.root.getObjectByName('Windscreen beads')
@@ -248,6 +249,31 @@ test('RIVE sweeps the original opposed wipers in rain and parks them when dry', 
   assert.equal(car.glass.swept, 0)
   assert.equal(drops.visible,false)
   assert.deepEqual(position(), initial)
+  assert.deepEqual(geo.attributes.normal.array, originalNormals)
+  const { position: p, normal: n } = geo.attributes
+  const versions = [p.version, n.version]
+  car.update({ rain: 0 }, 1 / 60)
+  assert.deepEqual([p.version, n.version], versions)
+  const reference = new Map(), a = new Vector3(), b = new Vector3()
+  for (const part of car.glass.group.children) {
+    reference.set(part, part.geometry.clone())
+    part.geometry.computeVertexNormals = () => assert.fail('Unexpected normal rebuild while moving')
+  }
+  for (let frame = 0; frame < 60; frame++) {
+    car.update({ rain: 1 }, 1 / 60)
+    for (const part of car.glass.group.children) {
+      const ref = reference.get(part), { normal, position } = part.geometry.attributes
+      ref.attributes.position.array.set(position.array)
+      ref.computeVertexNormals()
+      for (let i = 0; i < normal.count; i++) {
+        a.fromBufferAttribute(normal, i)
+        b.fromBufferAttribute(ref.attributes.normal, i)
+        assert.ok(a.length() > .7 && a.length() < 1.001)
+        assert.ok(a.angleTo(b) < Math.PI / 180, 'Surface direction changed by over one degree')
+      }
+    }
+  }
+  for (const geo of reference.values()) geo.dispose()
   car.dispose()
 })
 

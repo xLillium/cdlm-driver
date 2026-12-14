@@ -114,36 +114,53 @@ function sweep(part, resources) {
   const arm = part.name.startsWith('Arm')
   const geo = part.geometry = part.geometry.clone()
   resources.push(geo)
-  const pos = geo.getAttribute('position')
-  pos.setUsage(THREE.DynamicDrawUsage)
-  const keys = [pos.array.slice()]
+  const pos = geo.getAttribute('position'), normal = geo.getAttribute('normal')
   const p = new V(), q = new V(), uv = new THREE.Vector2()
   const count = 18
-  for (let step = 1; step <= count; step++) {
-    const points = new Float32Array(pos.array.length)
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
-      let t = .1
-      for (let j = 0; j < 5; j++) t += (x - screen(t, z, p).x) / .77
-      const reach = arm ? clamp((Math.abs(z) - .16) / .176, 0, 1) : 1
+  // Invert the measured screen once per vertex. A blade follows the same
+  // arc in both directions. Store its surface normals beside the positions
+  // so each frame only interpolates two poses, including the return stroke.
+  const keys = Array.from({ length: count + 1 }, () => new Float32Array(pos.array.length))
+  const parked = normal.array.slice(), normals = []
+  keys[0].set(pos.array)
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
+    let t = .1
+    for (let j = 0; j < 5; j++) t += (x - screen(t, z, p).x) / .77
+    const reach = arm ? clamp((Math.abs(z) - .16) / .176, 0, 1) : 1
+    screen(t, z, p)
+    for (let step = 1; step <= count; step++) {
+      const points = keys[step]
       trajectory(z, step / count, reach, t, uv)
-      screen(t, z, p)
       screen(uv.y, uv.x, q)
       q.sub(p)
       points[3 * i] = x + q.x
       points[3 * i + 1] = y + q.y
       points[3 * i + 2] = z + q.z
     }
-    keys.push(points)
   }
+  for (let step = 0; step <= count; step++) {
+    pos.array.set(keys[step])
+    geo.computeVertexNormals()
+    normals.push(normal.array.slice())
+  }
+  pos.array.set(keys[0])
+  normal.array.set(parked)
   part.frustumCulled = false
   part.castShadow = false
+  let last = 0
   return value => {
+    if (value === last) return
+    last = value
     const x = value * count, i = Math.min(count - 1, Math.floor(x))
     const a = keys[i], b = keys[i + 1], t = x - i
-    for (let j = 0; j < a.length; j++) pos.array[j] = a[j] + t * (b[j] - a[j])
-    pos.needsUpdate = true
-    geo.computeVertexNormals()
+    const u = value === 0 ? parked : normals[i], v = normals[i + 1]
+    const positions = pos.array, directions = normal.array
+    for (let j = 0; j < a.length; j++) {
+      positions[j] = a[j] + t * (b[j] - a[j])
+      directions[j] = u[j] + t * (v[j] - u[j])
+    }
+    pos.needsUpdate = normal.needsUpdate = true
   }
 }
 
