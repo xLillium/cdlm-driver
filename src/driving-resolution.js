@@ -1,5 +1,5 @@
 // The game clock and the browser's frame counter stay at their native
-// cadence. Adapt only the multisampled scene and the bloom source. In
+// cadence. Adapt only the multisampled scene while driving. In
 // particular, 60 Hz callbacks quantised to 16.7 ms aren't evidence of
 // pressure, even though FrameTimes still reports them against 1000/60.
 const scales=[1,.875,.75,.625]
@@ -33,7 +33,7 @@ export class DrivingResolution {
     this.level=level
     this.changes++
     this.recovery=0
-    // Avoid measuring the target allocation as more sustained load.
+    // Wait for the GPU queue to finish the previous resolution.
     this.delay=settleMs
     this.clear()
   }

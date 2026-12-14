@@ -42,7 +42,7 @@ function densityMap(){
   return map
 }
 
-function material(stage,map,depth){
+function material(stage,map,depth,viewport){
   const mat=new T.MeshBasicNodeMaterial({name:'RIVE · sillages',transparent:true,
     depthTest:!depth,depthWrite:false,forceSinglePass:true,fog:false,
     blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
@@ -83,7 +83,7 @@ function material(stage,map,depth){
     // Resolve from the opaque scene in a separate target. Depth is
     // negative view Z after conversion on both backends. Fade over a
     // fraction of the puff's current radius at vehicle and road contact.
-    const z=toZ(texture(depth,screenUV).r,cameraNear,cameraFar)
+    const z=toZ(texture(depth,viewport.map(screenUV)).r,cameraNear,cameraFar)
     const clearance=positionView.z.sub(z)
     const soft=smoothstep(0,point.w.mul(.37).add(.062),clearance)
     return vec4(tint.rgb,power.mul(soft))
@@ -123,10 +123,10 @@ export class Mist {
     mesh.matrixAutoUpdate=false
     return mesh
   }
-  connect(image){
+  connect(image,viewport){
     const target=this.target=new T.RenderTarget(4,4,{type:T.HalfFloatType,depthBuffer:false})
     target.texture.name='Roues · diffusion'
-    this.cloud=this.create(material(this.stage,this.map,image.renderTarget.depthTexture))
+    this.cloud=this.create(material(this.stage,this.map,image.renderTarget.depthTexture,viewport))
     this.scene.add(this.cloud)
     const before=image.updateBefore.bind(image)
     // Submit after the multisample resolve and before the colour grade.

@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {renderOutput,If,pass,uniform,renderGroup,vec2,vec3,vec4,dot,mix,smoothstep,uv,screenSize,float,Fn,exp,abs,logarithmicDepthToViewZ,perspectiveDepthToViewZ,reference,clamp} from 'three/tsl'
 import {ContactNormal} from './contact-light.js'
+import {SceneViewport} from './scene-viewport.js'
 import {PhotoLens} from './photo-lens.js'
 import {Atmosphere} from './atmosphere.js'
 import {ao} from 'three/addons/tsl/display/GTAONode.js'
@@ -19,15 +20,17 @@ export class Optics {
     this.renderPipeline=null
     this.lens=new PhotoLens()
     this.fx=true
+    this.sceneScale=1
   }
   setup(){
     const {stage,rain,dusk,night}=this
     const {renderer,scene,camera}=stage
     const image=this.image=pass(scene,camera)
-    const color=image.getTextureNode('output')
-    const depth=image.getTextureNode('depth')
-    stage.mist.connect(image)
-    const gtao=this.gtao=ao(depth,new ContactNormal(depth,camera,renderer.reversedDepthBuffer),camera)
+    const view=this.viewport=new SceneViewport(image)
+    const color=view.samples(image.getTextureNode('output'))
+    const depth=view.samples(image.getTextureNode('depth'))
+    stage.mist.connect(image,view)
+    const gtao=this.gtao=ao(depth,new ContactNormal(depth,camera,renderer.reversedDepthBuffer,view),camera)
     gtao.resolutionScale=this.ambientScale()
     gtao.radius.value=1.48
     gtao.thickness.value=1.35
@@ -111,6 +114,10 @@ export class Optics {
     }
     try{
       if(!this.renderPipeline)this.setup()
+      // Only the 3D scene changes size. The output transform, contact
+      // reconstruction, lens and instrument overlays retain their own grids.
+      const scale=this.lens.active||stage.quality!=='high'?1:this.sceneScale
+      this.viewport.set(stage.canvas,stage.camera,scale)
       if(this.lens.active&&!this.lens.fault){
         try{
           this.capture.value=1

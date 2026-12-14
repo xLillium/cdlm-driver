@@ -134,8 +134,12 @@ export class Interface {
     el('eveningSetting').textContent=evening.active?(evening.held?'Held':'On'):'Off'
     el('weatherSetting').textContent=weather.rain>.01?'Rain':weather.overcast>.1?'Clouding over':'Clear'
     el('lightSetting').textContent=Number.isFinite(weather.utc)?summerTime(weather.utc):weather.night?'Night':weather.dusk?'Golden hour':'Day'
-    el('qualitySetting').textContent=stage.quality[0].toUpperCase()+stage.quality.slice(1)
-    el('device').textContent=stage.backend+'   ·   RIVE 37 GT   ·   120 Hz physics'
+    const auto=settings.quality==='high'
+    el('qualitySetting').textContent=auto?'High · Auto 60':settings.quality==='native'?'High · Native':
+      stage.quality[0].toUpperCase()+stage.quality.slice(1)
+    const scale=auto&&stage.optics.fx?this.game.resolution.scale:1
+    const width=Math.floor(stage.canvas.width*scale),height=Math.floor(stage.canvas.height*scale)
+    el('device').textContent=stage.backend+'   ·   '+width+' × '+height+' scene   ·   120 Hz physics'
   }
   audioFocus(i){
     this.level=(i+this.audio.length)%this.audio.length

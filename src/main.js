@@ -4,6 +4,7 @@ import {instanceViews} from './instance-view.js'
 import {SoundStage} from './sound.js'
 import {readLevels} from './sound/mix.js'
 import {FrameTimes} from './pacing.js'
+import {DrivingResolution} from './driving-resolution.js'
 import {prepareDrive,finishUploads} from './warmup.js'
 import {Stage} from './stage.js'
 import {EveningDrive} from './weather.js'
@@ -26,7 +27,8 @@ import {RailTraffic} from './rail.js'
 import {addAutoroute,throughTraffic} from './autoroute.js'
 const options=new URLSearchParams(location.search)
 const prefs='langeais-rive37-v1'
-const qualities=['high','ultra','performance']
+const qualities=['high','native','ultra','performance']
+const detailPreset=quality=>quality==='native'?'high':quality
 function readPreferences(){
   let stored
   try{stored=JSON.parse(localStorage.getItem(prefs)||'{}')}catch{}
@@ -50,7 +52,7 @@ class Langeais {
   constructor(){
     this.settings=readPreferences()
     if(!(options.has('qa')&&options.has('silent')))this.sound=new SoundStage(this.settings)
-    this.stage=new Stage(el('world'),{webgl:options.has('webgl'),quality:this.settings.quality,
+    this.stage=new Stage(el('world'),{webgl:options.has('webgl'),quality:detailPreset(this.settings.quality),
       sunSurvey:options.has('qa')?options.get('solar'):null,packIndices:options.has('qa')&&options.has('packed'),logDepth:options.has('qa')&&options.has('logdepth'),
       inspectDetails:options.has('qa')&&options.has('details')?(options.get('details')||'details'):null,
       timings:options.has('qa')&&options.has('timings')})
@@ -69,6 +71,7 @@ class Langeais {
     this.playTime=0;this.sceneTime=0;this.lightSwitch=null;this.frame=0
     this.last=0;this.acc=0;this.hold=false;this.stateTime=0
     this.pacing=new FrameTimes()
+    this.resolution=new DrivingResolution()
     this.notify=s=>this.ui?.notify(s)
     this.controls=new Controls((k,source)=>this.action(k,source))
     this.begin=performance.now()
@@ -215,10 +218,12 @@ class Langeais {
   install(){
     window.addEventListener('resize',()=>{
       this.stage.resize()
+      this.resolution.reset()
+      if(this.state==='pause')this.ui.refresh()
       if(this.state==='map')this.ui.atlas.resize()
     })
     document.addEventListener('visibilitychange',()=>{
-      this.last=performance.now();this.acc=0;this.pacing.resume()
+      this.last=performance.now();this.acc=0;this.pacing.resume();this.resolution.resume()
       this.sound?.sync()
       if(document.hidden&&this.state==='play'&&!options.has('qa'))this.change('pause')
     })
@@ -228,14 +233,18 @@ class Langeais {
     window.__THREE_GAME_DIAGNOSTICS__=()=>game.diagnostics()
     window.__THREE_GAME_TEST_HOOKS__={
       setState:async name=>this.setShot(name),
-      setPausedForScreenshot:paused=>{this.hold=!!paused;this.last=performance.now();if(!paused)this.pacing.resume()},
+      setPausedForScreenshot:paused=>{this.hold=!!paused;this.last=performance.now();if(!paused){this.pacing.resume();this.resolution.resume()}},
       getState:()=>this.diagnostics(),getDiagnostics:()=>this.diagnostics()
     }
     if(options.has('qa'))window.langeais=game
   }
   diagnostics(){
     const {stage,car,focus,cam}=this
-    return {...stage.stats,renderer:stage.backend,residentIndices:stage.resident,depth:stage.renderer.reversedDepthBuffer?'reversed':'logarithmic',frame:this.frame,frames:this.frame,screen:this.state,
+    const image=stage.optics.fx&&(stage.quality!=='performance'||stage.optics.lens.active)?stage.optics.viewport:null
+    const output=image||stage.canvas
+    return {...stage.stats,graphics:this.settings.quality,scale:image?.scale??1,
+      sceneWidth:output.width,sceneHeight:output.height,scaleChanges:this.resolution.changes,
+      renderer:stage.backend,residentIndices:stage.resident,depth:stage.renderer.reversedDepthBuffer?'reversed':'logarithmic',frame:this.frame,frames:this.frame,screen:this.state,
       state:this.shot||this.state,paused:this.hold,audio:this.sound?.fault||this.sound?.ctx?.state||'inactive',speed:car.speed*3.6,rpm:car.rpm,gear:car.gear,
       x:focus.x,z:focus.z,y:focus.y,yaw:focus.yaw,street:focus.road?.way.name,car:car.id,
       camera:this.promenade.active?'Tour':this.walk.active?'Walk':cam.names[cam.mode],
@@ -248,6 +257,7 @@ class Langeais {
   change(state){
     if(state===this.state)return
     if(state!=='photo'&&this.state!=='photo')this.acc=0
+    this.resolution.resume()
     this.state=state;this.stateTime=0
     this.controls.clear()
     this.ui.state(state)
@@ -364,7 +374,9 @@ class Langeais {
       if(k==='audio'){this.change(k);return}
       if(k==='traffic'){settings.traffic=!settings.traffic;this.traffic.frame=0;this.saveSettings();return}
       if(k==='quality'){
-        settings.quality=stage.quality=qualities[(qualities.indexOf(stage.quality)+1)%qualities.length]
+        settings.quality=qualities[(qualities.indexOf(settings.quality)+1)%qualities.length]
+        stage.quality=detailPreset(settings.quality)
+        this.resolution.reset()
         stage.resize();stage.woodland.lastX=Infinity;this.saveSettings();return
       }
     }
@@ -410,6 +422,10 @@ class Langeais {
     }
     if(this.hold)return
     this.pacing.record(now)
+    if(this.state==='play'&&this.settings.quality==='high'&&this.stage.optics.fx){
+      const {width,height}=this.stage.canvas
+      this.resolution.record(now,width,height)
+    }
     this.stateTime+=dt
     if(this.state==='play'){
       const ride=this.promenade
@@ -437,6 +453,8 @@ class Langeais {
     this.render(dt,input)
   }
   render(dt,input,preview=false){
+    const driving=this.started&&(this.state==='play'||this.state==='pause')
+    this.stage.optics.sceneScale=driving&&this.settings.quality==='high'?this.resolution.scale:1
     this.arrange(dt,input,preview)
     this.stage.draw();this.frame++
     this.sound?.update(this,dt)
@@ -483,6 +501,7 @@ class Langeais {
     observation.mirrors(dt)
   }
   async setShot(name){
+    this.resolution.reset()
     this.takeWheel()
     this.hold=true
     this.walk.enter(true);this.nav.clear();this.cam.mode=0;this.cam.reset()
