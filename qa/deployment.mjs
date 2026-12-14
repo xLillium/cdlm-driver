@@ -66,8 +66,12 @@ try{
  assert.equal(drive.audio,'running')
  assert.equal(drive.collisions,0)
  await page.screenshot({path:out+'/drive.jpg',quality:92})
+ // One street view also exercises the interior shader when the test
+ // starts at the other end of the tour with WebGPU unavailable.
+ await page.evaluate(()=>window.__THREE_GAME_TEST_HOOKS__.setState('at1466nightclean'))
+ await page.screenshot({path:out+'/gambetta.jpg',quality:92})
  await page.keyboard.press('Escape')
- for(const f of ['assets/Rive37.glb','map/world.json.gz','map/lamplight.bin.gz','map/skyfield.bin.gz','textures/vernis.bin.gz','arrival/quai.webp']){
+ for(const f of ['textures/logis.webp','textures/reflets.webp','assets/Rive37.glb','map/world.json.gz','map/lamplight.bin.gz','map/skyfield.bin.gz','textures/vernis.bin.gz','arrival/quai.webp']){
   assert.ok(seen.includes(f),f+' not served')
  }
  for(const f of files){
