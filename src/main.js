@@ -141,6 +141,7 @@ class Langeais {
       state:this.shot||this.state,paused:this.hold,speed:car.speed*3.6,rpm:car.rpm,gear:car.gear,
       x:focus.x,z:focus.z,y:focus.y,yaw:focus.yaw,street:focus.road?.way.name,car:car.id,
       camera:this.walk.active?'Walk':cam.names[cam.mode],fps:this.pacing.fps,pacing:this.pacing.summary(),odometer:car.odometer,collisions:car.collisions,
+      rain:stage.rain,wetness:stage.wetness,night:stage.hour,dusk:stage.dusk,
       time:this.playTime,route:this.nav.goal?.name||null,quality:stage.quality,loadMs:this.loadMs,
       traffic:this.traffic.near.length,pedestrians:this.residents.live.size,walking:this.walk.active}
   }
@@ -265,10 +266,10 @@ class Langeais {
       this.acc+=dt
       while(this.acc>=STEP){
         this.rail.step(this.playTime)
-        this.traffic.step(this.car,this.stage.rain,this.settings.traffic)
+        this.traffic.step(this.car,this.stage.wetness,this.settings.traffic)
         if(this.walk.active)this.walk.step(input,this.traffic.near)
         else{
-          this.car.step(input,this.stage.rain,this.traffic.near)
+          this.car.step(input,this.stage.wetness,this.traffic.near)
           this.rail.check(this.car)
           this.nav.step(STEP)
         }
@@ -319,7 +320,7 @@ class Langeais {
     this.car.place(this.net.getStart())
     this.started=true
     const {stage,weather}=this
-    weather.rain=stage.rain=name.includes('rain')?1:0
+    weather.rain=stage.rain=stage.wetness=name.includes('rain')?1:0
     weather.night=name.includes('night');weather.dusk=name.includes('dusk')
     stage.hour=weather.night?1:0;stage.dusk=weather.dusk?1:0
     this.playTime=14;this.acc=0

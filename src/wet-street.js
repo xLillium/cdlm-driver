@@ -51,8 +51,8 @@ export class WetStreet {
       if(!builder.material.userData.surfaceFilm)return color
       return Fn(()=>{
         const result=color.toVar()
-        If(stage.optics.rain.greaterThan(.0005),()=>{
-          result.rgb.addAssign(glint.mul(stage.optics.rain).mul(factor))
+        If(stage.optics.wetness.greaterThan(.0005),()=>{
+          result.rgb.addAssign(glint.mul(stage.optics.wetness).mul(factor))
           result.a.assign(this.enabled.greaterThan(.5).select(factor.negate(),1))
         })
         return result
@@ -62,7 +62,7 @@ export class WetStreet {
   update(model,car){
     const {stage}=this
     this.enabled.value=stage.optics.fx&&stage.quality!=='performance'?1:0
-    if(stage.rain<.0005)return
+    if(stage.wetness<.0005)return
     const {camera}=stage
     camera.updateMatrixWorld()
     const projection=camera.projectionMatrix.elements
@@ -83,7 +83,7 @@ export class WetStreet {
 
   compose(color,at,z,sceneAt){
     const {focal,viewToWorld,eye,up,stage}=this
-    const {rain}=stage.optics
+    const {rain,wetness}=stage.optics
     const {chop,rings}=stage.water.kit
     const pixel=color.sample(at).toVar()
     // Screen UV starts at the top on both backends. Compute the local
@@ -92,7 +92,7 @@ export class WetStreet {
     const p=ray.mul(z).toVar()
     const face=cross(dFdx(p),dFdy(p))
     const n=face.div(dot(face,face).max(1e-20).sqrt()).toVar()
-    If(pixel.a.lessThan(-.035).and(z.lessThan(115)).and(rain.greaterThan(.0005)),()=>{
+    If(pixel.a.lessThan(-.035).and(z.lessThan(115)).and(wetness.greaterThan(.0005)),()=>{
       const point=viewToWorld.mul(p).add(eye).toVar()
       const xy=point.xz
       const range=smoothstep(9,53,z).oneMinus()
@@ -104,8 +104,8 @@ export class WetStreet {
       const fine=texture(chop,vec2(xy.x.add(xy.y.mul(.54)),xy.y.sub(xy.x.mul(.54))).div(4.44)).level(level.add(1.43))
       const ripple=texture3DLevel(rings,vec3(xy.mul(.735),t.mul(1.24)),0).rg.sub(.502)
       const pit=wide.b.mul(.68).add(fine.b.mul(.32))
-      const pool=smoothstep(.439,.595,pit.add(rain.sub(1).mul(.25)))
-      const film=pool.mul(.645).add(.295).mul(pixel.a.negate()).mul(rain).mul(smoothstep(71,115,z).oneMinus())
+      const pool=smoothstep(.439,.595,pit.add(wetness.sub(1).mul(.25)))
+      const film=pool.mul(.645).add(.295).mul(pixel.a.negate()).mul(wetness).mul(smoothstep(71,115,z).oneMinus())
       const wave=wide.rg.sub(.5).mul(.005).add(fine.rg.sub(.5).mul(.055))
         .add(ripple.mul(.057).mul(range).mul(rain))
       const alignment=dot(up,n)

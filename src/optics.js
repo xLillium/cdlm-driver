@@ -9,7 +9,7 @@ import {bloom} from 'three/addons/tsl/display/BloomNode.js'
 export class Optics {
   constructor(stage,volume,sun){
     this.stage=stage
-    this.rain=uniform(0);this.dusk=uniform(0);this.night=uniform(0)
+    this.rain=uniform(0);this.wetness=uniform(0);this.dusk=uniform(0);this.night=uniform(0)
     this.sunDir=uniform(sun.clone())
     this.atmosphere=new Atmosphere(stage,volume,this)
     stage.scene.backgroundIntensity=1
@@ -74,6 +74,7 @@ export class Optics {
   update(){
     const {stage}=this
     this.night.value=stage.hour;this.dusk.value=stage.dusk;this.rain.value=stage.rain
+    this.wetness.value=stage.wetness
     this.sunDir.value.copy(stage.sunVector)
     this.atmosphere.update()
     if(this.gtao){

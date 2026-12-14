@@ -104,7 +104,7 @@ try{
     }
     controls.poll=function(){
       const input=poll.call(controls)
-      cmd=pilot(stage.rain,game.traffic.near)
+      cmd=pilot(stage.wetness,game.traffic.near)
       return Object.assign(input,cmd)
     }
     const round=n=>+n.toFixed(2)

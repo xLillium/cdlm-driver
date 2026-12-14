@@ -1,7 +1,8 @@
 import sites from './landmarks.json'
 import * as T from 'three/webgpu'
 import {loadModel,materials,readBatches,tex,batchVisibility} from './assets.js'
-import {clamp,damp,mix} from './math.js'
+import {damp,mix} from './math.js'
+import {roadWater} from './weather.js'
 import {ShopLights,houseWindows} from './artisan.js'
 import {Planting} from './planting.js'
 import {Loire,waterResources} from './loire.js'
@@ -49,7 +50,7 @@ export class Stage {
     this.renderer.shadowMap.type=T.PCFShadowMap
     this.renderer.info.autoReset=false
     this.quality=settings.quality??'high'
-    this.rain=0;this.hour=0;this.dusk=0;this.time=0;this.frame=0
+    this.rain=0;this.wetness=0;this.hour=0;this.dusk=0;this.time=0;this.frame=0
     this.sunVector=sunPosition.clone()
     this.batches=[];this.landmarks=[]
     this.focus=new V()
@@ -155,6 +156,7 @@ export class Stage {
     this.hour=damp(this.hour,weather.night?1:0,1.6,dt)
     this.dusk=damp(this.dusk,weather.dusk?1:0,1.4,dt)
     const {sun,hemisphere,scene,hour,dusk}=this
+    const wet=this.wetness=roadWater(this.wetness,rain,hour,dusk,dt)
     const day=1-hour
     this.time+=dt;this.frame++
     this.focus.copy(focus)
@@ -171,18 +173,18 @@ export class Stage {
     this.lamps.strength.value=hour+dusk*.29+rain*day*.21
     this.skylight.update()
     this.optics.update()
-    this.mats.ground.userData.wet.value=rain
-    this.mats.ground.roughness=.963-rain*.238
-    this.mats.road.roughness=.97-rain*.62
-    this.mats.road.color.setScalar(1-rain*.40)
-    this.mats.paving.roughness=.85-rain*.52
-    this.mats.paving.color.setScalar(1-rain*.31)
-    this.mats.cobbles.roughness=.91-rain*.57
-    this.mats.sidewalk.roughness=.91-rain*.48
-    this.mats.parking.roughness=.92-rain*.53
-    this.mats.stripe.roughness=.89-rain*.55
-    this.mats.repair.roughness=.94-rain*.63
-    this.mats.repair.color.setScalar(7.85-rain*3.1)
+    this.mats.ground.userData.wet.value=wet
+    this.mats.ground.roughness=.963-wet*.238
+    this.mats.road.roughness=.97-wet*.62
+    this.mats.road.color.setScalar(1-wet*.40)
+    this.mats.paving.roughness=.85-wet*.52
+    this.mats.paving.color.setScalar(1-wet*.31)
+    this.mats.cobbles.roughness=.91-wet*.57
+    this.mats.sidewalk.roughness=.91-wet*.48
+    this.mats.parking.roughness=.92-wet*.53
+    this.mats.stripe.roughness=.89-wet*.55
+    this.mats.repair.roughness=.94-wet*.63
+    this.mats.repair.color.setScalar(7.85-wet*3.1)
     // Nothing changes membership while stationary or turning in place.
     if(this.lastTileQuality!==this.quality||this.lastTilePosition.distanceToSquared(focus)>.64){
       this.lastTilePosition.copy(focus)
