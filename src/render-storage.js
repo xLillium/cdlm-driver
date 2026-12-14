@@ -1,4 +1,5 @@
 import {REVISION} from 'three'
+import {renderGroup,screenSize} from 'three/tsl'
 
 // A uniform group has a fixed set of fields. Three r187 empties a Set
 // and a resizable array on each update. Retain the indices and range
@@ -31,10 +32,32 @@ export class UniformRanges {
   }
 }
 
+// WebGL needs the target height to flip gl_FragCoord for shadow sampling.
+// ScreenNode.setup creates a new wrapper around the same live size vector
+// in each shader. Three keys shared uniform blocks by wrapper ID. Reuse
+// just that wrapper during compilation, before offsets are assigned. The
+// screen node still writes the active target size on every render.
+export function shareScreenSize(backend,screen=screenSize){
+  if(!backend.isWebGLBackend||!backend.createNodeBuilder||!screen.isViewportNode)return
+  const size=screen.setup()
+  if(!size?.isUniformNode||!size.value?.isVector2||size.groupNode!==renderGroup)return
+  const create=backend.createNodeBuilder
+  backend.createNodeBuilder=function(...args){
+    const builder=create.apply(this,args)
+    const get=builder.getUniformFromNode
+    if(typeof get==='function')builder.getUniformFromNode=function(node,type,stage,name){
+      if(type==='vec2'&&node.groupNode===renderGroup&&node.value===size.value&&node.updateType==='none')node=size
+      return get.call(this,node,type,stage,name)
+    }
+    return builder
+  }
+}
+
 // Renderer-local specialisations for Three r187. Leave shader compilation,
 // binding lifetime, uploaded buffers and the choice of filters to Three.
 export function renderStorage(backend){
   if(REVISION!=='187')return
+  shareScreenSize(backend)
   if(backend.isWebGLBackend&&typeof backend.createUniformBuffer==='function'){
     const create=backend.createUniformBuffer
     backend.createUniformBuffer=function(group){

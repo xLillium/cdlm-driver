@@ -4,6 +4,7 @@ import {Color,Matrix4,Vector4,Texture,DepthTexture,LinearFilter,RepeatWrapping,N
 import WebGPUTextureUtils from 'three/src/renderers/webgpu/utils/WebGPUTextureUtils.js'
 import UniformsGroup from 'three/src/renderers/common/UniformsGroup.js'
 import {NumberNodeUniform,Vector4NodeUniform,ColorNodeUniform,Matrix4NodeUniform} from 'three/src/renderers/common/nodes/NodeUniform.js'
+import {renderGroup,uniform,screenSize} from 'three/tsl'
 import {renderStorage,UniformRanges} from '../src/render-storage.js'
 import {random} from '../src/math.js'
 
@@ -97,4 +98,27 @@ test('WebGPU retains filter keys only for unchanged colour samplers and live res
   b.texture=new Texture()
   sync()
   assert.ok(cached.calls()<stock.calls()/5)
+})
+
+test('only WebGL2 screen-size wrappers with the same live value share their layout key',()=>{
+  const make=()=>({
+    getUniformFromNode(node,type,stage,name){return {node,type,stage,name,owner:this}}
+  })
+  const gl={isWebGLBackend:true,createNodeBuilder:make}
+  const gpu={isWebGPUBackend:true,createNodeBuilder:make}
+  renderStorage(gl);renderStorage(gpu)
+  assert.equal(gpu.createNodeBuilder,make)
+  const a=screenSize.setup(),b=screenSize.setup(),first=gl.createNodeBuilder()
+  const lookup=(n,type='vec2',builder=gl.createNodeBuilder())=>builder.getUniformFromNode(n,type,'fragment','height')
+  const common=lookup(a,'vec2',first)
+  assert.deepEqual(common,{node:common.node,type:'vec2',stage:'fragment',name:'height',owner:first})
+  assert.notEqual(a,b)
+  assert.equal(common.node,lookup(b).node)
+  assert.equal(common.node.value,b.value)
+  assert.equal(lookup(a,'vec4').node,a)
+  const own=uniform(a.value.clone()).setGroup(renderGroup)
+  const isolated=uniform(a.value)
+  const custom=screenSize.setup().onRenderUpdate(()=>a.value)
+  for(const node of [own,isolated,custom])assert.equal(lookup(node).node,node)
+  assert.equal(lookup(a,'vec2',gpu.createNodeBuilder()).node,a)
 })
