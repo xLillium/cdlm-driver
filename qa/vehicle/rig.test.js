@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { Vector3, Color, Matrix4, Texture } from 'three'
+import { Vector3, Color, Matrix4, Texture, Scene } from 'three'
 import { vehicleFactory, vehicleSpecs, trafficSpecs } from '../../src/vehicles.js'
 import { Driver, STEP } from '../../src/driving.js'
 
@@ -30,6 +30,34 @@ for (const key of keys) {
   models[key] = (await loader.parseAsync(data, '')).scene
 }
 const make = vehicleFactory(models)
+
+test('mounted passing beam keeps its lighting pipeline, alignment and lifetime through hidden captures', () => {
+  const car = make('rive')
+  const scene = new Scene()
+  scene.add(car.root)
+  car.mountBeam(scene)
+  car.mountBeam(scene)
+  const beam = car.headlights
+  assert.equal(scene.children.length, 2)
+  for (const [lights, visible] of [[false, true], [true, true], [true, false], [false, false]]) {
+    car.root.visible = visible
+    car.root.position.set(lights ? 123 : 22, 44.68, visible ? -97 : 635)
+    car.root.rotation.set(.071, visible ? -.27 : 2.85, -.032, 'YXZ')
+    car.update({ lights, pitch: .027, roll: -.06, night: 1 }, .01)
+    scene.updateMatrixWorld()
+    const active = []
+    scene.traverseVisible(o => { if (o.isLight) active.push(o) })
+    assert.deepEqual(active, [beam])
+    if (lights) assert.ok(beam.intensity > 1000)
+    else assert.equal(beam.intensity, 0)
+    for (const o of [beam, beam.target]) {
+      const expected = o.position.clone().applyMatrix4(car.body.matrixWorld)
+      near(new Vector3().setFromMatrixPosition(o.matrixWorld).distanceTo(expected), 0)
+    }
+  }
+  car.dispose()
+  assert.equal(scene.children.length, 0)
+})
 const near = (a, b, tol = .00001) => assert.ok(Math.abs(a - b) < tol, a + ' expected near ' + b)
 
 test('visual contact follows the true RIVE tyre geometry through lock, roll and pitched roads', () => {

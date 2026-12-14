@@ -45,11 +45,27 @@ class Tachometer {
   draw(car){
     const c=this.ctx
     const speed=Math.abs(Math.round(car.speed*3.6))
-    this.speed.textContent=speed
-    this.gear.textContent=car.gear<0?'R':car.gear
-    this.odometer.textContent=(car.odometer/1000).toFixed(1)+' km'
-    el('lamp').classList.toggle('on',!!car.lights)
+    if(this.lastSpeed!==speed)this.speed.textContent=this.lastSpeed=speed
+    if(this.lastGear!==car.gear){
+      this.lastGear=car.gear
+      this.gear.textContent=car.gear<0?'R':car.gear
+    }
+    const distance=Math.round(car.odometer*.01)
+    if(this.lastDistance!==distance){
+      this.lastDistance=distance
+      this.odometer.textContent=(distance*.1).toFixed(1)+' km'
+    }
     c.clearRect(0,0,this.bg.width,this.bg.height);c.drawImage(this.bg,0,0)
+    // Keep the dipped-beam symbol on the dial so it never shifts the
+    // odometer or allocates a different compositing layer while driving.
+    if(car.lights){
+      c.save();c.translate(217,133)
+      c.lineCap=c.lineJoin='round';c.lineWidth=3.6;c.strokeStyle='#86ffcc'
+      c.beginPath();c.moveTo(0,-11);c.bezierCurveTo(23,-11,23,11,0,11)
+      c.quadraticCurveTo(-3,0,0,-11)
+      for(let y=-7;y<=7;y+=7){c.moveTo(-8,y);c.lineTo(-19,y+4)}
+      c.stroke();c.restore()
+    }
     const rev=clamp(car.rpm*.001,.01,8)
     c.save();c.translate(295,262)
     c.beginPath();c.arc(0,0,226,f(0),f(rev));c.lineWidth=9;c.shadowBlur=14

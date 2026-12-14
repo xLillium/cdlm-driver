@@ -63,6 +63,7 @@ class Langeais {
     this.model.batchFinishes()
     stage.player=this.model.root
     this.stage.scene.add(this.model.root)
+    this.model.mountBeam(stage.scene)
     this.walk=new Walk(stage,net,walker,car,this.cam,this.notify)
     this.residents=new Residents(stage,net,walker)
     progress(44,'Setting the château and bridge in place')

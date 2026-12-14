@@ -64,7 +64,6 @@ kbd svg{width:1.2em;height:1.2em;stroke-width:2}
 #gear{top:29.8%;font-weight:700;font-size:1.18em;color:var(--cream)}
 .unit{top:79%;font-size:.68em;font-weight:700;letter-spacing:.16em}
 #driveInfo{top:93%;display:flex;align-items:center;gap:7px;letter-spacing:.065em;font-size:.72em;opacity:.92}
-#lamp.on{width:.8em;height:.79em;display:inline-block;border:2px solid #8cecbd;border-radius:16% 65% 65% 16%;box-shadow:-4px 0 #67c89d}
 #walkerHint,#controlsHint,#toast{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;display:flex;align-items:center;justify-content:center;font-size:clamp(13px,1.05vw,19px);text-shadow:0 1px 4px #000b}
 #controlsHint{gap:20px;bottom:5%;transition:opacity .5s;filter:drop-shadow(0 2px 8px #011016)}
 #controlsHint span{display:inline-flex;align-items:center;gap:3px}

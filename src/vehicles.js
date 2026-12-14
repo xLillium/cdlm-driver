@@ -138,7 +138,7 @@ function materials(native, low, resources) {
 }
 
 function lampRig(body, spec, mats, halo, resources, low) {
-  let spot = null, fronts = null, backs = null
+  let spot = null, fronts = null, backs = null, mount = null
   if (!low) {
     spot = new THREE.SpotLight(0xffefd7, 0, 74, .505, .57, 2)
     spot.name = 'Passing beam'
@@ -181,6 +181,20 @@ function lampRig(body, spec, mats, halo, resources, low) {
 
   return {
     spot,
+    // Keep a single shader light layout across day, dusk, rain and mirror
+    // captures. The chassis can be hidden from a capture without removing
+    // the beam from the scene. The body owns the shared world transform.
+    mount(scene) {
+      if (!spot || mount) return
+      mount = new THREE.Group()
+      mount.name = 'Passing beam mount'
+      mount.matrixWorldAutoUpdate = false
+      mount.matrixWorld = body.matrixWorld
+      mount.add(spot, spot.target)
+      scene.add(mount)
+      spot.visible = true
+    },
+    dispose() { mount?.removeFromParent() },
     update(state) {
       const b = clamp(Math.max(state.brake * 2.9, state.hand * .82), 0, 1)
       if (mats.Headlamp) mats.Headlamp.emissiveIntensity = state.lights ? 6.8 : .42
@@ -188,7 +202,7 @@ function lampRig(body, spec, mats, halo, resources, low) {
       if (mats.Lens) mats.Lens.emissiveIntensity = (state.lights ? 3.2 : .08) + b * 7.5
       if (mats.Amber) mats.Amber.emissiveIntensity = state.lights ? .46 : .055
       if (!spot) return
-      spot.visible = state.lights
+      spot.visible = !!mount || state.lights
       spot.intensity = state.lights ? 497 + state.night * 1962 : 0
       fronts.group.visible = state.lights && !state.cockpit
       fronts.material.opacity = state.lights ? .26 : 0
@@ -309,11 +323,12 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
       batched = true
     },
     root, body, native, wheels, cockpit, hood, mirrors, setMirrorTexture, update, ground,
-    headlights: light.spot, controls: rig, screen: dash?.screen, shadow, paint: mats.Paint, glass,
+    headlights: light.spot, mountBeam: light.mount, controls: rig, screen: dash?.screen, shadow, paint: mats.Paint, glass,
     wheelbase: spec.wheelbase, width: spec.width, length: spec.length, spec,
     setPaint(color) { mats.Paint?.color.set(color) },
     dispose() {
       root.removeFromParent()
+      light.dispose()
       dash?.dispose()
       for (const r of resources) r.dispose()
     },
