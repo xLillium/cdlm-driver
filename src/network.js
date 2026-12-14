@@ -72,7 +72,10 @@ export class RoadNetwork {
         }
       }
     }
+    const quarters=map.quarters??[]
+    const replaced=new Set(quarters.flatMap(q=>q.buildings).map(n=>`batiment.${n}`))
     for (const b of map.buildings) {
+      if(replaced.has(b.id))continue
       if(map.grounds&&b.id==='batiment.327502')continue
       for(const p of b.walls??[b.pts])for(let i=1;i<p.length;i++){
         const s=lineSegment(p[i-1][0],p[i-1][1],p[i][0],p[i][1],b)
@@ -86,7 +89,7 @@ export class RoadNetwork {
       const a=stair[i],b=stair[(i+1)%stair.length]
       this.walls.segment(lineSegment(a[0],-a[1],b[0],-b[1],{id:'drawbridge'}),3.8)
     }
-    for(const obj of [...(map.grounds?.solids??[]),...(map.terraces?.solids??[])]){
+    for(const obj of [...(map.grounds?.solids??[]),...(map.terraces?.solids??[]),...quarters.flatMap(q=>q.solids)]){
       const {ring}=obj
       obj.id=obj.name
       for(let i=0;i<ring.length;i++){
@@ -98,7 +101,7 @@ export class RoadNetwork {
       const segment=lineSegment(x,z,u,v,{id:['Mur','Clôture','Haie'][type],base,top,radius})
       this.walls.segment(segment,3.8+radius)
     }
-    for(const obj of map.grounds?.floors??[]){
+    for(const obj of [...(map.grounds?.floors??[]),...quarters.flatMap(q=>q.floors)]){
       const xx=obj.ring.map(v=>v[0]),zz=obj.ring.map(v=>v[1])
       this.floors.rect(Math.min(...xx),Math.min(...zz),Math.max(...xx),Math.max(...zz),obj)
     }
@@ -215,7 +218,11 @@ export class RoadNetwork {
         const {code}=hit,curb=code===4
         const on=code===2||code===5||code===8
         const bridge=!!n?.way.deck&&n.edge<n.way.deck.walk+.3
-        return {y:this.floorAt(x,z,hit.y),curb,road:n,asphalt:on&&(n?.way.paved??true),wet:!on&&!bridge&&!curb&&this.water[idx]>0,
+        // The Loire envelope includes low-water sandbars. Resolve the
+        // shoreline against the terrain triangles under the tyres or feet.
+        const water=this.water[idx]
+        const wet=water===1?hit.y<35.605+.00035*x:water>0
+        return {y:this.floorAt(x,z,hit.y),curb,road:n,asphalt:on&&(n?.way.paved??true),wet:!on&&!bridge&&!curb&&wet,
           gravel:code===3||code===6||!on&&this.surface[idx]===2,bridge}
       }
     }

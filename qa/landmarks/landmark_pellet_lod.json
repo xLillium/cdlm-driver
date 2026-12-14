@@ -1,0 +1,40 @@
+{
+  "asset": "landmark_pellet_lod",
+  "triangles": 17954,
+  "vertices": 12678,
+  "minXYZ": [
+    -23.029539108276367,
+    -40.157169342041016,
+    -2.368288993835449
+  ],
+  "maxXYZ": [
+    60.505706787109375,
+    64.2870864868164,
+    13.716500282287598
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 8,
+  "zeroAreaTriangles": 0,
+  "bytes": 1231332,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    248.0,
+    41.8,
+    -1.0
+  ],
+  "buildings": [
+    327595,
+    327596,
+    327597,
+    327598,
+    327599,
+    327852
+  ],
+  "solids": 26,
+  "walkPlanes": 17,
+  "modelNotes": "Place du 14 Juillet, école Henry Pellet, La Poste et passage vers le Clos de la Fourche. Altimétrie et plans de toiture IGN. Baies, volets, couvertures des annexes et accès interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

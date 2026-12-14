@@ -1,0 +1,33 @@
+{
+  "asset": "landmark_boyer_lod",
+  "triangles": 3618,
+  "vertices": 2116,
+  "minXYZ": [
+    -25.22445297241211,
+    -39.67262268066406,
+    -1.8813145160675049
+  ],
+  "maxXYZ": [
+    18.950927734375,
+    50.14019012451172,
+    4.24041748046875
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 5,
+  "zeroAreaTriangles": 0,
+  "bytes": 161684,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    199.0,
+    44.0,
+    -229.0
+  ],
+  "buildings": [],
+  "solids": 49,
+  "walkPlanes": 0,
+  "modelNotes": "Alignement de neuf arbres le long du parking, bancs, mobilier et signalétique. Implantations des candélabres ajustées aux retours LiDAR. Dimensions, ferronnerie et affiche municipale interprétées.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

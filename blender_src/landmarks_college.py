@@ -7,6 +7,7 @@ Look along the positive F.Y axis from the playground to face Avenue des Mistrais
 from landmarks_school import *
 from landmark_jardins import bough
 import random
+from pavillon import Quartier  # lettering and local ground materials
 
 WARM=(1.,.945,.849)
 PALE=(.972,.993,1.)
@@ -15,11 +16,103 @@ TITLE=0x333C4E
 GREEN=0x526561
 
 
+def accueil(S):
+    """The north face seen across the taxi stand.
+
+    Opening positions fitted to the ends of the LiDAR wall. Panel joints,
+    reveals and the widths of mullions are estimates from external views.
+    The two blind bays sit together, to the left of the glazed doors.
+    """
+    base=87.221
+    pitch=(91.46-base)/5
+    head=base+3*pitch
+    bays=[(-13.69,-11.902,0),(-11.49,-9.708,0),(-7.474,-4.785,3),(-3.859,-2.015,2)]
+    # Set the masonry behind the cladding. Each opening cuts through both.
+    u=-23.14
+    for a,b,n in bays+[(.42,0,0)]:
+        box(S,u,a,.004,.393,86.22,head,'beton',.702)
+        u=b
+    box(S,-23.14,.42,.004,.393,head,90.324,'beton',.711)
+    box(S,-23.14,.42,.004,.393,86.216,base,'beton',.64)
+    if S.low:
+        for a,b,n in bays:
+            glare(S,a,b,.095,base,head,'glass' if n else 'paint',0x3e4947 if n else 0x9b9f97)
+        return
+    S.section('01 · Avenue des Mistrais','Panneaux, baies et volets roulants')
+    # Layout follows the junctions of the five courses with the rails
+    # above each blind. Keep a narrow shadow gap in front of the backing.
+    widths=[-23.14,-21.32,-15.783,-13.69,-11.902,-11.49,-9.708,-7.474,-4.785,-3.859,-2.015,.42]
+    rand=random.Random(3108)
+    for x0,x1 in zip(widths,widths[1:]):
+        n=max(1,round((x1-x0)/.91))
+        for i in range(n):
+            a=lin(x0,x1,i/n);b=lin(x0,x1,(i+1)/n)
+            for k in range(5):
+                if k<3 and any(l<=a+.01 and b-.01<=r for l,r,_ in bays):continue
+                z=base+pitch*k
+                c=mod(0xf8ecd6,rand.uniform(.936,1.04))
+                S.block((a+b)*.5,-.018,z+pitch*.5,b-a-.011,.078,pitch-.012,'crepi',c,.003,1,
+                        vary=lambda _x,_y,_z: .66 if _z<87.3 else (.809 if _z>91.44 else .99))
+    S.block(-11.36,-.049,91.47,23.634,.166,.065,'iron',0xb7b6ac)
+    for x,d in [(-21.34,.138),(-15.776,.064)]:
+        gutter(S,x,-.087-d*.5,87.315,91.33,0xbcc0bc,d)
+        S.block(x,-.084,91.392,d+.046,.188,.127,'iron',0xbdbeb7)
+        S.block(x,-.077,87.45,d+.058,.245,.47,'iron',0x797970,.011)
+    for a,b,n in bays:
+        w=b-a;x=(a+b)*.5;h=head-base
+        S.block(x,.127,head-.029,w+.126,.419,.065,'paint',0xd3cbb8,.008)
+        S.block(x,.079,base+.075,w+.009,.314,.152,'beton',.965)
+        for t in (a+.029,b-.029):
+            S.block(t,.088,base+h*.5,.063,.315,h,'crepi',0xd2c7af)
+            S.block(t,.169,base+h*.5,.083,.086,h-.143,'paint',0x928976)
+        if not n:
+            # Profiled shutters immediately behind the projecting lintel.
+            S.block(x,.213,base+h*.5,w-.096,.057,h-.086,'paint',0xb1b1a3)
+            for j in range(43):
+                p=base+.106+(h-.14)*j/43
+                glare(S,a+.056,b-.056,.176,p,p+.009,'matte',0x767a71)
+            S.block(x,.164,base+.152,w-.089,.066,.081,'paint',0x7d8178)
+            S.block(x,.157,head-.124,w-.086,.112,.166,'paint',0x888576)
+            continue
+        # Tall frames, return at the jamb, paired horizontal kick rails.
+        c=0xc4b8a2
+        S.block(x,.352,base+h*.5,w,.034,h,'matte',0x1e2725)
+        for j in range(n):
+            l=a+.057+j*(w-.114)/n;r=a+.057+(j+1)*(w-.114)/n
+            col=(0x505d5e,0x444f4e,0x454947)[j]
+            z0=base+.122
+            for z1,tint in [(base+.797,0x1d2829),(base+1.86,0x455042),(head-.127,col)]:
+                p=mod(tint,.732);q=mod(tint,1.143)
+                S.put([(l,.244,z0),(r,.244,z0),(r,.244,z1),(l,.244,z1)],[(0,1,2,3)],'glass',[p,p,q,q])
+                z0=z1
+            if j:S.block(l,.184,base+h*.5,.091,.133,h-.076,'paint',c)
+            for k in range(4):
+                t=l+(r-l)*(.13+.241*k)
+                glare(S,t,t+.048,.231,base+1.312,base+1.338,'matte',0xc2ceb7)
+        for u in (a+.087,b-.087):
+            S.block(u,.19,base+h*.5,.089,.129,h-.134,'paint',c)
+        for z in (base+.169,base+.792,head-.128):
+            S.block(x,.183,z,w-.088,.14,.086,'paint',c)
+        S.block(x,.059,base+.096,w+.06,.344,.062,'iron',0xbcb8af)
+        for u in (x-.126,x+.126):
+            S.block(u,.114,base+1.212,.022,.035,.194,'iron',0x8c867b)
+    S.section('01 · Avenue des Mistrais','Lettres en relief et cartouche Touraine')
+    sign(S,'Collège Marie-Amélie LE FUR',-3.598,-.11,90.789,7.453,.368,TITLE,.216,gap=3.46)
+    S.block(-.676,-.079,90.057,1.235,.093,.494,'paint',0xf5f5ef,.009,1)
+    Quartier.lettering(S,'TOURAINE',-.80,-.148,90.093,.783,.13,TITLE)
+    Quartier.lettering(S,'LE DÉPARTEMENT',-.806,-.148,89.961,.754,.069,TITLE)
+    for k,dx in enumerate((.018,.083,.148)):
+        S.block(-.328+dx,-.156,90.103,.045,.032,.136+.029*k,'paint',0x535a50)
+    for x,z,d in [(-6.11,90.173,.132),(-.643,89.422,.066)]:
+        S.beam((x,-.066,z),(x,-.198,z),2*d,'iron',0x6a6d62,sides=12)
+        S.beam((x,-.194,z),(x,-.237,z),d*1.6,'glass',0xa8a98b,sides=12)
+
+
 def administration(S):
     S.section('01 · Avenue des Mistrais','Accueil et plaque du département')
     with S.local(-10.4,-10.48,ang=.1686):
         # The parapet masks a lower roof and two solar arrays.
-        roofbox(S,-.42,23.14,-7.11,-.084,86.22,91.46,'panel',WARM,roof=1.147)
+        roofbox(S,-.42,23.14,-7.11,-.084,86.22,91.46,'panel',WARM,roof=1.147,inset=.389)
         if not S.low:
             panelbank(S,.19,8.35,-5.01,-.86,90.462)
             panelbank(S,10.05,15.26,-5.11,-.88,90.462)
@@ -28,25 +121,7 @@ def administration(S):
             box(S,17.37,20.86,-5.85,-2.28,91.08,91.19,'iron',ALU)
         # Read right-to-left along survey axis from the public sidewalk.
         with S.local(0.,-.084,ang=pi):
-            for i,u in enumerate((3.47,6.99,10.36,13.83,17.28,20.78)):
-                ribbon(S,-u,87.326,2.185,2.208,2,frame=BEIGE,doors=i in (1,5),louver=i!=5)
-                if S.low:continue
-                if i in (0,1,2):
-                    for j in range(11):
-                        glare(S,-u-.99,-u+.99,-.087,87.827+j*.062,87.877+j*.062,
-                              'matte',mod(0x7B8079,.77+j*.012))
-            if not S.low:
-                # Geometric lettering, including lower-case and accents.
-                sign(S,'Collège Marie-Amélie LE FUR',-4.109,-.062,90.772,7.864,.383,TITLE,.177,gap=3.34)
-                S.block(-.676,-.079,90.057,1.235,.093,.494,'paint',0xF5F5EF,.009,1)
-                sign(S,'TOURAINE',-.80,-.148,90.071,.744,.142,TITLE,.106,gap=2.65)
-                sign(S,'LE DEPARTEMENT',-.806,-.148,89.951,.764,.074,TITLE,.122,gap=3.15)
-                for k,dx in enumerate((.018,.083,.148)):
-                    S.block(-.328+dx,-.156,90.103,.045,.032,.136+.029*k,'paint',0x535A50)
-                for u in (-21.889,-1.092):
-                    S.block(u,-.111,89.339,.124,.226,.103,'paint',IVORY)
-                    S.beam((u,-.161,89.374),(u,-.29,89.307),.14,'paint',IVORY,sides=8)
-                    S.beam((u,-.288,89.31),(u,-.316,89.295),.089,'glass',SHADOW,sides=8)
+            accueil(S)
         for x,angle in ((-.42,-pi/2),(23.14,pi/2)):
             with S.local(x,-3.58,ang=angle):
                 ribbon(S,0,87.289,4.992,2.293,4,doors=x<0,louver=True,frame=BEIGE)
@@ -74,19 +149,22 @@ def administration(S):
             ribbon(S,0.,88.261,12.626,1.553,8,frame=BEIGE,louver=True)
         for path in (D.GATE,D.GATE2):fence(S,path,87.082,2.169,GREEN,1.739,True)
         slab(S,D.APRON,D.ENTRY,.417,'sport',1.238)
-        fence(S,D.SCREEN,D.ENTRY,1.566,GREEN,2.17)
+        # The public fence and gates are part of the continuous avenue model.
+        # The paving is exposed at the gate and under the tensile canopy only.
+        slab(S,[(-.33,.092),(23.095,.092),(23.116,2.375),(21.426,5.477),(.434,5.501),
+                (-.356,3.126)],D.ENTRY,.212,'pelouse',0xfff6ca,above=.106)
         if not S.low:
             for x in (-10.09,-.28,-2.34,-4.86):
                 S.block(x,-9.409,88.38,.165,.173,2.68,'paint',GREEN)
             S.block(-5.18,-9.388,89.595,10,.239,.205,'paint',GREEN)
-            for dx in (-13.991,-3.641):
-                S.block(dx,5.866,87.94,.188,.173,1.951,'paint',GREEN)
-            S.block(-3.646,5.998,88.349,.277,.133,.375,'paint',SOOT)
-            S.block(-3.646,6.068,88.388,.164,.015,.166,'glass',ALU)
-            S.block(-11.82,5.935,88.17,1.268,.091,.891,'paint',0x9BA89D)
-            for i in range(4):S.block(-12.243+.273*i,5.993,88.232,.244,.041,.354,'matte',IVORY)
             for y in (1.945,4.033):S.block(-19.882,y,87.05,9.43,.326,.284,'mineral',CRETE)
-            shade_post(S,*D.SCHOOL_LIGHT,87.117,4.445)
+            x,y=D.SCHOOL_LIGHT
+            z=87.141
+            S.lathe(x,y,[(z-.23,.106),(z+.147,.106),(z+.302,.073),(z+3.683,.051),
+                         (z+3.785,.086),(z+3.871,.155)],'iron',0x828580,n=10)
+            S.lathe(x,y,[(z+3.845,.152),(z+3.981,.284),(z+4.066,.32)],'glass',0xfff6de,n=16)
+            S.lathe(x,y,[(z+4.033,.335),(z+4.072,.387),(z+4.174,.387),(z+4.218,.174),
+                         (z+4.226,.036)],'paint',0xb7b9b1,n=20)
         S.section('01 · Avenue des Mistrais','Salle polyvalente à couverture inclinée')
         # The hall by the staff parking rises eastwards by 2.45 metres.
         p=[(33.27,-38.39),(51.26,-41.37),(51.28,-23.18),(33.19,-23.12)]
@@ -258,9 +336,77 @@ def textile(S):
                 S.beam((x,y,89.92),(x+pitch,y,89.92),.041,'iron',ALU,sides=6)
 
 
+def livraisons(S):
+    """West face of the kitchen block and its canopy, viewed from Racan."""
+    S.section('04 · Demi-pension','Cuisine · entrée de service et loggia')
+    roofbox(S,-66.73,-48.96,-82.123,-64.64,85.669,90.921,'crepi',.967,roof=.215)
+    with S.local(-67.16,-64.64,ang=-pi*.5):
+        edge=0.
+        for u,w in [(9.79,.537),(11.037,.522),(12.348,.526),(13.613,.532),(15.651,1.788)]:
+            l=u-w/2;r=u+w/2
+            box(S,edge,l,0,.445,85.655,90.921,'crepi',.97)
+            edge=r
+            z=87.119 if w>1 else 88.694
+            box(S,l,r,0,.448,85.655,z,'crepi',.958)
+            box(S,l,r,0,.448,89.447,90.921,'crepi',.956)
+            if w>1:
+                for s in (-1,1):
+                    a=u+s*.431
+                    S.block(a,.137,88.245,.859,.096,2.284,'paint',0xdddacc)
+                    S.block(a,.079,88.085,.821,.034,.873,'paint',0xd1cdbd)
+                    S.block(u+s*.123,.017,88.107,.145,.081,.043,'iron',0x827d70)
+                S.block(u,.106,87.177,w+.042,.317,.113,'beton',.831)
+            else:
+                S.block(u,.19,89.048,w+.011,.042,.729,'glass',0x534f46)
+                S.block(u,.126,89.331,w,.097,.192,'paint',0xc2bdb2)
+                S.block(u,.003,88.693,w+.111,.391,.078,'beton',.952)
+                for x in (l+.024,r-.024):S.block(x,.136,89.033,.048,.118,.63,'paint',0x9b9383)
+        box(S,edge,17.483,0,.45,85.658,90.921,'crepi',.973)
+        S.block(8.756,-.023,90.931,17.597,.217,.092,'iron',ALU)
+        S.block(8.836,-.039,87.114,17.396,.112,.187,'beton',.889)
+        box(S,.023,6.759,-2.978,.053,89.815,90.065,'beton',1.)
+        S.block(3.393,-2.954,90.143,6.794,.145,.493,'crepi',0xd8d6ca)
+        S.block(3.393,-2.963,90.394,6.842,.208,.074,'iron',0x848786)
+        for u in (.283,6.551):
+            S.block(u,-2.646,88.318,.186,.185,3.019,'iron',0x9dacae)
+        for u in (1.318,3.274,5.234):
+            ribbon(S,u,87.247,1.564,2.174,2,frame=0xbaaf98,doors=True)
+        if not S.low:
+            gutter(S,14.197,-.143,87.288,90.925,0xa0a5a4)
+            S.block(14.842,-.139,88.172,.475,.349,.668,'paint',0xab4535,ch=.024)
+            S.block(14.832,-.34,88.278,.273,.056,.245,'paint',0x933d37)
+            S.block(8.595,-.045,88.443,.882,.119,.637,'iron',0xbbbdb3)
+            for u in (8.416,8.672):
+                S.block(u,-.108,88.465,.162,.055,.329,'paint',0x41494b)
+    # Shed fall from 89.68 NGF at the yard to 89.18 at the lawn.
+    S.section('04 · Demi-pension','Abri de service à deux ouvertures')
+    for x0,x1 in [(-80.529,-80.364),(-79.072,-75.388),(-74.277,-74.087)]:
+        box(S,x0,x1,-75.612,-75.429,86.154,89.571,'crepi',.947)
+    box(S,-80.531,-74.087,-73.433,-73.177,86.159,89.137,'crepi',.956)
+    for x in (-80.522,-74.292):
+        S.prism([(-75.458,86.194),(-73.363,86.194),(-73.363,89.133),(-75.458,89.536)],
+                x,x+.205,'crepi',.967,0)
+    S.prism([(-76.046,89.607),(-73.015,89.058),(-73.015,89.198),(-76.046,89.747)],
+            -80.63,-73.795,'tray',.866,0)
+    S.block(-77.216,-76.008,89.663,6.848,.11,.203,'iron',0x7f8687)
+    for x in (-79.711,-74.786):
+        S.block(x,-73.532,88.129,1.199,.204,2.268,'matte',0x393e3d)
+        S.block(x,-75.443,89.469,1.382,.164,.228,'iron',0x606966)
+    S.block(-77.299,-75.621,86.999,6.482,.099,.108,'beton',.675)
+    if S.low:return
+    for x in (-80.581,-73.837):
+        S.beam((x,-76.035,89.659),(x,-73.011,89.141),.141,'iron',0x777e81,depth=.121)
+    gutter(S,-80.389,-72.977,87.038,89.179,0x939c9e)
+    S.block(-77.222,-73.008,89.123,6.741,.147,.128,'iron',ALU)
+    for x in (-79.762,-74.869):
+        S.block(x,-74.946,87.509,.796,.743,1.109,'paint',0x344351,ch=.064)
+        S.block(x,-74.988,88.065,.872,.833,.089,'paint',0x265687,ch=.035)
+
+
 def services(S):
     S.section('04 · Demi-pension','Restaurant et cuisines, rue ouest')
-    roofbox(S,-67.16,-48.96,-82.123,-64.64,85.669,90.921,'panel',WARM,roof=.215)
+    livraisons(S)
+    S.section('04 · Demi-pension','Restaurant · jardins et couvertures')
     roofbox(S,-70.26,-49.439,-64.997,-38.557,85.998,90.767,'panel',WARM)
     roofbox(S,-64.87,-47.691,-65.599,-58.428,86.038,93.161,'panel',PALE)
     roofbox(S,-57.916,-51.305,-55.733,-46.979,86.403,93.042,'panel',WARM)
@@ -269,8 +415,6 @@ def services(S):
     with S.local(-49.439,-47.998,ang=pi*.5):
         for x in (-7.66,-3.701,.26,4.22,8.04):
             ribbon(S,x,87.17,3.229,2.331,3,frame=BEIGE,doors=True)
-    with S.local(-67.17,-74.087,ang=-pi*.5):
-        ribbon(S,0.,88.042,13.287,1.561,10,louver=True,frame=BEIGE)
     with S.local(-70.26,-51.434,ang=-pi*.5):
         for u in (-8.74,-3.03,2.34,8.764):
             ribbon(S,u,87.709,4.31,1.872,4,louver=True)
@@ -291,9 +435,6 @@ def services(S):
     box(S,-51.551,-48.629,-56.661,-26.383,89.647,89.917,'paint',IVORY)
     for y in D.DINING_COLS:
         S.block(-48.928,y,88.27,.138,.152,3.095,'iron',ALU)
-    roofbox(S,-80.53,-74.058,-75.541,-73.177,85.029,88.939,'panel',.863)
-    with S.local(-77.238,-75.541):
-        for dx in (-2.044,0,2.044):S.block(dx,-.052,87.655,1.76,.11,2.254,'paint',GREEN)
 
 
 def lodging(S):

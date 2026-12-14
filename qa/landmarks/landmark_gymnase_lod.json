@@ -1,7 +1,7 @@
 {
   "asset": "landmark_gymnase_lod",
-  "triangles": 3458,
-  "vertices": 2469,
+  "triangles": 4198,
+  "vertices": 2925,
   "minXYZ": [
     -104.04721069335938,
     -88.68409729003906,
@@ -15,9 +15,9 @@
   "materials": [
     "Val de Loire | Matte"
   ],
-  "parts": 11,
+  "parts": 12,
   "zeroAreaTriangles": 0,
-  "bytes": 237036,
+  "bytes": 288324,
   "draws": 1,
   "embeddedMaps": 0,
   "local_origin_ENU": [

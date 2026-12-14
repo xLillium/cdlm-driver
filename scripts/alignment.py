@@ -1,7 +1,8 @@
 """Calibrations in Lambert metres from IGN point clouds, parcel limits and aerials.
 
-No new connection is made. The negative sample numbers represent intermediate
-survey vertices on an existing OSM edge. Original way and junction ids survive.
+Negative sample numbers represent intermediate survey vertices. Original OSM
+way and junction IDs survive. See lotissements.py for the dual interpretation
+of the pedestrian and motor surfaces through the Fougerais estate.
 Run qa/lane-checks.py on the pre/post grids to inspect the occupied cross-sections.
 """
 import numpy as np
@@ -74,7 +75,37 @@ SOURCES={
  314436759:'LiDAR / 4814973',345784973:'LiDAR / 4814914',1097802538:'IGN 4813491',
  1266625484:'LiDAR / 328117'
 }
+# Allée du Champ de la Motte. From the transitions in intensity of ground
+# returns measured in transverse strips (qa/curbfit.py) and the orthophoto.
+# The two end junctions remain fixed, as do the ids of both pedestrian ties.
+MOTTE=109834634
+MOTTE_CONTROL={5337051676:(111.16,-613.27),1256365057:(156.683,-636.231),
+               5337051672:(184.925,-649.269),1256365037:(189.666,-651.034),
+               1256365022:(232.567,-662.757)}
+SHIFTS.update(MOTTE_CONTROL)
+SOURCES[MOTTE]='IGN LiDAR HD / BD ORTHO'
+SAMPLES.update({
+ (MOTTE,5337051676):[(116.42,-615.67),(123.72,-619.11),(129.98,-622.24),
+                     (136.20,-625.46),(142.44,-628.63),(148.58,-632.03)],
+ (MOTTE,1256365057):[(161.01,-638.50),(167.30,-641.57),(173.64,-644.54),(180.06,-647.34)],
+ (MOTTE,1256365037):[(193.26,-652.27),(199.97,-654.27),(206.69,-656.23),
+                     (213.47,-657.99),(220.26,-659.70),(227.05,-661.42)],
+ (MOTTE,1256365022):[(240.64,-664.73),(247.51,-666.11)]
+})
 def adjust(data,nodes):
+    import mistrais,lotissements,boyer,juillet,martin
+    boyer.adjust(data,nodes,SHIFTS,SAMPLES,SOURCES)
+    juillet.adjust(data,nodes,SHIFTS,SAMPLES,SOURCES)
+    martin.adjust(data,nodes,SHIFTS,SAMPLES,SOURCES)
+    lotissements.adjust(data,nodes,SHIFTS,SAMPLES,SOURCES)
+    mistrais.adjust(data,nodes,SHIFTS,SAMPLES,SOURCES)
+    for path in data.get('paths',[]):
+        if path['id'] not in (552850142,552850146):continue
+        pts=path['pts']
+        for i in [0,-1]:
+            for key,point in MOTTE_CONTROL.items():
+                if key in nodes and np.linalg.norm(nodes[key]-pts[i])<.025:
+                    pts[i]=list(point)
     for key,p in SHIFTS.items():
         if key in nodes:
             assert np.linalg.norm(nodes[key]-p)<4.0,('Check OSM alignment',key)
@@ -84,6 +115,8 @@ def adjust(data,nodes):
         k=way['id']
         if k not in SOURCES:continue
         way['alignment']=SOURCES[k]
+        if k==MOTTE:
+            way.update(width=5.43,source='lidar')
         ns=[]
         for n in way['ns']:
             ns.append(n)
@@ -103,12 +136,13 @@ def adjust(data,nodes):
 
 PASSAGE='batiment.327595'
 def passage(data):
+    from geo import WIDE
     # The Rue Falloux access under the L-shaped block has an OSM
     # tunnel=building_passage. Preserve its floor above the opening.
     p=np.asarray(next(w for w in data['ways'] if w['id']==356023236)['p'])
     a,b=p[0,:2],p[-1,:2]
     tangent=(b-a)/np.linalg.norm(b-a)
-    cut=LineString([a-5*tangent,b+5*tangent]).buffer(1.94,cap_style='flat')
+    cut=LineString([a-5*tangent,b+5*tangent]).buffer(1.733 if WIDE else 1.94,cap_style='flat')
     return cut,round(float(np.max(p[:,2]))+3.06,2)
 
 # Length of the painted lane split between a two-way carriageway and the

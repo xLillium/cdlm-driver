@@ -23,6 +23,10 @@ WALK=[(3.127,20.697),(8.44,21.714),(21.72,43.545),(32.29,43.937),
       (32.38,46.283),(26.87,46.46),(34.57,62.76),(34.54,65.53),
       (14.018,65.277),(14.018,48.146),(-2.328,48.124),(-2.227,45.249),
       (15.977,45.43)]
+SIDEWALK=[(44.337,26.917),(46.147,27.298),(40.874,43.422),(41.913,47.621),
+          (41.76,51.363),(46.93,52.235),(47.163,55.551),(36.317,55.512),
+          (35.411,46.321),(31.317,46.363),(31.304,44.109),(38.138,43.809)]
+SIDEGRADE=(.00107,-.0031,87.237)
 # Pavement grades fitted to classified ground points within the relevant polygons.
 YARD=(.00324,.00137,87.25867)
 COURT=(.00155,.00119,86.33389)
@@ -55,7 +59,7 @@ TREES=[(-43.26,-29.89,6.20),(-37.39,-29.30,6.47),(-32.71,-28.39,6.05),
        (-43.07,-37.49,6.18),(-38.58,-36.92,5.98),(-32.49,-36.76,5.37),(-29.26,-36.16,4.92)]
 TABLES=[(-38.66,-42.18),(-31.59,-42.),(-38.62,-51.91),(-31.37,-51.82)]
 BENCHES=[(-43.489,-47.632),(-42.057,-61.883),(-42.661,-70.287),(-42.773,-78.573)]
-SCHOOL_LIGHT=(16.58,4.324)
+SCHOOL_LIGHT=(15.68,6.244)
 MAIN_COLS=[(x,y) for x in (1.744,6.738,11.727,16.826) for y in (-5.703,5.703)]
 DINING_COLS=[-56.226+i*(-26.87+56.226)/7 for i in range(8)]
 COSEC_COLS=[-2.446,4.684]
@@ -67,7 +71,7 @@ CAGE_GOALS=((-59.94,1),(-36.88,-1))
 BOUNDARY=[(-47.9,-82.25),(-47.92,-92.96),(66.45,-93.14),(77.69,-74.55),(79.39,-32.43)]
 GATE=[(-10.14,-9.41),(-4.81,-9.41)]
 GATE2=[(-2.31,-9.41),(-.32,-9.41)]
-SCREEN=[(-14.756,5.867),(-3.59,5.867)]
+
 
 
 def track(r=RADIUS,n=32):
@@ -98,6 +102,10 @@ def campus():
     pad('Mistrais · ligne droite',T,Q.rect(25.179,-44.902,30.514,10.48),FIELD,
         Q.rect(24.67,-45.88,31.482,11.74),2.28)
     pad('Mistrais · entrée du COSEC',F,WALK,GATEWAY,fade=1.67)
+    pad('Mistrais · allée annexe',F,SIDEWALK,SIDEGRADE,fade=.92)
+    p.floor('Mistrais · seuil',F,Q.rect(36.131,54.127,55.014,55.544),87.351)
+    p.solid('Mistrais · collecteurs',F,Q.rect(36.848,53.113,39.839,53.989),87.053,88.466)
+    p.solid('Mistrais · borne',F,Q.rect(38.533,52.151,39.051,52.597),87.052,88.379)
     for x,y,tip in CANOPY_LEGS:
         p.solid('Préau · appui acier',N,Q.span((x,y),(x+.54*(tip-x),y),.149),86.65,90.13)
     for x,y,h in TREES:
@@ -111,7 +119,7 @@ def campus():
     for y in DINING_COLS:
         p.solid('Restaurant · poteau de galerie',F,Q.rect(-48.998,y-.077,-48.856,y+.077),86.717,89.824)
     p.solid('Parvis · lampadaire',A,Q.disc(*SCHOOL_LIGHT,.108,8),86.8,91.569)
-    for line,frame in ((BOUNDARY,F),(GATE,A),(GATE2,A),(SCREEN,A)):
+    for line,frame in ((BOUNDARY,F),(GATE,A),(GATE2,A)):
         for a,b in zip(line,line[1:]):
             p.solid('Collège · clôture',frame,Q.span(a,b,.09),85.72,89.43)
     for x,y,d in COURT_BASKETS:

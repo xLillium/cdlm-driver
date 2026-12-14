@@ -56,6 +56,8 @@ def gate(f,batch,st,l,hy,hv,h,k,stone,paint):
             f.box(st,0xcac5ad,b-.087,.049,y+min(h*.759,1.016),.171,.051,.035)
             f.box(st,0xcac5ad,b-.087,-.049,y+min(h*.759,1.016),.171,.051,.035)
 def build():
+    import quartiers
+    custom=quartiers.gardens()
     s=time.time()
     R.seed(27741)
     rows=json.loads((GO/'boundaries.json').read_bytes())
@@ -77,7 +79,7 @@ def build():
         kind=rec['type']
         a=rec['a'];b=rec['b'];w=rec['w'];h=rec['h']
         l=math.dist(a,b)
-        if l<.51:continue
+        if l<.51 or custom.intersects(LineString([a,b])):continue
         f=Frame(*a,0,b[0]-a[0],b[1]-a[1])
         edge=rec['side']
         near=edge<10.1
@@ -163,12 +165,15 @@ def build():
     dump(WORK/'enclosures.json',dict(segments=segments))
     append_plants()
 def append_plants():
+    import quartiers
+    custom=quartiers.gardens()
     rows=json.loads((GO/'hedges.json').read_bytes())
     cover=GO/'bushes.json'
     if cover.is_file():
         for x,z,y,h,u,v,angle,k in json.loads(cover.read_bytes()):
             rows.append([x,y,z,angle,0,u,h*.5,v,k,.731+math.sin(11.62*x+z*2.7)*.192])
     buf=np.asarray(rows,'<f4')
+    buf=buf[~shp.contains_xy(custom,buf[:,0],buf[:,2])]
     assert buf.shape[1]==10 and np.isfinite(buf).all()
     zipdata(OUT/'planting.bin.gz',buf.tobytes())
     print('plants published',len(rows))

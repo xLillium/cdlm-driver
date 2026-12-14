@@ -1,0 +1,35 @@
+{
+  "asset": "landmark_anglade_lod",
+  "triangles": 11604,
+  "vertices": 7640,
+  "minXYZ": [
+    -12.684629440307617,
+    -21.084121704101562,
+    -1.4754999876022339
+  ],
+  "maxXYZ": [
+    15.767637252807617,
+    13.575763702392578,
+    20.322999954223633
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 17,
+  "zeroAreaTriangles": 0,
+  "bytes": 678796,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    189.5,
+    45.0,
+    -263.55
+  ],
+  "buildings": [
+    328927
+  ],
+  "solids": 29,
+  "walkPlanes": 19,
+  "modelNotes": "Cinéma, ancienne salle de théâtre, pavillon à horloge, foyer, deux volées, rampes et parvis. Plans de toiture et niveaux mesurés. Modénature, vitres, cadran et feuillages interprétés. Affiches originales et titres fictifs.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

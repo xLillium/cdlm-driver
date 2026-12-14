@@ -1,0 +1,39 @@
+{
+  "asset": "landmark_motte_lod",
+  "triangles": 10484,
+  "vertices": 6998,
+  "minXYZ": [
+    -78.08731842041016,
+    -24.25960350036621,
+    -0.0430000014603138
+  ],
+  "maxXYZ": [
+    12.541999816894531,
+    32.047725677490234,
+    10.165386199951172
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 16,
+  "zeroAreaTriangles": 0,
+  "bytes": 615652,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    180,
+    86.0,
+    -644
+  ],
+  "buildings": [
+    328638,
+    328639,
+    328647,
+    328691,
+    328690
+  ],
+  "solids": 66,
+  "walkPlanes": 23,
+  "modelNotes": "Pavillons et jardins. Volumes, cotes des marches, lucarnes et lignes de toit guidés par les retours LiDAR. Élévations arrière et matériaux estimés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

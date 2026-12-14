@@ -48,4 +48,12 @@ Remove-Item Env:LANGEAIS_EXTENT
 npm run check:map
 ```
 
-[release_map.py](../scripts/release_map.py) reads all compressed layers, checks the origin and minimum contents, and writes the SHA-256 manifest. The browser loads these prebuilt files without live map service calls.
+[release_map.py](../scripts/release_map.py) reads all compressed layers, checks the origin and minimum contents, and writes the SHA-256 manifest. The browser loads these prebuilt files without live map service calls. The default development URL and production build both read `public/map`. The development-only `?wide` switch previews the staging directory while geometry is being checked. After each validated release, reload the normal URL to pick up the new map.
+
+A Blender neighbourhood export produces high and low GLBs, two geometry reports and a `quartier_*.json` file with the exact replacement buildings, transforms, collision shapes and walking surfaces. Run `town.py` when replacement IDs change. Regenerate `enclosures.py` and `meadows.py scatter` after garden changes and always run `decor.py` last. Publication checks those registrations before it replaces any layer. Run `npm run check:quarters` to check the local browser map independently.
+
+## Local street adjustments
+
+The [plateau](../scripts/lotissements.py), [Léon Boyer](../scripts/boyer.py), [14 Juillet](../scripts/juillet.py) and [Joseph Martin](../scripts/martin.py) modules share their alignment with the road build. They refine footprints, widths, junctions and pedestrian surfaces using the survey. Centre strips and parked cars follow the final pavement. A paved yard is not automatically a road. The plateau keeps the courtyard of OSM way 368919205 and the mapped IGN access 4814701 distinct from the disputed continuation 13490276, which is excluded from routing.
+
+Generate the terrain sampling grid with `python scripts/plateau_site.py` for the heights and `python scripts/plateau_site.py bourg` for the centre. The Blender models sample these grids in the same Lambert-93 frame as the driving surface. The [neighbourhood build](../scripts/build_quartier.py) tracks replacement footprints separately from exclusion polygons and street props so a window trim edit need not rebuild the whole map. The local [map checks](../qa/quarters.mjs) compare every exported building ID and collision volume to the file served at the ordinary game URL.

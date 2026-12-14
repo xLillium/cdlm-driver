@@ -21,7 +21,12 @@ const PLACES=[
  ['river','La Roumer',345784973,45,1],
  ['rabelais','Rue Rabelais',89117667,292,1],
  ['chemin','Chemin de la Motte',109834633,31,1],
- ['loire','Route de Nantes',170450261,11,1]
+ ['loire','Route de Nantes',170450261,11,1],
+ ['cinema','Cinéma Jean-Hugues Anglade',1074562934,29,1],
+ ['mairie','Mairie de Langeais',109508028,108,-1],
+ ['pellet','École Henry Pellet',109508028,67,-1],
+ ['kiosque','Kiosque à musique',109508028,31,-1],
+ ['bus','Arrêt de bus du Kiosque',171603657,12,-1]
 ]
 export function metres(d){
   return d>=1000?(d/1000).toFixed(2)+' km':Math.max(0,Math.round(d))+' m'
@@ -111,6 +116,11 @@ export class Exploration {
     const point={...p,id,name,dir:way.one?1:dir,search:normalize(name+' '+way.name),k:edge.k}
     if(id==='college')point.search+=' college champ de la motte college le champ de la motte cdlm'
     if(id==='cosec')point.search+=' gymnase sport stade piste'
+    if(id==='mairie')point.search+=' hotel de ville place du 14 juillet accueil'
+    if(id==='pellet')point.search+=' ecole elementaire henri pellet clos de la fourche'
+    if(id==='kiosque')point.search+=' kiosque manege carousel carrousel poste la fringale'
+    if(id==='bus')point.search+=' remi bus gare arret kiosque'
+    if(id==='cinema')point.search+=' espace jean hugues anglade place leon boyer parking cinema'
     // OSM maps the only drive in via Place Archambault Boisaubert as
     // motor_vehicle=private. Keep the actual street pinned beyond the entrance.
     if(way.id===1074562940){

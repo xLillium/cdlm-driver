@@ -1,0 +1,137 @@
+import * as T from 'three/webgpu'
+import {Fn,attribute,cameraPosition,positionGeometry,uniform,vec2,vec3,smoothstep,dot} from 'three/tsl'
+
+// Far crowns have a fixed geographic anchor. Only the horizontal axis turns
+// toward the viewing camera, including the cockpit mirror and river reflection.
+// A sector needs one draw and never rewrites 50,000 matrices as the car moves.
+const CHUNK=415
+export function crownTiles(stage,trees,map,palette){
+  const groups=new Map()
+  for(let i=0;i<trees.length;i++){
+    const [x,z]=trees[i],key=Math.floor(x/CHUNK)+Math.floor(z/CHUNK)*128
+    let ids=groups.get(key)
+    if(!ids)groups.set(key,ids=[])
+    ids.push(i)
+  }
+  const viewer=uniform(new T.Vector2()),start=uniform(120),end=uniform(1590)
+  const mat=new T.MeshBasicNodeMaterial({map,vertexColors:true,alphaTest:.315,
+    alphaToCoverage:true,side:T.DoubleSide,name:'Bois · lisières et coteaux'})
+  mat.positionNode=Fn(()=>{
+    const p=positionGeometry
+    const basis=cameraPosition.xz.sub(p.xz)
+    const right=vec2(basis.y,basis.x.negate()).div(dot(basis,basis).max(.001).sqrt())
+    const dist=p.xz.sub(viewer).length()
+    const active=smoothstep(start.sub(14),start,dist).mul(smoothstep(end.sub(215),end,dist).oneMinus())
+    const lane=attribute('lateral','float')
+    const off=right.mul(lane).mul(active)
+    return p.add(vec3(off.x,0,off.y))
+  })()
+  const items=[]
+  for(const ids of groups.values()){
+    const n=ids.length
+    const geom=new T.BufferGeometry()
+    const p=new Float32Array(12*n),side=new Float32Array(4*n),uv=new Float32Array(8*n)
+    const colors=new Uint8Array(12*n),indices=new Uint16Array(6*n)
+    for(let i=0;i<n;i++){
+      const id=ids[i],[x,z,y,h,r,kind]=trees[id]
+      const style=kind===5?3:kind
+      const u=(style%4)*.25,v=style>=4?0:.5
+      const s=.68+.255*Math.sin(13.13*x+z*28.69)
+      const [a,b,c]=palette[style]
+      const base=y-.05,top=y+h,span=r*(style===4?1.18:1.04)
+      p.set([x,base,z, x,base,z, x,top,z, x,top,z],12*i)
+      side.set([-span,span,span,-span],4*i)
+      const u0=u+.0018,u1=u+.2482,v0=v+.0018,v1=v+.4982
+      uv.set((id&1)?[u1,v0,u0,v0,u0,v1,u1,v1]:[u0,v0,u1,v0,u1,v1,u0,v1],8*i)
+      const amt=s*238
+      const d=.391*amt
+      colors.set([d*a,d*b,d*c,d*a,d*b,d*c,amt*a,amt*b,amt*c,amt*a,amt*b,amt*c],12*i)
+      const k=i*4
+      indices.set([k,k+1,k+2,k,k+2,k+3],6*i)
+    }
+    geom.setAttribute('position',new T.BufferAttribute(p,3))
+    geom.setAttribute('lateral',new T.BufferAttribute(side,1))
+    geom.setAttribute('uv',new T.BufferAttribute(uv,2))
+    geom.setAttribute('color',new T.BufferAttribute(colors,3,true))
+    geom.setIndex(new T.BufferAttribute(indices,1))
+    geom.computeBoundingSphere();geom.boundingSphere.radius+=13
+    const tile=new T.Mesh(geom,mat)
+    tile.name='Canopée · vallée de la Loire'
+    tile.matrixAutoUpdate=false
+    stage.scene.add(tile)
+    items.push(tile)
+  }
+  const update=(focus,limit,far)=>{
+    viewer.value.set(focus.x,focus.z);start.value=limit;end.value=far
+    const night=1-stage.hour*.913,rain=1-stage.rain*.43
+    mat.color.setRGB(.628+.135*stage.dusk,.601-.11*stage.dusk,.611-.186*stage.dusk).multiplyScalar(night*rain)
+    for(const tile of items){
+      const s=tile.geometry.boundingSphere
+      tile.visible=s.center.distanceToSquared(focus)<(far+s.radius)**2
+    }
+  }
+  update.near=start
+  return update
+}
+
+export function sprays(style,grass){
+  const pos=[],coords=[],color=[],index=[],norm=[]
+  const x=grass?.5*(style%2):.25*((style+5)%4),y=grass&&style<2?.5:0
+  const views=grass?3:2
+  for(let i=0;i<views;i++){
+    const a=i*Math.PI/views+.06
+    const span=grass?.88:1.06,side=grass?.303:.091
+    const u=span*Math.cos(a),v=span*Math.sin(a),s=Math.sin(a)*side,t=-Math.cos(a)*side
+    pos.push(-u,-.084,-v,u,-.084,v,u+s,1,v+t,-u+s,1,-v+t)
+    const right=x+(grass?.497:.247)
+    coords.push(x+.003,y+.003,right,y+.003,right,y+.497,x+.003,y+.497)
+    for(const k of [.33,.33,.978,.978]){color.push(k,k,k);norm.push(0,1,0)}
+    const n=i*4;index.push(n,n+1,n+2,n,n+2,n+3)
+  }
+  const g=new T.BufferGeometry()
+  const attr=(name,data,dim=3)=>g.setAttribute(name,new T.Float32BufferAttribute(data,dim))
+  attr('position',pos);attr('uv',coords,2);attr('color',color);attr('normal',norm)
+  g.setIndex(index)
+  return g
+}
+
+// Packed rows are sorted by a 40 m cell in the exporter. Keep interval pairs
+// for each occupied cell instead of making a JS object for every grass clump.
+export class GroundLayer {
+  constructor(buffer,extent){
+    this.raw=new Uint16Array(buffer)
+    this.west=extent[0];this.north=extent[1]
+    this.cells=new Map()
+    let last=null,row
+    const a=this.raw
+    for(let i=0;i<a.length;i+=6){
+      const key=Math.floor((a[i]*.1+this.west)/40)+Math.floor((a[i+2]*.1+this.north)/40)*512
+      if(key!==last){
+        const ranges=this.cells.get(key)
+        row=[i,i+6];last=key
+        if(ranges)ranges.push(row)
+        else this.cells.set(key,[row])
+      }else row[1]=i+6
+    }
+    // Scan near cells first to keep closest plants when a cell is saturated.
+    this.order=[]
+    for(let j=-7;j<=7;j++)for(let i=-7;i<=7;i++)this.order.push([i,j,i*i+j*j])
+    this.order.sort((a,b)=>a[2]-b[2])
+  }
+  visit(eye,range,fn){
+    const limit=range*range,rad=(range/40+1.414)**2
+    const u=Math.floor(eye.x/40),v=Math.floor(eye.z/40),raw=this.raw
+    for(const [i,j,l] of this.order){
+      if(l>rad)break
+      const list=this.cells.get(u+i+512*(v+j))
+      if(!list)continue
+      for(const [start,end] of list)for(let k=start;k<end;k+=6){
+        const x=raw[k]*.1+this.west,z=raw[k+2]*.1+this.north
+        const squared=(x-eye.x)**2+(z-eye.z)**2
+        if(squared>=limit)continue
+        const bits=raw[k+5]
+        fn(x,raw[k+1]*.01,z,raw[k+3]*.01,raw[k+4]*.01,bits>>8,(bits&255)/196,squared,k)
+      }
+    }
+  }
+}

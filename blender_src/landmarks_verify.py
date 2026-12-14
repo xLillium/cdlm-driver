@@ -121,6 +121,9 @@ def verify_mesh(label,low):
     bb=np.array([xyz.min(axis=0),xyz.max(axis=0)])
     assert np.allclose(bb,[info['minXYZ'],info['maxXYZ']],atol=1.e-4),file
     origin=info.get('originLocalENU',info.get('local_origin_ENU'))
+    if origin is None and 'position' in info:
+        east,height,south=info['position']
+        origin=[east,-south,height]
     assert len(origin)==3
     return {'pivotENU':origin,'triangles':count,'primitives':len(primitives),
             'verticesInGLB':send,'packedTextures':images,'bytes':info['bytes'],
@@ -161,6 +164,24 @@ if __name__=='__main__':
         for key,item in [('hero',hero),('lod',low)]:
             sums[key].update({k:item[k] for k in ('triangles','primitives','packedTextures','bytes')})
         print(label,hero['triangles'],low['triangles'],round(diff,4))
+    # A quartier file carries its own game coordinates. Its LOD omits
+    # rooftop aerials, branches and other small exterior components.
+    report['sites']={}
+    for path in sorted(Path(__file__).parent.glob('quartier_*.json')):
+        site=json.loads(path.read_bytes())
+        label=site['asset']
+        hero,bb=verify_mesh(label,False)
+        low,lb=verify_mesh(label,True)
+        x,y,z=site['position']
+        assert hero['pivotENU']==low['pivotENU']==[x,-z,y]
+        assert low['triangles']<hero['triangles']*.25
+        for key in ('solids','floors','clear'):
+            for feature in site[key]:
+                geom=Polygon(feature if key=='clear' else feature['ring'])
+                assert geom.is_valid and geom.area>1.e-6,(label,key,feature)
+                if key=='solids':assert feature['base']<feature['top']
+        report['sites'][label]={'hero':hero,'lod':low,'maxBoundChangeMetres':round(float(np.abs(bb-lb).max()),4)}
+        print(label,hero['triangles'],low['triangles'])
     report['totals']=sums
     (QA/'landmark_quality.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     print(sums)

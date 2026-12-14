@@ -1,0 +1,55 @@
+{
+  "asset": "landmark_halles_boyer_lod",
+  "triangles": 18519,
+  "vertices": 13765,
+  "minXYZ": [
+    -47.700008392333984,
+    -63.19499588012695,
+    -4.981900215148926
+  ],
+  "maxXYZ": [
+    42.30000305175781,
+    37.129234313964844,
+    13.518500328063965
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 42,
+  "zeroAreaTriangles": 0,
+  "bytes": 1290204,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    196.0,
+    45.0,
+    -231.0
+  ],
+  "buildings": [
+    328362,
+    328359,
+    328357,
+    328356,
+    327543,
+    327540,
+    327539,
+    327538,
+    327534,
+    327532,
+    327537,
+    328850,
+    328851,
+    328852,
+    328993,
+    328992,
+    328990,
+    328988,
+    328986,
+    328987,
+    328989
+  ],
+  "solids": 23,
+  "walkPlanes": 0,
+  "modelNotes": "Place Léon Boyer. Façades maçonnées et toitures sur les emprises IGN. Vitrines et baies estimées depuis la rue. Arrières et intérieurs interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

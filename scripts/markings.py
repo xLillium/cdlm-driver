@@ -9,7 +9,7 @@ from transfer import MeshPack,Projection,tint
 from collections import defaultdict,Counter
 from shapely.ops import substring
 from network import BRIDGE_START,BRIDGE_DIR,BRIDGE_LENGTH
-import random,time,paving
+import random,time,paving,mistrais,lotissements,boyer,juillet,martin
 
 WHITE=tint([226,225,209])
 FADED=tint([189,186,172])
@@ -134,7 +134,7 @@ def build():
         w=max(ways,key=lambda t:t.L)
         s=w.s_of(a['id'])
         if a['kind']=='crossing':
-            if a['x'] in [1.146,-2.311]:continue
+            if (WIDE and (a['id'] in mistrais.CROSS or a['id'] in (9856121355,11360509284,469467071,1949153257))) or a['x'] in [1.146,-2.311]:continue
             zebra(w,s,3.12 if w.half<3.2 else 3.64)
         elif a['kind'] in ('give_way','stop'):stop(w,s,a['dir'] or (1 if s>w.L/2 else -1),a['kind']=='stop')
         elif a['kind']=='mini_roundabout':
@@ -162,6 +162,11 @@ def build():
             g=rectangle(p,v,d,-l,l,-a,a).buffer(.07,quad_segs=2)
             patch(g,tint([R.randint(64,84)]*3),target=repairs)
             patch(g.buffer(.026).difference(g),tint([52,51,48]),target=repairs)
+    mistrais.paint(patch,bar,WHITE,FADED,YELLOW)
+    lotissements.paint(patch,bar,WHITE,FADED)
+    boyer.paint(patch,bar,stone,WHITE,FADED)
+    juillet.paint(patch,bar,stone,WHITE,FADED)
+    martin.paint(patch,bar,stone,WHITE,FADED)
     # Crosswalk ramp details, stone edges and gullies share one supporting mesh.
     print('paint',len(paint),'repairs',len(repairs),flush=True)
     deck=Projection(('road','parking','cobbles'))

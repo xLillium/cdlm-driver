@@ -10,6 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from landmark_lib import BUILD,QA
 
 labels=('bridge','approach','chateau','jardins','eglise','mairie','gare','saint_laurent','college','gymnase','sports','stade')
+labels+=tuple(p.stem.removeprefix('quartier_') for p in sorted(Path(__file__).parent.glob('quartier_*.json')))
 report={}
 for label in labels:
     name='landmark_'+label

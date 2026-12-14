@@ -1,0 +1,48 @@
+{
+  "asset": "landmark_residence",
+  "triangles": 202531,
+  "vertices": 218690,
+  "minXYZ": [
+    -73.98780822753906,
+    -77.30131530761719,
+    -8.050000190734863
+  ],
+  "maxXYZ": [
+    74.02556610107422,
+    68.62921905517578,
+    18.571813583374023
+  ],
+  "materials": [
+    "Val de Loire | Crepi",
+    "Val de Loire | Beton",
+    "Val de Loire | Iron",
+    "Val de Loire | Paint",
+    "Val de Loire | Matte",
+    "Val de Loire | Glass",
+    "Val de Loire | Rameaux",
+    "Val de Loire | Fibre",
+    "Val de Loire | Buis",
+    "Val de Loire | Lampes"
+  ],
+  "parts": 27,
+  "zeroAreaTriangles": 0,
+  "bytes": 23033780,
+  "draws": 10,
+  "embeddedMaps": 15,
+  "position": [
+    21.0,
+    85.0,
+    -649.0
+  ],
+  "buildings": [
+    328645,
+    328646,
+    328689,
+    328704,
+    328766
+  ],
+  "solids": 53,
+  "walkPlanes": 11,
+  "modelNotes": "Volumes, sens des pans et groupes de souches ajustés au LiDAR IGN. Cinq immeubles et onze entrées. Teintes, huisseries, stores, mobilier et parties cachées estimés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

@@ -1,7 +1,7 @@
 {
   "asset": "landmark_gare",
-  "triangles": 49380,
-  "vertices": 30304,
+  "triangles": 50464,
+  "vertices": 30896,
   "minXYZ": [
     -27.624366760253906,
     -16.678579330444336,
@@ -25,7 +25,7 @@
   ],
   "parts": 6,
   "zeroAreaTriangles": 0,
-  "bytes": 8537368,
+  "bytes": 8614912,
   "draws": 9,
   "embeddedMaps": 12,
   "nom": "Gare de Langeais",

@@ -1,7 +1,7 @@
 {
   "asset": "landmark_gymnase",
-  "triangles": 43146,
-  "vertices": 30697,
+  "triangles": 45956,
+  "vertices": 32523,
   "minXYZ": [
     -104.03723907470703,
     -88.68409729003906,
@@ -22,13 +22,17 @@
     "Val de Loire | Matte",
     "Val de Loire | Chene",
     "Val de Loire | Enrobe",
+    "Val de Loire | Crepi",
+    "Val de Loire | Beton",
+    "Val de Loire | Fibre",
+    "Val de Loire | Ardoise",
     "Val de Loire | Prairie"
   ],
-  "parts": 11,
+  "parts": 12,
   "zeroAreaTriangles": 0,
-  "bytes": 8810292,
-  "draws": 10,
-  "embeddedMaps": 18,
+  "bytes": 14667068,
+  "draws": 14,
+  "embeddedMaps": 30,
   "local_origin_ENU": [
     150.0,
     867.0,

@@ -254,6 +254,11 @@ def road_grade(data,nodes):
     blend=np.clip((5-road_dist)/3,0,1)
     field+=(smooth-field)*blend
     bridges.set_abutments(data,field,road_dist)
+    import mistrais,lotissements,boyer,martin
+    martin.condition(field)
+    boyer.condition(field)
+    mistrais.condition(field)
+    lotissements.condition(field)
     # Store one shared road profile, measured directly from the conditioned surface.
     for way in data['ways']:
         c=np.array(way['p'])

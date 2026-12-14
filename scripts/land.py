@@ -182,6 +182,7 @@ def generate():
     np.save(WORK/'terrain.npy',field)
     np.save(WORK/'classes.npy',classes)
     np.save(WORK/'water.npy',mask)
+    if WIDE:np.save(WORK/'basin.npy',mask==1)
     np.save(WORK/'ambient.npy',1-np.minimum(.75,density))
     dump(WORK/'land.json',data)
     # 2 m physics raster with centimetre vertical precision, stored row-major.

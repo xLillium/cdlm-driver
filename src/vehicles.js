@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { Fn, lightPosition, positionWorld, smoothstep, vec3, dot } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js'
 import { separateRiveWheel, cockpitRig, mountMirrors } from './vehicle_driver.js'
@@ -138,8 +139,19 @@ function materials(native, low, resources) {
 function lampRig(body, spec, mats, halo, resources, low) {
   let spot = null, fronts = null, backs = null
   if (!low) {
-    spot = new THREE.SpotLight(0xffefd7, 0, 74, .354, .59, 2)
+    spot = new THREE.SpotLight(0xffefd7, 0, 74, .505, .57, 2)
     spot.name = 'Passing beam'
+    // Project the dipped-beam edge just below the horizon. Soften near
+    // falloff to approximate both reflectors illuminating the same patch.
+    spot.colorNode = Fn(([uv]) => {
+      const beam = positionWorld.sub(lightPosition(spot))
+      const q = dot(beam, beam)
+      const rise = smoothstep(.47, .698, uv.x).mul(.021)
+      const line = smoothstep(.504, .549, uv.y.sub(rise)).oneMinus()
+      const pool = smoothstep(.214, .479, uv.y)
+      const lens = q.div(q.add(161))
+      return vec3(line.mul(.926).add(.074).mul(pool.mul(.791).add(.209)).mul(lens))
+    })
     spot.position.set(0, spec.lamps[1], -.5 * spec.length - .04)
     spot.target.position.set(.085, -.41, -21.2)
     spot.visible = false
@@ -176,7 +188,7 @@ function lampRig(body, spec, mats, halo, resources, low) {
       if (mats.Amber) mats.Amber.emissiveIntensity = state.lights ? .46 : .055
       if (!spot) return
       spot.visible = state.lights
-      spot.intensity = state.lights ? 1720 : 0
+      spot.intensity = state.lights ? 497 + state.night * 1962 : 0
       fronts.group.visible = state.lights && !state.cockpit
       fronts.material.opacity = state.lights ? .26 : 0
       backs.group.visible = (state.lights || b > .05) && !state.cockpit
@@ -249,6 +261,7 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     state.parked = !!input.parked
     state.cockpit = !state.parked && !!input.cockpit
     state.lights = !!input.lights
+    state.night = clamp(input.night ?? 1, 0, 1)
     state.rain = clamp(input.rain || 0, 0, 1)
     state.time = input.time ?? input.elapsed ?? 0
     const travel = input.compression || REST

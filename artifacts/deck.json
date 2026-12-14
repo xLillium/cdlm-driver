@@ -4,7 +4,7 @@
     {
       "side": "south",
       "offset": -2.81,
-      "maxStep": 0.0015036987444503325,
+      "maxStep": 0.001503698744443227,
       "maxDelta": 0.00009491880450696044,
       "uncovered": 0,
       "misplaced": []
@@ -36,7 +36,7 @@
     {
       "side": "south",
       "offset": 0.1,
-      "maxStep": 0.001503620514888837,
+      "maxStep": 0.0015036205148817317,
       "maxDelta": 0.00009498022225784553,
       "uncovered": 0,
       "misplaced": []
@@ -52,7 +52,7 @@
     {
       "side": "south",
       "offset": 2.14,
-      "maxStep": 0.0015042363733073216,
+      "maxStep": 0.0015042363733002162,
       "maxDelta": 0.00009500209957735706,
       "uncovered": 0,
       "misplaced": []
@@ -68,7 +68,7 @@
     {
       "side": "north",
       "offset": -2.81,
-      "maxStep": 0.001785884840010965,
+      "maxStep": 0.0017858848400038596,
       "maxDelta": 0.00008993687783487303,
       "uncovered": 0,
       "misplaced": []
@@ -108,7 +108,7 @@
     {
       "side": "north",
       "offset": 1.12,
-      "maxStep": 0.0017861242785883746,
+      "maxStep": 0.00178612427859548,
       "maxDelta": 0.00008990828186483668,
       "uncovered": 0,
       "misplaced": []
@@ -124,7 +124,7 @@
     {
       "side": "north",
       "offset": 2.81,
-      "maxStep": 0.0017884034238093705,
+      "maxStep": 0.0017884034238164759,
       "maxDelta": 0.00008983877408041963,
       "uncovered": 0,
       "misplaced": []

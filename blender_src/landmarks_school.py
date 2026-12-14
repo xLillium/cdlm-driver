@@ -119,9 +119,9 @@ def ribbon(S,x,z,w,h,bays=4,frame=FRAME,doors=False,louver=False,reveal=.141,
             S.beam((u,-.687,z+h+.106),(u,-.016,z+h+.657),.021,'iron',ALU,sides=6)
 
 
-def roofbox(S,x0,x1,y0,y1,z0,z1,mat='panel',tone=1.,lip=.108,roof=.274,flashing=ALU):
+def roofbox(S,x0,x1,y0,y1,z0,z1,mat='panel',tone=1.,lip=.108,roof=.274,flashing=ALU,inset=0.):
     """Box with real parapet, drainage trough and sheet flashing returns."""
-    box(S,x0,x1,y0,y1,z0,z1-roof,mat,tone)
+    box(S,x0,x1,y0,y1-inset,z0,z1-roof,mat,tone)
     if S.low:
         box(S,x0-.05,x1+.05,y0-.05,y1+.05,z1-roof-.031,z1,'paint',mod(flashing,.81));return
     box(S,x0+.03,x1-.03,y0+.03,y1-.03,z1-roof-.01,z1-roof+.037,'sport',.485)

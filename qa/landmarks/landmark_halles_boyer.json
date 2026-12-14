@@ -1,0 +1,72 @@
+{
+  "asset": "landmark_halles_boyer",
+  "triangles": 149889,
+  "vertices": 116393,
+  "minXYZ": [
+    -47.75978088378906,
+    -63.243839263916016,
+    -4.981900215148926
+  ],
+  "maxXYZ": [
+    42.35353088378906,
+    37.2322998046875,
+    13.85200023651123
+  ],
+  "materials": [
+    "Val de Loire | Ardoise",
+    "Val de Loire | Iron",
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Glass",
+    "Val de Loire | Matte",
+    "Val de Loire | Mineral",
+    "Val de Loire | Crepi",
+    "Val de Loire | Soubassement",
+    "Val de Loire | Paint",
+    "Val de Loire | Chene",
+    "Val de Loire | Piece",
+    "Val de Loire | Vitrine",
+    "Val de Loire | Lampes",
+    "Val de Loire | Bronze",
+    "Val de Loire | Tissu",
+    "Val de Loire | Enduit",
+    "Val de Loire | Moellon",
+    "Val de Loire | Brique"
+  ],
+  "parts": 42,
+  "zeroAreaTriangles": 0,
+  "bytes": 23417828,
+  "draws": 18,
+  "embeddedMaps": 27,
+  "position": [
+    196.0,
+    45.0,
+    -231.0
+  ],
+  "buildings": [
+    328362,
+    328359,
+    328357,
+    328356,
+    327543,
+    327540,
+    327539,
+    327538,
+    327534,
+    327532,
+    327537,
+    328850,
+    328851,
+    328852,
+    328993,
+    328992,
+    328990,
+    328988,
+    328986,
+    328987,
+    328989
+  ],
+  "solids": 23,
+  "walkPlanes": 0,
+  "modelNotes": "Place Léon Boyer. Façades maçonnées et toitures sur les emprises IGN. Vitrines et baies estimées depuis la rue. Arrières et intérieurs interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

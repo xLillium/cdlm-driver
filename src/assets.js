@@ -1,12 +1,13 @@
 import * as T from 'three/webgpu'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {meadowMaterial} from './terrain.js'
 import {geometryParts,SurfaceIndex} from './contact.js'
 
 export const url=path=>import.meta.env.BASE_URL+path
 const decoder=new TextDecoder()
-export async function compressed(file,json=false){
+export async function compressed(file,json=false,folder){
   const wide=import.meta.env.DEV&&new URLSearchParams(location.search).has('wide')
-  const res=await fetch(url((wide?'data/wide/release/':'map/')+file+'.gz'))
+  const res=await fetch(url((folder??(wide?'data/wide/release/':'map/'))+file+'.gz'))
   if(!res.ok)throw new Error(file+' returned '+res.status)
   const raw=await res.arrayBuffer()
   const data=new Uint8Array(raw)
@@ -48,7 +49,7 @@ export function tex(name,color=true,wrap=true){
     if(wrap)t.wrapS=t.wrapT=T.RepeatWrapping
     t.anisotropy=8
     return t
-  })
+  }).catch(err=>{textureCache.delete(name);throw new Error('Unable to decode texture '+name,{cause:err})})
   textureCache.set(name,job)
   return job
 }
@@ -60,13 +61,12 @@ export async function materials(gardens=false){
   }
   const roadRough=tex('asphalt-r',false)
   const entries=await Promise.all([
-    pbr('soil',.91,.96),
+    meadowMaterial(tex),pbr('soil',.91,.96),
     pbr('asphalt',.73,.95,{roughnessMap:await roadRough}),
     pbr('pavers',.68,.8),pbr('grit',.97,.91),pbr('render',.63,.88),
     pbr('tuffeau',.53,.81),pbr('slate',.82,.91,{roughnessMap:await tex('slate-r',false)}),
-    tex('loire-n',false)
   ])
-  const [ground,road,paving,path,render,stone,slate,wave]=entries
+  const [ground,valley,road,paving,path,render,stone,slate]=entries
   const [cutStone,sidewalk,stripe,kerb]=await Promise.all([
     pbr('setts',.99,.89,{roughnessMap:await tex('setts-r',false)}),
     pbr('walkway',.66,.94,{roughnessMap:await tex('walkway-r',false)}),
@@ -82,7 +82,6 @@ export async function materials(gardens=false){
   parking.color.setHex(0xbcbcc0)
   const curb=standard({color:0xb8b1a3,roughness:.93,side:T.DoubleSide,map:render.map})
   const paint=standard({side:T.DoubleSide,roughness:.77,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
-  const river=standard({color:0x376b69,metalness:.31,roughness:.235,normalMap:wave,normalScale:new T.Vector2(.29,.29),side:T.DoubleSide})
   const detail=standard({side:T.DoubleSide,roughness:.79})
   const glass=standard({color:0xb3cfdb,metalness:.46,roughness:.21,side:T.DoubleSide})
   const tiles=slate.clone()
@@ -107,7 +106,9 @@ export async function materials(gardens=false){
     fretwork=standard({side:T.DoubleSide,roughness:.43,metalness:.27})
     meshFence=await pbr('mailles',.714,.398,{side:T.DoubleSide,alphaTest:.315,alphaToCoverage:true,metalness:.46})
   }
-  return {gardenWall,rubble,fretwork,meshFence,ground,road,paving:cutStone,oldPaving:paving,path,curb,paint,river,render,stone,slate,detail,glass,tiles,facades,horizon,
+  const vista=new T.MeshLambertMaterial({map:await tex('vallee',true,false)})
+  const skyline=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  return {vista,skyline,gardenWall,rubble,fretwork,meshFence,ground,valley,road,paving:cutStone,oldPaving:paving,path,curb,paint,render,stone,slate,detail,glass,tiles,facades,horizon,
     sidewalk,parking,cobbles,gravel,stripe,kerb,repair,island,cycle,concrete,ballast,galvanised,railhead,
     gables,capping,gutter,sheet}
 }
@@ -131,20 +132,26 @@ export async function readBatches(name,mats,scene,net){
     geometry.setIndex(new T.BufferAttribute(index,1))
     geometry.boundingSphere=new T.Sphere(new T.Vector3(...g.c),g.r+.5)
     if(!mats[m])throw new Error('Missing material '+m)
-    const obj=new T.Mesh(geometry,mats[m])
+    const obj=new T.Mesh(geometry,name==='valley'&&m==='ground'?mats.valley:mats[g.finish??m])
     obj.name=name+' / '+m
     obj.castShadow=g.l==='house'||g.l==='street'||g.l==='hero'
     obj.receiveShadow=true;obj.matrixAutoUpdate=false;obj.updateMatrix()
     obj.userData.layer=g.l
     scene.add(obj)
-    batch.push({obj,c:geometry.boundingSphere.center,r:g.r,d:g.d,layer:g.l})
+    batch.push({obj,c:geometry.boundingSphere.center,r:g.r,d:g.d,layer:g.l,
+      bounds:g.tile??g.block,transition:g.tile?267:238})
   }
   return batch
 }
 export function batchVisibility(batch,eye,factor=1){
   for(const b of batch){
     const distance=Math.hypot(eye.x-b.c.x,eye.z-b.c.z)-b.r
-    b.obj.visible=distance<b.d*factor
+    if(b.bounds){
+      const [x0,z0,x1,z1]=b.bounds
+      const x=Math.max(0,x0-eye.x,eye.x-x1),z=Math.max(0,z0-eye.z,eye.z-z1)
+      const close=x*x+z*z<(b.transition*factor)**2
+      b.obj.visible=distance<b.d*factor&&(b.layer==='vista'?!close:close)
+    }else b.obj.visible=distance<b.d*factor
     if(b.layer==='house'||b.layer==='street')b.obj.castShadow=distance<115
   }
 }

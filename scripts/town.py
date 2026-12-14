@@ -6,7 +6,7 @@ from meshpack import MeshPack, Batch, tint
 from collections import defaultdict, Counter
 from shapely.ops import split
 from scipy.spatial import cKDTree
-import shopfronts,random,time,sys,roofmesh
+import shopfronts,random,time,sys,roofmesh,vistas,quartiers
 from historic import SIDES as HANDMADE
 from solids import Frame,colour
 
@@ -277,7 +277,7 @@ def build():
     buildings=[]
     for b in source['buildings']:
         poly=Polygon(b['pts'],b['holes']).simplify(0 if 'portal' in b else .12)
-        if not poly.is_valid or poly.area<3 or b['id'] in LANDMARKS:continue
+        if not poly.is_valid or poly.area<3 or b['id'] in LANDMARKS or b['id'] in quartiers.handled():continue
         buildings.append((b,shp.orient_polygons(poly)))
     uv,shops=prepare_shops(source,buildings,roadtree)
     dump(WORK/'shops.json',[dict(b=buildings[i][0]['id'],side=j,name=v) for (i,j),v in shops.items()])
@@ -377,9 +377,11 @@ def build():
                     res=b['use'] in ('Résidentiel','Commercial et services') or (old and poly.area>30)
                     if not b['light'] and (res or show) and eaves-bas>2.24:
                         openings(w,bas,eaves,min(floors,max(1,int((eaves-bas)/2.16))),style,uv,shops.get((i,j)),old and show,show,topEdge and old and show and R.random()<.69,rise,not facing)
+        first=len(mesh.headers)
         for mat,b in batch.items():
             detail=mat in ('detail','gutter')
             b.flush(mesh,mat,'house' if not detail else 'moulding',228 if detail else 437 if mat=='capping' else 520 if mat=='facades' else 1300)
+        if WIDE:vistas.roofs(mesh,batch,first,key)
         if part%16==0:print('sectors',part,'/',len(sectors),round(time.time()-start,1),flush=True)
     mesh.save()
 if __name__=='__main__':build()

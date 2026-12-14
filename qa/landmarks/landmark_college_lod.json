@@ -1,9 +1,9 @@
 {
   "asset": "landmark_college_lod",
-  "triangles": 4876,
-  "vertices": 3570,
+  "triangles": 5580,
+  "vertices": 4038,
   "minXYZ": [
-    -66.33771514892578,
+    -66.41432189941406,
     -47.219913482666016,
     -2.5297799110412598
   ],
@@ -15,9 +15,9 @@
   "materials": [
     "Val de Loire | Matte"
   ],
-  "parts": 13,
+  "parts": 15,
   "zeroAreaTriangles": 0,
-  "bytes": 286028,
+  "bytes": 335184,
   "draws": 1,
   "embeddedMaps": 0,
   "local_origin_ENU": [

@@ -1,0 +1,33 @@
+{
+  "asset": "landmark_avenue_lod",
+  "triangles": 12766,
+  "vertices": 8121,
+  "minXYZ": [
+    -70.20294189453125,
+    -116.88286590576172,
+    -1.7352850437164307
+  ],
+  "maxXYZ": [
+    74.71421813964844,
+    72.40081787109375,
+    8.5219087600708
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 9,
+  "zeroAreaTriangles": 0,
+  "bytes": 760784,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    150.7957197513326,
+    86.8,
+    -761.1079287421968
+  ],
+  "buildings": [],
+  "solids": 98,
+  "walkPlanes": 0,
+  "modelNotes": "Parvis, mobilier, accès aux salles et bas-côtés. Hauteurs, alignements et emprises sur relevé IGN. Profil de la sculpture, détails des plantations, teintes et inscriptions estimés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

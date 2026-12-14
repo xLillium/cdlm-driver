@@ -1,0 +1,35 @@
+{
+  "asset": "landmark_juillet_lod",
+  "triangles": 12616,
+  "vertices": 7813,
+  "minXYZ": [
+    -50.56222152709961,
+    -45.66087341308594,
+    -1.0017170906066895
+  ],
+  "maxXYZ": [
+    46.318992614746094,
+    43.51492691040039,
+    4.485781192779541
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 6,
+  "zeroAreaTriangles": 0,
+  "bytes": 676712,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    232.0,
+    41.8,
+    5.0
+  ],
+  "buildings": [
+    327594
+  ],
+  "solids": 57,
+  "walkPlanes": 0,
+  "modelNotes": "Verrière du Clos, jardins, monument, silhouette de musicien et alignements de la place. Relevés IGN et vues de rue. Sculpture, fleurs, mobilier et inscriptions interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

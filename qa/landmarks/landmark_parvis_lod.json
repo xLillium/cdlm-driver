@@ -1,0 +1,35 @@
+{
+  "asset": "landmark_parvis_lod",
+  "triangles": 11932,
+  "vertices": 7914,
+  "minXYZ": [
+    -77.08490753173828,
+    -43.85152053833008,
+    -1.9781711101531982
+  ],
+  "maxXYZ": [
+    111.19021606445312,
+    66.13628387451172,
+    9.72182846069336
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 8,
+  "zeroAreaTriangles": 0,
+  "bytes": 730748,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    356,
+    43.85,
+    57
+  ],
+  "buildings": [
+    21602528
+  ],
+  "solids": 60,
+  "walkPlanes": 1,
+  "modelNotes": "Parvis, sanitaires et mobilier côté ville. Implantations et profils d’après IGN. Horloge fixe, petits équipements, teintes et affiches reconstitués. Occupation du parking illustrative.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

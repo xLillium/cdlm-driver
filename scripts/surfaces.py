@@ -5,7 +5,7 @@ from meshpack import MeshPack, Batch, tint
 import triangle as tr
 import cv2, time
 from shapely.ops import substring
-import bridges,paving,stream
+import bridges,paving,stream,vistas,mistrais,lotissements,boyer,juillet,martin
 
 D=BRIDGE_DIR
 R=np.array([-D[1],D[0]])
@@ -37,6 +37,7 @@ def shapes(data):
         else:dirt.append(pavement)
         if w['kind'] not in ['primary','service','track'] and -900<l.centroid.y<380 and -880<l.centroid.x<1220:
             width=2.15 if w['name'] in ('Rue Gambetta','Place Pierre de Brosse','Rue Anne de Bretagne','Rue Falloux','Place du 14 Juillet') else 1.55
+            if w['id']==109834634:width=1.415
             walks.append(l.buffer(r+width,quad_segs=5))
         elif w['kind'] not in ('service','track') and w['id'] not in (171234697,911444330):
             paths.append(l.buffer(r+.55,quad_segs=4))
@@ -69,6 +70,11 @@ def shapes(data):
     # Keep the lower towpath under the deck. It has its own surveyed grade.
     path=smooth_union(paths,.20).difference(road).difference(walk).difference(gravel)
     carpark=smooth_union(industrial,.3).difference(road).difference(walk).difference(path).difference(gravel)
+    road,walk,path,carpark=mistrais.geometry(road,walk,path,carpark)
+    road,walk,path,carpark=lotissements.geometry(road,walk,path,carpark)
+    road,walk,path,carpark=boyer.geometry(road,walk,path,carpark)
+    road,walk,path,carpark=juillet.geometry(road,walk,path,carpark)
+    road,walk,path,carpark=martin.geometry(road,walk,path,carpark)
     setts=road.intersection(shp.union_all([Polygon(p).buffer(0) for p in paving.SETTS]))
     road=road.difference(setts)
     return [shp.set_precision(shp.union_all(list(polys(g))) if g.geom_type=='GeometryCollection' else g,.02)
@@ -80,7 +86,7 @@ def poly_edges(g):
             out.append(np.asarray(r.coords))
     return out
 
-def tile_mesh(tile,groups,dist,field):
+def tile_mesh(tile,groups,dist,field,shore=None):
     # Planar straight-line graph. Quantise shared boundaries before triangulating.
     x0,z0,x1,z1=map(int,tile.bounds)
     edges=[]
@@ -88,6 +94,12 @@ def tile_mesh(tile,groups,dist,field):
         q=shp.intersection(g,tile,grid_size=.02)
         for c in poly_edges(q):
             if len(c)>2:edges.append(LineString(c))
+    if WIDE and tile.intersects(lotissements.ASPHALT):
+        edges.extend(lines(shp.intersection(lotissements.ASPHALT.boundary,tile,grid_size=.02)))
+    if WIDE and tile.intersects(juillet.SURROUND):
+        edges.extend(lines(shp.intersection(juillet.BOUNDARIES,tile,grid_size=.02)))
+    if WIDE and tile.intersects(boyer.SURROUND):
+        edges.extend(lines(shp.intersection(boyer.BOUNDARIES,tile,grid_size=.02)))
     creek=WIDE and tile.intersects(stream.BEDS)
     if creek:edges.append(stream.BEDS.exterior)
     # Seam vertices every 3 m, identical in neighbouring sectors.
@@ -108,6 +120,11 @@ def tile_mesh(tile,groups,dist,field):
     coarse=((x-x0)%10==1)&((z-z0)%10==1)
     medium=((x-x0)%4==1)&((z-z0)%4==1)
     take=coarse|((steep|low|(d<8))&medium)|(d<2)
+    if shore is not None:
+        # Keep identical vertices on existing seams. Sample low-water
+        # margins at 2 m and dry bar interiors at 4 m.
+        bed=shore[dz,dx]
+        take|=(bed>1)|((bed>0)&medium)
     extra=np.stack([x[take],z[take]],axis=1)*100
     v,inv=np.unique(np.vstack([a,extra]),axis=0,return_inverse=True)
     ed=inv[:len(a)].reshape(-1,2)
@@ -231,6 +248,7 @@ def main():
     dist=np.load(WORK/'road_distance.npy')
     classes=np.load(WORK/'classes.npy')
     ambient=np.load(WORK/'ambient.npy')
+    shore=np.load(WORK/'shore.npy',mmap_mode='r') if WIDE and (WORK/'shore.npy').exists() else None
     pack=MeshPack('land')
     start=time.time();groups=shapes(data)
     heights=paving.Curbs(data)
@@ -243,8 +261,9 @@ def main():
     for z0 in range(Z0//500*500,Z1,500):
         for x0 in range(X0//500*500,X1,500):
             area=box(max(x0,X0),max(z0,Z0),min(x0+500,X1),min(z0+500,Z1))
-            p,idx,category=tile_mesh(area,groups,dist,field)
+            p,idx,category=tile_mesh(area,groups,dist,field,shore)
             h=top_heights(field,p)
+            first=len(pack.headers)
             curbs(pack,p,idx,category,field,heights,dist)
             centers=p[idx].mean(axis=1)
             kind=(category==2)
@@ -269,7 +288,43 @@ def main():
                     col=fade[:,None]*np.ones((1,3))
                     uv=xy/[6,4.2,2.46,3.8,4.2,2.46,3.8,3.1][code]
                     if code in [2,5]:uv=uv@np.array([[.9903,.1392],[-.1392,.9903]])
+                if WIDE and code in (1,2,4,7) and area.intersects(martin.ZONE):
+                    ii=martin.finish(pack,mat,v,ii,xy,col)
+                    if not len(ii):continue
+                if WIDE and code in (1,2,4,5,7) and area.intersects(juillet.SURROUND):
+                    ii=juillet.finish(pack,mat,v,ii,xy,col)
+                    if not len(ii):continue
+                if WIDE and code in (1,2,4,7) and area.intersects(boyer.SURROUND):
+                    ii=boyer.finish(pack,mat,v,ii,xy,col)
+                    if not len(ii):continue
+                if code in (3,4,7) and WIDE:
+                    # Dull asphalt of the plateau walkways. Keep the topological
+                    # class and upstand in the contact mesh and GPS data.
+                    ii=ii.reshape(-1,3)
+                    inside=lotissements.in_estate(xy[ii].mean(axis=1))
+                    if inside.any():
+                        k,j=np.unique(ii[inside],return_inverse=True)
+                        shade={3:1.101,4:.86,7:1.091}[code]
+                        pack.add(mat,v[k],j,xy[k]/3.81,col[k]*shade)
+                        pack.headers[-1]['finish']='road'
+                        if inside.all():continue
+                        ii=ii[~inside]
+                if code==4 and WIDE:
+                    # Keep parking as the collision / TIN / marking surface.
+                    # The bus aprons have much paler aggregate than the tar
+                    # used at the station. Reuse its cut and repair texture.
+                    ii=ii.reshape(-1,3)
+                    light=mistrais.apron(xy[ii].mean(axis=1))
+                    if light.any():
+                        k,j=np.unique(ii[light],return_inverse=True)
+                        pack.add(mat,v[k],j,uv[k],col[k]*[.371,.358,.334])
+                        pack.headers[-1]['finish']='repair'
+                        if light.all():continue
+                        k,j=np.unique(ii[~light],return_inverse=True)
+                        pack.add(mat,v[k],j,uv[k],col[k])
+                        continue
                 pack.add(mat,v,ii,uv,col,distance=2000 if code==0 else 1050)
+            vistas.rim_lod(pack,first,area.bounds,p,h,idx,shore)
         print('strip',z0,round(time.time()-start,1),flush=True)
     add_deck(pack)
     bridges.build_decks(data,pack)

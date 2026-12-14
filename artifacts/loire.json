@@ -1,0 +1,10 @@
+{
+  "planeAtOrigin": 35.59,
+  "eastGradient": 0.00035,
+  "hydroM2": 1662932,
+  "dryM2": 494675,
+  "dryMeasuredM2": 358317,
+  "aerialInfillM2": 127664,
+  "nearBridgeM2": 55010,
+  "comment": "IGN elevation and ground returns combined with mineral-cover classification. Estimated summer water level. Sandbanks shift seasonally."
+}

@@ -1,0 +1,39 @@
+{
+  "asset": "landmark_residence_lod",
+  "triangles": 35670,
+  "vertices": 24669,
+  "minXYZ": [
+    -73.46858215332031,
+    -77.1164779663086,
+    -8.050000190734863
+  ],
+  "maxXYZ": [
+    74.02556610107422,
+    68.62921905517578,
+    16.89299964904785
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 27,
+  "zeroAreaTriangles": 0,
+  "bytes": 2061368,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    21.0,
+    85.0,
+    -649.0
+  ],
+  "buildings": [
+    328645,
+    328646,
+    328689,
+    328704,
+    328766
+  ],
+  "solids": 47,
+  "walkPlanes": 11,
+  "modelNotes": "Volumes, sens des pans et groupes de souches ajustés au LiDAR IGN. Cinq immeubles et onze entrées. Teintes, huisseries, stores, mobilier et parties cachées estimés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

@@ -1,5 +1,7 @@
 import fs from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {parkOnMap} from '../src/stationnement.js'
+import {trafficSpecs} from '../src/vehicles.js'
 import {RoadNetwork} from '../src/network.js'
 import {addAutoroute} from '../src/autoroute.js'
 import {geometryParts,SurfaceIndex} from '../src/contact.js'
@@ -11,6 +13,7 @@ export function loadMap(){
   if(net.map.highwayScene)addAutoroute(net,JSON.parse(read('autoroute.json')))
   const land=read('land.bin')
   net.contact=new SurfaceIndex(geometryParts(land.buffer.slice(land.byteOffset,land.byteOffset+land.byteLength)),net.extent)
+  net.parked=parkOnMap(net,net.map.parked??[],trafficSpecs)
   return net
 }
 if(process.argv[1]?.endsWith('map.mjs')){

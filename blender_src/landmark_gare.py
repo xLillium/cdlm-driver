@@ -17,7 +17,7 @@ BAND=(.939,.948,.966)
 TRIM=(.984,.998,.998)
 SILL=(.693,.711,.742)
 FRAME=0xE2DFD7
-SHUTTER=0x819BAC
+SHUTTER=0xa8b8ba
 DARK=0x363D45
 ZINC=0x737C7E
 BLUE=0x1B395C
@@ -92,6 +92,16 @@ def lintel(S,x,y,z,w,h,top,frame,door=False,front=False,sliding=False):
         S.block(x,y+.194,z+h*.5,w+.094,.093,h+.042,'glass',GLAZING)
     if S.low: return
     reveal=.123
+    if top and front and not door:
+        # Pale timber aprons and slightly lowered shutters are visible
+        # through two of the wing arches on the Place Joseph Martin side.
+        S.block(x,y+.135,z+.381,w-.073,.093,.613,'paint',0xb7c4c5,.013)
+        if x>6:
+            for j in range(13):
+                S.block(x,y+.082,spring-.092-j*.078,w-.144,.028,.074,
+                        'paint',0xa3b4b8 if j%2 else 0xb0bec0,.006)
+        else:
+            S.block(x,y+.084,spring-.212,w-.082,.086,.37,'paint',0xa2b4b9)
     if top:
         for i in range(2 if front else 1):
             iw=w+.167*i
@@ -105,6 +115,12 @@ def lintel(S,x,y,z,w,h,top,frame,door=False,front=False,sliding=False):
             S.block(x,y+.054,spring-.22,w-.032,.233,.434,'paint',FRAME,.017)
             for dx in [-.421,.421]:
                 S.block(x+dx*w*.5,y+.089,z+h*.5,.036,.093,h,'paint',FRAME)
+            if front:
+                # The outer panes have a warm dark reveal at the ticket hall.
+                S.block(x,y+.147,z+h*.437,w-.106,.009,h*.838,'glass',0x453e30)
+                S.block(x,y+.052,z+.787,.049,.052,1.492,'paint',FRAME)
+                for side in (-1,1):
+                    S.block(x+side*.716,y+.036,z+1.211,.073,.053,.364,'paint',0xbcaa49)
             for dh in (.925,1.587):
                 S.block(x,y+.057,z+dh,w-.054,.026,.072,'matte',0xBBBFC7)
                 for dx in span(x-w*.431,x+w*.431,8):
@@ -112,8 +128,13 @@ def lintel(S,x,y,z,w,h,top,frame,door=False,front=False,sliding=False):
             S.block(x,y-.029,spring-.345,.212,.12,.07,'paint',DARK,.01)
         else:
             S.block(x,y+reveal,z+h*.49,.067,.129,h*.963,'paint',frame)
-            for j in ((.956,) if door else (.617,1.142,1.681,2.22)):
+            for j in ((.912,1.429,1.963,2.496) if door and front else (.956,) if door else (.617,1.142,1.681,2.22)):
                 S.block(x,y+reveal,z+j,w,.086,.055,'paint',frame)
+            if door and front:
+                S.block(x,y+.091,z+.477,w-.023,.126,.913,'paint',0xd5d4cb,.014)
+                for k in (-1,1):
+                    S.block(x+k*w*.245,y+.025,z+.461,.648,.036,.687,'paint',FRAME,.017)
+                S.block(x,y+.047,spring-.145,w-.074,.079,.267,'paint',FRAME,.012)
             if door:
                 S.block(x+.071,y+.047,z+1.273,.035,.086,.327,'bronze',0x858073)
         if not door:
@@ -124,13 +145,17 @@ def lintel(S,x,y,z,w,h,top,frame,door=False,front=False,sliding=False):
         S.block(x,y+.061,z+h+.047,w+.343,.166,.127,'mineral',TRIM,.014,0)
         S.block(x,y-.027,z-.071,w+.297,.34,.134,'mineral',SILL,.023,0)
         if front:
-            for i in range(4):
-                ux=x+((i+.5)/4-.5)*w
-                S.block(ux,y+.096,z+h*.5,w*.245,.062,h-.026,'paint',SHUTTER,.008)
+            # Tall pairs with three transoms. Narrow shutter leaves fold
+            # into the reveals, exposing the centre mullion of each bay.
+            for s in (-1,1):
+                u=x+s*(w*.5-.056)
+                S.block(u,y+.064,z+h*.5,.087,.159,h-.026,'paint',0x909e9f,.008)
                 for k in range(3):
-                    S.block(ux+w*.106,y+.058,z+lin(.23,h-.23,k*.5),.03,.044,.123,'iron',ZINC)
-            for k in range(24):
-                S.block(x,y+.065,z+lin(.093,h-.099,k/23),w-.034,.013,.024,'paint',mod(SHUTTER,.731))
+                    S.block(u-s*.014,y+.003,z+lin(.23,h-.23,k*.5),.041,.048,.095,'iron',ZINC)
+                S.block(x+w*s*.231,y+.135,z+h*.5,w*.384,.016,h-.098,'glass',0x72818a)
+            S.block(x,y+.086,z+h*.5,.083,.101,h,'paint',0x59666e)
+            for k in range(5):
+                S.block(x,y+.091,z+lin(.041,h-.041,k*.25),w-.126,.078,.042,'paint',0x69757c)
         else:
             S.block(x,y+reveal,z+h*.5,.071,.089,h,'paint',FRAME)
             for j in span(.073,h-.071,3):
@@ -258,6 +283,16 @@ def pavilion(S):
             sign(S,'SNCF',2.106,-4.576,4.493,.673,.208,0xF5ECDD,.123,.116)
             notice(S,-1.442,-4.432,2.021,.846,1.177)
             notice(S,1.302,-4.433,1.934,.334,.487)
+            # Original notices. The signage shapes serve as a cue from
+            # the road without importing a photograph or timetable.
+            S.block(-1.442,-4.481,2.033,.623,.008,.964,'matte',0xdad7ca)
+            S.block(-1.443,-4.488,2.118,.567,.009,.686,'matte',0x5d788f)
+            S.block(-1.453,-4.496,1.99,.321,.009,.331,'matte',0xb73d41)
+            S.block(-4.304,-4.363,2.053,.469,.071,1.037,'iron',0xaca697)
+            S.block(-4.304,-4.405,2.048,.428,.016,.987,'matte',0xe8e5d4)
+            S.block(-4.307,-4.421,1.697,.433,.016,.254,'paint',0xd88436)
+            S.block(-5.586,-4.218,1.305,.371,.256,.603,'paint',0xa0a69e,.037)
+            notice(S,-8.174,-4.179,1.536,.724,1.163)
         # Three shallow risers visible in the forecourt photograph.
         for j in range(3):
             y=-6.358+.334*j

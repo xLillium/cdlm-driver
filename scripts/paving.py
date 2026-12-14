@@ -103,16 +103,25 @@ class Curbs:
         controls=[(s['x'],s['z']) for s in data['controls'] if s['kind']=='crossing']
         controls.extend([(29,256),(16,202)])
         self.gates=cKDTree(controls)
+        main=next(w for w in data['ways'] if w['id']==109834634)
+        self.allee=LineString(np.asarray(main['p'])[:,:2])
         self.old=shp.union_all([Polygon(p).buffer(0) for p in SETTS])
         self.flush=shp.union_all([Polygon(APRON[0]),Polygon(APRON[1]),
             LineString([(45,-31),(105,-40),(165,-51)]).buffer(6.0)])
     def __call__(self,p):
         p=np.asarray(p)
         out=np.full(len(p),.108)
+        # Low rolled kerbs along the continuous row of garage entrances.
+        use=(p[:,0]>108)&(p[:,0]<254)&(p[:,1]<-604)&(p[:,1]>-676)
+        if use.any():
+            dist=shp.distance(shp.points(p[use]),self.allee)
+            out[use]=np.minimum(out[use],.046+.062*np.clip((dist-2.711)/1.44,0,1))
         d=self.gates.query(p,workers=1,distance_upper_bound=5.6)[0]
         out=np.minimum(out,.023+.085*np.clip((d-3.52)/2.05,0,1))
         old=(p[:,0]>12)&(p[:,0]<222)&(p[:,1]>-83)&(p[:,1]<7)
         if old.any():
             d=shp.distance(shp.points(p[old]),self.flush)
             out[old]=np.minimum(out[old],.028+.080*np.minimum(1,d/3.3))
+        import mistrais
+        mistrais.heights(p,out)
         return out

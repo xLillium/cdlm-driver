@@ -76,6 +76,13 @@ export class Traffic {
     }
     row.active=false
   }
+  makeSpace(player,distance=12){
+    // A map jump (or recovery after a collision) can otherwise put the
+    // stopped car inside a moving vehicle. Respect separate deck levels.
+    for(const v of this.cars)if(v.active&&Math.abs(v.y-player.y)<2.6&&dist(v,player)<distance)this.spawn(v,player)
+    this.near=this.near.filter(v=>v.active&&dist(v,player)<225)
+    this.frame=0
+  }
   step(player,wet=0,enabled=true){
     if(!enabled){this.near=[];return}
     const tick=this.frame++%8===0

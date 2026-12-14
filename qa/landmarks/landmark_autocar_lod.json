@@ -1,0 +1,33 @@
+{
+  "asset": "landmark_autocar_lod",
+  "triangles": 1106,
+  "vertices": 1064,
+  "minXYZ": [
+    -6.363466262817383,
+    -3.856031894683838,
+    -0.209041029214859
+  ],
+  "maxXYZ": [
+    6.438864707946777,
+    3.8829214572906494,
+    3.3524556159973145
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 4,
+  "zeroAreaTriangles": 0,
+  "bytes": 60468,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    123.65588477137872,
+    86.6,
+    -774.1271948605643
+  ],
+  "buildings": [],
+  "solids": 1,
+  "walkPlanes": 0,
+  "modelNotes": "Autocar régional à l’arrêt. Emplacement, dimensions, livrée et détails interprétés. Géométrie et graphisme créés pour la scène, sans texture photographique.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

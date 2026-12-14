@@ -52,6 +52,16 @@ def v(a,l,z):return Vector((cos(a)*l,sin(a)*l,z))
 Z=Vector((0,0,1))
 def limb(g,pts,radii,steps):
     ring=[]
+    pts=list(pts);radii=list(radii)
+    # Nearly coincident forks turn their tubes inside out. Collapse backwards
+    # spans and fit the fillet to the shorter of the adjoining branch lengths.
+    j=1
+    while j<len(pts)-1:
+        a,b=pts[j]-pts[j-1],pts[j+1]-pts[j]
+        if min(a.length,b.length)<.028 or a.normalized().dot(b.normalized())<-.32:
+            pts.pop(j);radii.pop(j)
+        else:j+=1
+    if (pts[-1]-pts[0]).length<.032:return
     tangent=(pts[1]-pts[0]).normalized()
     basis=Vector((1,0,0)) if abs(tangent.x)<.72 else Vector((0,1,0))
     u=tangent.cross(basis).normalized()
@@ -59,8 +69,11 @@ def limb(g,pts,radii,steps):
     rot=R.random()*5
     for j,(p,rad) in enumerate(zip(pts,radii)):
         if j:h+=(p-pts[j-1]).length
-        t=(pts[min(j+1,len(pts)-1)]-pts[max(j-1,0)]).normalized()
-        b=t.cross(u).normalized();u=b.cross(t).normalized()
+        a=(p-pts[max(0,j-1)]);d=(pts[min(j+1,len(pts)-1)]-p)
+        t=(a.normalized()+d.normalized()).normalized()
+        u=tangent.rotation_difference(t)@u
+        b=t.cross(u).normalized();u=b.cross(t).normalized();tangent=t
+        rad=min(rad,.54*min(seg.length for seg in (a,d) if seg.length>.001))
         ring2=[]
         for i in range(steps+1):
             a=2*pi*i/steps+rot
@@ -135,6 +148,29 @@ def generate(style,high):
     print(name,sum(len(r)-2 for r in g.faces+f.faces),'triangles')
 for i in range(4):
     generate(i,True);generate(i,False)
+sys.path.insert(0,str(ROOT/'blender_src'))
+from sousbois import grow
+grow(Geo,limb,spray,bark,sc)
+for obj in sc.objects:
+    if obj.type!='MESH':continue
+    mesh=obj.data
+    mesh.calc_loop_triangles()
+    assert all(t.area>1e-10 for t in mesh.loop_triangles)
+    mesh.update()
+    assert len(mesh.corner_normals)==len(mesh.loops)
+    import numpy as np
+    vec=np.empty(len(mesh.loops)*3,dtype=np.float32)
+    mesh.corner_normals.foreach_get("vector",vec)
+    length=np.linalg.norm(vec.reshape(-1,3),axis=1)
+    if not np.all((length>.99)&(length<1.01)):
+        bad=np.flatnonzero(length<.99)
+        for k in bad[:2]:
+            loop=mesh.loops[int(k)]
+            print('normal',obj.name,len(bad),len(length),int(k), mesh.vertices[loop.vertex_index].co[:], loop.normal[:],mesh.vertices[loop.vertex_index].normal[:],vec[int(k)*3:int(k)*3+3])
+    assert np.all((length>.99)&(length<1.01)),(obj.name,np.min(length))
+    if obj.name.endswith('Bole'):
+        assert min(v.co.z for v in mesh.vertices)<.001
+sc['Notes']='Measured tree height and crown span are applied in the game. Scaffolds, folded branch sprays, local conifers and brambles remain editable.'
 sc.view_settings.view_transform='AgX'
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'blender_out/woodland.blend'),compress=True)

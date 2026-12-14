@@ -1,0 +1,44 @@
+{
+  "asset": "landmark_avenue",
+  "triangles": 117738,
+  "vertices": 149067,
+  "minXYZ": [
+    -70.20294189453125,
+    -116.88286590576172,
+    -1.7352850437164307
+  ],
+  "maxXYZ": [
+    74.71421813964844,
+    72.41620635986328,
+    8.873091697692871
+  ],
+  "materials": [
+    "Val de Loire | Paint",
+    "Val de Loire | Iron",
+    "Val de Loire | Beton",
+    "Val de Loire | Matte",
+    "Val de Loire | Chene",
+    "Val de Loire | Crepi",
+    "Val de Loire | Muret",
+    "Val de Loire | Lampes",
+    "Val de Loire | Buis",
+    "Val de Loire | Rameaux",
+    "Val de Loire | Enrobe",
+    "Val de Loire | Pelouse"
+  ],
+  "parts": 9,
+  "zeroAreaTriangles": 0,
+  "bytes": 20503224,
+  "draws": 12,
+  "embeddedMaps": 24,
+  "position": [
+    150.7957197513326,
+    86.8,
+    -761.1079287421968
+  ],
+  "buildings": [],
+  "solids": 102,
+  "walkPlanes": 0,
+  "modelNotes": "Parvis, mobilier, accès aux salles et bas-côtés. Hauteurs, alignements et emprises sur relevé IGN. Profil de la sculpture, détails des plantations, teintes et inscriptions estimés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

@@ -1,0 +1,52 @@
+{
+  "asset": "landmark_motte",
+  "triangles": 84596,
+  "vertices": 84628,
+  "minXYZ": [
+    -78.08494567871094,
+    -24.25960350036621,
+    -0.0430000014603138
+  ],
+  "maxXYZ": [
+    12.538866996765137,
+    32.04613494873047,
+    11.26881217956543
+  ],
+  "materials": [
+    "Val de Loire | Crepi",
+    "Val de Loire | Paint",
+    "Val de Loire | Matte",
+    "Val de Loire | Glass",
+    "Val de Loire | Iron",
+    "Val de Loire | Beton",
+    "Val de Loire | Muret",
+    "Val de Loire | Lampes",
+    "Val de Loire | Fibre",
+    "Val de Loire | Pelouse",
+    "Val de Loire | Buis",
+    "Val de Loire | Rameaux",
+    "Val de Loire | Chene",
+    "Val de Loire | Mailles"
+  ],
+  "parts": 16,
+  "zeroAreaTriangles": 0,
+  "bytes": 17570152,
+  "draws": 14,
+  "embeddedMaps": 27,
+  "position": [
+    180,
+    86.0,
+    -644
+  ],
+  "buildings": [
+    328638,
+    328639,
+    328647,
+    328691,
+    328690
+  ],
+  "solids": 75,
+  "walkPlanes": 23,
+  "modelNotes": "Pavillons et jardins. Volumes, cotes des marches, lucarnes et lignes de toit guidés par les retours LiDAR. Élévations arrière et matériaux estimés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

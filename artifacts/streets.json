@@ -4,7 +4,7 @@
       "name": "Allée de la Douve",
       "id": 345784973,
       "fromSouth": 1980,
-      "toCastle": 913
+      "toCastle": 914
     },
     {
       "name": "Allée de la Fuye",
@@ -177,7 +177,7 @@
     {
       "name": "Avenue des Mistrais",
       "id": 75914261,
-      "fromSouth": 2387,
+      "fromSouth": 2386,
       "toCastle": 1176
     },
     {
@@ -472,7 +472,7 @@
       "name": "Place Andrée Colson",
       "id": 714072173,
       "fromSouth": 3008,
-      "toCastle": 1796
+      "toCastle": 1797
     },
     {
       "name": "Place de l'Europe",
@@ -507,8 +507,8 @@
     {
       "name": "Place Léon Boyer",
       "id": 184441416,
-      "fromSouth": 1693,
-      "toCastle": 412
+      "fromSouth": 1692,
+      "toCastle": 411
     },
     {
       "name": "Place Pierre de Brosse",
@@ -526,7 +526,7 @@
       "name": "Place Saint-Jean",
       "id": 39195765,
       "fromSouth": 1741,
-      "toCastle": 530
+      "toCastle": 531
     },
     {
       "name": "Pont suspendu de Langeais",
@@ -700,7 +700,7 @@
       "name": "Rue Andrée Colson",
       "id": 89122640,
       "fromSouth": 3054,
-      "toCastle": 1841
+      "toCastle": 1842
     },
     {
       "name": "Rue Anne de Bretagne",
@@ -712,7 +712,7 @@
       "name": "Rue Basse de Mort Vous Êtes",
       "id": 89125726,
       "fromSouth": 2317,
-      "toCastle": 1250
+      "toCastle": 1251
     },
     {
       "name": "Rue Cabu",
@@ -1024,7 +1024,7 @@
       "name": "Rue Jeanne d'Arc",
       "id": 89117680,
       "fromSouth": 1991,
-      "toCastle": 924
+      "toCastle": 925
     },
     {
       "name": "Rue Joachim du Bellay",
@@ -1090,7 +1090,7 @@
       "name": "Rue Olympe de Gouges",
       "id": 1098113896,
       "fromSouth": 2994,
-      "toCastle": 1713
+      "toCastle": 1712
     },
     {
       "name": "Rue Pierre de Ronsard",
@@ -1107,7 +1107,7 @@
     {
       "name": "Rue Rabelais",
       "id": 89117667,
-      "fromSouth": 2193,
+      "fromSouth": 2194,
       "toCastle": 909
     },
     {
@@ -1199,15 +1199,15 @@
       "length": 1351,
       "goal": true,
       "off": 1.3,
-      "reached": 1347.5,
+      "reached": 1347.4,
       "collisions": 0,
       "curbs": 4,
       "resets": 0,
       "incident": null,
-      "seconds": 104.6,
+      "seconds": 104.7,
       "end": [
-        184.8,
-        -646.8,
+        184.1,
+        -647.5,
         86.7
       ],
       "way": "Allée du Champ de la Motte"
@@ -1217,13 +1217,13 @@
       "to": "chateau",
       "length": 1642,
       "goal": true,
-      "off": 2,
-      "reached": 1637.9,
+      "off": 1.92,
+      "reached": 1638.3,
       "collisions": 0,
-      "curbs": 7,
+      "curbs": 13,
       "resets": 0,
       "incident": null,
-      "seconds": 119.5,
+      "seconds": 119.4,
       "end": [
         45.1,
         -34.9,
@@ -1236,16 +1236,16 @@
       "to": "gare",
       "length": 1595,
       "goal": true,
-      "off": 1.94,
+      "off": 1.93,
       "reached": 1590.7,
       "collisions": 0,
-      "curbs": 8,
+      "curbs": 10,
       "resets": 0,
       "incident": null,
-      "seconds": 120.9,
+      "seconds": 120.7,
       "end": [
-        347.2,
-        48,
+        347.4,
+        48.7,
         43.3
       ],
       "way": "Place Joseph Martin"
@@ -1256,15 +1256,15 @@
       "length": 1729,
       "goal": true,
       "off": 1.3,
-      "reached": 1724.6,
+      "reached": 1724.5,
       "collisions": 0,
       "curbs": 10,
       "resets": 0,
       "incident": null,
       "seconds": 146.4,
       "end": [
-        -85.8,
-        -625.4,
+        -85.9,
+        -625.3,
         78.1
       ],
       "way": "Avenue des Mistrais"
@@ -1272,15 +1272,15 @@
     {
       "from": "motte",
       "to": "lake",
-      "length": 2332,
+      "length": 2333,
       "goal": true,
-      "off": 2,
-      "reached": 2328.3,
+      "off": 1.92,
+      "reached": 2328.7,
       "collisions": 0,
-      "curbs": 6,
+      "curbs": 12,
       "resets": 0,
       "incident": null,
-      "seconds": 158,
+      "seconds": 157.9,
       "end": [
         882.3,
         -551,
@@ -1294,12 +1294,12 @@
       "length": 1856,
       "goal": true,
       "off": 1.09,
-      "reached": 1852,
+      "reached": 1852.1,
       "collisions": 0,
       "curbs": 2,
       "resets": 0,
       "incident": null,
-      "seconds": 126.1,
+      "seconds": 126.4,
       "end": [
         445.8,
         -704.9,
@@ -1368,6 +1368,6 @@
       ]
     ]
   ],
-  "samples": 157850,
-  "publicMetres": 102429.73
+  "samples": 158145,
+  "publicMetres": 102618.96
 }

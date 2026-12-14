@@ -1,0 +1,53 @@
+{
+  "asset": "landmark_pellet",
+  "triangles": 141414,
+  "vertices": 103788,
+  "minXYZ": [
+    -23.104829788208008,
+    -40.17432403564453,
+    -2.368288993835449
+  ],
+  "maxXYZ": [
+    60.582393646240234,
+    64.33248138427734,
+    14.050000190734863
+  ],
+  "materials": [
+    "Val de Loire | Mineral",
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Crepi",
+    "Val de Loire | Paint",
+    "Val de Loire | Iron",
+    "Val de Loire | Lampes",
+    "Val de Loire | Matte",
+    "Val de Loire | Glass",
+    "Val de Loire | Soubassement",
+    "Val de Loire | Muret",
+    "Val de Loire | Ardoise",
+    "Val de Loire | Beton",
+    "Val de Loire | Brique",
+    "Val de Loire | Bacacier"
+  ],
+  "parts": 8,
+  "zeroAreaTriangles": 0,
+  "bytes": 23131112,
+  "draws": 14,
+  "embeddedMaps": 27,
+  "position": [
+    248.0,
+    41.8,
+    -1.0
+  ],
+  "buildings": [
+    327595,
+    327596,
+    327597,
+    327598,
+    327599,
+    327852
+  ],
+  "solids": 26,
+  "walkPlanes": 17,
+  "modelNotes": "Place du 14 Juillet, école Henry Pellet, La Poste et passage vers le Clos de la Fourche. Altimétrie et plans de toiture IGN. Baies, volets, couvertures des annexes et accès interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

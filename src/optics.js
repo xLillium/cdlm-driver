@@ -1,41 +1,17 @@
 import * as T from 'three/webgpu'
-import {pass,uniform,vec2,vec3,vec4,dot,pow,max,mix,smoothstep,texture,normalWorldGeometry,equirectUV,uv,screenUV,screenSize,float,Fn,exp,abs,logarithmicDepthToViewZ,reference,clamp} from 'three/tsl'
+import {pass,uniform,vec2,vec3,vec4,dot,mix,smoothstep,uv,screenSize,float,Fn,exp,abs,logarithmicDepthToViewZ,reference,clamp} from 'three/tsl'
+import {Atmosphere} from './atmosphere.js'
 import {ao} from 'three/addons/tsl/display/GTAONode.js'
 import {bloom} from 'three/addons/tsl/display/BloomNode.js'
 
 // The sky and all optical passes are evaluated in linear, scene-referred colour.
 // The game uses one tone mapping transform (in RenderPipeline) on both backends.
 export class Optics {
-  constructor(stage,sky,sun){
+  constructor(stage,volume,sun){
     this.stage=stage
-    const rain=this.rain=uniform(0),dusk=this.dusk=uniform(0),night=this.night=uniform(0)
-    const sunDir=this.sunDir=uniform(sun.clone())
-    const drift=this.drift=uniform(0)
-    const skyFn=Fn(()=>{
-      const d=normalWorldGeometry.normalize()
-      const altitude=max(.00001,d.y)
-      const elev=pow(altitude,.53)
-      const alignment=dot(d,sunDir).max(.00001)
-      const sunlight=mix(vec3(1,.92,.72),vec3(1,.48,.192),dusk)
-      const uvw=equirectUV(d)
-      const clouds=texture(sky,uvw.add(vec2(drift,0))).rgb
-      const horizon=vec3(.69,.75,.80)
-      const high=vec3(.073,.25,.585)
-      const blue=mix(horizon,high,elev)
-      const cloudAmount=smoothstep(.04,.44,clouds.r.sub(clouds.b.mul(.53)).add(.16))
-      const daylight=mix(blue.mul(.85).add(clouds.mul(.275)),clouds.mul(1.34),cloudAmount)
-      const golden=mix(vec3(.94,.48,.25),vec3(.045,.15,.39),elev)
-        .mul(clouds.mul(.61).add(.6)).add(vec3(.52,.22,.11).mul(cloudAmount).mul(pow(alignment,3)))
-      const storm=dot(clouds,vec3(.242,.662,.096)).mul(vec3(.46,.555,.68)).add(vec3(.08,.10,.118))
-      const glare=pow(alignment,8).mul(.245).add(pow(alignment,136).mul(.78)).add(pow(alignment,3750).mul(1.48))
-      const disc=smoothstep(.999973,.999991,alignment).mul(12)
-      const glow=sunlight.mul(glare.add(disc)).mul(rain.oneMinus())
-      const color=mix(mix(daylight,golden,dusk),storm,rain).add(glow)
-      const blueHour=mix(vec3(.035,.045,.076),vec3(.0017,.0049,.017),elev)
-        .mul(clouds.mul(.87).add(.38))
-      return mix(color,blueHour,night)
-    })
-    stage.scene.backgroundNode=skyFn()
+    this.rain=uniform(0);this.dusk=uniform(0);this.night=uniform(0)
+    this.sunDir=uniform(sun.clone())
+    this.atmosphere=new Atmosphere(stage,volume,this)
     stage.scene.backgroundIntensity=1
     this.renderPipeline=null
     this.fx=true
@@ -87,7 +63,7 @@ export class Optics {
     const {stage}=this
     this.night.value=stage.hour;this.dusk.value=stage.dusk;this.rain.value=stage.rain
     this.sunDir.value.copy(stage.sunVector)
-    this.drift.value=(stage.time*.00032)%1
+    this.atmosphere.update()
     if(this.gtao){
       this.gtao.resolutionScale=stage.quality==='ultra'?.82:.55
       this.glow.strength.value=.25+stage.hour*.19

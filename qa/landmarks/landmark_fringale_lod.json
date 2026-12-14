@@ -1,0 +1,42 @@
+{
+  "asset": "landmark_fringale_lod",
+  "triangles": 11561,
+  "vertices": 8311,
+  "minXYZ": [
+    -28.400001525878906,
+    -43.394996643066406,
+    -2.0771799087524414
+  ],
+  "maxXYZ": [
+    30.536487579345703,
+    13.858055114746094,
+    13.545000076293945
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 16,
+  "zeroAreaTriangles": 0,
+  "bytes": 771652,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    229.0,
+    41.8,
+    28.0
+  ],
+  "buildings": [
+    327676,
+    327677,
+    327678,
+    327679,
+    327680,
+    327681,
+    327682,
+    327683
+  ],
+  "solids": 17,
+  "walkPlanes": 0,
+  "modelNotes": "Contre-allée, maisons à brisis et lucarnes, banque, La Fringale et sa véranda vitrée. Toitures recalées sur IGN, mobilier de terrasse estimé.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

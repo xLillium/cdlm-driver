@@ -3,8 +3,10 @@ import {loadModel,materials,readBatches,tex,batchVisibility} from './assets.js'
 import {clamp,damp,mix} from './math.js'
 import {ShopLights} from './artisan.js'
 import {Planting} from './planting.js'
+import {Loire,waterResources} from './loire.js'
 import {Wind} from './wind.js'
 import {Woodland} from './woodland.js'
+import {cloudField} from './atmosphere.js'
 import {Optics} from './optics.js'
 
 const V=T.Vector3
@@ -46,16 +48,19 @@ export class Stage {
     this.hemisphere=new T.HemisphereLight(0xe4eeff,0xd4b68b,1.08)
     this.scene.add(this.hemisphere)
     this.scene.fog=new T.FogExp2(0xd0d5d6,.0011)
-    const sky=await tex('touraine',true,false)
+    const [sky,volume]=await Promise.all([tex('touraine',true,false),cloudField()])
     sky.mapping=T.EquirectangularReflectionMapping
-    this.optics=new Optics(this,sky,sunPosition)
+    this.optics=new Optics(this,volume,sunPosition)
     this.scene.backgroundRotation.y=2.27
     this.scene.environmentRotation.y=2.27
     this.scene.environment=sky
     this.scene.environmentIntensity=.80
   }
   async world(net){
-    this.mats=await materials(!!net.map.enclosures)
+    const [palette,water]=await Promise.all([materials(!!net.map.enclosures),waterResources()])
+    this.mats=palette
+    this.water=new Loire(this,net,water)
+    this.mats.river=this.water.material
     const {scene}=this
     const load=async file=>this.batches.push(...await readBatches(file,this.mats,scene,net))
     this.wind=new Wind()
@@ -65,6 +70,7 @@ export class Stage {
     await Promise.all([
       this.plants&&load('enclosures'),this.plants?.init(),
       net.map.highwayScene&&load('autoroute'),
+      ...(net.map.quarters??[]).map(q=>this.landmark(q.asset,q.position,0,q.range)),
       net.map.terraces&&this.landmark('terrasses',[100,41,-40],0,123),
       net.map.highwayScene&&this.landmark('gambetta',[100,41,-40],0,194),
       net.map.highwayScene&&this.landmark('sports',[140,88,-985],0,375),
@@ -81,6 +87,7 @@ export class Stage {
       this.landmark('saint_laurent',[-528,43.4,-365],0,355),
       this.landmark('gare',[354.5,43.85,62.3],0,400)
     ])
+    this.water.ready()
   }
   async landmark(name,position,yaw=0,distance=450){
     const high=await loadModel('landmark_'+name)
@@ -92,9 +99,15 @@ export class Stage {
       this.scene.add(obj)
       obj.updateMatrixWorld(true)
     }
-    if(name==='gambetta'||name==='terrasses')this.shops.wire(high)
+    // Resolve display glass and the globe lanterns by material, including
+    // newly authored neighbourhoods registered by the map generator.
+    let streetMaterials=false
+    high.traverse(o=>{
+      if(o.isMesh&&/ \| (Vitrine|Lampes|Nuit|Piece|Type)$/.test(o.material?.name))streetMaterials=true
+    })
+    if(streetMaterials)this.shops.wire(high)
     const box=new T.Box3().setFromObject(high)
-    this.landmarks.push({high,low,distance,box})
+    this.landmarks.push({name,high,low,distance,box})
   }
   resize(){
     const w=innerWidth,h=innerHeight
@@ -122,10 +135,11 @@ export class Stage {
     sun.color.setRGB(1-.48*hour,.861-.16*hour-dusk*.36,.703+.26*hour-dusk*.48)
     hemisphere.intensity=mix(.66,.115,hour)+rain*.31*day-dusk*.19
     scene.environmentIntensity=mix(.74,.092,hour)-dusk*.17
-    scene.fog.color.setRGB(.625+.31*dusk,.69-.21*dusk,.76-.45*dusk).multiplyScalar((1-.52*rain)*(.044+.956*day))
-    scene.fog.density=.00093+rain*.00111+hour*.00043+dusk*.00019
+    scene.fog.color.setRGB(.545+.342*dusk,.65-.227*dusk,.79-.563*dusk).multiplyScalar((1-.52*rain)*(.044+.956*day))
+    scene.fog.density=.00063+rain*.00131+hour*.00063+dusk*.00027
     this.optics.update()
-    this.mats.river.normalMap.offset.set(this.time*.021,this.time*.012)
+    this.mats.ground.userData.wet.value=rain
+    this.mats.ground.roughness=.963-rain*.238
     this.mats.road.roughness=.97-rain*.62
     this.mats.road.color.setScalar(1-rain*.40)
     this.mats.paving.roughness=.85-rain*.52
@@ -136,19 +150,22 @@ export class Stage {
     this.mats.stripe.roughness=.89-rain*.55
     this.mats.repair.roughness=.94-rain*.63
     this.mats.repair.color.setScalar(7.85-rain*3.1)
-    batchVisibility(this.batches,focus,this.quality==='performance'?.65:1)
+    batchVisibility(this.batches,focus,this.quality==='performance'?.65:this.quality==='ultra'?1.32:1)
     this.wind.update(this,dt)
     this.woodland.update(focus)
+    this.parking?.update(focus,195,this.quality==='performance'?35:58)
     this.plants?.update(focus)
     this.shops.update(this)
     for(const l of this.landmarks){
       const d=l.box.distanceToPoint(focus)
-      l.high.visible=!l.low||d<l.distance
+      const range=this.quality==='ultra'?l.distance:l.distance*(this.quality==='performance'?.48:.734)
+      l.high.visible=!l.low||d<range
       if(l.low)l.low.visible=!l.high.visible && d<2000
     }
   }
   draw(){
     this.renderer.info.reset()
+    this.water.update()
     this.optics.render()
   }
   get stats(){

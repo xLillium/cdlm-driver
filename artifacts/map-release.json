@@ -1,27 +1,23 @@
 {
   "world.json.gz": {
-    "sha256": "cbd5e27caf50ac622ea3f303f610b250af024f4b61714dff67a6fae50f565395",
-    "bytes": 2727944
+    "sha256": "6fa43b957bb1a6680a27490a22f67cb45b823db3c6d5d0da126bceabafb3df4e",
+    "bytes": 4406345
   },
   "ground.bin.gz": {
-    "sha256": "9eb628be134aa9b282c29829df919438a0347dc5fef02b1e1e485508b9f3db03",
-    "bytes": 9392701
+    "sha256": "384033e2828c4ea65bc6cf203ae27b2c72644b72b6e7860f090fedd39eff155b",
+    "bytes": 9601504
   },
   "land.bin.gz": {
-    "sha256": "16fc587505d8889308a0c69ab2e04d8e8ac49deedc5c6ffa1c725a8700264208",
-    "bytes": 30203080
+    "sha256": "68f05ce1443a7868fd43cd9b770172aa0ae18970d88d9b509e702236ae52c228",
+    "bytes": 36622719
   },
   "houses.bin.gz": {
-    "sha256": "acfe53d7dcfab8656f9ea10bcea4b9baccc4ab48008e0581661314afe60084db",
-    "bytes": 21782408
+    "sha256": "38b1733166296163deb0550cd85fff452e347a65317b957a291cd5c96097963c",
+    "bytes": 23893987
   },
   "roadwork.bin.gz": {
-    "sha256": "8a8109328fb0095e9f20fb0e774e46c14376b9dbf8c033a9941445212a54b761",
-    "bytes": 5585661
-  },
-  "grass.bin.gz": {
-    "sha256": "c63ca115d1fdb950c48c719ace588949cb343d11d41312a78242c94356a97564",
-    "bytes": 4535054
+    "sha256": "efdfec8f43061810cdf844c4b62de0ebd2c74c6ff462c3060447115afbaf7627",
+    "bytes": 5854188
   },
   "valley.bin.gz": {
     "sha256": "50c7378af47249efadd276b12f182c8b26714fd7914ea62296d932f05c8fe426",
@@ -40,11 +36,19 @@
     "bytes": 66609
   },
   "planting.bin.gz": {
-    "sha256": "9583e5298cb5e6eefc7aeb4c5dc328dbcf429f91efc88ab89f002ca618b5cc4e",
-    "bytes": 811004
+    "sha256": "b44e42a016740328b2c3c77a052e121665ebfc946f71db5d2dfebc0e3c47e42f",
+    "bytes": 807896
   },
   "enclosures.bin.gz": {
-    "sha256": "d1d9ad46e0d3a8e8805b31ed7ced94fbf694cfa736c9feb0fd37798e1e3b632d",
-    "bytes": 6718750
+    "sha256": "f2571442fd5b92c1c77f1e86993b82cff9cbaf2b5013bb9f90baa6bb984bc062",
+    "bytes": 6668995
+  },
+  "meadow.bin.gz": {
+    "sha256": "60a827afa3082679efb92ddc1266f3b1ae1f39479db5d6e4903b46b6070db91c",
+    "bytes": 8990257
+  },
+  "coppice.bin.gz": {
+    "sha256": "842b5b672caa1f36278c88d5c52574f2d57d211d96d3fb473c3fa0836e5641b6",
+    "bytes": 3673812
   }
 }

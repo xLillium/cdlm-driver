@@ -38,4 +38,15 @@ def gambetta():
     photos=sorted([m for m in catalog() if -60<m['z']< -18 and 40<m['x']<165
         and abs(m['z']+32+.138*(m['x']-40))<4 and m['date'].startswith('2026')],key=lambda m:m['x'])
     return [('rue%03d'%round(r['x']),r) for r in photos]
-if __name__=='__main__':collect(gambetta())
+if __name__=='__main__' and len(sys.argv)==1:collect(gambetta())
+
+
+def bourg():
+    """Successive stations from the turn on Place Pierre de Brosse to
+    Rue Jeanne d'Arc. Stable names and chronological order for triangulation."""
+    cases={g['id']:g for g in catalog()+catalog(True) if
+        g['collection']=='bcbd9ac1-a955-4f14-8f5e-e19ac8ffd281'
+        and '2026-06-27T14:07:08'<=g['date']<'2026-06-27T14:08:12'}
+    return [('bourg%02d'%j,r) for j,r in enumerate(sorted(cases.values(),key=lambda g:g['date']))]
+
+if __name__=='__main__' and 'bourg' in sys.argv: collect(bourg())

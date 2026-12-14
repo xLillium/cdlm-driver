@@ -3,7 +3,8 @@ import {RoadNetwork} from './network.js'
 import {Driver,STEP} from './driving.js'
 import {CameraRig} from './camera.js'
 import {compressed} from './assets.js'
-import {loadVehicles} from './vehicles.js'
+import {loadVehicles,trafficSpecs} from './vehicles.js'
+import {parkOnMap} from './stationnement.js'
 import {loadWalker} from './vehicle_walker.js'
 import {Walk,Residents} from './walk.js'
 import {Controls} from './input.js'
@@ -13,7 +14,7 @@ import {Interface,el} from './interface.js'
 import {Observation} from './observation.js'
 import {RailTraffic} from './rail.js'
 import {addAutoroute,throughTraffic} from './autoroute.js'
-import {angle,clamp,dist} from './math.js'
+import {angle,clamp} from './math.js'
 const options=new URLSearchParams(location.search)
 const prefs='langeais-rive37-v1'
 const qualities=['high','ultra','performance']
@@ -55,6 +56,7 @@ class Langeais {
     this.rail=new RailTraffic(net)
     this.civilians=new TrafficModels(stage,factory)
     this.model=factory('rive')
+    stage.player=this.model.root
     this.stage.scene.add(this.model.root)
     this.walk=new Walk(stage,net,walker,car,this.cam,this.notify)
     this.residents=new Residents(stage,net,walker)
@@ -62,6 +64,11 @@ class Langeais {
     const downloadRoad=map.highwayScene?compressed('autoroute.json',true):null
     const [,,express]=await Promise.all([stage.world(net),this.rail.init(stage.scene),downloadRoad])
     addAutoroute(net,express)
+    if(map.parked?.length){
+      const rows=parkOnMap(net,map.parked,trafficSpecs)
+      stage.parking=factory.parked(rows)
+      stage.scene.add(stage.parking.root)
+    }
     this.through=throughTraffic(net)
     progress(78,'Preparing the RIVE 37 GT')
     await tick()
@@ -73,6 +80,7 @@ class Langeais {
     car.event=(type,power)=>{
       this.sound?.hit(type,power)
       if(type==='reset'){
+        this.traffic.makeSpace(this.car,5.25)
         this.cam.reset()
         this.notify(power==='water'?'Back on dry ground':power==='boundary'?'Edge of mapped area':power==='rail'?'Clear of the railway':'Back on the road')
       }
@@ -142,8 +150,7 @@ class Langeais {
     this.walk.enter(true)
     if(!this.nav.travel(p))return
     this.started=true;this.change('play');this.cam.reset()
-    for(const v of this.traffic.cars)if(dist(this.car,v)<12)this.traffic.spawn(v,this.car)
-    this.traffic.frame=0
+    this.traffic.makeSpace(this.car)
   }
   saveSettings(){
     try{localStorage.setItem(prefs,JSON.stringify(this.settings))}catch{}
@@ -271,7 +278,7 @@ class Langeais {
     model.root.rotation.set(title?0:car.roadPitch,pose.yaw,title?0:car.roadRoll,'YXZ')
     car.cockpit=live&&!walk.active&&cam.mode===2
     car.lights=this.lightSwitch??(stage.hour>.24||stage.rain>.48)
-    car.rain=stage.rain
+    car.rain=stage.rain;car.night=stage.hour
     model.update(car,sim)
     model.ground(this.net)
     if(walk.active)walk.draw(sim,live||state==='pause')
@@ -308,7 +315,7 @@ class Langeais {
     const place=this.nav.places.find(p=>name.startsWith(p.id))
     if(place)this.travel(place)
     const parts=name.match(/^at(\d+)/)
-    if(parts)this.car.place(this.tour.at(+parts[1]))
+    if(parts){this.car.place(this.tour.at(+parts[1]));this.traffic.makeSpace(this.car)}
     this.tourShot=name
     if(name.includes('cockpit'))this.cam.mode=2
     if(name.includes('hood'))this.cam.mode=1

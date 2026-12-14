@@ -48,16 +48,16 @@
     "packedImageBytes": 11141225
   },
   "landmark_college": {
-    "images": 27,
-    "editableParts": 13,
+    "images": 36,
+    "editableParts": 17,
     "sceneCollections": 6,
-    "packedImageBytes": 6916781
+    "packedImageBytes": 12618200
   },
   "landmark_gymnase": {
-    "images": 18,
-    "editableParts": 11,
+    "images": 30,
+    "editableParts": 12,
     "sceneCollections": 4,
-    "packedImageBytes": 5313999
+    "packedImageBytes": 11014704
   },
   "landmark_sports": {
     "images": 15,
@@ -70,5 +70,29 @@
     "editableParts": 26,
     "sceneCollections": 5,
     "packedImageBytes": 8164413
+  },
+  "landmark_autocar": {
+    "images": 3,
+    "editableParts": 4,
+    "sceneCollections": 3,
+    "packedImageBytes": 334593
+  },
+  "landmark_avenue": {
+    "images": 24,
+    "editableParts": 9,
+    "sceneCollections": 6,
+    "packedImageBytes": 10532397
+  },
+  "landmark_motte": {
+    "images": 27,
+    "editableParts": 16,
+    "sceneCollections": 8,
+    "packedImageBytes": 10965095
+  },
+  "landmark_residence": {
+    "images": 15,
+    "editableParts": 27,
+    "sceneCollections": 8,
+    "packedImageBytes": 6851528
   }
 }

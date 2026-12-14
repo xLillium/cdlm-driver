@@ -1,0 +1,35 @@
+{
+  "asset": "landmark_kiosque_lod",
+  "triangles": 1994,
+  "vertices": 1344,
+  "minXYZ": [
+    -5.321568012237549,
+    -4.408158779144287,
+    -1.2799999713897705
+  ],
+  "maxXYZ": [
+    4.408158779144287,
+    6.500226020812988,
+    8.793000221252441
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 4,
+  "zeroAreaTriangles": 0,
+  "bytes": 131620,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    268.933,
+    41.8,
+    44.755
+  ],
+  "buildings": [
+    327824
+  ],
+  "solids": 10,
+  "walkPlanes": 2,
+  "modelNotes": "Kiosque à musique. Axe, huit pans, niveau de scène et escalier relevés sur les points IGN. Fer forgé, lambrequins et parement interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

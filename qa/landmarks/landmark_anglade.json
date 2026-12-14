@@ -1,0 +1,50 @@
+{
+  "asset": "landmark_anglade",
+  "triangles": 67098,
+  "vertices": 52947,
+  "minXYZ": [
+    -12.741310119628906,
+    -21.084121704101562,
+    -1.4754999876022339
+  ],
+  "maxXYZ": [
+    15.767637252807617,
+    13.575763702392578,
+    20.322999954223633
+  ],
+  "materials": [
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Crepi",
+    "Val de Loire | Matte",
+    "Val de Loire | Mineral",
+    "Val de Loire | Iron",
+    "Val de Loire | Soubassement",
+    "Val de Loire | Glass",
+    "Val de Loire | Paint",
+    "Val de Loire | Muret",
+    "Val de Loire | Chene",
+    "Val de Loire | Bronze",
+    "Val de Loire | Ardoise",
+    "Val de Loire | Bacacier",
+    "Val de Loire | Beton",
+    "Val de Loire | Buis",
+    "Val de Loire | Rameaux"
+  ],
+  "parts": 17,
+  "zeroAreaTriangles": 0,
+  "bytes": 19504996,
+  "draws": 16,
+  "embeddedMaps": 33,
+  "position": [
+    189.5,
+    45.0,
+    -263.55
+  ],
+  "buildings": [
+    328927
+  ],
+  "solids": 31,
+  "walkPlanes": 19,
+  "modelNotes": "Cinéma, ancienne salle de théâtre, pavillon à horloge, foyer, deux volées, rampes et parvis. Plans de toiture et niveaux mesurés. Modénature, vitres, cadran et feuillages interprétés. Affiches originales et titres fictifs.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

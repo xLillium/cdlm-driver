@@ -1,0 +1,99 @@
+{
+  "earlier": 77826,
+  "current": 246971,
+  "onGround": 246971,
+  "rejected": 6,
+  "formCounts": [
+    104687,
+    15431,
+    8798,
+    89512,
+    28543
+  ],
+  "probes": {
+    "bank": {
+      "box": [
+        -52,
+        830,
+        245
+      ],
+      "lidar": 19.61,
+      "prior": 6.4,
+      "now": 25.88,
+      "overlap": 96.87,
+      "outside": 26.6
+    },
+    "champ": {
+      "box": [
+        -13,
+        -894,
+        353
+      ],
+      "lidar": 7.89,
+      "prior": 2.49,
+      "now": 9.68,
+      "overlap": 90.34,
+      "outside": 26.36
+    },
+    "roundabout": {
+      "box": [
+        -293,
+        203,
+        280
+      ],
+      "lidar": 7.58,
+      "prior": 2.15,
+      "now": 8.75,
+      "overlap": 90.19,
+      "outside": 21.86
+    },
+    "ridge": {
+      "box": [
+        -716,
+        -288,
+        384
+      ],
+      "lidar": 38.37,
+      "prior": 12.67,
+      "now": 41.84,
+      "overlap": 97.09,
+      "outside": 10.98
+    },
+    "rabelais": {
+      "box": [
+        238,
+        -717,
+        184
+      ],
+      "lidar": 16.11,
+      "prior": 4.87,
+      "now": 19.69,
+      "overlap": 95.8,
+      "outside": 21.63
+    },
+    "square": {
+      "box": [
+        22,
+        -139,
+        195
+      ],
+      "lidar": 9.18,
+      "prior": 2.95,
+      "now": 11.38,
+      "overlap": 86.47,
+      "outside": 30.31
+    },
+    "bois": {
+      "box": [
+        -704,
+        -583,
+        243
+      ],
+      "lidar": 26.33,
+      "prior": 10.15,
+      "now": 30.3,
+      "overlap": 95.45,
+      "outside": 17.06
+    }
+  }
+}

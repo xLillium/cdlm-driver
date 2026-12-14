@@ -1,0 +1,51 @@
+{
+  "asset": "landmark_parvis",
+  "triangles": 81017,
+  "vertices": 84262,
+  "minXYZ": [
+    -77.08490753173828,
+    -43.85152053833008,
+    -1.9781711101531982
+  ],
+  "maxXYZ": [
+    111.34262084960938,
+    66.27925109863281,
+    10.089109420776367
+  ],
+  "materials": [
+    "Val de Loire | Ardoise",
+    "Val de Loire | Paint",
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Mineral",
+    "Val de Loire | Glass",
+    "Val de Loire | Plomb",
+    "Val de Loire | Matte",
+    "Val de Loire | Iron",
+    "Val de Loire | Soubassement",
+    "Val de Loire | Crepi",
+    "Val de Loire | Lampes",
+    "Val de Loire | Muret",
+    "Val de Loire | Buis",
+    "Val de Loire | Rameaux",
+    "Val de Loire | Pelouse",
+    "Val de Loire | Beton",
+    "Val de Loire | Chene"
+  ],
+  "parts": 8,
+  "zeroAreaTriangles": 0,
+  "bytes": 22239724,
+  "draws": 17,
+  "embeddedMaps": 36,
+  "position": [
+    356,
+    43.85,
+    57
+  ],
+  "buildings": [
+    21602528
+  ],
+  "solids": 60,
+  "walkPlanes": 1,
+  "modelNotes": "Parvis, sanitaires et mobilier côté ville. Implantations et profils d’après IGN. Horloge fixe, petits équipements, teintes et affiches reconstitués. Occupation du parking illustrative.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

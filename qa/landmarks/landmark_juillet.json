@@ -1,0 +1,50 @@
+{
+  "asset": "landmark_juillet",
+  "triangles": 54474,
+  "vertices": 51128,
+  "minXYZ": [
+    -50.56222152709961,
+    -45.67148971557617,
+    -1.0017170906066895
+  ],
+  "maxXYZ": [
+    46.318992614746094,
+    43.99078369140625,
+    5.2412567138671875
+  ],
+  "materials": [
+    "Val de Loire | Muret",
+    "Val de Loire | Tuile",
+    "Val de Loire | Beton",
+    "Val de Loire | Matte",
+    "Val de Loire | Glass",
+    "Val de Loire | Iron",
+    "Val de Loire | Paint",
+    "Val de Loire | Mineral",
+    "Val de Loire | Buis",
+    "Val de Loire | Rameaux",
+    "Val de Loire | Pelouse",
+    "Val de Loire | Chene",
+    "Val de Loire | Lampes",
+    "Val de Loire | Soubassement",
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Bronze"
+  ],
+  "parts": 6,
+  "zeroAreaTriangles": 0,
+  "bytes": 18257496,
+  "draws": 16,
+  "embeddedMaps": 30,
+  "position": [
+    232.0,
+    41.8,
+    5.0
+  ],
+  "buildings": [
+    327594
+  ],
+  "solids": 57,
+  "walkPlanes": 0,
+  "modelNotes": "Verrière du Clos, jardins, monument, silhouette de musicien et alignements de la place. Relevés IGN et vues de rue. Sculpture, fleurs, mobilier et inscriptions interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

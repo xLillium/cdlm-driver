@@ -20,12 +20,27 @@ Use the same transform for `public/assets/landmark_<site>.glb` and `public/asset
 | [gare](../blender_src/landmark_gare.py) | 354.5, −62.3, 43.85 | 327716 | 49,380 | 6,364 |
 | [mairie](../blender_src/landmark_mairie.py) | 188.2, 0.5, 40.7 | 327767, 327663, 327672, 327673 | 38,538 | 4,154 |
 | [saint_laurent](../blender_src/landmark_saint_laurent.py) | −528, 365, 43.4 | 328329, 328208, 328205, 328206, 328209 | 81,312 | 6,948 |
-| [college](../blender_src/landmarks_college.py) | 165, 719, 86.20 | 328964–328971, 329118, 329119, 20062938 | 69,750 | 4,876 |
-| [gymnase](../blender_src/landmarks_gymnase.py) | 150, 867, 86.28 | 328463–328467, 328633 | 43,146 | 3,458 |
+| [college](../blender_src/landmarks_college.py) | 165, 719, 86.20 | 328964–328971, 329118, 329119, 20062938 | 73,143 | 5,580 |
+| [gymnase](../blender_src/landmarks_gymnase.py) | 150, 867, 86.28 | 328463–328467, 328633 | 45,956 | 4,198 |
 | [sports](../blender_src/landmarks_sports.py) | 140, 985, 88 | 328981, 328982, 328629 | 20,170 | 1,144 |
 | [stade](../blender_src/landmarks_stade.py) | 546, 124, 39 | 11231798, 327525 | 83,290 | 4,448 |
 
-The [mesh report](../qa/landmarks/landmark_quality.json) measures 962,138 triangles over the twelve near assets and 103,222 across all distant versions. Each distant asset takes one opaque draw and shares its near pivot. The complete file set is about 151 MB near and 5.9 MB distant, counted before any HTTP compression. These totals describe the twelve models above. The game selects assets by distance. The [packing report](../qa/landmarks/landmark_packed.json) checks 221 editable components, packed image payloads, UVs and vertex colours by reopening each source file in a clean Blender session.
+The [mesh report](../qa/landmarks/landmark_quality.json) measures 968,341 triangles over the twelve near assets and 104,666 across all distant versions. Each distant asset takes one opaque draw and shares its near pivot. The complete file set is about 162 MB near and 6.0 MB distant, counted before any HTTP compression. These totals describe the twelve models above. The game selects assets by distance. The [packing report](../qa/landmarks/landmark_packed.json) checks 226 editable components in these twelve files, packed image payloads, UVs and vertex colours by reopening each source file in a clean Blender session.
+
+## Plateau neighbourhoods
+
+These assemblies add to the twelve sites above. Their paired GLBs and contact records come from the same generator. The [mesh report](../qa/landmarks/landmark_quality.json) also checks the validity of every exported walk plane, obstruction and planting boundary.
+
+| Generator | Near triangles | Distant triangles | Solids | Walk planes |
+| --- | ---: | ---: | ---: | ---: |
+| [Champ de la Motte](../blender_src/motte.py) | 84,596 | 10,484 | 75 | 23 |
+| [Mistrais](../blender_src/avenue.py) | 117,738 | 12,766 | 102 | 0 |
+| [School coach](../blender_src/autocar.py) | 15,546 | 1,106 | 1 | 0 |
+| [Racan and Fougerais](../blender_src/residence.py) | 202,531 | 35,670 | 53 | 11 |
+
+The five residential blocks have eleven individually placed entrances, glazing, steps, canopy brackets, roller shutters, balcony rails and rooftop services. The low bars and taller blocks use different floor layouts. Along the avenue the college forecourt, service yard, gym and school coach share the surveyed roadway. The [December 2025 municipal bulletin, page 5](https://langeais.fr/wp-content/uploads/2025/12/Langeaisien-N%C2%B0-145-decembre-2025.pdf#page=5) documents the college name.
+
+Use IGN LiDAR HD for heights and roof planes, BD TOPO and cadastral outlines for footprints, BD ORTHO for front gardens and parking rows, BAN for street numbers and OSM for road connectivity. Public Google Maps Street View panoramas from May 2025 were visual checks on frontage details. Window depths, obscured elevations, fittings, planting and vehicle occupancy are interpretations. The panorama imagery is absent from the models and the game.
 
 ## What was measured
 
@@ -152,3 +167,29 @@ For a CPU review, replace `bridge` with the site key from the table. Use `--view
 ```powershell
 & $blender -b --factory-startup --python-exit-code 1 -t 4 --python blender_src/landmark_review.py -- bridge --cpu --draft
 ```
+
+## Building groups in the playable map
+
+Open the map with **M** and search for **Cinéma**, **École Henry Pellet**, **Kiosque**, **Gare** or **Arrêt de bus**. The first stops face the hall and the school. The last two reach Place Joseph Martin. The octagonal structure on the adjoining square is the bandstand.
+
+| Area | Editable Blender builders | Street details |
+| --- | --- | --- |
+| Place Léon Boyer | [Anglade](../blender_src/anglade.py), [square](../blender_src/place_boyer.py), [shop row](../blender_src/halles_boyer.py) | Cinema entrances, parking aisles, paving, bakery and adjoining frontages |
+| Place du 14 Juillet | [Pellet](../blender_src/pellet.py), [bandstand](../blender_src/kiosque.py), [gardens](../blender_src/place_juillet.py), [south side](../blender_src/fringale.py) | School wings, passage, balustrades, entrance railings, memorial, terrace and parking |
+| Place Joseph Martin | [station](../blender_src/landmark_gare.py), [forecourt](../blender_src/parvis.py) | Paired clock, ramp, bus bay, stopping point, bike shelters and station loop |
+
+BD TOPO provides the building boundaries. IGN LiDAR HD roof returns and ground samples determine the sections, street levels and setbacks. Street-level observations inform the openings and signs. Individual ornaments, colours, window stock, hidden garden elevations and interior depth are estimates. Shop names and uses reflect the reference dates and can change. Google Maps street views were used for visual comparison. The meshes, typography, texture maps and window contents are generated locally.
+
+### Iterating on a neighbourhood
+
+Use the project Python environment with the cached wide survey. The survey step rebuilds the roof sections. The next command rebuilds the selected sites with headless Blender and checks the map, parked vehicles and pedestrian and driving routes. Add `--publish` to install the result into the normal local game under `public/map`. This does not deploy the site.
+
+```powershell
+python scripts/bourg_scan.py
+python scripts/build_quartier.py --district cinema
+python scripts/build_quartier.py --district mairie
+python scripts/build_quartier.py --district gare --publish
+npm run check:map
+```
+
+For a single edit, pass one or more source stems such as `pellet parvis`. Add `--survey` to regenerate the ground and its dependent layers after a road change. Use `--refresh` to force a fresh set of adjacent buildings, fences, planting and props. Run the Vite server before requesting a saved camera with `--views`. Camera coordinates are in [centre.json](../qa/centre.json) and [plateau.json](../qa/plateau.json).
