@@ -11,6 +11,8 @@ export class Observation {
     this.mirror=new T.RenderTarget(536,158,{type:T.HalfFloatType})
     this.mirror.texture.name='RIVE panoramic mirrors'
     this.mirrorClock=1
+    this.hidden=[];this.proxies=[]
+    this.omit=game.stage.batches.filter(b=>['hero','street','edge','moulding'].includes(b.layer)).map(b=>b.obj)
     this.on=false
     this.offsetX=0;this.offsetY=0;this.last=0;this.fov=43;this.distance=7
     const canvas=game.stage.canvas
@@ -88,16 +90,32 @@ export class Observation {
     const old=renderer.getRenderTarget()
     const shadow=stage.sun.shadow
     const original=shadow.autoUpdate
-    const hide=[]
-    for(const b of stage.batches)if(b.obj.visible&&['hero','street','edge'].includes(b.layer)){hide.push(b.obj);b.obj.visible=false}
-    shadow.autoUpdate=false
-    model.root.visible=false
+    const {hidden,proxies}=this
+    const near=stage.woodland.far.near,prior=near.value
+    const visibleBody=model.root.visible
     try{
+      for(const o of this.omit)if(o.visible){hidden.push(o);o.visible=false}
+      // A 158-pixel-high mirror needs the street silhouette, traffic and
+      // close façades. Far masonry and trees use the same measured proxies
+      // as river captures. Keep the driver's full scene intact.
+      for(const o of stage.woodland.parts)if(o.visible){hidden.push(o);o.visible=false}
+      near.value=0
+      for(const site of stage.landmarks){
+        if(!site.high.visible||!site.low||site.box.distanceToPoint(rear.position)<Math.max(28,.15*site.distance))continue
+        hidden.push(site.high);site.high.visible=false
+        if(!site.low.visible){proxies.push(site.low);site.low.visible=true}
+      }
+      shadow.autoUpdate=false
+      model.root.visible=false
       renderer.setRenderTarget(this.mirror)
       renderer.render(stage.scene,rear)
+      stage.mirrorFrame=stage.frame
     }finally{
-      renderer.setRenderTarget(old);model.root.visible=true;shadow.autoUpdate=original
-      for(const m of hide)m.visible=true
+      renderer.setRenderTarget(old);model.root.visible=visibleBody;shadow.autoUpdate=original
+      near.value=prior
+      for(const m of hidden)m.visible=true
+      for(const m of proxies)m.visible=false
+      proxies.length=hidden.length=0
     }
   }
   save(){

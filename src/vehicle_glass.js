@@ -245,12 +245,16 @@ export function wetWindscreen(native, resources) {
   const group = native.getObjectByName('Wipers')
   if (!group || !group.children.length) return null
   let blades = null, rain = null, phase = 0, value = 0
+  function prepare() {
+    blades ??= group.children.map(part => sweep(part, resources))
+    rain ??= rainGlass(native, resources)
+  }
   return {
-    group,
+    group, prepare,
     get swept() { return value },
     update(state, dt) {
       if (!blades && state.rain <= .025) return
-      if (!blades) blades = group.children.map(part => sweep(part, resources))
+      if (!blades) prepare()
       const active = state.rain > .025
       if (active || phase > 0) {
         phase += dt * (.654 + state.rain * .518)
@@ -258,8 +262,7 @@ export function wetWindscreen(native, resources) {
         value = .5 - .5 * Math.cos(phase * TAU)
         for (const move of blades) move(value)
       }
-      if (!rain && state.cockpit && active) rain = rainGlass(native, resources)
-      if (rain) rain(state, dt, value)
+      rain(state, dt, value)
     },
   }
 }

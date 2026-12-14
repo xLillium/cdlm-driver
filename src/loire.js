@@ -145,7 +145,9 @@ export class Loire {
     const h=target.h
     const main=target.main
     const low=quality==='performance',high=quality==='ultra'
-    const interval=low?6:high?2:3
+    // Do not pay for both auxiliary cameras in one frame unless the view
+    // changes abruptly (a cut, teleport, changed water level or weather).
+    const interval=(low?6:high?2:3)+(stage.mirrorFrame===stage.frame?1:0)
     const weather=stage.dusk+stage.rain*2+stage.hour*3
     const force=Math.abs(weather-this.lastWeather)>.156||this.level.value.x!==h
     if(!force&&stage.frame-image.frame<interval&&image.strength.value&&

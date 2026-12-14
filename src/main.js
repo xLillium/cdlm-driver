@@ -61,6 +61,7 @@ class Langeais {
     this.civilians=new TrafficModels(stage,factory)
     this.model=factory('rive')
     this.model.batchFinishes()
+    this.model.glass?.prepare()
     stage.player=this.model.root
     this.stage.scene.add(this.model.root)
     this.model.mountBeam(stage.scene)
@@ -98,7 +99,7 @@ class Langeais {
     await tick()
     this.residents.prepare()
     this.civilians.prepare()
-    await prepareDrive(stage)
+    await prepareDrive(stage,this.model,this.observation)
     progress(99,'Ready to drive')
     this.render(0,this.controls.poll(),true)
     this.change('title')

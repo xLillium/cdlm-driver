@@ -3,7 +3,7 @@ import * as T from 'three'
 // Compiling a program can still leave buffer bindings and device-specific
 // work until the first draw. Submit one triangle per batch, using the real
 // render targets for both sunlight and the driver's view before launch.
-function submitFirstUse(stage){
+function submitFirstUse(stage,observation){
   const {scene,renderer,camera,water,optics,sun}=stage
   const ranges=new Map(),instances=[]
   const auxiliary=new T.RenderTarget(4,4,{type:T.HalfFloatType})
@@ -29,6 +29,20 @@ function submitFirstUse(stage){
     // Also upload the coarse tile indices used by auxiliary cameras.
     renderer.setRenderTarget(auxiliary)
     renderer.render(scene,eye)
+    // The cockpit is a different camera and render target. Exercise its
+    // own uniform bindings and target once, without sampling itself.
+    const {mirror,mirrorCam}=observation
+    const saved=mirror.viewport.clone()
+    const visible=stage.player.visible
+    try{
+      stage.player.visible=false
+      mirror.viewport.set(0,0,4,4)
+      renderer.setRenderTarget(mirror)
+      renderer.render(scene,mirrorCam)
+    }finally{
+      stage.player.visible=visible
+      mirror.viewport.copy(saved)
+    }
   }finally{
     renderer.setRenderTarget(original)
     target.viewport.copy(viewport)
@@ -43,13 +57,18 @@ function submitFirstUse(stage){
 // A street corner is too late to allocate a skinned character or compile its
 // material for the first time. Prepare the real scene with the same camera,
 // light set and MSAA targets used by the game. No test frame is displayed.
-export async function prepareDrive(stage){
+export async function prepareDrive(stage,model,observation){
   const {scene,renderer,camera,optics}=stage
   const hidden=[],culled=[],automatic=[]
   const target=renderer.getRenderTarget()
   const context=renderer.contextNode
   const mrt=renderer.getMRT()
   try{
+    // Compile the silver and live finishes in one pass on separate mirrors.
+    renderer.initRenderTarget(observation.mirror)
+    const silver=model.mirrors[0].material
+    model.setMirrorTexture(observation.mirror.texture)
+    model.mirrors[0].material=silver
     scene.traverse(o=>{
       if(o.isLight)return
       if(!o.visible){hidden.push(o);o.visible=true}
@@ -64,8 +83,9 @@ export async function prepareDrive(stage){
     }else{
       await renderer.compileAsync(scene,camera)
     }
-    submitFirstUse(stage)
+    submitFirstUse(stage,observation)
   }finally{
+    model.setMirrorTexture(null)
     renderer.setRenderTarget(target)
     renderer.setMRT(mrt)
     renderer.contextNode=context

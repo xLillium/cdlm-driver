@@ -136,6 +136,9 @@ export class Stage {
     this.camera.updateProjectionMatrix()
   }
   update(dt,focus,weather){
+    // Include the atmosphere, mirrors and reflection passes in frame totals.
+    this.renderer.info.reset()
+    this.inFrame=true
     const rain=this.rain=damp(this.rain,weather.rain,1.4,dt)
     this.hour=damp(this.hour,weather.night?1:0,1.6,dt)
     this.dusk=damp(this.dusk,weather.dusk?1:0,1.4,dt)
@@ -187,7 +190,8 @@ export class Stage {
     }
   }
   draw(){
-    this.renderer.info.reset()
+    if(!this.inFrame)this.renderer.info.reset()
+    this.inFrame=false
     this.water.update()
     this.optics.render()
   }

@@ -261,7 +261,10 @@ export function mountMirrors(body, spec, resources) {
   return {
     mirrors,
     setMirrorTexture(texture) {
-      if (live.map !== texture) {
+      // Keep the render target bound to the cockpit material while the
+      // silver exterior finish is in use. Switching lenses needs no new
+      // program, texture allocation or material version.
+      if (texture && live.map !== texture) {
         live.map = texture
         live.needsUpdate = true
       }
