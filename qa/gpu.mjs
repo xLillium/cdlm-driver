@@ -23,6 +23,15 @@ try{
       const hold=window.__THREE_GAME_TEST_HOOKS__.setPausedForScreenshot
       const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve))
       await g.setShot(name)
+      const stop=+(name.match(/photo.*-stop(\d+)/)?.[1]||0)
+      if(stop){
+        const shot=g.observation.still
+        shot.stop=stop
+        shot.mm=56
+        shot.automatic=false
+        shot.focus=7
+        shot.distance=14
+      }
       const queries=b.timestampQueryPool.render
       if(!b.trackTimestamp||!queries?.trackTimestamp)throw Error('GPU timestamp queries are unavailable on '+stage.backend)
       const inspector=r.inspector,start=inspector.beginRender

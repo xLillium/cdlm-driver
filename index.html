@@ -8,6 +8,7 @@
   <title>Langeais · RIVE 37 GT</title>
   <link rel="icon" href="./mark.svg">
   <link rel="stylesheet" href="./src/game.css">
+  <link rel="stylesheet" href="./src/viewfinder.css">
 </head>
 <body data-state="loading">
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -17,6 +18,10 @@
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M4 12h17m-7-7 7 7-7 7"/></symbol>
   <symbol id="i-enter" viewBox="0 0 24 24"><path d="M20.5 5v9h-17m5-5-5 5 5 5"/></symbol>
   <symbol id="i-film" viewBox="0 0 24 24"><rect x="2.5" y="6" width="13.5" height="12" rx="2"/><path d="M16 10l5.5-3v10L16 14"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="17" rx="1"/><path d="M9 4v16m6-16v16M3 9h18M3 15h18"/></symbol>
+  <symbol id="i-orbit" viewBox="0 0 24 24"><path d="M9 5C5 6 2 8 2 12c0 3 4 6 10 6s10-3 10-6c0-4-3-6-7-7m1 9-4 4 4 4"/><circle cx="12" cy="10" r="2.25"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 10a8.6 8.6 0 1 1 2 8M4 4v6h6"/></symbol>
+  <symbol id="i-hide" viewBox="0 0 24 24"><path d="M2 12C7 3 17 3 22 12c-5 9-15 9-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4.3"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
   <symbol id="i-route" viewBox="0 0 24 24"><path d="M4 12 21 3l-8 18-2-7z"/></symbol>
@@ -136,11 +141,34 @@
     </div>
     <div class="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://geoservices.ign.fr/" target="_blank" rel="noopener">© IGN</a> · <a href="https://adresse.data.gouv.fr/" target="_blank" rel="noopener">BAN</a> · Lambert-93</div>
   </section>
-  <div id="photoStrip">
-    <button class="basic" data-do="pause"><svg><use href="#i-left"/></svg> Back</button>
-    <span>Drag to orbit · Scroll to zoom · H hides controls</span>
-    <button class="primary" data-do="save"><svg><use href="#i-camera"/></svg> Save photo</button>
-  </div>
+  <section id="photoStrip" aria-label="Photo mode">
+    <div id="thirds" hidden></div>
+    <div id="spot" aria-hidden="true"></div>
+    <div id="stillHead">
+      <button class="basic" data-do="pause" aria-label="Exit photo mode" title="Back (Esc)"><svg><use href="#i-left"/></svg><span>Back</span></button>
+      <div id="stillPlace"><i class="tricolor"></i><strong id="stillStreet"></strong></div>
+      <button class="icon" data-do="walk" id="stillSwap" aria-label="Switch to driving view" title="Driving view (F)"><svg><use href="#i-orbit"/></svg><span>Driving view</span></button>
+      <button class="icon" data-do="reset" title="Reset camera (R)" aria-label="Reset camera"><svg><use href="#i-reset"/></svg></button>
+      <button class="icon" id="stillGrid" data-do="camera" title="Show grid (C)" aria-label="Show grid" aria-pressed="false"><svg><use href="#i-grid"/></svg></button>
+      <button class="icon" data-do="hud" title="Hide controls (H)" aria-label="Hide controls"><svg><use href="#i-hide"/></svg></button>
+      <button class="primary" data-do="save" aria-label="Save photo" title="Save photo (Enter)"><svg><use href="#i-camera"/></svg><span>Save photo</span></button>
+    </div>
+    <output id="stillNotice" aria-live="polite"></output>
+    <div id="stillFoot">
+      <div id="dials" aria-label="Lens controls" role="group"></div>
+      <div id="stillRow">
+        <small id="stillHint"></small>
+        <div id="dial">
+          <button aria-label="Decrease" data-do="down">−</button>
+          <div class="rail">
+            <i></i><input id="stillRange" type="range" min="0" max="100" step="1" autocomplete="off" aria-label="Focal length">
+          </div>
+          <button aria-label="Increase" data-do="up">+</button>
+        </div>
+        <small id="adjustHint"><kbd>←</kbd><kbd>→</kbd> Select &nbsp; <kbd>↑</kbd><kbd>↓</kbd> Adjust &nbsp; <kbd>H</kbd> Hide</small>
+      </div>
+    </div>
+  </section>
   <div id="touch">
     <div>
       <button data-hold="Left" aria-label="Left"><svg><use href="#i-left"/></svg></button>

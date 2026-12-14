@@ -1,8 +1,8 @@
 import {CAPTURE_LAYER} from './survey.js'
 import * as T from 'three/webgpu'
-import {angle,clamp,damp,mix} from './math.js'
-const V=T.Vector3
-const point=new V(),aim=new V()
+import {clamp,damp} from './math.js'
+import {StillCamera} from './still-camera.js'
+import {Viewfinder} from './viewfinder.js'
 export class Observation {
   constructor(game){
     this.game=game
@@ -14,34 +14,60 @@ export class Observation {
     this.hidden=[];this.proxies=[]
     this.omit=game.stage.batches.filter(b=>['hero','street','edge','moulding'].includes(b.layer)).map(b=>b.obj)
     this.on=false
-    this.offsetX=0;this.offsetY=0;this.last=0;this.fov=43;this.distance=7
+    this.offsetX=0;this.offsetY=0;this.last=0
+    this.still=new StillCamera(game)
+    this.viewfinder=new Viewfinder(this)
     const canvas=game.stage.canvas
-    let drag
+    const pointers=new Map()
+    const release=e=>{
+      const p=pointers.get(e.pointerId)
+      pointers.delete(e.pointerId)
+      this.last=.5
+      if(p?.tap&&game.state==='photo'&&e.type==='pointerup'){
+        this.viewfinder.pick(e.clientX,e.clientY)
+      }
+    }
+    const clear=()=>{pointers.clear();this.last=.5}
+    canvas.addEventListener('contextmenu',e=>{if(game.state==='photo')e.preventDefault()})
     canvas.addEventListener('pointerdown',e=>{
       if(!['play','photo'].includes(game.state))return
       canvas.setPointerCapture(e.pointerId)
-      drag=e.pointerId
+      pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,moved:0,tap:e.button===0&&game.state==='photo'})
+      if(pointers.size>1)for(const p of pointers.values())p.tap=false
     })
     canvas.addEventListener('pointermove',e=>{
-      if(e.pointerId!==drag)return
-      const dx=e.movementX,dy=e.movementY
+      const p=pointers.get(e.pointerId)
+      if(!p)return
+      const dx=e.clientX-p.x,dy=e.clientY-p.y
+      p.moved+=Math.abs(dx)+Math.abs(dy)
+      if(p.moved>5)p.tap=false
       if(game.state==='photo'){
-        this.phi=angle(this.phi-dx*.006)
-        this.theta=clamp(this.theta+dy*.004,-.68,1.48)
-      }else if(game.walk.active)game.walk.look(dx,dy)
-      else{
-        this.offsetX=clamp(this.offsetX-dx*.0032,-1.47,1.47)
-        this.offsetY=clamp(this.offsetY+dy*.004,-1,1)
+        if(pointers.size>1){
+          const q=[...pointers.values()].find(other=>other!==p)
+          const gap=Math.max(8,Math.hypot(p.x-q.x,p.y-q.y))
+          const next=Math.max(8,Math.hypot(e.clientX-q.x,e.clientY-q.y))
+          this.still.zoom(Math.log(gap/next))
+          this.still.pan(-dx/innerWidth,-dy/innerHeight)
+        }else if(e.shiftKey||e.buttons&2)this.still.pan(-2*dx/innerWidth,-2*dy/innerHeight)
+        else if(!p.tap)this.still.drag(dx,dy)
+      }else if(game.state==='play'){
+        if(game.walk.active)game.walk.look(dx,dy)
+        else{
+          this.offsetX=clamp(this.offsetX-dx*.0032,-1.47,1.47)
+          this.offsetY=clamp(this.offsetY+dy*.004,-1,1)
+        }
       }
+      p.x=e.clientX;p.y=e.clientY
     })
-    canvas.addEventListener('lostpointercapture',()=>{drag=undefined;this.last=.5})
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,release)
+    window.addEventListener('blur',clear)
+    document.addEventListener('visibilitychange',clear)
     canvas.addEventListener('wheel',e=>{
       if(game.state!=='photo')return
       e.preventDefault()
-      if(e.shiftKey)this.fov=clamp(this.fov+e.deltaY*.06,21,89)
-      else this.distance=clamp(this.distance*Math.exp(e.deltaY*.0011),1.25,56)
+      this.still.zoom(e.deltaY*.0011,e.shiftKey)
     },{passive:false})
-    this.dragging=()=>drag!==undefined
+    this.dragging=()=>pointers.size>0
   }
   input(input,dt){
     if(!this.dragging()){
@@ -53,28 +79,16 @@ export class Observation {
     input.lookX+=this.offsetX;input.lookY+=this.offsetY
   }
   openPhoto(){
-    const {focus,walk}=this.game
-    this.distance=walk.active?4.7:7.8
-    this.theta=walk.active?.12:.082;this.phi=focus.yaw+Math.PI+.63
-    this.fov=walk.active?37:39
-    this.aimY=walk.active?1.09:.8
-    this.frame=0
+    this.still.open()
+    this.viewfinder.open()
   }
   photo(dt,input){
-    const {stage,focus,cam}=this.game
-    this.phi=angle(this.phi+(input.steer+input.lookX)*dt*1.65)
-    this.theta=clamp(this.theta+input.lookY*dt*1.3,-.67,1.48)
-    this.distance=clamp(this.distance*Math.exp(dt*(input.brake-input.gas)),1.25,56)
-    const v=Math.cos(this.theta)*this.distance
-    point.set(focus.x+Math.sin(this.phi)*v,focus.y+this.aimY+this.distance*Math.sin(this.theta),focus.z+Math.cos(this.phi)*v)
-    aim.set(focus.x,focus.y+this.aimY,focus.z)
-    cam.avoid(aim,point)
-    stage.camera.position.copy(point);stage.camera.lookAt(aim)
-    stage.camera.near=.04;stage.camera.fov=this.fov;stage.camera.updateProjectionMatrix()
+    this.still.update(dt,input)
+    this.viewfinder.afterFrame()
   }
   mirrors(dt){
     const {stage,car,model,walk,cam,state}=this.game
-    const visible=state==='play'&&!walk.active&&cam.mode===2
+    const visible=(state==='play'||state==='photo'&&this.still.locked)&&!walk.active&&cam.mode===2
     if(visible!==this.on){
       model.setMirrorTexture(visible?this.mirror.texture:null)
       this.on=visible;this.mirrorClock=1
@@ -120,14 +134,16 @@ export class Observation {
   }
   save(){
     const {stage}=this.game
-    stage.draw()
+    // Refresh immediately when Save follows a dial adjustment in the
+    // same input event. The canvas never includes the HTML guides.
+    this.game.render(0,{lookX:0,lookY:0})
     stage.canvas.toBlob(blob=>{
-      if(!blob){this.game.notify('Could not save photo');return}
+      if(!blob){this.viewfinder.notice('Could not save photo');return}
       const url=URL.createObjectURL(blob)
       const a=document.createElement('a')
       a.href=url;a.download='Langeais-'+new Date().toISOString().replaceAll(':','-').split('.')[0]+'.png'
       a.click();setTimeout(()=>URL.revokeObjectURL(url),4000)
-      this.game.notify('Photo saved')
+      this.viewfinder.notice('Photo saved')
     },'image/png')
   }
 }

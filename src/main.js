@@ -23,7 +23,6 @@ import {Interface,el} from './interface.js'
 import {Observation} from './observation.js'
 import {RailTraffic} from './rail.js'
 import {addAutoroute,throughTraffic} from './autoroute.js'
-import {angle,clamp} from './math.js'
 const options=new URLSearchParams(location.search)
 const prefs='langeais-rive37-v1'
 const qualities=['high','ultra','performance']
@@ -122,6 +121,13 @@ class Langeais {
     this.residents.prepare()
     this.civilians.prepare()
     await Promise.all([prepareDrive(stage,this.model,this.observation),this.sound?.ready])
+    // Prime the isolated stills pipeline behind the loader. Never pay
+    // the first full-screen compilation at the instant a shot is framed.
+    if(stage.optics.fx){
+      stage.optics.lens.active=true
+      stage.draw()
+      stage.optics.lens.active=false
+    }
     progress(98,'Preparing the south bank')
     // Entering free roam jumps from the bridge portrait to the approach.
     // Prime the real chase view and HUD without moving the world clock.
@@ -195,9 +201,11 @@ class Langeais {
   }
   change(state){
     if(state===this.state)return
-    this.state=state;this.stateTime=0;this.acc=0
+    if(state!=='photo'&&this.state!=='photo')this.acc=0
+    this.state=state;this.stateTime=0
     this.controls.clear()
     this.ui.state(state)
+    this.controls.photo=this.stage.optics.lens.active=state==='photo'
     if(state==='photo')this.observation.openPhoto()
     if(state==='play')this.cam.reset()
     this.sound?.enable(state==='play'&&!this.settings.mute)
@@ -301,9 +309,7 @@ class Langeais {
     }
     if(state==='photo'){
       if(k==='pause'||k==='cancel'||k==='photo')this.change(this.started?'play':'title')
-      if(k==='hud')document.body.classList.toggle('cleanPhoto')
-      if(k==='save'||k==='accept')this.observation.save()
-      if(k==='fovMinus'||k==='fovPlus')this.observation.fov=clamp(this.observation.fov+(k==='fovMinus'?-3:3),22,90)
+      else this.observation.viewfinder.action(k)
       return
     }
     if(state==='pause'){
@@ -397,7 +403,7 @@ class Langeais {
     model.root.position.set(pose.x,pose.y+.006,pose.z)
     model.root.rotation.set(title?0:car.roadPitch,pose.yaw,title?0:car.roadRoll,'YXZ')
     if(this.promenade.active&&live)this.promenade.select(pose,traffic.near,cam)
-    car.cockpit=live&&!walk.active&&cam.mode===2
+    car.cockpit=(live||state==='photo'&&observation.still.locked)&&!walk.active&&cam.mode===2
     car.lights=this.lightSwitch??(stage.hour>.24||stage.rain>.48)
     car.rain=stage.rain;car.night=stage.hour
     model.update(car,sim)
@@ -412,7 +418,7 @@ class Langeais {
     }
     const focus=walk.active?walk.figure.root.position:model.root.position
     if(title)this.sceneTime+=dt
-    stage.update(dt,focus,weather)
+    stage.update(state==='photo'?0:dt,focus,weather)
     stage.mist.update(sim,model,car,this.settings.traffic?traffic.near:null)
     stage.wetStreet.update(model,car)
     this.civilians.update(sim,this.focus,traffic,this.through(this.playTime,focus,this.settings.traffic))

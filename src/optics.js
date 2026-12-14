@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
-import {pass,uniform,vec2,vec3,vec4,dot,mix,smoothstep,uv,screenSize,float,Fn,exp,abs,logarithmicDepthToViewZ,perspectiveDepthToViewZ,reference,clamp} from 'three/tsl'
+import {renderOutput,If,pass,uniform,vec2,vec3,vec4,dot,mix,smoothstep,uv,screenSize,float,Fn,exp,abs,logarithmicDepthToViewZ,perspectiveDepthToViewZ,reference,clamp} from 'three/tsl'
 import {ContactNormal} from './contact-light.js'
+import {PhotoLens} from './photo-lens.js'
 import {Atmosphere} from './atmosphere.js'
 import {ao} from 'three/addons/tsl/display/GTAONode.js'
 import {bloom} from 'three/addons/tsl/display/BloomNode.js'
@@ -15,6 +16,7 @@ export class Optics {
     this.atmosphere=new Atmosphere(stage,volume,this)
     stage.scene.backgroundIntensity=1
     this.renderPipeline=null
+    this.lens=new PhotoLens()
     this.fx=true
   }
   setup(){
@@ -61,9 +63,24 @@ export class Optics {
       const split=mix(shadow,sun,smoothstep(.016,.68,luminance))
       const vignette=dot(at.sub(.5),at.sub(.5)).mul(.255).oneMinus()
       const graded=chroma.mul(split).mul(vignette).mul(night.mul(.62).add(dusk.mul(.03)).add(1.06))
-      return vec4(graded.max(0).min(32),1)
+      return vec4(graded.max(0).min(32),z)
     })
-    pipeline.outputNode=grade()
+    // Share an identical grade shader with the stills buffer. Separately
+    // compiled tone-mapping variants can round depth derivatives differently
+    // at a thin painted line on ANGLE. Keep HDR and eye depth for the lens,
+    // or apply the output transform here in the single driving pass.
+    const capture=this.capture=uniform(0)
+    const {toneMapping,outputColorSpace}=renderer
+    const combined=Fn(()=>{
+      const sample=grade().toVar()
+      If(capture.lessThan(.5),()=>{
+        sample.assign(renderOutput(vec4(sample.rgb,1),toneMapping,outputColorSpace))
+      })
+      return sample
+    })()
+    pipeline.outputColorTransform=false
+    pipeline.outputNode=combined
+    this.lens.connect(renderer,combined)
   }
   ambientScale(){
     // Keep five radial steps in each direction for the close shadow under
@@ -87,12 +104,23 @@ export class Optics {
   }
   render(){
     const {stage}=this
-    if(stage.quality==='performance'||!this.fx){
+    if((stage.quality==='performance'&&!this.lens.active)||!this.fx){
       stage.renderer.render(stage.scene,stage.camera)
       return
     }
     try{
       if(!this.renderPipeline)this.setup()
+      if(this.lens.active&&!this.lens.fault){
+        try{
+          this.capture.value=1
+          this.lens.pipeline.render()
+          return
+        }catch(error){
+          this.lens.fault=error.message
+          console.warn('Photo lens unavailable',error.message,error.stack)
+        }
+      }
+      this.capture.value=0
       this.renderPipeline.render()
     }catch(error){
       console.warn('Post-processing unavailable',error.message,error.stack)

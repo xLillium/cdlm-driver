@@ -59,7 +59,16 @@ These controls are for the local build. The linked public preview is still v0.1.
 | Mute · adjust the mix | **V** · **Esc** → Sound | Menu → Sound |
 | Pause and settings · controls | **Esc** · **K** | Menu |
 
-On French AZERTY keyboards, use **Z Q S D** for movement. In photo mode, drag to orbit, scroll to zoom and press **H** for a clean frame.
+On French AZERTY keyboards, use **Z Q S D** for movement.
+
+### Photograph the drive
+
+Press **O** to stop the action. The tour keeps the shot you were watching. Free roam opens on the RIVE or the walker. **F** switches between the original view and the orbit camera.
+
+- Drag to orbit. Scroll to move the camera. **Shift** with drag pans, and **Shift** with scroll changes focal length. On a touchscreen use two fingers to pan and pinch to zoom.
+- Click or tap the road, bodywork or a distant landmark to focus there. Choose **Deep** under Aperture for a sharp scene. Smaller f-numbers soften out-of-focus lights. **Auto** tracks the subject as you orbit.
+- Select a dial with **← →** and adjust it with **↑ ↓**, the D-pad or the on-screen scale. **C** toggles the grid, **R** resets the camera and **H** hides the controls. Tap the image to bring them back.
+- Press **Enter** or choose **Save photo** to download a PNG at the game canvas resolution. Guides and controls stay out of the picture.
 
 ### Drive into the evening
 
@@ -113,6 +122,8 @@ npm run preview
 | Runtime | [Simulation](src/driving.js) · [Street network](src/network.js) · [Atlas and routing](src/navigation.js) · [Rendering](src/stage.js) |
 | Atmosphere and acoustics | [Light transport and reflections](docs/lighting.md) · [Real-time sound](docs/sound.md) |
 | Cinematic tour | [Camera positions](src/promenade.js) · [Driving controller](src/pilot.js) · [Route checks](qa/tour-route.mjs) |
+| Photography | [Virtual lens](src/photo-lens.js) · [Framing checks](qa/photo-layout.mjs) · [Control and export tests](qa/viewfinder.mjs) |
+| Frame pacing | [Driving benchmark and trace guide](docs/frame-times.md) |
 | v0.1.0 release checks | [Test results and limits](artifacts/final-evidence.md) · [Chromium captures](artifacts/free-roam-01) |
 
 ---

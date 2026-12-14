@@ -36,6 +36,7 @@ await inspect('paired',async({page,shot,log})=>{
       const preview=mist.preview.visible,alpha=mist.alpha.value,drops=mist.spray.mesh.visible
       const apply=active=>{
         switch(kind){
+          case 'lens':stage.optics.lens.active=active;stage.optics.lens.radius.value=10.4;break
           case 'region':for(const row of stage.region.rows)row.enabled=active;break
           case 'details':stage.details.enable(active);break
           case 'cabin':g.model.cabin.enable(active);break

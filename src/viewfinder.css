@@ -1,0 +1,104 @@
+/* The controls frame the viewfinder. The camera always records the full canvas. */
+#photoStrip{--edge:clamp(24px,3vw,68px);--foot:clamp(18px,2.4vh,44px)}
+[data-state=photo]:not(.cleanPhoto) #photoStrip{
+  display:block;position:absolute;inset:0;pointer-events:none;isolation:isolate;
+  --l:max(var(--edge),env(safe-area-inset-left));
+  --r:max(var(--edge),env(safe-area-inset-right));
+  color:#fffaf0;text-shadow:0 1px 5px #030e14cc;
+  font-variant-numeric:tabular-nums
+}
+#photoStrip button,#photoStrip input{pointer-events:auto}
+#stillHead,#stillFoot{position:absolute;left:0;right:0;padding-left:var(--l);padding-right:var(--r)}
+#stillHead{
+  top:0;display:flex;align-items:center;gap:clamp(7px,.6vw,14px);
+  padding-top:max(3.4vh,env(safe-area-inset-top));padding-bottom:7vh;
+  background:linear-gradient(180deg,#06161eb8,#071c2252 47%,transparent)
+}
+#stillHead button{height:46px;min-width:46px;min-height:44px}
+#stillHead :is(.icon,.basic){border:1px solid #fff3;background:#06161e70;border-radius:4px;backdrop-filter:none}
+#stillHead :is(.icon,.basic):hover{background:#0b242cc7;border-color:#fff9}
+#stillHead button[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+#stillHead .primary{margin-left:10px;gap:11px}
+#stillHead #stillSwap{width:auto;padding:0 16px;font-weight:600;gap:10px}
+#stillPlace{display:flex;align-items:center;min-width:0;flex:1;gap:13px;margin:0 1.15vw}
+#stillPlace i{flex:none}
+#stillStreet{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(16px,1.22vw,25px);font-weight:550}
+#stillFoot{
+  bottom:0;display:flex;flex-direction:column;align-items:center;
+  padding-top:clamp(60px,10vh,125px);padding-bottom:max(var(--foot),env(safe-area-inset-bottom));
+  background:linear-gradient(0deg,#02141cf5 0,#02141cbe 39%,transparent)
+}
+#dials{
+  display:grid;grid-template-columns:repeat(6,1fr);
+  width:min(100%,clamp(770px,54vw,1190px));margin-bottom:clamp(4px,.9vh,18px)
+}
+#dials button{flex-direction:column;gap:5px;height:clamp(58px,6.1vh,78px);position:relative;text-shadow:inherit}
+#dials button::before{content:"";position:absolute;inset:0 4px;border-radius:3px;z-index:-1}
+#dials button:hover::before{background:#fff1}
+#dials button+button::after{content:"";width:1px;height:60%;left:0;position:absolute;background:#fff3}
+#dials small{font-size:clamp(12px,.78vw,16px);text-transform:uppercase;letter-spacing:.11em;font-weight:500;opacity:.86}
+#dials output{font-size:clamp(22px,1.55vw,34px);line-height:1;font-weight:600;pointer-events:none}
+#dials [aria-pressed=true]{color:var(--gold)}
+#dials [aria-pressed=true] small{opacity:1}
+#stillRow{display:grid;grid-template-columns:1fr minmax(345px,33vw) 1fr;width:100%;align-items:center}
+#stillRow small{font-size:clamp(13px,.89vw,19px);font-weight:450}
+#adjustHint{text-align:right}
+#adjustHint kbd{margin-right:3px;vertical-align:1px}
+#dial{display:flex;grid-column:2;align-items:center;gap:12px}
+#dial button{width:44px;height:44px;flex-shrink:0;font:400 28px/1 var(--type);border-radius:50%;border:1px solid #fff4}
+#dial button:hover{border-color:var(--gold);color:var(--gold)}
+#dial .rail{flex:1;height:44px;position:relative}
+#dial .rail::before,#dial .rail i{
+  content:"";position:absolute;left:7px;right:7px;top:50%;transform:translateY(-50%);
+  height:10px;background:repeating-linear-gradient(90deg,#fffc 0 1px,transparent 1px 2%)
+}
+#dial .rail i{height:20px;background:repeating-linear-gradient(90deg,#fffc 0 1px,transparent 1px 10%)}
+#dial input{cursor:ew-resize;position:relative;margin:0;width:100%;height:100%;touch-action:none}
+#dial input::-webkit-slider-thumb{appearance:none;width:14px;height:34px;background:var(--gold);border-radius:1px;box-shadow:0 1px 5px #0007}
+#dial input::-moz-range-thumb{width:14px;height:34px;background:var(--gold);border:0;border-radius:1px}
+#stillNotice{position:absolute;top:18%;left:50%;transform:translateX(-50%);padding:10px 24px;border-radius:3px;background:#051a23d4}
+#stillNotice:empty{display:none}
+#thirds{position:absolute;inset:0;background:linear-gradient(to right,#fff6 1px,transparent 1px) -.5px 0 / 33.333% 100%,linear-gradient(to top,#fff6 1px,transparent 1px) 0 .5px / 100% 33.333%}
+#spot{position:absolute;width:4.7vmin;height:4.7vmin;min-width:30px;min-height:30px;outline:1px solid #04151a90;border:2px solid var(--gold);opacity:0}
+#spot.show{animation:catchFocus 1s ease}
+@keyframes catchFocus{0%{opacity:0;transform:translate(-50%,-50%) scale(1.38)}20%,70%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-50%)}}
+@media(max-width:1210px),(pointer:coarse),(max-height:610px){
+  #stillRow small{display:none}
+  #stillRow{display:block;width:min(100%,510px)}
+}
+@media(max-width:850px),(max-height:535px){
+  #photoStrip{--edge:14px;--foot:8px}
+  #stillHead{padding-top:max(10px,env(safe-area-inset-top));gap:7px}
+  #stillPlace *{display:none}
+  #stillHead #stillSwap{padding:0 10px}
+  #stillHead button{height:44px;min-width:44px}
+  #stillHead .primary{margin-left:0}
+  #dials{margin-bottom:2px}
+  #dials button{height:48px;gap:3px}
+  #dials output{font-size:19px}
+  #dials small{font-size:11px;letter-spacing:.08em}
+  #dial input::-webkit-slider-thumb{height:27px}
+}
+@media(max-width:680px){
+  #stillHead button span{display:none}
+  #stillHead button{padding:0}
+  #stillHead #stillSwap{padding:0}
+  #stillHead .primary{width:64px}
+  #stillPlace{margin:0}
+  #dials{grid-template-columns:repeat(3,1fr);gap:8px 0;margin-bottom:12px}
+  #dials button:nth-child(4)::after{display:none}
+  #stillFoot{padding-top:72px}
+}
+@media(max-width:370px){
+  #photoStrip{--edge:7px}
+  #stillHead .primary{width:46px}
+  #stillHead{gap:4px}
+}
+@media(max-height:460px){
+  #stillFoot{padding-top:38px}
+  #dials{grid-template-columns:repeat(6,1fr);margin-bottom:0}
+  #dials button{height:44px}
+  #dials output{font-size:16px}
+  #dials small{font-size:10px;letter-spacing:.02em}
+  #dial{gap:6px}
+}

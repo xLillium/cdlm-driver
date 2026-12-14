@@ -10,7 +10,7 @@ export async function inspect(name,check) {
   const browser=await chromium.launch({channel:'chromium',headless:true,args:[
     '--enable-gpu','--enable-unsafe-webgpu','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
   const width=+(env.QA_W||1920),height=+(env.QA_H||1080)
-  const page=await browser.newPage({viewport:{width,height}})
+  const page=await browser.newPage({viewport:{width,height},hasTouch:env.QA_TOUCH==='1'})
   const errors=[],warnings=[],params=env.QA_PARAM||''
   page.on('pageerror',err=>errors.push(err.stack))
   page.on('console',message=>{

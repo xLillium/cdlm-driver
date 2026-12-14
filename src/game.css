@@ -127,7 +127,6 @@ body.starting #loader{background:radial-gradient(ellipse at 50% 40%,#153337fc,#0
 #zoom .icon{font:400 23px/1 var(--type);background:#07191ede}
 #zoom svg{width:19px;height:19px}
 #zoom .icon:hover{background:#1b3d43}
-[data-state=photo]:not(.cleanPhoto) #photoStrip{display:flex;align-items:center;justify-content:space-between;gap:15px;position:absolute;left:0;right:0;bottom:0;padding:52px var(--gutter) 26px;background:linear-gradient(0deg,#021620b8,transparent);text-shadow:0 1px 4px #000c}
 [data-state=photo] #world{cursor:grab}
 [data-state=photo] #world:active{cursor:grabbing}
 @media(max-aspect-ratio:6/5){
@@ -148,7 +147,7 @@ body.starting #loader{background:radial-gradient(ellipse at 50% 40%,#153337fc,#0
   .intro-buttons button,.actions button{min-width:0;padding:0 12px;min-height:44px;height:44px}
   #start{min-width:120px;padding:0 16px}
   .basic,.primary{gap:10px;padding:0 13px}
-  #controlsHint,#elevation,#photoStrip span{display:none}
+  #controlsHint,#elevation{display:none}
   #mini{width:clamp(100px,18vw,146px)}
   #instruments{width:clamp(141px,21vw,184px);font-size:clamp(9.8px,1.42vw,13px)}
   #location{max-width:67%;gap:9px;font-size:15px;top:15px}

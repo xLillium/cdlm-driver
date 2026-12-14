@@ -21,7 +21,7 @@ export class Controls {
       if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Space','Tab'].includes(e.code))e.preventDefault()
       if(e.type==='keydown'){
         this.keys.add(e.code)
-        if(!e.repeat&&actions[e.code])this.action(actions[e.code],'keyboard')
+        if(actions[e.code]&&(!e.repeat||this.photo&&e.code.startsWith('Arrow')))this.action(actions[e.code],'keyboard')
       }else this.keys.delete(e.code)
     }
     window.addEventListener('keydown',handle)
@@ -43,7 +43,7 @@ export class Controls {
     const pads=navigator.getGamepads?.()
     const pad=pads&&Array.from(pads).find(p=>p?.connected)
     const v=i=>pad?.buttons[i]?.value||0
-    const down=(...keys)=>keys.some(k=>this.keys.has(k)||this.touch.has(k))?1:0
+    const down=(...keys)=>keys.some(k=>(!this.photo||!k.startsWith('Arrow'))&&(this.keys.has(k)||this.touch.has(k)))?1:0
     this.gamepad=!!pad
     for(const [index,name] of Object.entries(padActions)){
       const hold=v(+index)>.45
