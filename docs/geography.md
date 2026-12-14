@@ -78,6 +78,38 @@ Open [landmark_gambetta.blend](../blender_out/landmark_gambetta.blend) and selec
 
 Upper window positions, the depth of mouldings, the amber canopy, iron scrolls, signage, colours and chimney details are visual estimates. The street references come from atchisson’s 27 June 2026 sequence on Panoramax, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). [Photo IDs, dates and links](photo-credits.json) include the `rue` entries. The game uses original geometry and procedurally generated textures. No panorama pixels are in the model or the gallery.
 
+### Behind the glass
+
+[Move the camera across five windows](https://cdlm-driver.vercel.app/releases/v0.6.2/rooms.html#chambre). The openings are exterior estimates. The eight interiors are invented sets for the game. They make no claims about real rooms, their use or their occupants.
+
+[The room generator](../blender_src/logis.py) defines stages 3.76 m wide, 3.12 m deep and 3.14 m high. Each collection in the [editable file](../blender_out/logis.blend) contains a separate set. The baker and Blender read the same Python geometry. Edit the generator to reproduce a change in both outputs. A manual edit to the saved scene alone will not change the bake.
+
+* [Projection bake](../scripts/interior_bake.py) traces the furnished geometry under window light and practical lamps. Five walls and three transparent layers share a padded texture. The rear wall is 3.12 m back. The planes at 1.90, 0.904 and 0.081 m carry furniture, lamps and curtains. Objects on the same plane share one apparent depth. At a steep viewing angle a diagonal edge can look flat.
+* [Street probes](../scripts/window_probes.py) look out from each opening. Each small map records the static street response, sky visibility, lamp coverage and inverse distance for parallax. It cannot reflect moving traffic. Rebuild the probes after changing the window order, the façades opposite or other nearby geometry.
+* [The WebGPU material](../src/interiors.js) traces a single view through the whole window. The actual wooden bars, shutters, blinds and iron rails stay in front. The 25 previously illuminated panes follow the same street light schedule. Shops, cash machines, opaque shutters and distant roofs use their existing materials.
+
+Rebuild the Gambetta frontage first with the commands below. From the project root, run these additional steps for the rooms. The probes read the exported high-detail GLB and window metadata. Regenerate the light volumes as described below after changing the frontage.
+
+```powershell
+& C:/Users/OG/tools/blender/blender.exe -b --factory-startup --python-exit-code 1 -P blender_src/logis.py
+.venv/Scripts/python scripts/interior_bake.py
+.venv/Scripts/python scripts/window_probes.py
+node --test qa/interiors.test.js
+```
+
+To measure the two apparent depths with a local WebGPU production preview, run the commands below. The [stereo check](../qa/window-depth.mjs) locates the bulb and the sun in the painting in two pairs of rendered frames. It converts image positions into metre offsets in the window plane before triangulating. A wrong normal or reversed view has a different sign. This tests the projection. The interior dimensions are artistic choices.
+
+```powershell
+$env:QA_URL='http://127.0.0.1:4188/'
+$env:QA_OUT='qa/tmp/etages'
+node qa/etages.mjs
+node qa/window-depth.mjs qa/tmp/etages
+```
+
+To regenerate the paired motion viewer, point `QA_URL` at each build with a separate `QA_OUT`. Run `node qa/volets-motion.mjs` once per build. Change to a fresh output directory for each run of `node qa/etages.mjs`. Unset `QA_OUT`. Use `node qa/volets-sequence.mjs <first-motion> <second-motion>` and `node qa/volets-plates.mjs <first-stills> <second-stills>` with FFmpeg on the path. Check the viewer with `node qa/volets-review.mjs`.
+
+### Rebuilding the frontage
+
 With the project environment active, the [wide survey](#local-street-adjustments) staged and Blender 5.3.1 on the path, the following commands recreate this pass. The targeted roof step preserves all existing wall and ground measurements. The two Blender commands use separate processes to verify that the saved file can be reopened on its own.
 
 ```powershell
@@ -93,4 +125,4 @@ node --test qa/stonework.test.js qa/joinery.test.js
 
 Run the publication checks above to repack the shared map and both light volumes. For a detail-only change with an unchanged roof and unchanged map layers, rebuild the Blender model and run `python scripts/skyfield.py` followed by `python scripts/lamplight.py`. Check the published map and rebuild the client before using the captures.
 
-For each production version, set `QA_URL` to the corresponding preview URL, `QA_OUT` to a separate directory and run `node qa/gambetta.mjs`. Set `QA_PARAM=webgl` for the WebGL2 cross-check. The gallery generator compares the two WebGPU folders. It requires identical camera locations, rotations, lenses and clocks. With all three environment overrides removed, run `node qa/gambetta-walk.mjs <before-folder> <after-folder>`. To test the packaged gallery without regenerating it, use `node qa/gambetta-walk.mjs --verify`.
+For each production version, set `QA_URL` to the corresponding preview URL, `QA_OUT` to a separate directory and run `node qa/gambetta.mjs`. For a compatibility smoke check, set `QA_FALLBACK=1` for `node qa/deployment.mjs`. It simulates an unavailable WebGPU API on the ordinary URL. The stonework gallery generator compares the two WebGPU folders. It requires identical camera locations, rotations, lenses and clocks. With all three environment overrides removed, run `node qa/gambetta-walk.mjs <before-folder> <after-folder>`. To test the packaged gallery without regenerating it, use `node qa/gambetta-walk.mjs --verify`.
