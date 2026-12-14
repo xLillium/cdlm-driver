@@ -54,6 +54,21 @@ Auto 60 watches for several slow callbacks in the same 350 ms window. It allows 
 
 For a separate image test set `QA_PARAM` to `quality=high` or `webgl&quality=high`, set a fresh `QA_OUT` and run `node qa/resolution.mjs`. It holds the camera still and deliberately exercises the controller's transitions. Check the native, loaded and restored images, the pause menu and `report.json`. This functional test doesn't measure the speed of a drive.
 
+### Rebuild the Auto 60 comparison
+
+The published report runs offline. Extract the release archive and open `stills/display.html`. The two sets of timing CSVs are in `timings/`. Each pair in `checks.json` identifies the CSVs, which build ran first and all scene size changes.
+
+To generate a fresh report, repeat the station drive for both production builds at the three viewport sizes on WebGPU and WebGL2. Use the same version of `qa/drivetime.mjs` to measure both. Alternate which build runs first. Give each run its own output directory and keep the two lists of directory names paired by index. For the image controls, run `qa/resolution.mjs at1466 at335 at1180nightraincockpit at412rainhood` on WebGL2 in High at 1920 × 1080, 3840 × 2160 and 5120 × 2880. Use the same base output name with no suffix, `-2160` and `-2880`, respectively.
+
+```powershell
+$env:QA_PHOTOS = 'qa/tmp/scale-views'
+$env:QA_OUT = 'qa/tmp/display-report'
+$env:QA_SUMMARY = 'qa/tmp/display-summary.json'
+node qa/scale-report.mjs v0.4.2 v0.4.3 $before -- $after
+```
+
+Here `$before` and `$after` are the two arrays of drive directories. Set `QA_NUMBERS=1` for a summary without the images or browser checks. The report rejects overlapping pairs, profiler sessions, missing frames, mismatched routes and incomplete drives.
+
 ## Time a launch
 
 Start the production preview above. Run this in a fresh PowerShell window. Each command launches a clean Chromium process, opens the title, presses **Enter** and repeats the visit in a second tab of the same context. The first tab closes between visits. Keep additional playtests and captures out of these sessions.

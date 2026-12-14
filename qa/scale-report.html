@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How the RIVE holds 60 · Langeais</title>
+<meta name="theme-color" content="#111f23">
+<style>
+:root{color-scheme:dark;--coal:#111f23;--river:#21383c;--paper:#f4f0e5;--dim:#b8c5c6;--jade:#86e3cc;--gold:#ffcc7b;--late:#ff966f;--line:#b3cccc32;--sans:"Segoe UI",Arial,sans-serif;--mono:Consolas,"Courier New",monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--paper);background:var(--coal);font:16px/1.5 var(--sans);font-variant-numeric:tabular-nums}
+a{color:inherit;text-underline-offset:.22em;text-decoration-color:#8faaa9}
+a:hover{color:var(--jade)}
+button,a,input{touch-action:manipulation}
+button,input{color:inherit;font:inherit}
+button{border:none;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+h1,h2,h3,p,figure{margin:0}
+main,header,footer,.topbody{width:min(1224px,91vw);margin:auto}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:64px;border-bottom:1px solid var(--line);font-size:14px}
+.brand{text-transform:uppercase;display:flex;align-items:center;gap:11px;font-size:13px;font-weight:750;letter-spacing:.18em}
+.brand i{display:inline-block;background:linear-gradient(to right,#71abfc 33%,#fff 33% 66%,#ff6656 66%);transform:skew(-18deg);height:12px;width:22px}
+header small{color:var(--dim);font:13px var(--mono);letter-spacing:.025em}
+header a{font-weight:600;text-decoration:none}
+#front{background:var(--coal);padding-bottom:26px}
+.heading{display:flex;align-items:end;justify-content:space-between;gap:24px;padding:31px 0 23px}
+.kicker,.metric-name{font:600 12px/1.35 var(--mono);letter-spacing:.112em;text-transform:uppercase}
+.kicker{color:var(--gold)}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:-.04em}
+h1{font-size:clamp(38px,4.1vw,65px);line-height:1.04;margin:7px 0 0}
+h2{font-size:clamp(31px,3vw,45px);line-height:1.1;margin:.2em 0 .4em}
+.switch{display:inline-flex;align-items:stretch;border:1px solid var(--line);padding:3px;border-radius:6px;max-width:100%;background:#102024}
+.switch button{font-weight:600;font-size:14px;border-radius:3px;padding:8px 15px;flex:auto;white-space:nowrap;line-height:1.3}
+.switch button:hover{background:#ffffff14}
+.switch button[aria-pressed=true]{background:var(--paper);color:#182a2f}
+#controls{display:flex;gap:8px;align-items:center}
+.board{display:grid;grid-template-columns:38% 1fr;border:1px solid var(--line);background:#192d31;border-radius:10px;overflow:hidden}
+.story{position:relative;min-height:336px;display:flex;flex-direction:column;justify-content:flex-end;isolation:isolate;padding:25px;border-right:1px solid var(--line)}
+.story:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 34%,#060d10c9 80%,#081113ec)}
+.story img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.story h2{line-height:.98;font-size:clamp(35px,3vw,48px);margin:7px 0}
+.story p{font-size:14px;color:#edeee8;max-width:30em}
+.board .summary{padding:21px 27px 19px;min-width:0}
+#runinfo{font-size:14px;color:var(--dim)}
+#resolution{font:600 14px var(--mono);letter-spacing:.01em}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:17px 0 14px}
+.metric{min-width:0;border-top:2px solid var(--gold);padding-top:12px}
+.metric:last-child{border-color:var(--jade)}
+.metric-name{color:var(--gold);letter-spacing:.055em}
+#after .metric-name{color:var(--jade)}
+.metric strong{display:block;font:600 clamp(39px,3.8vw,60px)/1.07 var(--sans);letter-spacing:-.057em;margin:4px 0;color:var(--paper)}
+.metric p{font-size:15px;color:var(--dim)}
+dl{display:grid;grid-template-columns:1fr auto;gap:2px 6px;font-size:14px;margin:12px 0 0;line-height:1.55}
+dt{color:var(--dim)}dd{margin:0;font:15px/1.45 var(--mono)}
+.native{border-top:1px solid var(--line);padding-top:13px;color:var(--dim);font-size:14px}
+.native b{color:var(--paper)}
+#bars{height:6px;background:#1f3036;border-radius:4px;display:flex;overflow:hidden;margin-top:8px}
+#bars span{min-width:0}
+.legend{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:12px;line-height:1.35;color:var(--dim);padding:8px 0 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:10px;height:7px;border-radius:1px}
+.intro{font-size:14px;color:var(--dim);line-height:1.52;margin-top:15px}
+.rule{color:var(--paper);font-weight:550}
+.check{display:flex;flex-wrap:wrap;gap:7px 15px;align-items:center;margin-top:20px;justify-content:space-between;padding-top:18px;border-top:1px solid var(--line)}
+.check h3{font-weight:610;font-size:17px}
+.chart{margin-top:11px;position:relative}
+.chart svg{overflow:visible;display:block;width:100%;height:198px}
+.chart input,.compare input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0;padding:0;touch-action:pan-y}
+.chart input{left:54px;width:calc(100% - 65px)}
+.chart:focus-within,.compare:focus-within{outline:2px solid var(--gold);outline-offset:4px}
+#readout{padding:10px 0 0;color:var(--dim);font-size:14px;display:flex;gap:9px 23px;flex-wrap:wrap}
+#readout b{color:var(--paper);font-weight:600}
+#readout .before{color:var(--gold)}#readout .after{color:var(--jade)}
+#first{font:13px/1.5 var(--sans);color:var(--dim);margin-left:.5em}
+#runs button{padding:6px 12px;font-size:13px}
+#inspect{padding:30px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,768fr) minmax(0,400fr);gap:clamp(20px,4vw,56px);align-items:center}
+.compare{position:relative;isolation:isolate;overflow:hidden;--cut:50%;border-radius:8px;display:flex;background:#394a4c}
+.compare img{width:100%;height:auto;display:block}
+.compare #right{position:absolute;inset:0;clip-path:inset(0 0 0 var(--cut))}
+.compare .line{position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:white;transform:translateX(-1px);box-shadow:0 0 3px #0007}
+.compare .line:before{content:"‹  ›";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#122326d9;border:1.5px solid white;color:white;width:37px;height:37px;display:grid;place-items:center;white-space:pre;font:bold 20px/1 Georgia}
+.tag{position:absolute;top:11px;padding:5px 9px;border-radius:3px;background:#0a141bd6;font:12px var(--mono);color:#fff}
+.tag:first-of-type{left:11px}.tag+.tag{right:11px}
+#locations{width:100%}
+#sizes{margin-top:7px}
+#sizes button{font:600 13px var(--sans);padding:7px 13px}
+#caption{display:block;margin-bottom:4px}
+#locations button{padding:9px 8px;font-size:13px}
+#inspect p{font-size:15px;color:var(--dim);margin:12px 0}
+figcaption{font-size:13px;color:var(--dim);margin-top:10px}
+details{border-block:1px solid var(--line);padding:16px 0}
+summary{cursor:pointer;font-size:18px;font-weight:600}
+details p{max-width:82ch;color:var(--dim);font-size:15px;margin-top:1em}
+footer{padding:22px 0 44px;color:var(--dim);font-size:14px;flex-wrap:wrap}
+@media(max-width:1100px){
+  .heading{align-items:flex-start;flex-direction:column;gap:18px}
+  .board{grid-template-columns:33% 1fr}
+  .board .summary{padding:18px}.metric p{font-size:14px}
+  #inspect{grid-template-columns:minmax(0,1fr);gap:14px}
+  #inspect aside{grid-row:1}
+  #locations{width:auto}
+}
+@media(max-width:830px){
+  .board{grid-template-columns:1fr}
+  .story{min-height:215px;border:none;padding:18px}
+  .story img{object-position:center 55%}
+}
+@media(max-width:540px){
+  header small{display:none}
+  header{height:52px;font-size:13px}
+  .heading{padding:21px 0 15px;gap:15px}
+  .kicker{font-size:10px}
+  .switch button{padding:8px 10px;font-size:13px}
+  #controls{flex-wrap:wrap;gap:6px}
+  #resolution,#runinfo{font-size:12px}
+  .board .summary{padding:14px}
+  .metric-name{font-size:11px;letter-spacing:0}
+  .metric p{font-size:13px}
+  .metrics{gap:12px}
+  dl{font-size:12px;grid-template-columns:1fr;gap:0}dd{font-size:14px}
+  dt{margin-top:4px}
+  .legend{gap:9px}
+  #locations{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  #readout{gap:5px 12px}
+  #first{display:block;margin-left:0}
+  #runs button{padding:7px 8px}
+}
+@media(max-width:370px){
+  .metric strong{font-size:32px}
+  .metric-name{font-size:10px}
+  #resolution,#runinfo{font-size:11px}
+  .story p{font-size:13px}
+}
+</style>
+</head>
+<body>
+<section id="front" aria-label="Drive results">
+<header>
+  <div class="brand"><i aria-hidden="true"></i>Langeais<small id="issue"></small></div>
+  <a href="https://cdlm-driver.vercel.app/?place=falloux&amp;night&amp;rain&amp;cockpit&amp;quality=high">Drive Rue Falloux ↗</a>
+</header>
+<div class="topbody">
+  <div class="heading">
+    <div><p class="kicker">Night rain &nbsp; / &nbsp; 183 m &nbsp; / &nbsp; Cockpit</p><h1>Can the RIVE hold 60?</h1></div>
+    <div id="controls">
+      <div class="switch" aria-label="Rendering API" role="group">
+        <button data-api="WebGPU">WebGPU</button><button data-api="WebGL2">WebGL2</button>
+      </div>
+      <div class="switch" aria-label="Canvas resolution" role="group">
+        <button data-height="1080">1080p</button><button data-height="2160">4K</button><button data-height="2880">5K</button>
+      </div>
+    </div>
+  </div>
+  <div class="board">
+    <div class="story">
+      <img src="gambetta.png" width="1060" height="920" alt="The teal RIVE and the château from the narrow Rue Gambetta">
+      <p class="kicker">Rive 37 GT</p><h2>Rue Gambetta</h2>
+      <p>Photographed in game at native resolution</p>
+    </div>
+    <div class="summary">
+      <div class="row"><span id="resolution"></span><span id="runinfo"></span></div>
+      <div class="metrics">
+        <div class="metric" id="before"></div>
+        <div class="metric" id="after"></div>
+      </div>
+      <div class="native">
+        <div id="scaleInfo"></div>
+        <div id="bars"></div>
+        <div id="legend" class="legend"></div>
+      </div>
+    </div>
+  </div>
+  <p class="intro"><span class="rule" id="verdict"></span> A late interval exceeds 16.67 ms between browser callbacks. Each test drives from Rue Pierre de Ronsard to Rue Falloux with lights, traffic, rain and audio. <span id="hardware"></span></p>
+  <div class="check">
+    <h3>Every interval on the drive <span id="first"></span></h3>
+    <div id="runs" class="switch" aria-label="Drive pair" role="group"></div>
+  </div>
+  <div class="chart">
+    <svg id="chart" role="img" aria-label="Time between animation callbacks on the two drives. Both charts share a 16.67 ms budget and a common vertical scale."></svg>
+    <input id="scrub" aria-label="Elapsed time on the two drives" type="range" min="0" max="1000" value="500">
+  </div>
+  <div id="readout"><span></span><span></span><span></span></div>
+</div>
+</section>
+<main>
+<section id="inspect">
+  <figure>
+    <div class="compare">
+      <img id="left" src="1080-chateau-native.png" width="768" height="360" alt="Native crop">
+      <img id="right" src="1080-chateau-loaded.png" width="768" height="360" alt="Reduced scene crop">
+      <span class="tag" id="largeSize">1920 × 1080</span><span class="tag" id="smallSize">1440 × 810</span>
+      <div class="line" aria-hidden="true"></div>
+      <input id="divider" aria-label="Reveal more of the native image" type="range" min="0" max="100" value="50">
+    </div>
+    <figcaption><span id="caption"></span><a href="1080-chateau-native.png" id="full">Native PNG</a> &nbsp;·&nbsp; <a href="1080-chateau-loaded.png" id="reduced">Reduced PNG</a></figcaption>
+  </figure>
+  <aside>
+    <div class="kicker">Image test &nbsp; / &nbsp; WebGL2</div>
+    <h2>What gets softer?</h2>
+    <div class="switch" id="locations" role="group" aria-label="View to compare"></div>
+    <div class="switch" id="sizes" role="group" aria-label="Image size and drive resolution">
+      <button data-look="1080">1080p</button><button data-look="2160">4K</button><button data-look="2880">5K</button>
+    </div>
+    <p>Drag the divider. Both sides use the same camera. The right side shows the lowest scene resolution allowed at this output size, even if the drive stayed at full size. The crop gets tighter at higher resolutions.</p>
+    <p>While driving, pause to see your current scene size. Select <strong>High · Native</strong> under Graphics to lock full size. Photo mode uses the full output of your preset.</p>
+  </aside>
+</section>
+<details>
+  <summary>How to read these results</summary>
+  <p>Each pair uses two local production builds, the same car and the same route follower. We alternate which version gets the first drive. The large figures count every interval of every run in the selected group. Select a pair to inspect its timeline. The cursor compares elapsed time, so the two positions can differ slightly. The colored strip tracks the scene scale submitted at the end of each callback.</p>
+  <p>High · Auto 60 starts at full size. After repeated misses, it can render the scene at 87.5% or 75% of each output dimension. A 62.5% step is available when the short axis is at least 1440 pixels. The game keeps its original buffers and restores detail after a smooth stretch. The HUD, menus and final canvas keep their usual resolution.</p>
+  <p>1080p is the target. 4K and 5K are stress tests in Chromium. They use larger browser viewports on the same graphics card. The browser, driver and other desktop activity can affect the measurements. The script counts actual callback intervals, which include time between game updates. Monitor presentation and latency from input to display require separate instrumentation.</p>
+  <p>Use the GitHub release for the drive-by-drive CSV files and capture conditions. All photographs on this page are lossless crops. The stills use WebGL2 at each of the three output sizes. Changing the output updates the chart and the photographs together. Changing the API only updates the timings.</p>
+</details>
+</main>
+<footer>
+  <span>Langeais &nbsp; / &nbsp; RIVE 37 GT</span>
+  <a id="notes" href="https://github.com/xLillium/cdlm-driver/releases">Release notes and raw intervals ↗</a>
+</footer>
+<script>
+const data=/*measurement*/null
+const $=q=>document.querySelector(q)
+const items=q=>Array.from(document.querySelectorAll(q))
+const fmt=n=>n.toLocaleString('en-US')
+const inks=['#86e3cc','#a9c5e3','#eabc7a','#f59774']
+const stops=[1,.875,.75,.625]
+const percent=n=>n===0?'0%':n<.01?'<0.01%':n.toFixed(2)+'%'
+const colour=s=>inks[stops.indexOf(s)]
+const id=location.hash.slice(1).split('/')
+let group=data.groups.find(g=>g.key===id.slice(0,2).join('/'))||data.groups.find(g=>g.key==='webgpu/1080')||data.groups[0]
+let current=Math.max(0,Math.min(group.runs.length-1,Number(id[2])||1)-1)
+let graphWidth=0,displayed,activeView=''
+$('#issue').textContent=' / '+data.version
+$('#hardware').textContent='RTX 2080 Ti · Chromium '+data.browser.split('.')[0]+' · High.'
+$('#notes').href+='/'+'tag/'+data.version
+const metric=(name,r,v)=>'<div class="metric-name">'+v+' · '+name+'</div><strong>'+percent(r.latePct).replace('<','&lt;')+'</strong><p>'+fmt(r.late)+' late / '+fmt(r.frames)+' total</p><dl><dt>Average fps</dt><dd>'+r.avgFps.toFixed(1)+'</dd><dt>Worst interval</dt><dd>'+r.worst.toFixed(1)+' ms</dd><dt>Longest streak</dt><dd>'+r.longestStreak+' late</dd></dl>'
+function score(){
+  const {before,after,output,runs,renderer}=group
+  items('[data-api]').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.api===renderer)))
+  items('[data-height]').forEach(n=>n.setAttribute('aria-pressed',String(+n.dataset.height===output[1])))
+  $('#resolution').textContent=renderer+' · '+output.join(' × ')
+  $('#runinfo').textContent=runs.length+(runs.length===1?' drive':' drives')+' per build'
+  $('#before').innerHTML=metric('Native',before,data.previous)
+  $('#after').innerHTML=metric('Auto 60',after,data.version)
+  $('#scaleInfo').innerHTML='<b>'+after.nativePct.toFixed(1)+'%</b> of Auto 60 frames used the full scene size.'
+  const bars=[],labels=[]
+  for(const s of stops){
+    const count=runs.reduce((n,r)=>n+(r.after.scaleFrames[s]||0),0)
+    if(!count)continue
+    const values=output.map(n=>Math.floor(n*s)).join(' × ')
+    bars.push('<span style="background:'+colour(s)+';flex:'+count+'"></span>')
+    labels.push('<span><i style="background:'+colour(s)+'"></i>'+values+' · '+fmt(count)+'</span>')
+  }
+  $('#bars').innerHTML=bars.join('')
+  $('#legend').innerHTML=labels.join('')
+  $('#verdict').textContent=after.late?'Auto 60 still missed the target.':'Every measured Auto 60 interval met the target on these drives.'
+  $('#runs').replaceChildren()
+  group.runs.forEach((r,i)=>{
+    const b=document.createElement('button')
+    b.textContent='Pair '+(i+1)
+    b.onclick=()=>{current=i;draw()}
+    $('#runs').append(b)
+  })
+  draw()
+  imageChoice(data.photos.views.find(v=>v.id===activeView)||data.photos.views[0])
+}
+function choose(api,height){
+  const next=data.groups.find(g=>g.renderer===api&&g.output[1]===height)
+  if(next){group=next;current=Math.min(current,next.runs.length-1);score()}
+}
+items('[data-api]').forEach(b=>b.onclick=()=>choose(b.dataset.api,group.output[1]))
+items('[data-height]').forEach(b=>b.onclick=()=>choose(group.renderer,+b.dataset.height))
+items('[data-look]').forEach(b=>b.onclick=()=>choose(group.renderer,+b.dataset.look))
+
+const chart=$('#chart'),scrub=$('#scrub')
+const attr=(n,v)=>n.setAttribute('aria-pressed',String(v))
+function updateLink(){
+  const anchor='#'+group.key+'/'+(current+1)+(activeView?'/'+activeView:'')
+  if(location.hash!==anchor)history.replaceState(null,'',anchor)
+}
+function draw(){
+  if(!Number.isInteger(current)||current>=group.runs.length)current=0
+  updateLink()
+  items('#runs button').forEach((b,i)=>attr(b,i===current))
+  const {before,after,first}=group.runs[current]
+  $('#first').textContent=first+' ran first'
+  const w=Math.floor(chart.getBoundingClientRect().width)
+  if(!w)return
+  graphWidth=w
+  const x0=54,span=w-x0-11
+  let duration=0
+  const both=[before,after].map(r=>{
+    let t=0
+    const a=r.samples.map(([dt,m,s])=>[t+=dt,dt,m,s])
+    duration=Math.max(duration,t)
+    return a
+  })
+  const max=Math.max(2*data.budget,before.worst,after.worst)*1.03
+  const tx=t=>x0+t*span/duration
+  const parts=[]
+  for(const [i,samples] of both.entries()){
+    const bottom=78+85*i
+    const hue=i?'#86e3cc':'#ffcc7b'
+    const y=ms=>bottom-ms/max*64
+    parts.push('<rect fill="#23363a" x="'+x0+'" y="'+(bottom-68)+'" width="'+span+'" height="68"/>')
+    parts.push('<text x="0" y="'+(bottom-53)+'" fill="'+hue+'" font-size="12" font-weight="600">'+(i?'Auto':'Native')+'</text>')
+    parts.push('<text x="0" y="'+(bottom-37)+'" fill="#c5d5d8" font-size="11">'+(i?after.late:before.late)+' late</text>')
+    const coords=samples.map(([t,dt])=>tx(t).toFixed(2)+','+y(dt).toFixed(2))
+    parts.push('<path fill="'+hue+'" opacity=".22" d="M'+x0+','+bottom+' L'+coords.join(' ')+' V'+bottom+' Z"/>')
+    parts.push('<polyline fill="none" stroke="'+hue+'" stroke-opacity=".92" stroke-width="1" points="'+coords.join(' ')+'"/>')
+    const line=y(data.budget).toFixed(2)
+    parts.push('<path d="M'+x0+','+line+' h'+span+'" stroke="#fdf9f1" stroke-dasharray="4,4" opacity=".8"/>')
+    let marks=''
+    for(const [t,dt] of samples)if(dt>data.budget)marks+='M'+tx(t).toFixed(1)+','+line+' V'+y(dt).toFixed(1)+' '
+    parts.push('<path d="'+marks+'" fill="none" stroke="#ff976f" opacity=".85"/>')
+  }
+  let start=0,s=1
+  const bar=stop=>{
+    const width=tx(stop)-tx(start)
+    if(width>0)parts.push('<rect x="'+tx(start)+'" y="167" width="'+width+'" height="5" fill="'+colour(s)+'"/>')
+  }
+  for(const [t,dt,m,scale] of both[1]){
+    if(scale!==s){bar(t-dt);start=t-dt;s=scale}
+  }
+  bar(both[1].at(-1)[0])
+  for(let n=0;n<duration;n+=span>520?2000:4000){
+    parts.push('<text x="'+tx(n)+'" y="189" font-size="11" fill="#ccd6d1" text-anchor="middle">'+(n/1000)+' s</text>')
+  }
+  parts.push('<line y1="8" y2="176" stroke="#fff" stroke-width="1.5" id="cursor"/>')
+  chart.setAttribute('viewBox','0 0 '+w+' 198')
+  chart.innerHTML=parts.join('')
+  displayed={duration,both,tx}
+  showCursor()
+}
+function showCursor(){
+  const {duration,both,tx}=displayed,t=duration*Number(scrub.value)/1000
+  const cursor=$('#cursor')
+  for(const k of ['x1','x2'])cursor.setAttribute(k,tx(t))
+  const lines=both.map((r,i)=>{
+    const [,ms,metres,scale]=r.find(v=>v[0]>=t)||r.at(-1)
+    return '<span><b class="'+(i?'after':'before')+'">'+(i?'Auto':'Native')+'</b> '+ms.toFixed(1)+' ms · '+(metres-data.route.from).toFixed(1)+' m'+(i?' · '+(scale*100)+'%':'')+'</span>'
+  })
+  const text=$('#readout')
+  text.innerHTML='<span><b>'+(t/1000).toFixed(2)+' s</b></span>'+lines.join('')+'<span>Dashed line · 16.67 ms budget</span>'
+  scrub.setAttribute('aria-valuetext',text.innerText)
+}
+scrub.oninput=showCursor
+const divider=$('#divider')
+divider.oninput=()=>{
+  $('.compare').style.setProperty('--cut',divider.value+'%')
+  divider.setAttribute('aria-valuetext',divider.value+'% native')
+}
+function imageChoice(view){
+  const {id,label,caption}=view
+  items('[data-image]').forEach(n=>attr(n,n.dataset.image===id))
+  const h=group.output[1],size=data.photos.sizes[h]
+  items('[data-look]').forEach(b=>attr(b,+b.dataset.look===h))
+  $('#largeSize').textContent=group.output.join(' × ')
+  $('#smallSize').textContent=group.output.map(v=>Math.floor(v*size.scale)).join(' × ')
+  $('#left').src=h+'-'+id+'-native.png'
+  $('#right').src=h+'-'+id+'-loaded.png'
+  $('#full').href=$('#left').src
+  $('#reduced').href=$('#right').src
+  $('#left').alt=caption+' at native resolution'
+  $('#right').alt=caption+' at '+(size.scale*100)+'% scale'
+  $('#caption').textContent=label+' · '+data.photos.renderer+' · '+caption
+  divider.value=50
+  divider.oninput()
+}
+for(const v of data.photos.views){
+  const b=document.createElement('button')
+  b.dataset.image=v.id
+  b.textContent=v.label
+  b.onclick=()=>{activeView=v.id;imageChoice(v);updateLink()}
+  $('#locations').append(b)
+}
+const selectedImage=data.photos.views.find(view=>view.id===id[3])
+if(selectedImage)activeView=selectedImage.id
+score()
+if(selectedImage)$('#inspect').scrollIntoView()
+new ResizeObserver(()=>{if(Math.floor(chart.getBoundingClientRect().width)!==graphWidth)draw()}).observe(chart)
+</script>
+</body>
+</html>

@@ -24,6 +24,16 @@ const read=async name=>{
   events.push({name,...d})
   console.log(name,d.backend,d.camera,d.street,Math.round(d.speed),d.utc,d.traffic,d.collisions,d.time.toFixed(2))
   assert.equal(d.collisions,0)
+  const requested=new URL(url).searchParams.get('quality')
+  if(requested==='native'||requested==='high'){
+    assert.equal(d.graphics,requested)
+    assert.equal(d.quality,'high')
+    assert.deepEqual([d.sceneWidth,d.sceneHeight],[1920*d.scale,1080*d.scale])
+    if(requested==='native'){
+      assert.equal(d.scale,1)
+      assert.equal(d.scaleChanges,0)
+    }else assert.ok([1,.875,.75].includes(d.scale))
+  }
   return d
 }
 try{
@@ -47,7 +57,9 @@ try{
   await page.waitForFunction(()=>window.__THREE_GAME_DIAGNOSTICS__().screen==='photo')
   const still=await read('photograph')
   await page.waitForTimeout(330)
-  assert.equal((await info()).time,still.time)
+  const frozen=await info()
+  assert.equal(frozen.time,still.time)
+  if(frozen.scale!==undefined)assert.equal(frozen.scale,1)
   await page.keyboard.press('o')
   await page.keyboard.down('ArrowUp')
   await page.waitForFunction(()=>window.__THREE_GAME_DIAGNOSTICS__().speed>30,null,{timeout:17000})
