@@ -11,10 +11,12 @@ export class CameraRig {
     this.cam=camera
     this.net=network
     this.mode=0;this.orbit=0;this.look=0
+    this.dynamic=true
     this.names=['Chase','Hood','Cockpit','Wide chase']
     this.reset()
   }
   reset(){
+    this.surge=this.turn=this.flow=0
     this.snap=true;this.history=false;this.reach=1;this.shake=0;this.orbit=0;this.look=0;this.pitch=0
   }
   next(){
@@ -58,12 +60,24 @@ export class CameraRig {
   driving(dt,pose,d,model,input={},traffic=null){
     const {cam,mode}=this
     const v=Math.abs(d.speed),boost=smooth(7,51,v)
+    // Settle into a low follow shot at ordinary road speeds. The pedal
+    // response decays independently of speed, including between shifts.
+    const moving=this.dynamic?smooth(1.6,6,v):0
+    const flow=moving*(.74*smooth(2,20,v)+.26*smooth(17,44,v))
+    const surge=moving*clamp((d.ax||0)*.119,-1,1)*Math.sign(d.speed)
+    const turn=moving*clamp(d.omega*.95+d.ay*.03,-1,1)
+    this.flow=this.snap?flow:damp(this.flow,flow,6,dt)
+    this.surge=this.snap?surge:damp(this.surge,surge,10,dt)
+    this.turn=this.snap?turn:damp(this.turn,turn,8,dt)
+    const force=this.dynamic?this.surge:0
+    const push=this.dynamic?this.flow:0
+    const bend=this.dynamic?this.turn:0
     this.orbit=damp(this.orbit,input.lookBack?Math.PI:(input.lookX||0)*2.12,12,dt)
     this.look=damp(this.look,input.lookY||0,14,dt)
     const heading=pose.yaw+(mode===2||mode===1?0:clamp(d.slip*.33,-.39,.39))
     this.yaw=this.snap?heading:this.yaw+angle(heading-this.yaw)*(1-Math.exp(-dt*(mode===0?8.3:10.1)))
     this.shake=Math.max(this.shake*Math.exp(-dt*11),d.damagePulse)
-    const shake=this.shake*.115+boost*.0025+d.rough*.007*smooth(0,7,v)
+    const shake=this.dynamic?this.shake*.115+boost*.0025+d.rough*.007*smooth(0,7,v):0
     const time=d.elapsed
     let fov=56
     if(mode===2||mode===1){
@@ -71,17 +85,17 @@ export class CameraRig {
       if(mode===2)pos.y+=clamp(d.pitch*.27,-.036,.036)
       model.root.updateMatrixWorld(true)
       pos.applyMatrix4(model.root.matrixWorld)
-      fov=mode===2?73+boost*4:65+boost*6
-      const pitch=d.roadPitch+(mode===2?-.055:-.038)+d.pitch*.6-this.look*.44
+      fov=mode===2?73+push*6+force*.95:65+push*9+force*1.6
+      const pitch=d.roadPitch+(mode===2?-.055:-.038)+d.pitch*.6-this.look*.44+force*.009
       const roll=d.roadRoll*.73+d.roll*.56
-      cam.quaternion.setFromEuler(euler.set(pitch,pose.yaw+this.orbit,roll,'YXZ'))
+      cam.quaternion.setFromEuler(euler.set(pitch,pose.yaw+this.orbit+bend*(mode===2?.091:.056),roll-bend*.016,'YXZ'))
       cam.position.copy(pos)
       cam.position.y+=shake*Math.sin(time*47)*.44
       cam.near=.023
     }else{
       const wide=mode===3
-      const distance=(wide?8.95:6.63)+boost*.65
-      const height=(wide?3.5:2.24)+boost*.22
+      const distance=(wide?8.95:6.63)-push*(wide?.52:1.04)+force*.32
+      const height=(wide?3.5:2.24)-push*(wide?.38:.63)-force*.173
       this.pitch=damp(this.pitch,d.roadPitch,6,dt)
       const yaw=this.yaw+this.orbit
       forward.set(-Math.sin(yaw),0,-Math.cos(yaw))
@@ -89,8 +103,8 @@ export class CameraRig {
       base.set(pose.x,pose.y+.97,pose.z)
       pos.set(pose.x,pose.y+height-this.pitch*distance+this.look*1.65,pose.z)
       pos.addScaledVector(forward,-distance)
-      target.set(pose.x,pose.y+1.03+this.pitch*4.4,pose.z).addScaledVector(forward,4.35+boost*1.3)
-      target.addScaledVector(right,clamp(-d.omega*.52,-.65,.65))
+      target.set(pose.x,pose.y+1.03+this.pitch*4.4+push*.145,pose.z).addScaledVector(forward,4.35+push*2.35)
+      target.addScaledVector(right,clamp(-d.omega*.52,-.65,.65)-bend*1.24)
       const tight=this.avoid(base,pos,dt,traffic)
       target.lerp(base,tight*.87)
       if(this.snap)cam.position.copy(pos)
@@ -101,8 +115,8 @@ export class CameraRig {
       cam.position.y+=shake*Math.sin(time*53)
       cam.position.x+=shake*.68*Math.sin(time*72)
       cam.lookAt(target)
-      cam.rotateZ(clamp(-d.ay*.00165,-.027,.027))
-      fov=(wide?61:54)+boost*10+tight*12
+      cam.rotateZ(clamp(-d.ay*.00165,-.027,.027)-bend*.026*(1-tight))
+      fov=(wide?61:54)+(push*(wide?9:14.5)+force*2.83)*(1-tight)+tight*12
       cam.near=.13
     }
     cam.fov=this.snap?fov:damp(cam.fov,fov,6,dt)

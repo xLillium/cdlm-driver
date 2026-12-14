@@ -14,6 +14,18 @@ const G=9.81
 const ZERO={gas:0,brake:0,hand:0,steer:0}
 const sq=x=>x*x
 
+// Keep the full-lock angle and analogue pilot calibration. Unwind the wheel
+// quickly after a tap, especially when catching a slide in the other direction.
+export function steeringResponse(d,input,speed,dt,limit){
+  const request=input.steer||0
+  const pad=input.gamepadSteer&&!input.analog
+  const catchSlide=d.inputSteer*request<0
+  const rate=input.analog?25:pad?29:!request?24:catchSlide?21:mix(10.6,6.7,smooth(7,25,speed))
+  d.inputSteer=damp(d.inputSteer,request,rate,dt)
+  const rack=input.analog?21:(!request||catchSlide?32:25)
+  d.steer=damp(d.steer,d.inputSteer*limit,rack,dt)
+}
+
 export class Driver {
   constructor(map,id='rive'){
     this.map=map
@@ -148,10 +160,7 @@ export class Driver {
     this.scan()
     const speed=Math.abs(this.speed),u=this.speed,v=this.v,sign=u<0?-1:1
     const factor=1/(1+sq(speed/16.8)*.72)
-    const request=(input.steer||0)
-    this.inputSteer=damp(this.inputSteer,request,input.analog?25:request===0?15:(this.inputSteer*request<0?12:6.7),dt)
-    const limit=mix(.085,c.steer,factor)
-    this.steer=damp(this.steer,this.inputSteer*limit,21,dt)
+    steeringResponse(this,input,speed,dt,mix(.085,c.steer,factor))
     const drive=this.powertrain(input,dt)
     // Body frame +u forward, +v left. Tyre contact loads include the previous
     // step's longitudinal and lateral transfer, pitch and wheel travel.

@@ -84,13 +84,14 @@ export class WetStreet {
   update(model,car){
     const {stage}=this
     this.enabled.value=stage.optics.fx&&stage.quality!=='performance'?1:0
-    if(stage.wetness<.0005&&!stage.mist.pool.count)return
+    // The driving shutter also needs the current view in dry weather.
     const {camera}=stage
     camera.updateMatrixWorld()
     const projection=camera.projectionMatrix.elements
     this.focal.value.set(projection[0],projection[5])
     this.viewToWorld.value.setFromMatrix4(camera.matrixWorld)
     this.eye.value.setFromMatrixPosition(camera.matrixWorld)
+    if(stage.wetness<.0005&&!stage.mist.pool.count)return
     this.up.value.set(0,1,0).transformDirection(camera.matrixWorldInverse)
     model.body.updateWorldMatrix(true,false)
     const basis=model.body.matrixWorld

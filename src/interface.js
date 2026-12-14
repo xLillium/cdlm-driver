@@ -129,6 +129,7 @@ export class Interface {
       input.style.setProperty('--level',value+'%')
       input.parentElement.querySelector('output').value=value+'%'
     }
+    el('motionSetting').textContent=settings.motion?'Dynamic':'Steady'
     el('carsSetting').textContent=settings.traffic?'On':'Off'
     const {evening}=this.game
     el('eveningSetting').textContent=evening.active?(evening.held?'Held':'On'):'Off'

@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {renderOutput,If,pass,uniform,renderGroup,vec2,vec3,vec4,dot,mix,smoothstep,uv,screenSize,float,Fn,exp,abs,logarithmicDepthToViewZ,perspectiveDepthToViewZ,reference,clamp} from 'three/tsl'
 import {ContactNormal} from './contact-light.js'
 import {SceneViewport} from './scene-viewport.js'
+import {RoadShutter} from './road-shutter.js'
 import {PhotoLens} from './photo-lens.js'
 import {Atmosphere} from './atmosphere.js'
 import {ao} from 'three/addons/tsl/display/GTAONode.js'
@@ -45,6 +46,7 @@ export class Optics {
     glow.setResolutionScale(.34)
     const pipeline=this.renderPipeline=new T.RenderPipeline(renderer)
     const near=reference('near','float',camera),far=reference('far','float',camera)
+    if(stage.backend==='WebGPU')this.shutter=new RoadShutter()
     const grade=Fn(()=>{
       const at=uv()
       const toViewZ=renderer.logarithmicDepthBuffer?logarithmicDepthToViewZ:perspectiveDepthToViewZ
@@ -61,7 +63,9 @@ export class Optics {
         total.addAssign(tap)
       }
       const visibility=mix(float(1),clamp(ambient.div(total),.29,1.0),smoothstep(.15,1.1,z).mul(.77))
-      const surface=stage.wetStreet.compose(color,at,z,q=>toViewZ(depth.sample(q).level(0).r,near,far).negate())
+      const depthAt=q=>toViewZ(depth.sample(q).level(0).r,near,far).negate()
+      const wet=stage.wetStreet.compose(color,at,z,depthAt)
+      const surface=this.shutter?this.shutter.resolve(wet,at,z,color,depthAt,stage.wetStreet):wet
       const raw=stage.mist.compose(surface.mul(visibility),at).add(glow.rgb)
       const luminance=dot(raw,vec3(.2126,.7152,.0722)).max(.00001)
       // Keep local colour and specular contrast near the car. Compress

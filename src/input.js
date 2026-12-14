@@ -55,7 +55,7 @@ export class Controls {
     return {
       gas:Math.max(down('KeyW','ArrowUp','Gas'),v(7)),brake:Math.max(down('KeyS','ArrowDown','Brake'),v(6)),
       hand:Math.max(down('Space','Hand'),v(0)),steer:clamp(keyTurn-stick,-1,1),
-      analog:keyTurn===0&&Math.abs(stick)>.01,lookBack:!!(down('ShiftLeft','ShiftRight')||v(1)>.55),
+      analog:keyTurn===0&&Math.abs(stick)>.01,gamepadSteer:keyTurn===0&&!!pad,lookBack:!!(down('ShiftLeft','ShiftRight')||v(1)>.55),
       lookX:-axis(pad?.axes[2]||0),lookY:axis(pad?.axes[3]||0),
       run:!!(down('ShiftLeft','ShiftRight')||v(0)>.4),moveZ:axis(pad?.axes[1]||0)
     }

@@ -32,7 +32,7 @@ const detailPreset=quality=>quality==='native'?'high':quality
 function readPreferences(){
   let stored
   try{stored=JSON.parse(localStorage.getItem(prefs)||'{}')}catch{}
-  const settings={mute:false,hud:true,gps:true,traffic:true,quality:matchMedia('(pointer:coarse)').matches?'performance':'high',...stored}
+  const settings={motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,mute:false,hud:true,gps:true,traffic:true,quality:matchMedia('(pointer:coarse)').matches?'performance':'high',...stored}
   settings.audio=readLevels(stored?.audio)
   if(options.has('quality'))settings.quality=options.get('quality')
   if(!qualities.includes(settings.quality))settings.quality='high'
@@ -372,6 +372,12 @@ class Langeais {
         return
       }
       if(k==='audio'){this.change(k);return}
+      if(k==='motion'){
+        settings.motion=!settings.motion
+        this.saveSettings()
+        this.cam.reset()
+        return
+      }
       if(k==='traffic'){settings.traffic=!settings.traffic;this.traffic.frame=0;this.saveSettings();return}
       if(k==='quality'){
         settings.quality=qualities[(qualities.indexOf(settings.quality)+1)%qualities.length]
@@ -482,6 +488,7 @@ class Langeais {
     model.update(car,sim)
     model.ground(this.net)
     if(walk.active)walk.draw(sim,live||state==='pause')
+    cam.dynamic=this.settings.motion
     if(title)cam.beauty(model,this.sceneTime)
     else if(state==='photo')observation.photo(dt,input)
     else if(this.promenade.active)this.promenade.frame(stage.camera,pose,sim,cam,model,this.acc)
@@ -495,6 +502,7 @@ class Langeais {
     stage.paintRain?.update(sim,stage,car.speed)
     stage.mist.update(sim,model,car,this.settings.traffic?traffic.near:null)
     stage.wetStreet.update(model,car)
+    stage.optics.shutter?.track(stage.camera,pose,car,live&&!title&&!walk.active&&!this.promenade.active&&cam.dynamic,cam.mode)
     this.civilians.update(sim,this.focus,traffic,this.through(this.playTime,focus,this.settings.traffic))
     this.rail.draw(focus,stage,sim)
     this.residents.update(this.focus,this.playTime,sim,!title&&this.settings.traffic)
