@@ -15,6 +15,16 @@ node qa/lamplight.mjs
 
 A normal `scripts/release_map.py` run already performs both bakes after validating the Blender exports. Keep the two compressed files in `public/map` together with `artifacts/map-release.json`. Changes to the survey, terrain or exported landmarks require both steps. Changes to the placement or output of a floodlight only require the second step. `npm run check:map` checks the source hashes, payloads, directional response and brick boundaries.
 
+## The view from the Loire
+
+The game uses a single summer date, 25 August 2026. Day, golden hour and night use 09:20, 17:40 and 21:30 UT. These are art direction choices. The sky does not follow the computer clock or reproduce the historical weather.
+
+[The sky generator](../scripts/ciel.py) asks [NASA JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) for the Sun and Moon as seen from the map origin at 45 m. The [observer ephemeris](https://ssd-api.jpl.nasa.gov/doc/horizons.html) supplies azimuth, elevation, apparent angular size and local apparent sidereal time every ten minutes. The game interpolates [the resulting angles](../src/ephemeris.json). Projecting a short segment of the local meridian accounts for the 1.882° difference between true north and Lambert grid north. Direct sunlight dies away before the directional shadow map passes to the Moon.
+
+Stars come from the [ESA Hipparcos Main Catalogue, ESA 1997, I/239/hip_main](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=I%2F239%2Fhip_main) via VizieR, CDS, Strasbourg. The generator propagates the catalogue positions with proper motion and uses ERFA to rotate them to the true equator and equinox of the scene date. An equal-area texture stores intensity and colour for 3,424 stars brighter than magnitude 6 within the evening view and its rotation margin. The shader rotates each ray back to the reference time and filters the image for the current lens. Stars and moonlight fade with cloud and rain. Brightness, colour, apparent star widths and lunar glare are artistic approximations. The model omits atmospheric refraction, planets and parallax of the stars.
+
+Run `python scripts/ciel.py` from the repository root with [the generator dependencies](../scripts/requirements.txt) installed. The first run caches numeric observations under `data/gis`. The two generated files are included in the repository. No astronomy service is contacted during play. The browser test checks the rendered centroids of Polaris, Arcturus, Vega, Altair, Deneb and the Moon against their projected positions and checks the overcast case.
+
 ## Day and dusk
 
 The sky field uses a 2 m grid and seven height levels above local terrain. The generator rasterizes the actual sloping roofs and accounts for the porous crowns in the tree inventory. At each probe, 24 horizon scans estimate sky visibility, the first horizontal moment of incoming sky and the portion obstructed by vegetation. The engine interpolates these values at the shaded surface, attenuates ambient light and estimates two diffuse bounces using the current sun and sky. The warm and green albedos are approximations. The skyline model cannot see through overhangs or resolve gaps in a leaf.
@@ -41,6 +51,7 @@ To check the lighting and reflection changes, run the game locally on port 5188 
 
 ```powershell
 node qa/solar.mjs
+node qa/sky.mjs
 node qa/wet-street.mjs
 node qa/rain.mjs
 node qa/plumes.mjs

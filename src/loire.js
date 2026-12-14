@@ -169,11 +169,12 @@ export class Loire {
     // changes abruptly (a cut, teleport, changed water level or weather).
     const interval=(low?6:high?2:3)+(stage.mirrorFrame===stage.frame?1:0)
     const weather=stage.dusk+stage.rain*2+stage.hour*3
-    const force=Math.abs(weather-this.lastWeather)>.156||this.level.value.x!==h
+    const force=Math.abs(weather-this.lastWeather)>.156||this.level.value.x!==h||
+      Math.abs(this.lastSun-stage.daylight.utc)>.125
     if(!force&&stage.frame-image.frame<interval&&image.strength.value&&
        !image.moved(3.4,.986))return
     this.level.value.set(h,main?.00035:0)
-    this.lastWeather=weather
+    this.lastWeather=weather;this.lastSun=stage.daylight.utc
     image.render(main?normal:Y,main?planeOffset:-h,low?448:high?1024:736,pass=>{
       for(const obj of this.omit)pass.hide(obj)
       for(const b of this.vista){

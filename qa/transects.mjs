@@ -60,10 +60,11 @@ try{
       camera.rotation.set(pitch*Math.PI/180,-az*Math.PI/180,0,'YXZ')
       camera.fov=Math.atan(Math.tan(fov*Math.PI/360)/camera.aspect)*360/Math.PI
       camera.updateProjectionMatrix();camera.updateMatrixWorld(true)
-      stage.hour=+weather.includes('night');stage.rain=+weather.includes('rain');stage.dusk=+weather.includes('dusk')
+      const sky={night:weather.includes('night'),dusk:weather.includes('dusk'),rain:+weather.includes('rain')}
+      stage.rain=sky.rain;stage.resetTime(sky)
       if(time!==undefined)stage.time=time
       for(let i=0;i<frames;i++){
-        stage.update(1/60,camera.position,{night:stage.hour,dusk:stage.dusk,rain:stage.rain})
+        stage.update(1/60,camera.position,sky)
         g.rail.draw(camera.position,stage,.01)
         stage.draw()
         await new Promise(resolve=>requestAnimationFrame(resolve))

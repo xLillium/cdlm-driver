@@ -14,8 +14,9 @@ await inspect('lenses',async({page,out,log})=>{
   await page.evaluate(weather=>{
     const g=window.langeais,{stage}=g
     g.hold=true
-    g.weather.night=weather.includes('night');stage.hour=+g.weather.night
-    g.weather.dusk=weather.includes('dusk');stage.dusk=+g.weather.dusk
+    g.weather.night=weather.includes('night')
+    g.weather.dusk=weather.includes('dusk')
+    stage.resetTime(g.weather)
     stage.wetness=g.weather.rain=stage.rain=+weather.includes('rain')
     g.sound.enable(false)
   },weather)

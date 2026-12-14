@@ -182,7 +182,7 @@ class Langeais {
       camera:this.promenade.active?'Tour':this.walk.active?'Walk':cam.names[cam.mode],
       scenic:this.promenade.active?{s:this.promenade.s,shot:this.promenade.cut}:null,fps:this.pacing.fps,pacing:this.pacing.summary(),odometer:car.odometer,collisions:car.collisions,
       rain:stage.rain,wetness:stage.wetness,night:stage.hour,dusk:stage.dusk,
-      time:this.playTime,route:this.nav.goal?.name||null,quality:stage.quality,loadMs:this.loadMs,
+      utc:stage.daylight.utc,time:this.playTime,route:this.nav.goal?.name||null,quality:stage.quality,loadMs:this.loadMs,
       traffic:this.traffic.near.length,pedestrians:this.residents.live.size,walking:this.walk.active}
   }
   change(state){
@@ -416,7 +416,7 @@ class Langeais {
     stage.mist.reset()
     weather.rain=stage.rain=stage.wetness=name.includes('rain')?1:0
     weather.night=name.includes('night');weather.dusk=name.includes('dusk')
-    stage.hour=weather.night?1:0;stage.dusk=weather.dusk?1:0
+    stage.resetTime(weather)
     this.playTime=14;this.acc=0
     this.rail.step(this.playTime)
     this.change('play')

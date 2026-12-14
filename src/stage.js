@@ -1,6 +1,7 @@
 import sites from './landmarks.json'
 import * as T from 'three/webgpu'
 import {loadModel,materials,readBatches,tex} from './assets.js'
+import {Daylight} from './daylight.js'
 import {damp,mix} from './math.js'
 import {roadWater} from './weather.js'
 import {Shower} from './shower.js'
@@ -25,8 +26,6 @@ import {WetStreet} from './wet-street.js'
 import {Optics} from './optics.js'
 
 const V=T.Vector3
-const sunPosition=new V(.74,.67,.40).normalize()
-const settingSun=new V(-.89,.217,.34).normalize()
 // All vertices of the surveyed layers are already in the map frame.
 // Landmark transforms are baked into their world matrices on installation.
 // Skip the whole immutable subtree on game, mirror and river renders.
@@ -56,7 +55,8 @@ export class Stage {
     this.renderer.info.autoReset=false
     this.quality=settings.quality??'high'
     this.rain=0;this.wetness=0;this.hour=0;this.dusk=0;this.time=0;this.frame=0
-    this.sunVector=sunPosition.clone()
+    this.daylight=new Daylight()
+    this.sunVector=this.daylight.sun.clone()
     this.batches=[];this.landmarks=[]
     this.focus=new V()
     this.sunSurvey=settings.sunSurvey
@@ -87,7 +87,7 @@ export class Stage {
     this.scene.fog=new T.FogExp2(0xd0d5d6,.0011)
     const [sky,volume]=await Promise.all([tex('touraine',true,false),cloudField()])
     sky.mapping=T.EquirectangularReflectionMapping
-    this.optics=new Optics(this,volume,sunPosition)
+    this.optics=new Optics(this,volume,this.sunVector)
     this.scene.backgroundRotation.y=2.27
     this.scene.environmentRotation.y=2.27
     this.scene.environment=sky
@@ -164,22 +164,31 @@ export class Stage {
     this.camera.aspect=w/h
     this.camera.updateProjectionMatrix()
   }
+  resetTime(weather){
+    const sky=this.daylight.reset(weather)
+    this.hour=sky.hour;this.dusk=sky.dusk
+  }
   update(dt,focus,weather){
     // Include the atmosphere, mirrors and reflection passes in frame totals.
     this.renderer.info.reset()
     this.inFrame=true
     const rain=this.rain=damp(this.rain,weather.rain,1.4,dt)
-    this.hour=damp(this.hour,weather.night?1:0,1.6,dt)
-    this.dusk=damp(this.dusk,weather.dusk?1:0,1.4,dt)
+    const sky=this.daylight.step(dt,weather)
+    this.hour=sky.hour;this.dusk=sky.dusk
     const {sun,hemisphere,scene,hour,dusk}=this
     const wet=this.wetness=roadWater(this.wetness,rain,hour,dusk,dt)
     const day=1-hour
     this.time+=dt;this.frame++
     this.focus.copy(focus)
-    this.sunVector.copy(sunPosition).lerp(settingSun,dusk).normalize()
+    this.sunVector.copy(sky.lunar?sky.moon:sky.sun)
     alignSun(sun,this.sunVector,focus)
-    sun.intensity=mix(3.82*(1-rain*.91)*(1+dusk*.155),.27*(1-rain*.62),hour)
-    sun.color.setRGB(1-.58*hour,.861-.21*hour-dusk*.36,.703+.297*hour-dusk*.48)
+    if(sky.lunar){
+      sun.intensity=.27*sky.beam*(1-rain*.62)
+      sun.color.setRGB(.42,.651,1)
+    }else{
+      sun.intensity=3.82*sky.beam*(1-rain*.91)*(1+sky.warm*.155)
+      sun.color.setRGB(1,.861-sky.warm*.36-sky.red*.238,.703-sky.warm*.48-sky.red*.146)
+    }
     hemisphere.intensity=mix(.66,.173,hour)+rain*.31*day-dusk*.19
     hemisphere.color.setRGB(.775-.39*hour,.855-.276*hour,1)
     hemisphere.groundColor.setRGB(.658-.336*hour,.468-.107*hour,.258+.167*hour)
