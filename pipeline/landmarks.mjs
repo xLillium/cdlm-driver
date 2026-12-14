@@ -77,6 +77,19 @@ export function landmarkDelivery(){
   let source
   return {
     name:'langeais-landmarks',
+    config(config,{command}){
+      if(command!=='build')return
+      // The frontage shader and its two projections have to agree with
+      // the UVs in the GLB. Keep unchanged files in the browser cache.
+      // Shared Blender images already carry their own content digest.
+      const root=resolve(config.root??'.',config.publicDir??'public')
+      const revisions={}
+      for(const path of ['assets/landmark_gambetta.glb','map/lamplight.bin.gz',
+        'textures/logis.webp','textures/reflets.webp']){
+        revisions[path]=createHash('sha256').update(readFileSync(join(root,path))).digest('hex').slice(0,16)
+      }
+      return {define:{__STREET_ASSETS__:JSON.stringify(revisions)}}
+    },
     configResolved(config){source=join(config.publicDir,'assets')},
     async configureServer(server){
       await MeshoptEncoder.ready
