@@ -513,3 +513,52 @@ test('RIVE batching retains all triangles, original pivots, tyre width and per-v
   car.dispose()
   original.dispose()
 })
+
+test('cabin batches retain every seat, mirror, glove and helmet pivot through steering and walking', () => {
+  const car = make()
+  car.batchFinishes()
+  const { inside, hardware } = car.cabin
+  assert.ok(inside && hardware)
+  assert.equal(inside.parts.length, 16)
+  assert.equal(hardware.parts.length, 8)
+  const p = new Vector3(), q = new Vector3(), reference = new Vector3()
+  const states = [{}, { cockpit: true }, { parked: true }]
+  for (const pose of states) for (const steer of [-.64, -.21, 0, .28, .64]) {
+    car.root.position.set(132.81,74.59,-1422.74)
+    car.root.rotation.set(.13,1.21,-.087,'YXZ')
+    car.update({ ...pose, steer, roll:.05, pitch:.09, time:75.24 }, STEP)
+    car.root.updateMatrixWorld(true)
+    for (const batch of [inside,hardware]) {
+      const {mesh,parts,matrices}=batch
+      mesh.onBeforeRender()
+      const { attributes:a, index, drawRange, boundingSphere }=mesh.geometry
+      let base=0,consumed=0
+      for (let id=0;id<parts.length;id++) {
+        const part=parts[id]
+        const source=part.geometry
+        const n=source.index?.count??source.attributes.position.count
+        const hidden=pose.parked && (part.name.startsWith('Helmet_')||/^(Grip|Fore|Upper|Suit)/.test(part.name)) ||
+          pose.cockpit && part.name.startsWith('Helmet_')
+        if(!hidden)consumed+=n
+        assert.equal(part.layers.mask,0)
+        for(let i=0;i<source.attributes.position.count;i++){
+          const j=base+i
+          if(a.joint.getX(j)!==id)assert.fail('Incorrect rigid joint')
+          p.fromBufferAttribute(a.position,j).applyMatrix4(matrices[id])
+          if(!boundingSphere.containsPoint(p))assert.fail('Vertex outside sprung mass bounds on '+part.name)
+          q.copy(p).applyMatrix4(mesh.matrixWorld)
+          reference.fromBufferAttribute(source.attributes.position,i).applyMatrix4(part.matrixWorld)
+          if(q.distanceTo(reference)>1e-6)assert.fail('Displaced vertex on '+part.name)
+        }
+        base+=source.attributes.position.count
+      }
+      assert.equal(drawRange.count,consumed)
+      assert.equal(index.count,batch.n)
+    }
+  }
+  car.cabin.enable(false)
+  assert.equal(inside.mesh.visible,false)
+  assert.ok(inside.parts.every(p=>p.layers.mask===1))
+  assert.ok(car.mirrors.every(m=>m.layers.mask===1))
+  car.dispose()
+})

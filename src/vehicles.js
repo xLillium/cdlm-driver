@@ -6,6 +6,7 @@ import { separateRiveWheel, cockpitRig, mountMirrors } from './vehicle_driver.js
 import { instruments } from './vehicle_instruments.js'
 import { separateWipers, wetWindscreen } from './vehicle_glass.js'
 import { parkedVehicles } from './vehicle_parking.js'
+import { cabinBatches } from './vehicle_cabin.js'
 import { batchRive } from './vehicle_finish.js'
 import { tyreContact } from './vehicle_contact.js'
 
@@ -304,6 +305,7 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     if (low) return
     if (mats.Glass) mats.Glass.visible = !state.cockpit
     rig.update(state)
+    cabin?.update(state)
     dash.update(state, dt)
     glass?.update(state, dt)
     // Camera anchors follow the sprung body, independent of world yaw and grade.
@@ -313,15 +315,21 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
       anchor.applyQuaternion(suspension.quaternion).add(suspension.position)
     }
   }
+  let cabin
   update({}, 0)
   // Contact width is measured on the supplied rubber before render batching.
   const ground = tyreContact(wheels)
   let batched = false
   return {
     batchFinishes() {
-      if (!batched && !low && spec.id === 'rive') batchRive(native, resources)
+      if (!batched && !low && spec.id === 'rive') {
+        batchRive(native, resources)
+        cabin = cabinBatches(body, rig, mirrors, resources)
+        cabin.update(state)
+      }
       batched = true
     },
+    get cabin() { return cabin },
     root, body, native, wheels, cockpit, hood, mirrors, setMirrorTexture, update, ground,
     headlights: light.spot, mountBeam: light.mount, controls: rig, screen: dash?.screen, shadow, paint: mats.Paint, glass,
     wheelbase: spec.wheelbase, width: spec.width, length: spec.length, spec,
