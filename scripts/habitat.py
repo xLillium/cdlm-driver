@@ -17,6 +17,11 @@ GROVE={'Haie':1,'Bois':2,'Forêt fermée de feuillus':3,'Forêt ouverte':4,
 def grid(name,mode='r'):
     return np.load(CACHE/(name+'.npy'),mmap_mode=mode)
 
+def enclosure_mask():
+    mask=WORK/'enclosure-mask.json'
+    if not mask.is_file():mask=WORK/'enclosures.json'
+    return json.loads(mask.read_bytes())['segments']
+
 def masks():
     from land import draw
     zones=np.zeros((NZ,NX),np.uint8)

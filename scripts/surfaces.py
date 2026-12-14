@@ -5,7 +5,7 @@ from meshpack import MeshPack, Batch, tint
 import triangle as tr
 import cv2, time
 from shapely.ops import substring
-import bridges,paving,stream,vistas,mistrais,lotissements,boyer,juillet,martin,voie_thiers as thiers
+import bridges,paving,stream,douve,vistas,mistrais,lotissements,boyer,juillet,martin,voie_thiers as thiers
 
 D=BRIDGE_DIR
 R=np.array([-D[1],D[0]])
@@ -87,7 +87,7 @@ def poly_edges(g):
             out.append(np.asarray(r.coords))
     return out
 
-def tile_mesh(tile,groups,dist,field,shore=None):
+def tile_mesh(tile,groups,dist,field,shore=None,banks=None):
     # Planar straight-line graph. Quantise shared boundaries before triangulating.
     x0,z0,x1,z1=map(int,tile.bounds)
     edges=[]
@@ -105,6 +105,8 @@ def tile_mesh(tile,groups,dist,field,shore=None):
         edges.extend(lines(shp.intersection(boyer.BOUNDARIES,tile,grid_size=.02)))
     creek=WIDE and tile.intersects(stream.BEDS)
     if creek:edges.append(stream.BEDS.exterior)
+    if banks:
+        for g in banks.rails:edges.extend(lines(g.boundary))
     # Seam vertices every 3 m, identical in neighbouring sectors.
     rim=np.asarray(shp.segmentize(tile.exterior,3).coords)
     edges.append(LineString(rim))
@@ -255,6 +257,7 @@ def main():
     pack=MeshPack('land')
     start=time.time();groups=shapes(data)
     heights=paving.Curbs(data)
+    branch=douve.Banks(groups) if WIDE and data.get('channelLevel') else None
     for g in groups:shp.prepare(g)
     print('surfaces',[(round(g.area),g.is_valid) for g in groups],flush=True)
     (WORK/'surfaces.bin').write_bytes(b'\n'.join(shp.to_wkb(g,hex=True).encode() for g in groups))
@@ -264,7 +267,8 @@ def main():
     for z0 in range(Z0//500*500,Z1,500):
         for x0 in range(X0//500*500,X1,500):
             area=box(max(x0,X0),max(z0,Z0),min(x0+500,X1),min(z0+500,Z1))
-            p,idx,category=tile_mesh(area,groups,dist,field,shore)
+            banks=branch if branch and area.contains(branch.area) else None
+            p,idx,category=tile_mesh(area,groups,dist,field,shore,banks)
             h=top_heights(field,p)
             first=len(pack.headers)
             curbs(pack,p,idx,category,field,heights,dist)
@@ -283,6 +287,7 @@ def main():
                 v=np.column_stack([x,floor+(heights(xy) if code in [2,7] else 0),z])
                 if code==0:
                     col=palette[classes[iz,ix]]*shade[:,None]
+                    if banks:banks.sculpt(xy,v[:,1],col)
                     uv=xy/5.8
                 else:
                     fade=(.98+.065*np.sin(x*.27+z*.41)*np.cos(z*.18))*(.5+.5*shade)

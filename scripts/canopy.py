@@ -53,7 +53,7 @@ def canopy():
             cv2.polylines(forbid,[raster_pts(np.array(way['p'])[:,:2])],False,1,clear)
     for obj in data['grounds']['solids']:
         cv2.fillPoly(forbid,[raster_pts(obj['ring'])],1)
-    for x,z,u,v,r,*_ in json.loads((WORK/'enclosures.json').read_bytes())['segments']:
+    for x,z,u,v,r,*_ in enclosure_mask():
         cv2.polylines(forbid,[raster_pts([(x,z),(u,v)])],False,1,1)
     allowed[forbid!=0]=False
     old=np.array(data['trees'])
@@ -113,7 +113,10 @@ def canopy():
     table=table[keep];table[:,2]=y[keep]
     a=np.floor(table[:,0]/64);b=np.floor(table[:,1]/64)
     table=table[np.argsort(a+512*b,kind='stable')]
-    rows=[[x,z,round(y,2),round(h,2),round(r,2),int(k)] for x,z,y,h,r,k in table.tolist()]
+    if WIDE:
+        from riparian import banks
+        banks().roots_at(table,(0,1,2))
+    rows=[[round(x,1),round(z,1),round(y,2),round(h,2),round(r,2),int(k)] for x,z,y,h,r,k in table.tolist()]
     dump(WORK/'wood.json',rows)
     # Keep a geometric score for representative sightlines. A circular crown
     # footprint is a proxy for coverage, not an exact measurement of foliage.

@@ -48,6 +48,26 @@ export class Loire {
     }
     for(const row of net.map.waters){
       if(row.name==='La Loire')continue
+      if(row.openChannel){
+        // A 300 m bank can be just around the corner but hidden. Use
+        // small, overlapping clusters with their own exact water bounds.
+        const boxes=channelBounds(row)
+        const area=new T.Box3()
+        for(const line of row.openChannel){
+          for(let i=1;i<line.length;i++){
+            const [a,b]=line[i-1],[u,v]=line[i]
+            const count=Math.ceil(Math.hypot(u-a,v-b)/8)
+            for(let j=0;j<count;j++){
+              const x=a+(u-a)*(j+.5)/count,z=b+(v-b)*(j+.5)/count
+              area.min.set(x-6,row.h-1,z-6)
+              area.max.set(x+6,row.h+1,z+6)
+              const bounds=boxes.filter(box=>area.intersectsBox(box)).map(box=>box.clone().intersect(area))
+              if(bounds.length)list.push({x,z,h:row.h,d:17,r:9,bounds})
+            }
+          }
+        }
+        continue
+      }
       const bounds=row.name==='La Roumer'?channelBounds(row):null
       for(const [x,z] of row.outer)list.push({x,z,h:row.h,d:bounds?14:81,r:9,bounds})
     }

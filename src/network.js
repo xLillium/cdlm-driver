@@ -221,7 +221,7 @@ export class RoadNetwork {
         // The Loire envelope includes low-water sandbars. Resolve the
         // shoreline against the terrain triangles under the tyres or feet.
         const water=this.water[idx]
-        const wet=water===1?hit.y<35.605+.00035*x:water>0
+        const wet=water===1?hit.y<35.605+.00035*x:water===4?hit.y<this.map.channelLevel:water>0
         return {y:this.floorAt(x,z,hit.y),curb,road:n,asphalt:on&&(n?.way.paved??true),wet:!on&&!bridge&&!curb&&wet,
           gravel:code===3||code===6||!on&&this.surface[idx]===2,cobbles:code===5,bridge}
       }
@@ -237,7 +237,7 @@ export class RoadNetwork {
     }
     const idx=this.index(x,z)
     return {y:this.floorAt(x,z,y+(curb?(deck?.141:.108):0)),curb,road:n,asphalt:on && n.way.paved,
-      wet:!on&&!deck&&!curb&&this.water[idx]>0,gravel:!on&&this.surface[idx]===2,bridge:!!(deck||over)}
+      wet:!on&&!deck&&!curb&&this.water[idx]>0&&(this.water[idx]!==4||y<this.map.channelLevel),gravel:!on&&this.surface[idx]===2,bridge:!!(deck||over)}
   }
   hasWalk(w,x,z){
     return w.kind!=='primary' && w.kind!=='service' && w.kind!=='track' && z<380 && z>-900 && x>-880 && x<1220

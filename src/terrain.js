@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,positionWorld,texture,vec2,vec3,mix,smoothstep,uniform} from 'three/tsl'
+import {Fn,attribute,positionWorld,texture,vec2,vec3,mix,smoothstep,uniform} from 'three/tsl'
 
 // Three scalar fields at one texel per Lambert-93 metre, with north at the
 // top of the image. No aerial RGB is used as albedo. See scripts/meadows.py.
@@ -31,7 +31,11 @@ export async function meadowMaterial(tex){
     const fibres=mix(fine.g,fine.r,grass)
     const detail=fibres.mul(.956).add(.53).mul(landscape.r.mul(.529).add(.742))
     const shade=site.g.mul(.59).oneMinus().mul(wet.mul(.31).oneMinus())
-    const albedo=base.mul(detail).mul(shade)
+    // Soil vertex blue above the ordinary palette denotes an exposed,
+    // recently submerged bank. Keep the damp edge on the sloped TIN.
+    const alluvium=smoothstep(.295,.94,attribute('color','vec4').b.add(breakup.mul(.18)))
+    const silt=mix(vec3(.093,.108,.042),vec3(.066,.046,.023),alluvium)
+    const albedo=mix(base,silt,alluvium).mul(detail).mul(shade)
     const s=texture(bars,p.sub(vec2(-3500,1700)).div(vec2(6300,-1800))).g
     const fall=positionWorld.y.sub(p.x.mul(.00035).add(35.59))
     const exposure=smoothstep(.03,.438,fall.add(breakup.mul(.414)))

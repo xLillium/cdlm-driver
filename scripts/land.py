@@ -179,6 +179,9 @@ def generate():
     density=gaussian_filter(np.clip(can*.125,0,1),2.6)
     density*=.42
     density+=gaussian_filter(built.astype('f4'),1.8)*.46
+    if WIDE:
+        import douve
+        douve.survey(data)
     np.save(WORK/'terrain.npy',field)
     np.save(WORK/'classes.npy',classes)
     np.save(WORK/'water.npy',mask)
@@ -187,7 +190,9 @@ def generate():
     dump(WORK/'land.json',data)
     # 2 m physics raster with centimetre vertical precision, stored row-major.
     geom=np.rint(field[::2,::2]*100).astype('<i2')
-    zipdata(OUT/'ground.bin.gz',geom.tobytes()+mask[::2,::2].tobytes()+classes[::2,::2].tobytes())
+    fluid=mask[::2,::2].copy()
+    if WIDE:douve.mark(fluid)
+    zipdata(OUT/'ground.bin.gz',geom.tobytes()+fluid.tobytes()+classes[::2,::2].tobytes())
     world={k:v for k,v in data.items() if k not in ('parking',)}
     world['buildings']=[{key:b[key] for key in ('id','pts','h','base','walls') if key in b} for b in buildings]
     import addressing

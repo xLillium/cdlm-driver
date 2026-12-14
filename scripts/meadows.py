@@ -77,7 +77,7 @@ def low_cover():
     import quartiers
     quartiers.restrict([blocked])
     # Exclude trimmed hedges, walls, and hard edges.
-    for x,z,u,v,r,*_ in json.loads((WORK/'enclosures.json').read_bytes())['segments']:
+    for x,z,u,v,r,*_ in enclosure_mask():
         cv2.polylines(blocked,[raster_pts([(x,z),(u,v)])],False,1,1 if r<.17 else 2)
     for obj in json.loads((WORK/'land.json').read_bytes())['grounds']['solids']:
         cv2.fillPoly(blocked,[raster_pts(obj['ring'])],1)
@@ -133,12 +133,20 @@ def low_cover():
     rows=rows[y>0]
     # Store cm vertical placement and 0.1 m spatial offsets, reducing transfer.
     def encode(name,rows):
+        sort=np.argsort(np.floor(rows[:,0]/40)+np.floor(rows[:,2]/40)*512,kind='stable')
+        if WIDE:
+            from riparian import banks
+            banks().roots_at(rows,(0,2,1))
+            if name=='meadow':
+                extra=banks().sedges()
+                sort=np.r_[sort,len(rows)+np.arange(len(extra))]
+                rows=np.vstack([rows,extra])
         X,Y,Z,H,R,K,B=rows.T
-        sort=np.argsort(np.floor(X/40)+np.floor(Z/40)*512,kind='stable')
         data=np.column_stack([(X-X0)*10,Y*100,(Z-Z0)*10,H*100,R*100,K*256+np.rint(B*196)])
         assert np.isfinite(data).all() and data.min()>=0 and data.max()<65535
         zipdata(OUT/(name+'.bin.gz'),np.rint(data[sort]).astype('<u2').tobytes())
         print(name,len(rows),'encoded',round((OUT/(name+'.bin.gz')).stat().st_size/1e6,2),'MB')
+        return rows
     encode('coppice',rows)
     # Place contiguous low tufts rather than isolated towering grass cards.
     # This layer can be considerably denser along the bank than by a mown yard.
@@ -168,7 +176,7 @@ def low_cover():
     R=rng.uniform(.74,1.37,len(x))*np.clip(walk[c,r]*.59,.48,1.)
     B=np.clip(1.05+rng.uniform(-.176,.192,len(x))-shade[c,r]*.00168,.413,1.2)
     tuft=np.column_stack([x,y,z,H,R,k,B])[y>0]
-    encode('meadow',tuft)
+    tuft=encode('meadow',tuft)
     (ROOT/'artifacts/undergrowth.json').write_text(json.dumps(dict(brush=len(rows),grasses=len(tuft),
         brushClasses=np.bincount(rows[:,5].astype(int)).tolist(),tuftClasses=np.bincount(tuft[:,5].astype(int)).tolist(),
         ground='Exact terrain triangles, x/z decimetres and y centimetres',

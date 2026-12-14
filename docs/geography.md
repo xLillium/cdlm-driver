@@ -15,6 +15,12 @@ The [road report](../artifacts/streets.json) counts public centre lines once per
 - Street photographs and aerials guided individual placements, most closely around Rue Gambetta and the château. Many windows, private gardens, shutters, walls, vegetation species and shop details are procedural interpretations. The source surveys span different dates. Traffic, pedestrians, trains and weather are simulated.
 - The bridge has a drivable deck and a separate towpath below it. The [deck](../artifacts/deck.json), [towpath](../artifacts/towpath.json) and [château walk](../artifacts/castle-walk.json) checks cover these overlapping surfaces.
 
+### Allée de la Douve
+
+The two unnamed streams in the gardens follow OpenStreetMap ways [184420952](https://www.openstreetmap.org/way/184420952) and [314444998](https://www.openstreetmap.org/way/314444998). IGN BD TOPO confirms the permanent watercourse beside the road. Bank positions, vegetation types, hedge offsets, stone shoulders, cross sections and the 41.04 m summer water level are estimates from the local IGN terrain, LiDAR HD and aerial coverage. The water mask in the coarse physics raster triggers a second test on the actual bank triangle. The same outlines feed water rendering and cartography.
+
+Use the full survey pipeline below to rebuild the banks. `scripts/douve.py` also supports adding this reach to an existing wide survey ahead of the surface, enclosure, canopy, meadow and decoration stages. `node qa/douve.mjs` walks both channel centrelines and scans tyre tracks across the stone crossings and along the road.
+
 ## Sources and attribution
 
 | Source | Use |

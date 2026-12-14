@@ -37,8 +37,8 @@ def fingerprints():
     buildings=sorted(i for site in sites for i in site['buildings'])
     clear=[p for site in sites for p in site['clear']]
     return {'town':sha([buildings,source('town','quartiers','roofmesh','shopfronts')]),
-            'enclosures':sha([clear,source('quartiers','enclosures')]),
-            'meadows':sha([clear,source('quartiers','meadows')]),
+            'enclosures':sha([clear,source('quartiers','enclosures','riparian','douve')]),
+            'meadows':sha([clear,source('quartiers','meadows','riparian','douve','habitat')]),
             'decor':sha([sites,source('decor','quartiers','stationnement')])}
 
 def changes(old,new,force=False):

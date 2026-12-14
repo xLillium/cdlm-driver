@@ -159,6 +159,13 @@ def build_decks(data,mesh):
                     band(stone,s,t,inn,-.04,inn,.109,color,2,sign>0)
                     band(stone,s,t,o,.108,o,-dep,color,2,sign<0)
                 if kind=='stone':
+                    if key in (345784971,345784972):
+                        # Under the limestone cap, carry the fabric down to
+                        # the new bank. The thicknesses are estimates.
+                        strip(stone,s,t,o-.172,o+.172,.066,-.15,color*.91)
+                        strip(stone,s,t,o-.124,o+.124,-.149,-dep,color*.68)
+                        if s<1.38 or L-t<1.38:
+                            strip(stone,s,t,o-.147,o+.147,-dep+.014,-2.62,color*.47)
                     strip(stone,s,t,o-.125,o+.125,.882,.065,color)
                     strip(stone,s,t,o-.165,o+.165,.99,.879,color*1.14)
                 else:

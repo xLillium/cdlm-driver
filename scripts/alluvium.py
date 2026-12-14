@@ -122,6 +122,9 @@ def shore():
     # tests the triangle against water height within the envelope.
     fluid=water.copy()
     fluid[top][data]=1
+    if WIDE:
+        import douve
+        douve.mark(fluid[::2,::2])
     geom=np.rint(field[::2,::2]*100).astype('<i2')
     zipdata(OUT/'ground.bin.gz',geom.tobytes()+fluid[::2,::2].tobytes()+classes[::2,::2].tobytes())
     summary=dict(planeAtOrigin=35.59,eastGradient=.00035,hydroM2=int(data.sum()),

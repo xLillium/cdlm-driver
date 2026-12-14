@@ -72,7 +72,10 @@ def build():
                 img.save(ROOT/'public/textures'/(name+code+'.webp'),quality=94,lossless=img.mode=='RGBA',method=4)
     mesh=MeshPack('enclosures')
     tile=Tiles(164)
-    planting=[];segments=[]
+    planting=[];segments=[];measured=[]
+    if WIDE:
+        from riparian import banks
+        stream=banks()
     for i,rec in enumerate(rows):
         if i and i%750==0:
             tile.emit(mesh)
@@ -90,6 +93,9 @@ def build():
         ends=np.linspace(0,l,n+1)
         elev=sample(field,a[0]+f.dx*ends,a[1]+f.dz*ends)
         if np.max(abs(np.diff(elev)))>max(.625,l/n*.53):continue
+        if WIDE and -319<x<12 and -117<z<-12:
+            a,b,elev=stream.boundary(a,b,elev)
+            f=Frame(*a,0,b[0]-a[0],b[1]-a[1])
         # The supporting wall or masonry plinth has real thickness.
         # Shrub collars tolerate a little foliage penetration at the edge.
         surfaces=tile.get(x,z,'rubble' if centre or rural else 'gardenWall','street',294)
@@ -158,10 +164,14 @@ def build():
         # One segment per fitted run, with a radius for a filled capsule.
         radius=.25*w if solid=='hedge' else (.52*w+.012 if solid=='wall' else .075)
         if solid!='hedge' or h>.813:
+            measured.append([*rec['a'],*rec['b'],round(radius,3)])
             segments.append([*a,*b,round(radius,3),round(float(elev.min())-.376,3),round(float(elev.max())+h,3),['wall','fence','hedge'].index(solid)])
     tile.emit(mesh);mesh.save()
     print('plants',len(planting),'segments',len(segments),'elapsed',round(time.time()-s,1))
     dump(GO/'hedges.json',pack(planting))
+    # Detection uses the raw survey footprint. A local height fit must not
+    # shift the seeded distribution of unrelated trees or ground cover.
+    dump(WORK/'enclosure-mask.json',dict(segments=measured))
     dump(WORK/'enclosures.json',dict(segments=segments))
     append_plants()
 def append_plants():
@@ -175,6 +185,9 @@ def append_plants():
     buf=np.asarray(rows,'<f4')
     buf=buf[~shp.contains_xy(custom,buf[:,0],buf[:,2])]
     assert buf.shape[1]==10 and np.isfinite(buf).all()
+    if WIDE:
+        from riparian import banks
+        banks().roots_at(buf,(0,2,1))
     zipdata(OUT/'planting.bin.gz',buf.tobytes())
     print('plants published',len(rows))
 if __name__=='__main__':build()
