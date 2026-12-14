@@ -1,0 +1,18 @@
+# Langeais on the road
+
+[Play the current build](https://cdlm-driver.vercel.app/) · [Latest release](https://github.com/xLillium/cdlm-driver/releases/latest) · [Download an earlier version](https://github.com/xLillium/cdlm-driver/releases)
+
+Each row links the change you can see or feel to the evidence behind it. The game links follow production. The version links point to the original releases or, for the first preview, the source commit.
+
+| Version | What changed for the driver | Try it | Evidence |
+|:---|:---|:---|:---|
+| [**0.3.0**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.3.0) | Rain beads across the RIVE’s paint, follows the door curves and sheds as you accelerate. | [Start in a shower](https://cdlm-driver.vercel.app/?drive&rain&hood) | [Matched views](v0.3.0) · [Frame times](v0.3.0/checks.json) |
+| [**0.2.1**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.2.1) | Median first launch improved by 25% on WebGPU and 37% on WebGL2 on the test PC. | [Open the title screen](https://cdlm-driver.vercel.app/) | [24 launches](v0.2.1) · [Measurements](v0.2.1/checks.json) |
+| [**0.2.0**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.2.0) | The town centre and heights gained landmarks. The tour, evening weather, lighting and spatial audio follow the drive. | [Ride from the Loire to the château](https://cdlm-driver.vercel.app/?tour&evening) | [Scenes and controls](v0.2.0) · [Measurements](v0.2.0/checks.json) |
+| [**0.1.0**](https://github.com/xLillium/cdlm-driver/tree/4072eab85a511ae0f327f2a66a218f75e34ec610) | The first free-roam build opened the roads around Langeais. | [Drive from the south bank](https://cdlm-driver.vercel.app/?drive) | [Checks and limits](../../artifacts/final-evidence.md) · [Captures](../../artifacts/free-roam-01) |
+
+## Reading a performance result
+
+The target is **16.67 ms per frame** at 1920 × 1080 on the RTX 2080 Ti. Check the number over budget and the worst interval alongside the average. Camera, route, weather and traffic affect the result. A run with zero misses describes that run alone.
+
+[Benchmark methodology](../frame-times.md) · [Local setup](../../README.md#run-locally)
