@@ -15,13 +15,20 @@ function field(data,w,h,d,format,name){
 }
 
 export async function cloudField(){
-  const [raw,vault]=await Promise.all([compressed('nuages.bin',false,'textures/'),starMap()])
+  const [raw,vault,air]=await Promise.all([
+    compressed('nuages.bin',false,'textures/'),starMap(),compressed('diffusion.bin',false,'textures/')
+  ])
+  const [signature,a,b,c]=new Uint32Array(air,0,4)
+  if(signature!==0x314d5441||air.byteLength!==16+8*a*b*c)throw Error('Invalid clear-sky radiance')
+  const lut=field(new Uint16Array(air,16),a,b,c,T.RGBAFormat,'Loire · diffusion')
+  lut.type=T.HalfFloatType
+  lut.wrapS=lut.wrapT=T.ClampToEdgeWrapping
   const [w,d,n,unit]=new Uint32Array(raw,0,4)
   const size=4*w*w*d
   if(raw.byteLength!==16+size+n**3)throw new Error('Invalid weather field')
   const cloud=field(new Uint8Array(raw,16,size),w,w,d,T.RGBAFormat,'Loire · cumulus')
   const noise=field(new Uint8Array(raw,16+size),n,n,n,T.RedFormat,'Loire · turbulence')
-  return {cloud,noise,width:w*unit,height:d*unit,vault}
+  return {cloud,noise,width:w*unit,height:d*unit,vault,lut}
 }
 
 // Raymarch the 3D water content and two solar transmittance fields into
@@ -91,13 +98,14 @@ export class Atmosphere {
     this.elapsed=uniform(0)
     this.celestial=new Celestial(volume.vault)
     this.celestial.update(stage.daylight)
-    this.sky=this.scattering(volume.noise)
+    this.sky=this.scattering(volume.noise,volume.lut)
     stage.scene.backgroundNode=this.sky(normalWorldGeometry.normalize())
   }
-  scattering(noise){
+  scattering(noise,lut){
+    const {width:w,height:h,depth:n}=lut.image
     const {rain,night}=this.lighting
     const {celestial}=this
-    const {sun:sunDir,light}=celestial
+    const {sun:sunDir,light,air:airlight}=celestial
     const dusk=light.y
     const {older,newer,phase,elapsed}=this
     return Fn(([d])=>{
@@ -108,33 +116,41 @@ export class Atmosphere {
       const columns=mix(older.sample(st),newer.sample(st),phase)
       const visibility=smoothstep(.032,.199,elev).mul(this.cover)
       const optical=columns.r.mul(visibility)
-      const throughput=mix(columns.g,columns.b,dusk).mul(visibility)
+      const throughput=mix(columns.g,columns.b,dusk.mul(night.oneMinus())).mul(visibility)
       // Thin, high-altitude ice filaments shear faster than the lower layer.
       const wind=elapsed.mul(.00031)
       const zen=d.xz.div(elev.add(.081))
       const high=texture3DLevel(noise,vec3(zen.x.mul(.193).add(wind),zen.y.mul(.573).sub(wind),.716),0).r
       const cirrus=smoothstep(.568,.979,high).mul(visibility).mul(.155)
-      const air=exp(elev.mul(-8.355))
-      const base=mix(vec3(.028,.137,.508),vec3(.618,.728,.846),air)
-      const forward=pow(sun,6).mul(.225).add(pow(sun,42).mul(.448))
-      const blue=base.add(vec3(.85,.913,1).mul(forward))
-      const sunset=mix(vec3(.049,.111,.319),vec3(.996,.446,.173),exp(elev.mul(-4.4)))
-        .add(vec3(1,.338,.095).mul(pow(sun,5)).mul(1.32))
-      const fair=mix(blue,sunset,dusk).add(vec3(1,.918,.871).mul(cirrus))
-      const sunColor=mix(vec3(1,.943,.862),vec3(1,.455,.166),dusk)
+      // Inverse of the angular parameterisation in scripts/scattering.py.
+      // Angle about the local vertical is irrelevant straight overhead.
+      const distance=d.xz.length().mul(sunDir.xz.length()).max(.00001)
+      const bearing=dot(d.xz,sunDir.xz).div(distance).clamp(-1,1)
+      const coords=vec3(bearing.oneMinus().mul(.5).sqrt(),elev.sqrt(),airlight.x)
+      const at=coords.mul(vec3(w-1,h-1,n-1)).add(.5).div(vec3(w,h,n))
+      const spectrum=texture3DLevel(lut,at,0)
+      const white=mix(vec3(9.37,10.05,13.8),vec3(16.74,9.83,11.44),dusk)
+      const radiance=spectrum.rgb.mul(white).mul(light.z.mul(.37).add(1)).mul(airlight.z)
+      const sunColor=mix(vec3(1,.943,.862),vec3(1,.521,.235),dusk)
+        .mul(mix(vec3(1),vec3(1,.54,.371),light.z))
       const edge=pow(sun,9).mul(1.21).add(.92)
-      const bounced=mix(vec3(.273,.332,.419),vec3(.176,.148,.192),dusk)
-      const lit=bounced.mul(optical).add(sunColor.mul(throughput).mul(edge).mul(1.542))
-      const glare=pow(sun,133).mul(1.019).add(pow(sun,1209).mul(1.36))
+      const bounced=mix(vec3(.273,.332,.419),vec3(.21,.17,.246),dusk)
+      const cloudBeam=smoothstep(-.044,.089,sunDir.y)
+      const lit=bounced.mul(optical).mul(airlight.y).add(sunColor.mul(throughput).mul(edge).mul(1.542).mul(cloudBeam))
+      const glare=pow(sun,128).mul(.489).add(pow(sun,1209).mul(1.36))
       const disc=celestial.disc(d).mul(28)
-      const direct=sunColor.mul(glare.add(disc)).mul(optical.oneMinus()).mul(light.x)
-      const sunny=fair.mul(optical.oneMinus()).add(lit).add(direct)
+      const direct=sunColor.mul(glare.add(disc)).mul(light.x)
+      const fair=radiance.add(sunColor.mul(cirrus).mul(smoothstep(-.078,.124,sunDir.y)))
+      const sunny=fair.add(direct).mul(optical.oneMinus()).add(lit)
       const shower=columns.a.mul(.55).add(throughput.mul(.21)).add(.18)
       const storm=mix(vec3(.324,.38,.454),vec3(.578,.674,.813).mul(shower),visibility)
-        .mul(mix(vec3(1),vec3(.87,.64,.59),dusk))
-      const dark=mix(vec3(.002,.006,.02),vec3(.035,.045,.080),air)
+        .mul(mix(vec3(1),vec3(.87,.64,.59),dusk)).mul(airlight.y)
+      const haze=exp(elev.mul(-8.355))
+      const dark=mix(vec3(.002,.006,.02),vec3(.035,.045,.080),haze)
         .mul(optical.mul(.382).add(.732)).add(vec3(.01,.014,.025).mul(throughput))
-      const sky=mix(mix(sunny,storm,rain),dark.mul(rain.mul(-.39).add(1)),night)
+      const afterglow=mix(vec3(.009,.031,.087),vec3(.134,.118,.181),haze)
+        .mul(light.w).mul(optical.mul(.38).oneMinus())
+      const sky=mix(sunny,storm,rain).add(afterglow.add(dark.mul(night)).mul(rain.mul(-.39).add(1)))
       return sky.add(celestial.radiance(d,optical,rain))
     })
   }

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
-import {Vector3} from 'three'
+import {DataUtils,Vector3} from 'three'
 import {Daylight,DAY,GOLD,NIGHT} from '../src/daylight.js'
 import data from '../src/ephemeris.json' with {type:'json'}
 
@@ -90,4 +90,34 @@ test('the stellar atlas preserves the pole, Arcturus and the Summer Triangle',()
   }
   const zenith=new Vector3(0,1,0).applyMatrix3(time.at(21.5).vault.clone().invert())
   assert.ok(zenith.x<-.16&&zenith.x>-.19,'Stars must move west')
+})
+
+test('the clear-sky volume and the beam use the same angular grid and spectral extinction',()=>{
+  const bytes=gunzipSync(readFileSync(new URL('../public/textures/diffusion.bin.gz',import.meta.url)))
+  assert.equal(bytes.readUInt32LE(0),0x314d5441)
+  const w=bytes.readUInt32LE(4),h=bytes.readUInt32LE(8),d=bytes.readUInt32LE(12)
+  assert.equal(bytes.length,16+w*h*d*8)
+  const value=(i,j,k,c)=>DataUtils.fromHalfFloat(bytes.readUInt16LE(16+2*(4*(i+w*(j+h*k))+c)))
+  for(let offset=16;offset<bytes.length;offset+=2){
+    if(bytes.readUInt16LE(offset)>=0x7c00)assert.fail('Negative or non-finite sky radiance')
+  }
+  // At zenith all relative azimuths refer to the same point.
+  for(let k=0;k<d;k++)for(let c=0;c<3;c++){
+    assert.equal(value(0,h-1,k,c),value(w-1,h-1,k,c))
+  }
+  const sky=new Daylight()
+  for(let s=0;s<600;s++){
+    sky.at(7+16*s/600)
+    const x=sky.solarIndex*(d-1),k=Math.min(Math.floor(x),d-2),t=x-k
+    const extinction=(1-t)*value(0,0,k,3)+t*value(0,0,k+1,3)
+    const {direct:v}=sky
+    assert.ok(Math.abs((v.x+v.y+v.z)/3-extinction)<.0004)
+    assert.ok(v.x>=v.y&&v.y>=v.z&&v.x<=1)
+    assert.ok(sky.fill>=0&&sky.fill<=1.09)
+  }
+  assert.ok(sky.at(DAY).fill>.95)
+  assert.ok(sky.at(GOLD).fill>.68&&sky.fill<.9)
+  assert.ok(sky.at(18.5).direct.x>5*sky.direct.z)
+  assert.equal(sky.at(NIGHT).direct.length(),0)
+  assert.ok(sky.fill<.01)
 })

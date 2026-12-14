@@ -1,5 +1,6 @@
 import {Matrix3,Matrix4,Vector3} from 'three'
 import data from './ephemeris.json' with {type:'json'}
+import irradiance from './irradiance.json' with {type:'json'}
 import {clamp,mix,smooth} from './math.js'
 
 // UT hours on the same August day, at the origin of the map. The preset
@@ -15,6 +16,8 @@ const rotation=new Matrix4()
 export class Daylight {
   sun=new Vector3()
   moon=new Vector3()
+  direct=new Vector3()
+  diffuse=new Vector3()
   // Rotate a ray in grid coordinates back to the epoch of the star atlas.
   vault=new Matrix3()
   constructor(){
@@ -65,8 +68,18 @@ export class Daylight {
     this.dusk=this.warm*(1-this.hour)
     this.red=smooth(10,1,h)*(1-smooth(-.6,-7.5,h))
     this.blue=smooth(4,-4.5,h)*(1-smooth(-5,-15,h))
+    // The scattering bake dedicates 50 of the 80 intervals to low Sun.
+    const s=this.sun.y
+    const u=this.solarIndex=clamp(s<.22?(s+.22)/.704:(s-.22)/1.68+.625,0,1)
+    const x=u*(irradiance.length-1),k=Math.min(Math.floor(x),irradiance.length-2)
+    const p=irradiance[k],q=irradiance[k+1]
+    const sample=j=>mix(p[j],q[j],x-k)
+    this.direct.set(sample(0),sample(1),sample(2))
+    this.diffuse.set(sample(3),sample(4),sample(5))
+    const rgb=this.diffuse
+    this.fill=Math.min(1.09,Math.sqrt((.2126*rgb.x+.7152*rgb.y+.0722*rgb.z)/.0595))
     this.lunar=h< -1.5
-    this.beam=this.lunar?smooth(-1.65,-9,h)*smooth(0,.15,this.moon.y):smooth(-.8,7.4,h)
+    this.beam=this.lunar?smooth(-1.65,-9,h)*smooth(0,.15,this.moon.y):smooth(-.82,1,h)
     return this
   }
 }

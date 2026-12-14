@@ -29,6 +29,7 @@ export class Celestial {
   // Apparent solar and lunar radii, star exposure and lunar exposure.
   size=uniform(new T.Vector4())
   // Solar beam, cloud warmth, low sun colour and civil twilight.
+  air=uniform(new T.Vector3())
   light=uniform(new T.Vector4())
   constructor({stars,radius}){
     this.radius=radius
@@ -42,6 +43,7 @@ export class Celestial {
     this.size.value.set(clock.sunRadius,clock.moonRadius,
       smooth(-3,-14,h),smooth(.005,.15,clock.moon.y)*smooth(5,-8,h))
     this.light.value.set(smooth(-.86,3,h),clock.warm,clock.red,clock.blue)
+    this.air.value.set(clock.solarIndex,clock.fill,smooth(-13,-5,h))
   }
   disc(d){
     const delta=d.sub(this.sun).length()

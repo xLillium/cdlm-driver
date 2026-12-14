@@ -25,6 +25,12 @@ Stars come from the [ESA Hipparcos Main Catalogue, ESA 1997, I/239/hip_main](htt
 
 Run `python scripts/ciel.py` from the repository root with [the generator dependencies](../scripts/requirements.txt) installed. The first run caches numeric observations under `data/gis`. The two generated files are included in the repository. No astronomy service is contacted during play. The browser test checks the rendered centroids of Polaris, Arcturus, Vega, Altair, Deneb and the Moon against their projected positions and checks the overcast case.
 
+## Atmospheric light
+
+[The scattering generator](../scripts/scattering.py) integrates sunlight along curved-Earth sight lines for a ground observer at 55 m. The inputs include a molecular atmosphere, aerosols and an ozone layer. It uses Rayleigh and Cornette–Shanks phase functions, resolves the horizon from either side and integrates light arriving from the sky and terrain over solid angle. Later bounces use an isotropic approximation. The model draws on [Hillaire, 2020, A Scalable and Production Ready Sky and Atmosphere Rendering Technique](https://doi.org/10.1111/cgf.14050). The aerosol loading, ground albedo and display exposure are estimates.
+
+The bake produces a half-float volume with 48 relative azimuths, 72 view elevations and 81 Sun elevations. Half of the viewing samples lie within 15° of the horizon. Near sunset the intervals between Sun elevations are about half a degree. [The direct and diffuse light table](../src/irradiance.json) uses the same solar coordinates. The renderer samples the volume for sky radiance and adjusts the beam colour, ambient fill and haze as the light fades. The blue-hour fill and cloud colours include artistic adjustments. Run `python scripts/scattering.py` to regenerate the two files without an internet connection.
+
 ## Day and dusk
 
 The sky field uses a 2 m grid and seven height levels above local terrain. The generator rasterizes the actual sloping roofs and accounts for the porous crowns in the tree inventory. At each probe, 24 horizon scans estimate sky visibility, the first horizontal moment of incoming sky and the portion obstructed by vegetation. The engine interpolates these values at the shaded surface, attenuates ambient light and estimates two diffuse bounces using the current sun and sky. The warm and green albedos are approximations. The skyline model cannot see through overhangs or resolve gaps in a leaf.

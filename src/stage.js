@@ -2,7 +2,7 @@ import sites from './landmarks.json'
 import * as T from 'three/webgpu'
 import {loadModel,materials,readBatches,tex} from './assets.js'
 import {Daylight} from './daylight.js'
-import {damp,mix} from './math.js'
+import {damp} from './math.js'
 import {roadWater} from './weather.js'
 import {Shower} from './shower.js'
 import {Mist} from './mist.js'
@@ -186,14 +186,21 @@ export class Stage {
       sun.intensity=.27*sky.beam*(1-rain*.62)
       sun.color.setRGB(.42,.651,1)
     }else{
-      sun.intensity=3.82*sky.beam*(1-rain*.91)*(1+sky.warm*.155)
-      sun.color.setRGB(1,.861-sky.warm*.36-sky.red*.238,.703-sky.warm*.48-sky.red*.146)
+      // Normalize the clear beam to the reference morning. Preserve the
+      // measured spectral falloff toward the horizon, with a warmer grade.
+      const {x,y,z}=sky.direct
+      const strength=1.10*x
+      const unit=1/Math.max(.0001,strength)
+      sun.intensity=3.82*sky.beam*(1-rain*.91)*(1+sky.warm*.38)*strength
+      sun.color.setRGB(1,y*(1.074-.206*sky.warm)*unit,z*(1.073-.427*sky.warm)*unit)
     }
-    hemisphere.intensity=mix(.66,.173,hour)+rain*.31*day-dusk*.19
-    hemisphere.color.setRGB(.775-.39*hour,.855-.276*hour,1)
+    const {fill,blue,red}=sky
+    hemisphere.intensity=.173+(.487-.086*dusk+rain*.31)*fill
+    hemisphere.color.setRGB(.775-.39*hour-.136*blue,.855-.276*hour-.058*blue,1)
     hemisphere.groundColor.setRGB(.658-.336*hour,.468-.107*hour,.258+.167*hour)
-    scene.environmentIntensity=mix(.74,.149,hour)-dusk*.17
-    scene.fog.color.setRGB(.545+.342*dusk,.65-.227*dusk,.79-.563*dusk).multiplyScalar((1-.52*rain)*(.044+.956*day))
+    scene.environmentIntensity=.149+(.591-.068*dusk)*fill
+    scene.fog.color.setRGB(.545+.261*dusk+.17*red-.282*blue,.65-.162*dusk-.082*red-.17*blue,.79-.395*dusk+.16*blue)
+      .multiplyScalar((1-.52*rain)*(.044+.956*fill))
     scene.fog.density=.00063+rain*.00131+hour*.00063+dusk*.00027
     this.lamps.strength.value=hour+dusk*.29+rain*day*.21
     this.skylight.update()
