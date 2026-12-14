@@ -9,6 +9,7 @@ await inspect('visibility',async({shot,page,log,out})=>{
   const names=process.argv.slice(2)
   if(!names.length){
     names.push('at0','at195','at335','at520','at675','at745','at866','at920','at1010',
+      'at335cockpit','at1125cockpit','mottecockpit','gareraincockpit','cinemacockpit','at1506nightcockpit',
       'mairie','cinema','cinemanightrain','gare','motte','mottewalk','thiers','mairiewalk',
       'at1305nightrain','at1488nightrainhood','at1510dusk','at1466photo','at1432cockpit')
     for(let i=1060;i<=1565;i+=10)names.push('at'+i)
@@ -17,21 +18,27 @@ await inspect('visibility',async({shot,page,log,out})=>{
   for(const name of names){
     await shot(name)
     const result=await page.evaluate(async()=>{
-      const {stage}=window.langeais,{canvas,visibility}=stage
+      const {stage,observation}=window.langeais,{canvas,visibility}=stage
+      const instancesOnly=new URLSearchParams(location.search).has('instances')
       const {width:w,height:h}=canvas
       // Restore resident indices after drawing the baseline through the
       // independent packed path. This catches missing or reordered draws,
       // including a partial final section of a façade that leaves the view.
       const lists=[]
-      for(const m of [...stage.surfaces,...stage.architecture]){
+      if(!instancesOnly)for(const m of [...stage.surfaces,...stage.architecture]){
         if(!m.runs)continue
         lists.push([m,m.runs])
         m.runs=null
         m.active.length=0
       }
       const read=async enabled=>{
-        visibility.enabled=enabled
+        stage.cullInstances(enabled)
+        visibility.enabled=instancesOnly||enabled
         await new Promise(resolve=>requestAnimationFrame(resolve))
+        stage.renderer.info.reset()
+        stage.inFrame=true
+        observation.mirrors(1)
+        stage.water.image.frame=-500
         stage.draw()
         const frame=document.createElement('canvas')
         frame.width=w;frame.height=h
@@ -85,5 +92,9 @@ await inspect('visibility',async({shot,page,log,out})=>{
   }
   const total=k=>log.rows.reduce((sum,r)=>sum+r[k],0)
   console.log(log.rows.length,'matched views',total('changed'),'pixels over 3 levels,',total('hidden'),'triangles avoided,',-total('calls'),'change in draw count')
+  if(new URLSearchParams(log.params).has('instances')){
+    assert.ok(log.rows.every(r=>r.calls>=0&&r.hidden>=0),'Extra instance submissions')
+    if(!process.argv.slice(2).length)assert.ok(total('calls')>0)
+  }
   assert.equal(total('changed'),0,'Hidden geometry affected the image')
 })

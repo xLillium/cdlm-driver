@@ -1,3 +1,4 @@
+import {instanceViews} from './instance-view.js'
 import {SoundStage} from './sound.js'
 import {readLevels} from './sound/mix.js'
 import {FrameTimes} from './pacing.js'
@@ -83,6 +84,7 @@ class Langeais {
       stage.parking=factory.parked(rows)
       stage.scene.add(stage.parking.root)
     }
+    stage.cullInstances=instanceViews(stage)
     this.through=throughTraffic(net)
     progress(78,'Preparing the RIVE 37 GT')
     await tick()
