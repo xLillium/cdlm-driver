@@ -1,11 +1,12 @@
 import sites from './landmarks.json'
 import * as T from 'three/webgpu'
 import {pmremTexture,renderGroup,uniform} from 'three/tsl'
-import {loadModel,materials,readBatches,releaseLandmarkCache,tex} from './assets.js'
+import {compressed,loadModel,materials,readBatches,releaseLandmarkCache,tex} from './assets.js'
 import {Daylight} from './daylight.js'
 import {damp} from './math.js'
 import {roadWater} from './weather.js'
 import {Shower} from './shower.js'
+import {PaintRain,paintTextures} from './vernis.js'
 import {Mist} from './mist.js'
 import {ShopLights,houseWindows} from './artisan.js'
 import {Planting} from './planting.js'
@@ -98,8 +99,9 @@ export class Stage {
     this.scene.environmentNode=pmremTexture(sky).mul(this.ambientGain)
   }
   async palette(net){
-    const [palette,water,field,lamps]=await Promise.all([
-      materials(!!net.map.enclosures),waterResources(),lightField(net),streetLights()
+    const [palette,water,field,lamps,paint]=await Promise.all([
+      materials(!!net.map.enclosures),waterResources(),lightField(net),streetLights(),
+      this.player&&compressed('vernis.bin',false,'textures/')
     ])
     this.mats=palette
     this.water=new Loire(this,net,water)
@@ -109,6 +111,7 @@ export class Stage {
     this.skylight=new Skylight(this,field)
     this.wetStreet=new WetStreet(this)
     this.shower=new Shower(this,net)
+    if(paint)this.paintRain=new PaintRain(paintTextures(paint))
     this.mist=new Mist(this)
     return this.mats
   }
@@ -153,6 +156,7 @@ export class Stage {
     if(this.resident&&this.sunSurvey!=='off')this.solar=solarSurvey(this,this.sunSurvey==='inspect')
     this.region=new SurveyRegion(this.surfaces,this.solar?.combined)
     if(this.resident&&proxies)this.coach=new Coachwork(this,proxies)
+    this.paintRain?.install(this)
     this.water.ready()
   }
   async landmark(name,position,yaw=0,distance=450){

@@ -463,6 +463,7 @@ class Langeais {
     const focus=walk.active?walk.figure.root.position:model.root.position
     if(title)this.sceneTime+=dt
     stage.update(state==='photo'?0:dt,focus,card?this.cardLight:weather)
+    stage.paintRain?.update(sim,stage,car.speed)
     stage.mist.update(sim,model,car,this.settings.traffic?traffic.near:null)
     stage.wetStreet.update(model,car)
     this.civilians.update(sim,this.focus,traffic,this.through(this.playTime,focus,this.settings.traffic))
@@ -480,6 +481,7 @@ class Langeais {
     stage.mist.reset()
     this.evening.end(weather)
     weather.rain=stage.rain=stage.wetness=name.includes('rain')?1:0
+    stage.paintRain?.reset(stage.rain)
     weather.night=name.includes('night');weather.dusk=name.includes('dusk')
     stage.resetTime(weather)
     this.playTime=14;this.acc=0

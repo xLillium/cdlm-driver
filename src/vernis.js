@@ -1,0 +1,162 @@
+import * as T from 'three/webgpu'
+import {Fn,If,uniform,float,vec2,vec3,vec4,dot,attribute,positionGeometry,normalGeometry,
+  highpModelViewMatrix,normalViewGeometry,negateOnBackSide,materialRoughness,materialClearcoat,
+  materialClearcoatRoughness,texture,dFdx,dFdy,mix,smoothstep} from 'three/tsl'
+
+export function paintTextures(raw){
+  if(raw.byteLength<20)throw Error('Missing water on paint')
+  const [signature,a,b,p,q]=new Uint32Array(raw,0,5)
+  if(signature!==0x31455652||!a||!b||!p||!q||20+4*(a*a+b*b)!==raw.byteLength)
+    throw Error('Invalid water on paint')
+  const field=(size,start,name)=>{
+    const map=new T.DataTexture(new Uint8Array(raw,start,4*size*size),size,size)
+    map.name=name
+    map.wrapS=map.wrapT=T.RepeatWrapping
+    map.generateMipmaps=true
+    map.minFilter=T.LinearMipmapLinearFilter
+    map.magFilter=T.LinearFilter
+    map.anisotropy=4
+    map.needsUpdate=true
+    return map
+  }
+  return {caps:field(a,20,'RIVE · perles'),tracks:field(b,20+4*a*a,'RIVE · filets'),
+    spacing:p/1000,stride:q/1000}
+}
+
+// Use the survey at the car itself. A camera on the other side of a portal
+// (or a player walking away from the RIVE) must have no say in deposition.
+export function underCover(roofList,position){
+  const {x,y,z}=position
+  outer:for(const roof of roofList){
+    if(y+1.27>=roof.ceiling)continue
+    for(const p of roof.planes)if(p.x*x+p.y+p.z*z>0)continue outer
+    return true
+  }
+  return false
+}
+
+// Both paint batches retain the original glTF frame, in metres, nose at -X.
+// Sample in that frame to keep the fine details stuck to the curved body.
+// The runner layer falls towards -Y on the doors and sheds towards +X on the
+// bonnet. The stationary population never scrolls with the car or the camera.
+function drops(data,water,flow,wet){
+  const {caps,tracks,spacing,stride}=data
+  return Fn(()=>{
+    const result=vec4(0).toVar()
+    const p=positionGeometry
+    // Derivatives must be taken before the per-finish branch. The small
+    // distortion breaks up repetitions without crossing a UV seam.
+    const dx=dFdx(p).toVar(),dy=dFdy(p).toVar()
+    If(wet.greaterThan(.0001),()=>{
+      const q=p.add(p.yzx.mul(15.43).add(p.zxy.mul(9.7)).sin().mul(.0081))
+      const n=normalGeometry
+      const w2=n.mul(n),w6=w2.mul(w2).mul(w2)
+      const w=w6.div(w6.x.add(w6.y).add(w6.z).max(.001))
+      // Mip-filter the premultiplied nucleation order with the covered
+      // area. Sub-pixel droplets gradually merge into the continuous film.
+      const sample=(map,coord,x,y,offset,scale)=>{
+        const value=texture(map,coord.div(scale).add(offset)).grad(x.div(scale),y.div(scale))
+        const birth=value.a.div(value.b.max(.004)).mul(.77)
+        const amount=smoothstep(birth,birth.add(.245),wet)
+        return vec3(value.rg.mul(255/127).sub(128/127),value.b).mul(amount)
+      }
+      const top=sample(caps,q.xz,dx.xz,dy.xz,0,spacing).mul(w.y).toVar()
+      const side=sample(caps,q.xy,dx.xy,dy.xy,.37,spacing).mul(w.z).toVar()
+      const end=sample(caps,q.zy,dx.zy,dy.zy,.71,spacing).mul(w.x).toVar()
+      If(flow.greaterThan(.001),()=>{
+        const along=v=>vec2(v.z,v.x.negate())
+        const run=sample(tracks,along(q),along(dx),along(dy),vec2(0,water.z),stride)
+        const fall=sample(tracks,q.xy,dx.xy,dy.xy,vec2(.31,water.y),stride)
+        const tail=sample(tracks,q.zy,dx.zy,dy.zy,vec2(.62,water.y),stride)
+        top.addAssign(vec3(run.y.negate(),run.x,run.z).mul(w.y).mul(water.w).mul(flow))
+        side.addAssign(fall.mul(w.z).mul(flow))
+        end.addAssign(tail.mul(w.x).mul(flow))
+      })
+      const slope=vec3(top.x.add(side.x),side.y.add(end.y),top.y.add(end.x))
+      const area=top.z.add(side.z).add(end.z).min(1)
+      result.assign(vec4(slope,area))
+    })
+    return result
+  })()
+}
+
+function varnish(material,paint,mixed){
+  const {water,flow,data}=paint
+  const wet=water.x.mul(mixed?attribute('enamel','float'):float(1))
+  const field=drops(data,water,flow,wet)
+  // Rotate only the perturbation. Translating the world position through
+  // a kilometre-scale scene here would introduce visible swimming.
+  const base=negateOnBackSide(normalViewGeometry)
+  const tilt=highpModelViewMatrix.mul(vec4(field.xyz,0)).xyz
+  const tangent=tilt.sub(base.mul(dot(tilt,base)))
+  const deform=k=>wet.greaterThan(.0001).select(base.add(tangent.mul(k)).normalize(),base)
+  // Very small curved mirrors concentrate the sun into subpixel flashes.
+  // Widen the lobe only where its slope changes within a screen pixel.
+  const dx=dFdx(field.xyz),dy=dFdy(field.xyz)
+  const variance=dot(dx,dx).add(dot(dy,dy))
+  const spread=smoothstep(.002,.176,variance).mul(wet)
+  material.normalNode=deform(.49)
+  material.clearcoatNormalNode=deform(1.34)
+  const rough=material.roughnessNode??materialRoughness
+  const coat=material.clearcoatNode??materialClearcoat
+  const sheen=material.clearcoatRoughnessNode??materialClearcoatRoughness
+  material.roughnessNode=mix(rough,.168,wet).sub(field.w.mul(.026)).add(spread.mul(.089))
+  material.clearcoatNode=mix(coat,.735,wet).add(field.w.mul(.24))
+  material.clearcoatRoughnessNode=mix(sheen,.087,wet).sub(field.w.mul(.011)).add(spread.mul(.131))
+}
+
+export class PaintRain {
+  water=uniform(new T.Vector4(0,0,0,0))
+  flow=uniform(0)
+  enabled=true
+  constructor(data){
+    this.data=data
+    this.reset(0)
+  }
+  install(stage){
+    const materials=new Map()
+    stage.player.traverse(mesh=>{
+      if(!mesh.isMesh)return
+      const original=mesh.material
+      const trim=original.name.startsWith('RIVE · metal')
+      if(!trim&&!original.name.startsWith('01 '))return
+      if(!materials.has(original)){
+        const node=stage.renderer.library.fromMaterial(original)
+        if(!node)return
+        varnish(node,this,trim)
+        materials.set(original,node)
+      }
+      mesh.material=materials.get(original)
+    })
+  }
+  reset(deposit){
+    this.amount=deposit
+    this.down=0;this.back=0;this.sweep=0
+  }
+  update(dt,stage,speed){
+    const {player,camera,shower,rain,hour}=stage
+    if(!this.amount&&rain<.012){
+      this.water.value.setScalar(0)
+      this.flow.value=0
+      return
+    }
+    if(dt>0){
+      const caught=rain>=.012&&!underCover(shower.roofs,player.position)?rain:0
+      const wind=Math.min(1,Math.abs(speed)/32)
+      // Independent, exponential deposition and shedding. A passing shower
+      // can leave beads long after the last rain streak has vanished.
+      const fill=.84*caught
+      const drain=(1-caught)*(.024+.021*(1-hour))+.079*wind*wind
+      const rate=fill+drain
+      this.amount+=(fill/rate-this.amount)*-Math.expm1(-rate*dt)
+      if(!caught&&this.amount<.001)this.amount=0
+      const charge=this.amount*this.amount
+      this.down=(this.down+dt*(.026+.079*charge)/this.data.stride)%1
+      this.back=(this.back+dt*(.0038+.29*wind*wind)*charge*Math.sign(speed)/this.data.stride)%1
+      this.sweep+=(Math.min(1,wind*2.7)-this.sweep)*-Math.expm1(-3.7*dt)
+    }
+    const selected=this.enabled&&player.position.distanceToSquared(camera.position)<38**2
+    this.water.value.set(selected?this.amount:0,this.down,this.back,this.sweep)
+    this.flow.value=stage.quality==='performance'?0:Math.min(1,Math.max(0,2.1*this.amount-.86))
+  }
+}
