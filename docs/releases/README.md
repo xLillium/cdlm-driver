@@ -6,6 +6,7 @@ Each row links the change you can see or feel to the evidence behind it. The gam
 
 | Version | What changed for the driver | Try it | Evidence |
 |:---|:---|:---|:---|
+| [**0.6.3**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.6.3) | Trace the cellar arch, rain tracks and repairs on 31 elevations along Rue Gambetta. | [Move the magnifier](https://cdlm-driver.vercel.app/releases/v0.6.3/patine.html#cave) | [Alignment and 24 drives](v0.6.3) |
 | [**0.6.2**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.6.2) | Look through 67 windows on Rue Gambetta. Eight furnished sets respond to the moving camera and the light outside. | [Five moving comparisons](https://cdlm-driver.vercel.app/releases/v0.6.2/rooms.html#chambre) | [Stereo checks and frame times](v0.6.2) |
 | [**0.6.1**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.6.1) | New stone relief, dormers and wrought iron along Rue Gambetta. Two false gables now follow the measured eaves. | [Drive to the château](https://cdlm-driver.vercel.app/?place=gambetta) | [30 comparisons](https://cdlm-driver.vercel.app/releases/v0.6.1/walk.html#lucarnes) · [Survey and frame times](v0.6.1) |
 | [**0.6.0**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.6.0) | Warm stone, cool shade and a moving band of light over the RIVE make the route easier to read. | [Drive Rue Gambetta](https://cdlm-driver.vercel.app/?place=gambetta&evening) | [49 comparisons](https://cdlm-driver.vercel.app/releases/v0.6.0/colour.html#gambetta/day) · [Results and film](v0.6.0) |

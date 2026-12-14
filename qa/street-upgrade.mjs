@@ -16,8 +16,8 @@ mkdirSync(folder,{recursive:true})
 const ctx=await chromium.launchPersistentContext(profile,{channel:'chromium',headless:true,
   viewport:{width:1920,height:1080},args:['--enable-gpu','--enable-unsafe-webgpu','--disable-background-timer-throttling']})
 const page=ctx.pages()[0]
-const files=['assets/landmark_gambetta.glb','map/lamplight.bin.gz']
-const installed=[...files,'textures/logis.webp','textures/reflets.webp']
+const installed=process.env.QA_ASSETS?.split(' ').filter(Boolean)||
+  ['assets/landmark_gambetta.glb','map/lamplight.bin.gz','textures/logis.webp','textures/reflets.webp']
 const errors=[]
 const hash=d=>createHash('sha256').update(d).digest('hex')
 const all=[]
@@ -40,42 +40,58 @@ const read=async(paths)=>page.evaluate(async paths=>{
   }
   return result
 },paths)
+const visit=async()=>{
+  all.length=0
+  await page.goto(url+'?place=gambetta&night',{waitUntil:'domcontentloaded'})
+  await page.waitForFunction(()=>window.__THREE_GAME_TEST_HOOKS__||window.loadError,null,{timeout:145000})
+  assert.equal(await page.evaluate(()=>window.loadError),undefined)
+  const state=await page.evaluate(()=>window.__THREE_GAME_TEST_HOOKS__.getDiagnostics())
+  assert.equal(state.backend,'WebGPU')
+  assert.equal(state.screen,'play')
+  return installed.map(f=>{
+    const response=all.find(p=>new URL(p.url()).pathname==='/'+f)
+    assert.ok(response,f)
+    assert.equal(response.status(),200)
+    const key=new URL(response.url())
+    assert.equal(key.origin,new URL(url).origin)
+    return f+key.search
+  })
+}
 try{
   await page.goto(url+'mark.svg')
   if(mode==='prime'){
-    const a=await read(files),b=await read(files)
-    for(const f of files){
-      assert.equal(a[f].hash,b[f].hash)
-      assert.equal(b[f].transfer,0)
-      console.log(f,b[f].hash.slice(0,12),b[f].cache,'cache hit')
+    // Read the exact versioned resources from a real game launch. The
+    // unversioned paths can now be absent from a returning player's cache.
+    const paths=await visit()
+    const saved={}
+    await page.goto(url+'mark.svg')
+    const a=await read(paths),b=await read(paths)
+    for(const [i,resource] of paths.entries()){
+      assert.equal(a[resource].hash,b[resource].hash)
+      assert.equal(b[resource].transfer,0)
+      console.log(resource,b[resource].hash.slice(0,12),b[resource].cache,'cache hit')
+      saved[installed[i]]={...b[resource],resource}
     }
-    writeFileSync(join(folder,'prior.json'),JSON.stringify(b,null,2))
+    assert.deepEqual(errors,[])
+    writeFileSync(join(folder,'prior.json'),JSON.stringify(saved,null,2))
   }else{
     const previous=JSON.parse(readFileSync(join(folder,'prior.json')))
-    const old=await read(files)
-    for(const f of files){
-      assert.equal(old[f].transfer,0,'browser cache expired '+f)
-      assert.equal(old[f].hash,previous[f].hash)
-    }
-    all.length=0
-    await page.goto(url+'?place=gambetta&night',{waitUntil:'domcontentloaded'})
-    await page.waitForFunction(()=>window.__THREE_GAME_TEST_HOOKS__||window.loadError,null,{timeout:145000})
-    assert.equal(await page.evaluate(()=>window.loadError),undefined)
-    const state=await page.evaluate(()=>window.__THREE_GAME_TEST_HOOKS__.getDiagnostics())
-    assert.equal(state.backend,'WebGPU')
-    assert.equal(state.screen,'play')
-    const result={}
+    const old=await read(Object.values(previous).map(a=>a.resource))
     for(const f of installed){
-      const response=all.find(p=>new URL(p.url()).pathname==='/'+f)
-      assert.ok(response,f)
-      const revision=new URL(response.url()).searchParams.get('v')
+      const {resource,hash}=previous[f]
+      assert.equal(old[resource].transfer,0,'browser cache expired '+resource)
+      assert.equal(old[resource].hash,hash)
+    }
+    const paths=await visit()
+    const result={}
+    for(const [i,f] of installed.entries()){
+      const resource=paths[i]
+      const revision=new URL(resource,url).searchParams.get('v')
       const expected=hash(readFileSync(join('public',f))).slice(0,16)
       assert.equal(revision,expected,f)
       // Loading a whole town can evict early responses from the remote
       // inspector. Re-read the exact URL inside the tab and verify that
       // the browser can still serve those bytes without a transfer.
-      const resource=f+'?v='+revision
-      assert.equal(response.status(),200)
       const cached=(await read([resource]))[resource]
       assert.equal(cached.transfer,0,resource)
       const digest=cached.hash
@@ -83,7 +99,10 @@ try{
       console.log(f,revision,digest.slice(0,12),digest!==previous[f]?.hash?'changed':'same')
       result[f]={revision,digest,transfer:cached.transfer}
     }
-    assert.notEqual(result[files[0]].digest,previous[files[0]].hash)
+    assert.ok(installed.some(f=>result[f].digest!==previous[f].hash),'No asset changed')
+    for(const f of installed){
+      if(result[f].digest!==previous[f].hash)assert.notEqual(previous[f].resource,paths[installed.indexOf(f)])
+    }
     await page.screenshot({path:join(folder,'drive.jpg'),quality:90})
     assert.deepEqual(errors,[])
     writeFileSync(join(folder,'check.json'),JSON.stringify({old,result,errors},null,2))

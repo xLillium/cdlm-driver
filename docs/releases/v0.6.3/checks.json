@@ -1,0 +1,2688 @@
+{
+  "version": "v0.6.3",
+  "runtime": "0c5205549bc8b9f8970eda8ca39ff4b5b0c96959",
+  "conditions": "Chromium, RTX 2080 Ti and Ryzen 7 3800X at 1920x1080 High. Local production builds with traffic, live audio and automatic scene scale. Four trips per camera per version. No outliers dropped.",
+  "unitTests": 165,
+  "driving": [
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1866,
+      "seconds": 13.41,
+      "avgFps": 139.15,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7.1,
+      "p99": 13.9,
+      "worst": 14,
+      "cpu50": 5.3,
+      "cpu95": 8.5,
+      "cpuMax": 13.4,
+      "build": "v0.6.2",
+      "route": "day",
+      "series": "A",
+      "timingFile": "timings/WebGPU-afday062GPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 59.194,
+      "maxOffRoute": 0.113,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1866
+      },
+      "scaleChanges": 0,
+      "medianDraws": 518.0,
+      "peakDraws": 660,
+      "medianTriangles": 2451415.5,
+      "peakTriangles": 3537344,
+      "lateFrames": [],
+      "longestLateSequence": 0,
+      "peakRendererMiB": 2105
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2100,
+      "seconds": 15.94,
+      "avgFps": 131.71,
+      "late": 3,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.9,
+      "cpu50": 6.1,
+      "cpu95": 10.3,
+      "cpuMax": 16.5,
+      "build": "v0.6.2",
+      "route": "nightRain",
+      "series": "A",
+      "timingFile": "timings/WebGPU-afnight062GPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.27,
+      "maxOffRoute": 0.107,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 2100
+      },
+      "scaleChanges": 0,
+      "medianDraws": 542.0,
+      "peakDraws": 819,
+      "medianTriangles": 2411795.0,
+      "peakTriangles": 3953287,
+      "lateFrames": [
+        {
+          "frameIndex": 826,
+          "metres": 1488.94,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 13.5,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 830,
+          "metres": 1489.26,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 14,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 840,
+          "metres": 1489.89,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 14.5,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1,
+      "peakRendererMiB": 2105
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "hood",
+        "weather": "dusk",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/weather,10/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2013,
+      "seconds": 14.72,
+      "avgFps": 136.8,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 13.8,
+      "p99": 13.9,
+      "worst": 14.1,
+      "cpu50": 5.9,
+      "cpu95": 9,
+      "cpuMax": 14.5,
+      "build": "v0.6.2",
+      "route": "duskIntoRain",
+      "series": "A",
+      "timingFile": "timings/WebGPU-afeve062GPU.csv",
+      "startCamera": "Hood",
+      "endCamera": "Hood",
+      "audio": "running",
+      "peakKmh": 59.196,
+      "maxOffRoute": 0.112,
+      "reachedActions": [
+        "4/weather",
+        "10/time"
+      ],
+      "scaleCounts": {
+        "1": 2013
+      },
+      "scaleChanges": 0,
+      "medianDraws": 513,
+      "peakDraws": 667,
+      "medianTriangles": 2692202,
+      "peakTriangles": 3696725,
+      "lateFrames": [],
+      "longestLateSequence": 0,
+      "peakRendererMiB": 2105,
+      "replayedMetres1488to1498": {
+        "peakIntervalMs": 14,
+        "late": 0,
+        "samples": 181
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1879,
+      "seconds": 13.41,
+      "avgFps": 140.13,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7.1,
+      "p99": 13.9,
+      "worst": 14,
+      "cpu50": 5.7,
+      "cpu95": 8.3,
+      "cpuMax": 13.1,
+      "build": "v0.6.2",
+      "route": "day",
+      "series": "B",
+      "timingFile": "timings/WebGPU-afday062bGPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 59.195,
+      "maxOffRoute": 0.113,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1879
+      },
+      "scaleChanges": 0,
+      "medianDraws": 516,
+      "peakDraws": 654,
+      "medianTriangles": 2457360,
+      "peakTriangles": 3518953,
+      "lateFrames": [],
+      "longestLateSequence": 0,
+      "peakRendererMiB": 2105
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1990,
+      "seconds": 15.92,
+      "avgFps": 125.03,
+      "late": 2,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.8,
+      "cpu50": 6.9,
+      "cpu95": 11,
+      "cpuMax": 17.4,
+      "build": "v0.6.2",
+      "route": "nightRain",
+      "series": "B",
+      "timingFile": "timings/WebGPU-afnight062bGPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.269,
+      "maxOffRoute": 0.108,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1990
+      },
+      "scaleChanges": 0,
+      "medianDraws": 543.0,
+      "peakDraws": 815,
+      "medianTriangles": 2426350.0,
+      "peakTriangles": 4193282,
+      "lateFrames": [
+        {
+          "frameIndex": 127,
+          "metres": 1426.83,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.7,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 839,
+          "metres": 1491.13,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.2,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1,
+      "peakRendererMiB": 2105
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "hood",
+        "weather": "dusk",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/weather,10/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1893,
+      "seconds": 14.75,
+      "avgFps": 128.34,
+      "late": 2,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.8,
+      "cpu50": 6.5,
+      "cpu95": 10.1,
+      "cpuMax": 17.1,
+      "build": "v0.6.2",
+      "route": "duskIntoRain",
+      "series": "B",
+      "timingFile": "timings/WebGPU-afeve062bGPU.csv",
+      "startCamera": "Hood",
+      "endCamera": "Hood",
+      "audio": "running",
+      "peakKmh": 59.201,
+      "maxOffRoute": 0.113,
+      "reachedActions": [
+        "4/weather",
+        "10/time"
+      ],
+      "scaleCounts": {
+        "1": 1893
+      },
+      "scaleChanges": 0,
+      "medianDraws": 512,
+      "peakDraws": 666,
+      "medianTriangles": 2684269,
+      "peakTriangles": 3592709,
+      "lateFrames": [
+        {
+          "frameIndex": 552,
+          "metres": 1474.92,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17.1,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 630,
+          "metres": 1483.42,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 8.8,
+          "gapBetweenUpdatesMs": 6,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1,
+      "peakRendererMiB": 2105,
+      "replayedMetres1488to1498": {
+        "peakIntervalMs": 14.1,
+        "late": 0,
+        "samples": 163
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1742,
+      "seconds": 13.39,
+      "avgFps": 130.05,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 15,
+      "worst": 15.1,
+      "cpu50": 5.5,
+      "cpu95": 8.6,
+      "cpuMax": 15.9,
+      "build": "v0.6.3",
+      "route": "day",
+      "series": "A",
+      "timingFile": "timings/WebGPU-afday063GPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 59.201,
+      "maxOffRoute": 0.113,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1742
+      },
+      "scaleChanges": 0,
+      "medianDraws": 519.0,
+      "peakDraws": 659,
+      "medianTriangles": 2466912.0,
+      "peakTriangles": 3462430,
+      "lateFrames": [],
+      "longestLateSequence": 0,
+      "peakRendererMiB": 2160
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2117,
+      "seconds": 15.94,
+      "avgFps": 132.77,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 7.6,
+      "worst": 15.1,
+      "cpu50": 5.5,
+      "cpu95": 8.1,
+      "cpuMax": 13.8,
+      "build": "v0.6.3",
+      "route": "nightRain",
+      "series": "A",
+      "timingFile": "timings/WebGPU-afnight063GPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.266,
+      "maxOffRoute": 0.107,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 2117
+      },
+      "scaleChanges": 0,
+      "medianDraws": 541,
+      "peakDraws": 819,
+      "medianTriangles": 2436522,
+      "peakTriangles": 4000502,
+      "lateFrames": [],
+      "longestLateSequence": 0,
+      "peakRendererMiB": 2160
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "hood",
+        "weather": "dusk",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/weather,10/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1898,
+      "seconds": 14.75,
+      "avgFps": 128.66,
+      "late": 1,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 15,
+      "worst": 22.5,
+      "cpu50": 6.2,
+      "cpu95": 9,
+      "cpuMax": 16.8,
+      "build": "v0.6.3",
+      "route": "duskIntoRain",
+      "series": "A",
+      "timingFile": "timings/WebGPU-afeve063GPU.csv",
+      "startCamera": "Hood",
+      "endCamera": "Hood",
+      "audio": "running",
+      "peakKmh": 59.2,
+      "maxOffRoute": 0.113,
+      "reachedActions": [
+        "4/weather",
+        "10/time"
+      ],
+      "scaleCounts": {
+        "1": 1898
+      },
+      "scaleChanges": 0,
+      "medianDraws": 514.0,
+      "peakDraws": 668,
+      "medianTriangles": 2703953.0,
+      "peakTriangles": 3530623,
+      "lateFrames": [
+        {
+          "frameIndex": 637,
+          "metres": 1482.44,
+          "intervalMs": 22.5,
+          "priorUpdateMs": 16.8,
+          "gapBetweenUpdatesMs": 1.1,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1,
+      "peakRendererMiB": 2160,
+      "replayedMetres1488to1498": {
+        "peakIntervalMs": 15.1,
+        "late": 0,
+        "samples": 187
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1768,
+      "seconds": 13.4,
+      "avgFps": 131.91,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 14,
+      "cpu50": 6.3,
+      "cpu95": 9.5,
+      "cpuMax": 14.2,
+      "build": "v0.6.3",
+      "route": "day",
+      "series": "B",
+      "timingFile": "timings/WebGPU-afday063bGPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 59.199,
+      "maxOffRoute": 0.113,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1768
+      },
+      "scaleChanges": 0,
+      "medianDraws": 517.0,
+      "peakDraws": 656,
+      "medianTriangles": 2482490.5,
+      "peakTriangles": 3453408,
+      "lateFrames": [],
+      "longestLateSequence": 0,
+      "peakRendererMiB": 2160
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2013,
+      "seconds": 15.92,
+      "avgFps": 126.47,
+      "late": 7,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 21.2,
+      "cpu50": 6.5,
+      "cpu95": 11.3,
+      "cpuMax": 17.2,
+      "build": "v0.6.3",
+      "route": "nightRain",
+      "series": "B",
+      "timingFile": "timings/WebGPU-afnight063bGPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.27,
+      "maxOffRoute": 0.108,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 2013
+      },
+      "scaleChanges": 0,
+      "medianDraws": 544,
+      "peakDraws": 797,
+      "medianTriangles": 2420114,
+      "peakTriangles": 3998054,
+      "lateFrames": [
+        {
+          "frameIndex": 45,
+          "metres": 1423.49,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 14.1,
+          "gapBetweenUpdatesMs": 0.5,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 94,
+          "metres": 1425.34,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 13.9,
+          "gapBetweenUpdatesMs": 1.1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 103,
+          "metres": 1425.94,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.8,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 221,
+          "metres": 1437.85,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 14.3,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 924,
+          "metres": 1494.37,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 16.7,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1133,
+          "metres": 1504.91,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.6,
+          "gapBetweenUpdatesMs": 0.5,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1712,
+          "metres": 1531.22,
+          "intervalMs": 21.2,
+          "priorUpdateMs": 14.7,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1,
+      "peakRendererMiB": 2160
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "hood",
+        "weather": "dusk",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/weather,10/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1858,
+      "seconds": 14.79,
+      "avgFps": 125.64,
+      "late": 5,
+      "overTwo": 1,
+      "median": 7.4,
+      "p95": 13.9,
+      "p99": 15,
+      "worst": 140.7,
+      "cpu50": 6.2,
+      "cpu95": 9.9,
+      "cpuMax": 19,
+      "build": "v0.6.3",
+      "route": "duskIntoRain",
+      "series": "B",
+      "timingFile": "timings/WebGPU-afeve063bGPU.csv",
+      "startCamera": "Hood",
+      "endCamera": "Hood",
+      "audio": "running",
+      "peakKmh": 59.199,
+      "maxOffRoute": 0.113,
+      "reachedActions": [
+        "4/weather",
+        "10/time"
+      ],
+      "scaleCounts": {
+        "1": 1516,
+        "0.875": 342
+      },
+      "scaleChanges": 2,
+      "medianDraws": 512.0,
+      "peakDraws": 668,
+      "medianTriangles": 2706182.0,
+      "peakTriangles": 3506339,
+      "lateFrames": [
+        {
+          "frameIndex": 795,
+          "metres": 1491.85,
+          "intervalMs": 140.7,
+          "priorUpdateMs": 4.5,
+          "gapBetweenUpdatesMs": 136.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 797,
+          "metres": 1492.58,
+          "intervalMs": 22.6,
+          "priorUpdateMs": 6.4,
+          "gapBetweenUpdatesMs": 11.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 798,
+          "metres": 1492.75,
+          "intervalMs": 33.2,
+          "priorUpdateMs": 8,
+          "gapBetweenUpdatesMs": 24.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 800,
+          "metres": 1493.03,
+          "intervalMs": 21,
+          "priorUpdateMs": 8.8,
+          "gapBetweenUpdatesMs": 8.8,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 960,
+          "metres": 1502.5,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 19,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 0.875
+        }
+      ],
+      "longestLateSequence": 2,
+      "peakRendererMiB": 2160,
+      "replayedMetres1488to1498": {
+        "peakIntervalMs": 140.7,
+        "late": 4,
+        "samples": 149
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1818,
+      "seconds": 13.43,
+      "avgFps": 135.37,
+      "late": 3,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.8,
+      "p99": 13.9,
+      "worst": 20.9,
+      "cpu50": 5.9,
+      "cpu95": 9.2,
+      "cpuMax": 17.8,
+      "build": "v0.6.2",
+      "route": "day",
+      "series": "C",
+      "timingFile": "timings/WebGPU-afday062cGPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 59.197,
+      "maxOffRoute": 0.113,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1818
+      },
+      "scaleChanges": 0,
+      "medianDraws": 517.0,
+      "peakDraws": 651,
+      "medianTriangles": 2443433.0,
+      "peakTriangles": 3516484,
+      "lateFrames": [
+        {
+          "frameIndex": 515,
+          "metres": 1471.19,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17.8,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 517,
+          "metres": 1471.69,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 17.2,
+          "gapBetweenUpdatesMs": 2,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1247,
+          "metres": 1517.12,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 15.2,
+          "gapBetweenUpdatesMs": 1.6,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1,
+      "peakRendererMiB": 2105
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1819,
+      "seconds": 15.92,
+      "avgFps": 114.28,
+      "late": 11,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 21,
+      "cpu50": 7.4,
+      "cpu95": 13,
+      "cpuMax": 18.5,
+      "build": "v0.6.2",
+      "route": "nightRain",
+      "series": "C",
+      "timingFile": "timings/WebGPU-afnight062cGPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.274,
+      "maxOffRoute": 0.107,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1819
+      },
+      "scaleChanges": 0,
+      "medianDraws": 540,
+      "peakDraws": 806,
+      "medianTriangles": 2400731,
+      "peakTriangles": 3995775,
+      "lateFrames": [
+        {
+          "frameIndex": 31,
+          "metres": 1423.31,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 14.6,
+          "gapBetweenUpdatesMs": 1.1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 53,
+          "metres": 1423.97,
+          "intervalMs": 21,
+          "priorUpdateMs": 16.5,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 63,
+          "metres": 1424.44,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17.3,
+          "gapBetweenUpdatesMs": 1.2,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 223,
+          "metres": 1438.18,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 18.3,
+          "gapBetweenUpdatesMs": 1.1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 239,
+          "metres": 1440.59,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 18.2,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 240,
+          "metres": 1440.95,
+          "intervalMs": 21,
+          "priorUpdateMs": 18.5,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 400,
+          "metres": 1464.68,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.9,
+          "gapBetweenUpdatesMs": 1.3,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 449,
+          "metres": 1472.19,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 16.2,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 460,
+          "metres": 1474.07,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.3,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 491,
+          "metres": 1478.07,
+          "intervalMs": 21,
+          "priorUpdateMs": 17.5,
+          "gapBetweenUpdatesMs": 1.3,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 531,
+          "metres": 1481.9,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 13.7,
+          "gapBetweenUpdatesMs": 1.1,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 2,
+      "peakRendererMiB": 2105
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "hood",
+        "weather": "dusk",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/weather,10/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2092,
+      "seconds": 14.72,
+      "avgFps": 142.17,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7,
+      "p99": 13.8,
+      "worst": 13.9,
+      "cpu50": 5.4,
+      "cpu95": 7.9,
+      "cpuMax": 13.1,
+      "build": "v0.6.2",
+      "route": "duskIntoRain",
+      "series": "C",
+      "timingFile": "timings/WebGPU-afeve062cGPU.csv",
+      "startCamera": "Hood",
+      "endCamera": "Hood",
+      "audio": "running",
+      "peakKmh": 59.197,
+      "maxOffRoute": 0.113,
+      "reachedActions": [
+        "4/weather",
+        "10/time"
+      ],
+      "scaleCounts": {
+        "1": 2092
+      },
+      "scaleChanges": 0,
+      "medianDraws": 514.0,
+      "peakDraws": 670,
+      "medianTriangles": 2689826.0,
+      "peakTriangles": 3502977,
+      "lateFrames": [],
+      "longestLateSequence": 0,
+      "peakRendererMiB": 2105,
+      "replayedMetres1488to1498": {
+        "peakIntervalMs": 7.1,
+        "late": 0,
+        "samples": 212
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1820,
+      "seconds": 13.4,
+      "avgFps": 135.79,
+      "late": 2,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.8,
+      "p99": 13.9,
+      "worst": 20.9,
+      "cpu50": 5.7,
+      "cpu95": 9.1,
+      "cpuMax": 15.8,
+      "build": "v0.6.2",
+      "route": "day",
+      "series": "D",
+      "timingFile": "timings/WebGPU-afday062dGPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 59.2,
+      "maxOffRoute": 0.113,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1820
+      },
+      "scaleChanges": 0,
+      "medianDraws": 521.0,
+      "peakDraws": 657,
+      "medianTriangles": 2464562.5,
+      "peakTriangles": 3520419,
+      "lateFrames": [
+        {
+          "frameIndex": 238,
+          "metres": 1435.63,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 13.7,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 328,
+          "metres": 1447.03,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 14.3,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1,
+      "peakRendererMiB": 2105
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2081,
+      "seconds": 15.94,
+      "avgFps": 130.57,
+      "late": 4,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.9,
+      "cpu50": 6.5,
+      "cpu95": 10.4,
+      "cpuMax": 17.2,
+      "build": "v0.6.2",
+      "route": "nightRain",
+      "series": "D",
+      "timingFile": "timings/WebGPU-afnight062dGPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.267,
+      "maxOffRoute": 0.108,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 2081
+      },
+      "scaleChanges": 0,
+      "medianDraws": 542,
+      "peakDraws": 815,
+      "medianTriangles": 2427813,
+      "peakTriangles": 4336252,
+      "lateFrames": [
+        {
+          "frameIndex": 373,
+          "metres": 1445.8,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17,
+          "gapBetweenUpdatesMs": 1.1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 375,
+          "metres": 1446.28,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17.2,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 379,
+          "metres": 1447.22,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.4,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1300,
+          "metres": 1508.8,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.4,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1,
+      "peakRendererMiB": 2105
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "hood",
+        "weather": "dusk",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/weather,10/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1919,
+      "seconds": 14.72,
+      "avgFps": 130.35,
+      "late": 3,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 21,
+      "cpu50": 6.5,
+      "cpu95": 10.1,
+      "cpuMax": 19.2,
+      "build": "v0.6.2",
+      "route": "duskIntoRain",
+      "series": "D",
+      "timingFile": "timings/WebGPU-afeve062dGPU.csv",
+      "startCamera": "Hood",
+      "endCamera": "Hood",
+      "audio": "running",
+      "peakKmh": 59.197,
+      "maxOffRoute": 0.113,
+      "reachedActions": [
+        "4/weather",
+        "10/time"
+      ],
+      "scaleCounts": {
+        "1": 1919
+      },
+      "scaleChanges": 0,
+      "medianDraws": 516,
+      "peakDraws": 667,
+      "medianTriangles": 2696483,
+      "peakTriangles": 3708122,
+      "lateFrames": [
+        {
+          "frameIndex": 1382,
+          "metres": 1519.55,
+          "intervalMs": 21,
+          "priorUpdateMs": 13.9,
+          "gapBetweenUpdatesMs": 1.4,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1700,
+          "metres": 1533.97,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 19.2,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1701,
+          "metres": 1534.04,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 15.5,
+          "gapBetweenUpdatesMs": 1.9,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 2,
+      "peakRendererMiB": 2105,
+      "replayedMetres1488to1498": {
+        "peakIntervalMs": 14,
+        "late": 0,
+        "samples": 201
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1794,
+      "seconds": 13.41,
+      "avgFps": 133.78,
+      "late": 2,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.8,
+      "cpu50": 6.1,
+      "cpu95": 9.7,
+      "cpuMax": 16.3,
+      "build": "v0.6.3",
+      "route": "day",
+      "series": "C",
+      "timingFile": "timings/WebGPU-afday063cGPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 59.197,
+      "maxOffRoute": 0.113,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1794
+      },
+      "scaleChanges": 0,
+      "medianDraws": 517.0,
+      "peakDraws": 643,
+      "medianTriangles": 2467194.5,
+      "peakTriangles": 3344360,
+      "lateFrames": [
+        {
+          "frameIndex": 332,
+          "metres": 1450.32,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 14.1,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 335,
+          "metres": 1451.01,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 15,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1,
+      "peakRendererMiB": 2160
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2032,
+      "seconds": 15.94,
+      "avgFps": 127.44,
+      "late": 1,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.9,
+      "cpu50": 6.7,
+      "cpu95": 10.9,
+      "cpuMax": 16.6,
+      "build": "v0.6.3",
+      "route": "nightRain",
+      "series": "C",
+      "timingFile": "timings/WebGPU-afnight063cGPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.27,
+      "maxOffRoute": 0.107,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 2032
+      },
+      "scaleChanges": 0,
+      "medianDraws": 544.0,
+      "peakDraws": 832,
+      "medianTriangles": 2435628.0,
+      "peakTriangles": 4000415,
+      "lateFrames": [
+        {
+          "frameIndex": 56,
+          "metres": 1423.47,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15,
+          "gapBetweenUpdatesMs": 0.4,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1,
+      "peakRendererMiB": 2160
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "hood",
+        "weather": "dusk",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/weather,10/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1948,
+      "seconds": 14.72,
+      "avgFps": 132.32,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 14,
+      "cpu50": 6.2,
+      "cpu95": 9.6,
+      "cpuMax": 13.7,
+      "build": "v0.6.3",
+      "route": "duskIntoRain",
+      "series": "C",
+      "timingFile": "timings/WebGPU-afeve063cGPU.csv",
+      "startCamera": "Hood",
+      "endCamera": "Hood",
+      "audio": "running",
+      "peakKmh": 59.198,
+      "maxOffRoute": 0.113,
+      "reachedActions": [
+        "4/weather",
+        "10/time"
+      ],
+      "scaleCounts": {
+        "1": 1948
+      },
+      "scaleChanges": 0,
+      "medianDraws": 514.0,
+      "peakDraws": 668,
+      "medianTriangles": 2703057.5,
+      "peakTriangles": 3606993,
+      "lateFrames": [],
+      "longestLateSequence": 0,
+      "peakRendererMiB": 2160,
+      "replayedMetres1488to1498": {
+        "peakIntervalMs": 14,
+        "late": 0,
+        "samples": 172
+      }
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "",
+        "weather": "",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1818,
+      "seconds": 13.42,
+      "avgFps": 135.43,
+      "late": 1,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 13.8,
+      "p99": 13.9,
+      "worst": 20.9,
+      "cpu50": 6,
+      "cpu95": 9.2,
+      "cpuMax": 19.9,
+      "build": "v0.6.3",
+      "route": "day",
+      "series": "D",
+      "timingFile": "timings/WebGPU-afday063dGPU.csv",
+      "startCamera": "Chase",
+      "endCamera": "Chase",
+      "audio": "running",
+      "peakKmh": 59.198,
+      "maxOffRoute": 0.113,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1818
+      },
+      "scaleChanges": 0,
+      "medianDraws": 518.0,
+      "peakDraws": 656,
+      "medianTriangles": 2465292.0,
+      "peakTriangles": 3508315,
+      "lateFrames": [
+        {
+          "frameIndex": 317,
+          "metres": 1451.01,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 19.9,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 1,
+      "peakRendererMiB": 2160
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1789,
+      "seconds": 15.92,
+      "avgFps": 112.35,
+      "late": 22,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 14,
+      "p99": 20.8,
+      "worst": 27.7,
+      "cpu50": 7.7,
+      "cpu95": 13.1,
+      "cpuMax": 28.5,
+      "build": "v0.6.3",
+      "route": "nightRain",
+      "series": "D",
+      "timingFile": "timings/WebGPU-afnight063dGPU.csv",
+      "startCamera": "Cockpit",
+      "endCamera": "Cockpit",
+      "audio": "running",
+      "peakKmh": 54.27,
+      "maxOffRoute": 0.107,
+      "reachedActions": [],
+      "scaleCounts": {
+        "1": 1460,
+        "0.875": 329
+      },
+      "scaleChanges": 2,
+      "medianDraws": 543,
+      "peakDraws": 833,
+      "medianTriangles": 2528404,
+      "peakTriangles": 3964367,
+      "lateFrames": [
+        {
+          "frameIndex": 440,
+          "metres": 1451.01,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.1,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 444,
+          "metres": 1451.79,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 18.4,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 573,
+          "metres": 1467.33,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 16.1,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 598,
+          "metres": 1471.53,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17.7,
+          "gapBetweenUpdatesMs": 0.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 624,
+          "metres": 1475.14,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 14.2,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 628,
+          "metres": 1475.79,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.3,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 704,
+          "metres": 1482.47,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 17.5,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 836,
+          "metres": 1490.09,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 16.6,
+          "gapBetweenUpdatesMs": 1.1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1044,
+          "metres": 1501.27,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 16.3,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1059,
+          "metres": 1502.49,
+          "intervalMs": 21,
+          "priorUpdateMs": 18.5,
+          "gapBetweenUpdatesMs": 1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1062,
+          "metres": 1502.74,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 15.8,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1065,
+          "metres": 1503.04,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 17.8,
+          "gapBetweenUpdatesMs": 0.8,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1067,
+          "metres": 1503.24,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 21.6,
+          "gapBetweenUpdatesMs": 1.1,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1068,
+          "metres": 1503.4,
+          "intervalMs": 27.7,
+          "priorUpdateMs": 28.5,
+          "gapBetweenUpdatesMs": 1.2,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1069,
+          "metres": 1503.55,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 13.1,
+          "gapBetweenUpdatesMs": 1.7,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1070,
+          "metres": 1503.7,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 21.9,
+          "gapBetweenUpdatesMs": 0.9,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1071,
+          "metres": 1503.8,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 20.9,
+          "gapBetweenUpdatesMs": 1.2,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1073,
+          "metres": 1504,
+          "intervalMs": 20.7,
+          "priorUpdateMs": 15.5,
+          "gapBetweenUpdatesMs": 0.6,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1076,
+          "metres": 1504.25,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 13.4,
+          "gapBetweenUpdatesMs": 0.5,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 1077,
+          "metres": 1504.41,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 22.4,
+          "gapBetweenUpdatesMs": 1.4,
+          "submittedScale": 0.875
+        },
+        {
+          "frameIndex": 1414,
+          "metres": 1523.75,
+          "intervalMs": 20.9,
+          "priorUpdateMs": 18.1,
+          "gapBetweenUpdatesMs": 1.3,
+          "submittedScale": 1
+        },
+        {
+          "frameIndex": 1677,
+          "metres": 1536.13,
+          "intervalMs": 20.8,
+          "priorUpdateMs": 14.6,
+          "gapBetweenUpdatesMs": 1.3,
+          "submittedScale": 1
+        }
+      ],
+      "longestLateSequence": 5,
+      "peakRendererMiB": 2160
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Gambetta",
+      "toStreet": "Rue Gambetta",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1423,
+        "to": 1541,
+        "seconds": 65,
+        "pace": 0.85,
+        "view": "hood",
+        "weather": "dusk",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": "4/weather,10/time"
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2093,
+      "seconds": 14.75,
+      "avgFps": 141.9,
+      "late": 0,
+      "overTwo": 0,
+      "median": 6.9,
+      "p95": 7,
+      "p99": 13.8,
+      "worst": 13.9,
+      "cpu50": 5.6,
+      "cpu95": 7.9,
+      "cpuMax": 11.4,
+      "build": "v0.6.3",
+      "route": "duskIntoRain",
+      "series": "D",
+      "timingFile": "timings/WebGPU-afeve063dGPU.csv",
+      "startCamera": "Hood",
+      "endCamera": "Hood",
+      "audio": "running",
+      "peakKmh": 59.199,
+      "maxOffRoute": 0.113,
+      "reachedActions": [
+        "4/weather",
+        "10/time"
+      ],
+      "scaleCounts": {
+        "1": 2093
+      },
+      "scaleChanges": 0,
+      "medianDraws": 514,
+      "peakDraws": 669,
+      "medianTriangles": 2705130,
+      "peakTriangles": 3711173,
+      "lateFrames": [],
+      "longestLateSequence": 0,
+      "peakRendererMiB": 2160,
+      "replayedMetres1488to1498": {
+        "peakIntervalMs": 7.1,
+        "late": 0,
+        "samples": 213
+      }
+    }
+  ],
+  "prior": {
+    "version": "v0.6.2",
+    "commit": "06c560777fd9ed62601668d8031ddbe3ee4dacee"
+  },
+  "mapChecks": "npm run check:map passed",
+  "metadata": {
+    "method": "One game at a time. GPU timers, draw counts and pictures recorded separately from driving. All intervals over 1000/60 ms listed per drive, including work outside the game loop.",
+    "sceneScale": "Fraction of output width and height in the 3D scene, per submission. HUD and display remain at 1920x1080.",
+    "actions": "Weather after four seconds and time of day after ten seconds on the dusk drive. Audio runs on all passes.",
+    "retest": "C and D repeated all three drives, alternating the builds after the first 140.7 ms hitch. The 10 m section around the hitch is included for all dusk drives.",
+    "comparisons": "WebGPU only. HUD, traffic and wind motion disabled for the pictures. Camera coordinates recorded per frame.",
+    "gallery": "Open stills/patine.html in the extracted archive. Move the lens or tap any part of the picture. Use B to switch between editions.",
+    "chronologicalOrder": [
+      "afday062GPU",
+      "afnight062GPU",
+      "afeve062GPU",
+      "afeve062bGPU",
+      "afnight062bGPU",
+      "afday062bGPU",
+      "afday063GPU",
+      "afnight063GPU",
+      "afeve063GPU",
+      "afeve063bGPU",
+      "afnight063bGPU",
+      "afday063bGPU",
+      "afday062cGPU",
+      "afday063cGPU",
+      "afnight062cGPU",
+      "afnight063cGPU",
+      "afeve062cGPU",
+      "afeve063cGPU",
+      "afeve063dGPU",
+      "afeve062dGPU",
+      "afnight063dGPU",
+      "afnight062dGPU",
+      "afday063dGPU",
+      "afday062dGPU"
+    ]
+  },
+  "survey": {
+    "unchanged": "31 facade records, 67 room apertures, the distant roof, all map layers except light, landmark anchors and road data",
+    "changedFilesWithinSurvey": [
+      "public/assets/landmark_gambetta.glb",
+      "public/map/lamplight.bin.gz"
+    ],
+    "comparisonWithPriorGLB": {
+      "Logis": 42,
+      "Veille": 25,
+      "walls": 31,
+      "wallTriangles": 1596,
+      "corners": 1996,
+      "maxDriftMm": 0.0
+    }
+  },
+  "model": {
+    "windowMarks": 78,
+    "bands": 29,
+    "pipes": 21,
+    "atlas": [
+      4096,
+      2048
+    ],
+    "additionalInsets": 4,
+    "mapGuardPixels": 16,
+    "volumes": "240 practicals, 49 architectural lights, 678652 irradiance probes",
+    "frontage": {
+      "v0.6.2": {
+        "triangles": 123252,
+        "draws": 22,
+        "vertices": 87590,
+        "bytes": 19929944,
+        "parts": 162,
+        "embeddedMaps": 28
+      },
+      "v0.6.3": {
+        "triangles": 131698,
+        "draws": 21,
+        "vertices": 93420,
+        "bytes": 21259232,
+        "parts": 197,
+        "embeddedMaps": 25
+      }
+    },
+    "textures": {
+      "patine-color.jpg": 3264058,
+      "patine-normal.jpg": 807491,
+      "patine-orm.jpg": 294806
+    }
+  },
+  "renderers": {
+    "WebGPU": {
+      "matchedViews": [
+        "marche",
+        "soupiraux",
+        "cave",
+        "fronton",
+        "banque",
+        "ecailles",
+        "fer",
+        "balcon",
+        "halles",
+        "coin",
+        "pilastre",
+        "galerie",
+        "linteau",
+        "cour",
+        "enduit",
+        "boucher",
+        "vin",
+        "roches",
+        "porche",
+        "cafe",
+        "atelier",
+        "sucre",
+        "zinc",
+        "escalier",
+        "soleil",
+        "nuit",
+        "pave",
+        "cote",
+        "volant",
+        "soir"
+      ],
+      "consoleWarnings": 0,
+      "consoleErrors": 0,
+      "gpuTimingsMs": {
+        "before": {
+          "at1436": {
+            "count": 120,
+            "p50": 3.2634,
+            "p95": 3.7057,
+            "max": 4.4598
+          },
+          "at1457": {
+            "count": 120,
+            "p50": 3.0764,
+            "p95": 3.425,
+            "max": 3.5964
+          },
+          "at1466": {
+            "count": 120,
+            "p50": 2.961,
+            "p95": 3.0421,
+            "max": 3.4047
+          },
+          "at1478cockpit": {
+            "count": 120,
+            "p50": 2.7763,
+            "p95": 3.0619,
+            "max": 3.5075
+          },
+          "at1492": {
+            "count": 120,
+            "p50": 2.6683,
+            "p95": 2.7044,
+            "max": 3.1138
+          },
+          "at1504hood": {
+            "count": 120,
+            "p50": 2.5911,
+            "p95": 2.6607,
+            "max": 2.6692
+          },
+          "at1458nightrain": {
+            "count": 120,
+            "p50": 3.5436,
+            "p95": 3.8996,
+            "max": 4.0961
+          },
+          "at1498dusk": {
+            "count": 120,
+            "p50": 2.7442,
+            "p95": 2.7959,
+            "max": 3.1035
+          },
+          "medianOfViews": 2.8686
+        },
+        "after": {
+          "at1436": {
+            "count": 120,
+            "p50": 3.2591,
+            "p95": 3.5912,
+            "max": 5.4857
+          },
+          "at1457": {
+            "count": 120,
+            "p50": 3.0865,
+            "p95": 3.4008,
+            "max": 3.5216
+          },
+          "at1466": {
+            "count": 120,
+            "p50": 2.9585,
+            "p95": 3.0245,
+            "max": 3.5599
+          },
+          "at1478cockpit": {
+            "count": 120,
+            "p50": 2.7826,
+            "p95": 3.0788,
+            "max": 3.3773
+          },
+          "at1492": {
+            "count": 120,
+            "p50": 2.6692,
+            "p95": 2.7042,
+            "max": 3.1145
+          },
+          "at1504hood": {
+            "count": 120,
+            "p50": 2.5936,
+            "p95": 2.6618,
+            "max": 2.6817
+          },
+          "at1458nightrain": {
+            "count": 120,
+            "p50": 3.5394,
+            "p95": 3.9116,
+            "max": 4.3449
+          },
+          "at1498dusk": {
+            "count": 120,
+            "p50": 2.7591,
+            "p95": 2.7993,
+            "max": 3.234
+          },
+          "medianOfViews": 2.8705
+        }
+      },
+      "drives": {
+        "v0.6.2": {
+          "all": {
+            "frames": 23290,
+            "late": 30,
+            "worstMs": 21,
+            "maxConsecutive": 2,
+            "scaled": 0,
+            "contacts": 0
+          },
+          "peakRendererMiB": 2105,
+          "day": {
+            "frames": 7383,
+            "late": 5,
+            "worstMs": 20.9,
+            "maxConsecutive": 1,
+            "scaled": 0,
+            "contacts": 0
+          },
+          "nightRain": {
+            "frames": 7990,
+            "late": 20,
+            "worstMs": 21,
+            "maxConsecutive": 2,
+            "scaled": 0,
+            "contacts": 0
+          },
+          "duskIntoRain": {
+            "frames": 7917,
+            "late": 5,
+            "worstMs": 21,
+            "maxConsecutive": 2,
+            "scaled": 0,
+            "contacts": 0
+          },
+          "repeatOnly": {
+            "frames": 11549,
+            "late": 23,
+            "worstMs": 21,
+            "maxConsecutive": 2,
+            "scaled": 0,
+            "contacts": 0
+          }
+        },
+        "v0.6.3": {
+          "all": {
+            "frames": 22870,
+            "late": 39,
+            "worstMs": 140.7,
+            "maxConsecutive": 5,
+            "scaled": 671,
+            "contacts": 0
+          },
+          "peakRendererMiB": 2160,
+          "day": {
+            "frames": 7122,
+            "late": 3,
+            "worstMs": 20.9,
+            "maxConsecutive": 1,
+            "scaled": 0,
+            "contacts": 0
+          },
+          "nightRain": {
+            "frames": 7951,
+            "late": 30,
+            "worstMs": 27.7,
+            "maxConsecutive": 5,
+            "scaled": 329,
+            "contacts": 0
+          },
+          "duskIntoRain": {
+            "frames": 7797,
+            "late": 6,
+            "worstMs": 140.7,
+            "maxConsecutive": 2,
+            "scaled": 342,
+            "contacts": 0
+          },
+          "repeatOnly": {
+            "frames": 11474,
+            "late": 26,
+            "worstMs": 27.7,
+            "maxConsecutive": 5,
+            "scaled": 329,
+            "contacts": 0
+          }
+        }
+      },
+      "frozenViewSubmissions": {
+        "at1436": {
+          "v0.6.2": {
+            "calls": 399.0,
+            "tris": 2633662.0,
+            "vramMB": 2105.0
+          },
+          "v0.6.3": {
+            "calls": 398.0,
+            "tris": 2650554.0,
+            "vramMB": 2160.0
+          },
+          "delta": {
+            "calls": -1.0,
+            "tris": 16892.0,
+            "vramMB": 55.0
+          }
+        },
+        "at1457": {
+          "v0.6.2": {
+            "calls": 491.0,
+            "tris": 2503547.0,
+            "vramMB": 2105.0
+          },
+          "v0.6.3": {
+            "calls": 491.0,
+            "tris": 2518827.0,
+            "vramMB": 2160.0
+          },
+          "delta": {
+            "calls": 0.0,
+            "tris": 15280.0,
+            "vramMB": 55.0
+          }
+        },
+        "at1466": {
+          "v0.6.2": {
+            "calls": 464.0,
+            "tris": 2463662.0,
+            "vramMB": 2105.0
+          },
+          "v0.6.3": {
+            "calls": 464.0,
+            "tris": 2478942.0,
+            "vramMB": 2160.0
+          },
+          "delta": {
+            "calls": 0.0,
+            "tris": 15280.0,
+            "vramMB": 55.0
+          }
+        },
+        "at1478cockpit": {
+          "v0.6.2": {
+            "calls": 582.0,
+            "tris": 2453586.0,
+            "vramMB": 2105.0
+          },
+          "v0.6.3": {
+            "calls": 584.0,
+            "tris": 2468526.0,
+            "vramMB": 2160.0
+          },
+          "delta": {
+            "calls": 2.0,
+            "tris": 14940.0,
+            "vramMB": 55.0
+          }
+        },
+        "at1492": {
+          "v0.6.2": {
+            "calls": 500.0,
+            "tris": 2388319.0,
+            "vramMB": 2105.0
+          },
+          "v0.6.3": {
+            "calls": 501.0,
+            "tris": 2403985.0,
+            "vramMB": 2160.0
+          },
+          "delta": {
+            "calls": 1.0,
+            "tris": 15666.0,
+            "vramMB": 55.0
+          }
+        },
+        "at1504hood": {
+          "v0.6.2": {
+            "calls": 515.0,
+            "tris": 2156021.0,
+            "vramMB": 2105.0
+          },
+          "v0.6.3": {
+            "calls": 517.0,
+            "tris": 2171827.0,
+            "vramMB": 2160.0
+          },
+          "delta": {
+            "calls": 2.0,
+            "tris": 15806.0,
+            "vramMB": 55.0
+          }
+        },
+        "at1458nightrain": {
+          "v0.6.2": {
+            "calls": 519.0,
+            "tris": 2323855.0,
+            "vramMB": 2105.0
+          },
+          "v0.6.3": {
+            "calls": 519.0,
+            "tris": 2339135.0,
+            "vramMB": 2160.0
+          },
+          "delta": {
+            "calls": 0.0,
+            "tris": 15280.0,
+            "vramMB": 55.0
+          }
+        },
+        "at1498dusk": {
+          "v0.6.2": {
+            "calls": 542.0,
+            "tris": 2534511.0,
+            "vramMB": 2105.0
+          },
+          "v0.6.3": {
+            "calls": 545.0,
+            "tris": 2549121.0,
+            "vramMB": 2160.0
+          },
+          "delta": {
+            "calls": 3.0,
+            "tris": 14610.0,
+            "vramMB": 55.0
+          }
+        }
+      }
+    }
+  },
+  "fallback": {
+    "mode": "simulated missing navigator.gpu on ordinary URL, launch and compatibility smoke only",
+    "errors": 0,
+    "expectedNotices": 1,
+    "files": 229
+  }
+}
