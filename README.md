@@ -98,6 +98,8 @@ The roads, traffic and route planner share a street network. The RIVE runs on th
 
 **For the first drive** use desktop Chrome or Edge with hardware acceleration. Allow roughly 330 MB for a cold load. Three.js starts with WebGPU and falls back to WebGL2. Try [Performance quality](https://cdlm-driver.vercel.app/?quality=performance) or [force WebGL2](https://cdlm-driver.vercel.app/?webgl) on slower hardware. Frame rate varies with the view, weather and hardware.
 
+**High · Auto 60** starts at full size on desktop. If the game keeps missing frames, it draws the town at a smaller resolution and brings back detail as performance recovers. The interface stays sharp. Pause with **Esc** to see the current scene size below the controls. Choose **Graphics → High · Native** to lock full size, or [open a fixed-resolution drive](https://cdlm-driver.vercel.app/?place=falloux&night&rain&cockpit&quality=native). Photo mode always uses the full output of your preset.
+
 ## Run locally
 
 Use Node.js 22 and npm. The repository includes the playable map and models. No API keys, Blender installation or data downloads beyond the checkout and npm dependencies are needed to play.

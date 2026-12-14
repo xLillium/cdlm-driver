@@ -27,6 +27,33 @@ The test presses **J**. The RIVE uses the same fixed-step vehicle, traffic and w
 
 For a short local comparison, clear `QA_TOUR`, set `QA_FROM=1130`, `QA_TO=1260`, `QA_VIEW=cockpit` and `QA_WEATHER=nightrain`. This passes the station and Rue Falloux with the rear-view camera and wet street effects active. Use an empty parameter string for WebGPU, or `webgl` for WebGL2.
 
+### Check the adaptive scene size
+
+High starts at the full canvas resolution. Its Auto 60 setting adjusts the number of scene pixels. The speedometer, minimap, tone mapping and final canvas keep their own resolutions. These commands run a short repeatable drive past the station in the rain.
+
+```powershell
+$env:QA_URL = 'http://127.0.0.1:4188/'
+$env:QA_TOUR = '0'
+$env:QA_W = '1920'
+$env:QA_H = '1080'
+$env:QA_FROM = '1066'
+$env:QA_TO = '1249'
+$env:QA_VIEW = 'cockpit'
+$env:QA_WEATHER = 'nightrain'
+$env:QA_PARAM = 'webgl&quality=high'
+$env:QA_OUT = 'qa/tmp/falloux-auto'
+node qa/drivetime.mjs
+$env:QA_PARAM = 'webgl&quality=native'
+$env:QA_OUT = 'qa/tmp/falloux-native'
+node qa/drivetime.mjs
+```
+
+For WebGPU remove `webgl&` and give each capture a fresh directory. Set `QA_W` and `QA_H` to 3840 × 2160 or 5120 × 2880 for higher load. Check the actual backend and output in `drive.json`. Both variants use High materials, draw distances and effects. The graphics preference is in `start.graphics`. The `sceneScale` column records the linear scale submitted at the **end** of each interval. Multiply each canvas dimension by that scale and round down to recover the scene size. A change can affect later intervals while earlier frames are still in flight.
+
+Auto 60 watches for several slow callbacks in the same 350 ms window. It allows for rounding on a 60 Hz display. The strict 16.67 ms measurement still counts every miss. At 1080p the available scene heights are 1080, 945 and 810 px. High can also use 62.5% on screens with a short axis of at least 1440 px. No automatic step takes the short axis below 720 px. Recovery waits for smooth frames, with extra time after a failed attempt. The game keeps the original multisample buffers allocated. This saves shading work under load without reducing the memory needed to start.
+
+For a separate image test set `QA_PARAM` to `quality=high` or `webgl&quality=high`, set a fresh `QA_OUT` and run `node qa/resolution.mjs`. It holds the camera still and deliberately exercises the controller's transitions. Check the native, loaded and restored images, the pause menu and `report.json`. This functional test doesn't measure the speed of a drive.
+
 ## Time a launch
 
 Start the production preview above. Run this in a fresh PowerShell window. Each command launches a clean Chromium process, opens the title, presses **Enter** and repeats the visit in a second tab of the same context. The first tab closes between visits. Keep additional playtests and captures out of these sessions.
