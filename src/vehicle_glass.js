@@ -206,10 +206,16 @@ function rainGlass(native, resources) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
-  const beads = Array.from({ length: capacity }, () => ({
-    side: (random() * 2 - 1) * .596, t: random() * .875 + .085,
-    r: .00205 + .0061 * random() ** 2, delay: random() * 1.7,
-  }))
+  // Keep the glass state in contiguous doubles. Waiting drops only need
+  // a countdown, and wiper passes keep the original random sequence.
+  const sides = new Float64Array(capacity), travel = new Float64Array(capacity)
+  const radii = new Float64Array(capacity), delays = new Float64Array(capacity)
+  for (let i = 0; i < capacity; i++) {
+    sides[i] = (random() * 2 - 1) * .596
+    travel[i] = random() * .875 + .085
+    radii[i] = .00205 + .0061 * random() ** 2
+    delays[i] = random() * 1.7
+  }
   const mat = new THREE.Matrix4()
   const pos = new V(), xu = new V(), yu = new V(), nz = new V()
   const c0 = new THREE.Vector2(), c1 = new THREE.Vector2()
@@ -230,27 +236,26 @@ function rainGlass(native, resources) {
     const dx = c1.x - c0.x, dy = c1.y - c0.y
     const inverse = 1 / (dx * dx + dy * dy)
     for (let i = 0; i < count; i++) {
-      const b = beads[i]
-      b.delay -= elapsed
-      if (b.delay > 0) continue
-      const speed = state.speed
-      b.t += (.013 * speed - .113) * elapsed * (b.r / .01)
-      const u = Math.abs(b.side) - c0.x, v = b.t - c0.y
+      delays[i] -= elapsed
+      if (delays[i] > 0) continue
+      const speed = state.speed, side = sides[i], radius = radii[i]
+      const t = travel[i] += (.013 * speed - .113) * elapsed * (radius / .01)
+      const u = Math.abs(side) - c0.x, v = t - c0.y
       const along = clamp((u * dx + v * dy) * inverse, 0, 1)
-      if ((u - along * dx) ** 2 + (v - along * dy) ** 2 < .0022 || b.t < .067 || b.t > .937) {
-        b.side = (random() * 2 - 1) * .592
-        b.t = random() * .867 + .077
-        b.delay = .24 + random() * .68
+      if ((u - along * dx) ** 2 + (v - along * dy) ** 2 < .0022 || t < .067 || t > .937) {
+        sides[i] = (random() * 2 - 1) * .592
+        travel[i] = random() * .867 + .077
+        delays[i] = .24 + random() * .68
         continue
       }
-      screen(b.t, b.side, pos)
-      screen(b.t, b.side + .004, xu).sub(pos).normalize()
-      screen(b.t + .004, b.side, yu).sub(pos).normalize()
+      screen(t, side, pos)
+      screen(t, side + .004, xu).sub(pos).normalize()
+      screen(t + .004, side, yu).sub(pos).normalize()
       nz.crossVectors(xu, yu).normalize()
       yu.crossVectors(nz, xu).normalize()
       pos.y += .005
-      xu.multiplyScalar(b.r)
-      yu.multiplyScalar(b.r * (1.13 + Math.min(Math.abs(speed) * .015, .52)))
+      xu.multiplyScalar(radius)
+      yu.multiplyScalar(radius * (1.13 + Math.min(Math.abs(speed) * .015, .52)))
       field.setMatrixAt(visible++, mat.makeBasis(xu, yu, nz).setPosition(pos))
     }
     field.count = visible

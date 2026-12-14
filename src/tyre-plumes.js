@@ -5,7 +5,7 @@ const ownLimit=336,otherLimit=96
 export const maxPuffs=ownLimit+otherLimit
 const emitters=4
 function puff(){
-  return {x:0,y:0,z:0,u:0,v:0,w:0,age:1,life:0,radius:0,spin:0,theta:0,amount:0,kind:0,side:0,yaw:0,speed:0}
+  return {x:0,y:0,z:0,u:0,v:0,w:0,life:0,radius:0,spin:0,theta:0,amount:0,kind:0,side:0,yaw:0,speed:0}
 }
 
 // Fixed-capacity particles in world coordinates. Reconstruct the wheel's
@@ -13,6 +13,9 @@ function puff(){
 // slide instead of snapping to the latest orientation of the car.
 export class TyrePlumes {
   particles=Array.from({length:maxPuffs},puff)
+  // Only ages change on every tick. Use doubles so expiry, motion and
+  // opacity agree exactly with the original simulation at any frame rate.
+  ages=new Float64Array(maxPuffs)
   emit=Array.from({length:emitters},()=>({x:0,y:0,z:0,over:0,ready:false}))
   count=0
   own=0
@@ -30,7 +33,8 @@ export class TyrePlumes {
     this.seed=37130
   }
   create(kind,x,y,z,yaw,speed,side,amount,age,distant=false){
-    const p=distant?this.particles[ownLimit+this.distant++%otherLimit]:this.particles[this.own++%ownLimit]
+    const slot=distant?ownLimit+this.distant++%otherLimit:this.own++%ownLimit
+    const p=this.particles[slot]
     const sn=Math.sin(yaw),cs=Math.cos(yaw)
     const wet=kind===SPRAY
     const force=Math.min(1,Math.abs(speed)/28)
@@ -43,7 +47,7 @@ export class TyrePlumes {
     p.u=cs*kick-sn*ahead
     p.v=wet?.69+this.random()*(.72+force*1.49):.38+this.random()*.61
     p.w=-sn*kick-cs*ahead
-    p.kind=kind;p.age=age
+    p.kind=kind;this.ages[slot]=age
     p.yaw=yaw;p.speed=speed;p.side=side
     p.life=wet?.30+this.random()*.28+force*.16:kind===SMOKE?1.12+this.random()*.69:.66+this.random()*.47
     p.radius=(wet?.66+.45*force:kind===SMOKE?1.84:1.27)*(.72+this.random()*.67)
@@ -53,7 +57,8 @@ export class TyrePlumes {
   }
   step(dt,driver,wheels,water,traffic=[]){
     if(dt<=0)return
-    if(this.count)for(const p of this.particles)p.age+=dt
+    const {ages,particles}=this
+    if(this.count)for(let i=0;i<maxPuffs;i++)ages[i]+=dt
     const speed=Math.hypot(driver.speed,driver.v)
     const shower=smooth(.04,.77,water)*smooth(2.4,11,speed)
     const drying=1-smooth(.03,.46,water)
@@ -104,7 +109,7 @@ export class TyrePlumes {
     }
     this.elapsed=now
     this.count=0
-    for(const p of this.particles)if(p.age<p.life)this.count++
+    for(let i=0;i<maxPuffs;i++)if(ages[i]<particles[i].life)this.count++
   }
 
   // Closed-form linear drag with fallout for water and a gentler updraft
@@ -113,9 +118,10 @@ export class TyrePlumes {
     let n=0
     if(!this.count)return n
     for(let i=0;i<maxPuffs;i++){
-      const p=this.particles[i<ownLimit?(i+this.own)%ownLimit:ownLimit+(i-ownLimit+this.distant)%otherLimit]
-      if(p.age>=p.life)continue
-      const t=p.age,x=clamp(t/p.life,0,1)
+      const slot=i<ownLimit?(i+this.own)%ownLimit:ownLimit+(i-ownLimit+this.distant)%otherLimit
+      const p=this.particles[slot],t=this.ages[slot]
+      if(t>=p.life)continue
+      const x=clamp(t/p.life,0,1)
       const wet=p.kind===SPRAY
       const drag=wet?3.7:2.48,travel=(1-Math.exp(-drag*t))/drag
       const g=wet?4.7:0

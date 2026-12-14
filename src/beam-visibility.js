@@ -9,6 +9,7 @@ export const TAIL={range:5.2,spread:1.42,setback:.82}
 export class BeamFan {
   sections=new WeakMap()
   records=new WeakMap()
+  moving={x:0,z:0,dx:0,dz:0,base:0,top:0}
   serial=0
   begin(bytes,slot,back,origin,axis,lens,profile=back?TAIL:HEAD){
     const {spread,setback,range}=profile
@@ -34,8 +35,16 @@ export class BeamFan {
   // Project low walls only at beam height. This keeps parallel streets,
   // the levée and the road below the railway on their own levels.
   segment(x,z,u,v,base,top){
+    const s=this.moving
+    s.x=x;s.z=z;s.dx=u;s.dz=v;s.base=base;s.top=top
+    this.trace(s)
+  }
+
+  // The clipped endpoints, heights and basis are all doubles. Read the
+  // survey edge in place instead of passing six numbers for each wall.
+  trace(s){
     const {dx,dz,range,spread,setback,bytes,offset}=this
-    x-=this.x;z-=this.z
+    const x=s.x-this.x,z=s.z-this.z,u=s.dx,v=s.dz,base=s.base,top=s.top
     let a=x*dx+z*dz,b=-x*dz+z*dx
     const da=u*dx+v*dz,db=-u*dz+v*dx
     let c=a+da,d=b+db
@@ -110,7 +119,7 @@ export class BeamFan {
         const s=edges[j]
         if(s.seen===serial)continue
         s.seen=serial
-        this.segment(s.x,s.z,s.dx,s.dz,s.base,s.top)
+        this.trace(s)
       }
     }
   }
