@@ -1,4 +1,4 @@
-<a href="https://cdlm-driver.vercel.app/"><img src="docs/images/langeais.jpg" alt="The petrol-teal RIVE 37 GT on the Pont suspendu de Langeais" width="100%"></a>
+<a href="https://cdlm-driver.vercel.app/?tour&amp;evening"><img src="public/releases/v0.2.0/loire.jpg" alt="The RIVE 37 GT beside the Pont suspendu at golden hour" width="100%"></a>
 
 <h1 align="center">Langeais · RIVE 37 GT</h1>
 <p align="center">
@@ -7,7 +7,8 @@
 </p>
 <p align="center">
   <a href="https://cdlm-driver.vercel.app/"><strong>Play in your browser</strong></a> &nbsp; · &nbsp;
-  <a href="#take-the-long-way-home">Choose a starting point</a> &nbsp; · &nbsp;
+  <a href="https://cdlm-driver.vercel.app/?tour&amp;evening">Evening tour</a> &nbsp; · &nbsp;
+  <a href="https://github.com/xLillium/cdlm-driver/releases">Release history</a> &nbsp; · &nbsp;
   <a href="#controls">Controls</a> &nbsp; · &nbsp;
   <a href="docs/geography.md">How the map was made</a>
 </p>
@@ -39,7 +40,7 @@ Press **M** and type `champ`, `rue de tours` or a house number and street. Accen
 
 ## Controls
 
-These controls are for the local build. The linked public preview is still v0.1.0, where **J** opens photo mode.
+Since v0.2.0, **J** starts the cinematic drive and **O** opens photo mode.
 
 | Action | Keyboard / mouse | Xbox layout |
 |:---|:---|:---|
@@ -72,13 +73,13 @@ Press **O** to stop the action. The tour keeps the shot you were watching. Free 
 
 ### Drive into the evening
 
-Press **E** in free roam to move from golden hour to a rainy night in about two and a half minutes. **E** holds the time and weather, then resumes them. **G** takes manual control of the rain while the clock keeps moving. **T** returns to the fixed time presets. The pause menu shows the local summer time during the drive. Open `?tour&evening` on your local server to watch the crossing in the changing light.
+Press **E** in free roam to move from golden hour to a rainy night in about two and a half minutes. **E** holds the time and weather, then resumes them. **G** takes manual control of the rain while the clock keeps moving. **T** returns to the fixed time presets. The pause menu shows the local summer time during the drive. [Watch the crossing in the changing light](https://cdlm-driver.vercel.app/?tour&evening).
 
 ### Ride from the Loire to the château
 
 On the title screen, choose **Tour** or press **J**. The RIVE starts on the southern approach and drives the ordinary traffic lanes, passing the station and mairie before stopping under the château. The 22 shots follow the car's progress. Slower traffic and wet roads can change the length of the trip. Press **O** to stop for a photograph. Steer, touch either pedal or press **J** again to keep driving from the same spot.
 
-To launch straight into the tour, append `?tour` to the local URL. Click or press a key to allow sound.
+[Start the daylight tour](https://cdlm-driver.vercel.app/?tour). Click or press a key to allow sound.
 
 ## Inside this preview
 
@@ -88,7 +89,7 @@ To launch straight into the tour, append `?tour` to the local URL. Click or pres
 
 The roads, traffic and route planner share a street network. The RIVE runs on the same road surfaces you see, with suspension travel, weight transfer and wet grip. Its original body and cabin are joined by moving instruments, mirrors, wipers and a driver rig. The château, church, station and suspension bridge have their own editable Blender assemblies.
 
-**Free exploration** is the focus. One world unit is one metre. Street widths, building details and planting still include estimates. The map covers urban Langeais and its approaches, with less detail at the edges. The local build adds directional sky lighting and baked night lighting, reflections on the RIVE and wet streets, tyre spray, spatial sound and the guided drive. Weather and time of day are under your control.
+**Free exploration** is the focus. One world unit is one metre. Street widths, building details and planting still include estimates. The map covers urban Langeais and its approaches, with less detail at the edges. Directional skylight and baked night lighting reach the RIVE, wet streets and tyre spray. Pass beneath the railway and listen to how the engine echoes. Weather and time of day are under your control.
 
 **For the first drive** use desktop Chrome or Edge with hardware acceleration. Allow roughly 330 MB for a cold load. Three.js starts with WebGPU and falls back to WebGL2. Try [Performance quality](https://cdlm-driver.vercel.app/?quality=performance) or [force WebGL2](https://cdlm-driver.vercel.app/?webgl) on slower hardware. Frame rate varies with the view, weather and hardware.
 
@@ -124,6 +125,7 @@ npm run preview
 | Cinematic tour | [Camera positions](src/promenade.js) · [Driving controller](src/pilot.js) · [Route checks](qa/tour-route.mjs) |
 | Photography | [Virtual lens](src/photo-lens.js) · [Framing checks](qa/photo-layout.mjs) · [Control and export tests](qa/viewfinder.mjs) |
 | Frame pacing | [Driving benchmark and trace guide](docs/frame-times.md) |
+| v0.2.0 · De la Loire au château | [Scenes, controls and measurements](docs/releases/v0.2.0) · [Recorded checks](docs/releases/v0.2.0/checks.json) |
 | v0.1.0 release checks | [Test results and limits](artifacts/final-evidence.md) · [Chromium captures](artifacts/free-roam-01) |
 
 ---

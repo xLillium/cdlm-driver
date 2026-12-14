@@ -1,0 +1,120 @@
+{
+  "version": "v0.2.0",
+  "runtime": "e539c532897f11cd4deab78dac54f2f136883271",
+  "conditions": "Local production build on RTX 2080 Ti, desktop Chromium. One 130 m wet cockpit drive per backend with traffic. Each interval over 1000/60 ms counts as late. Material comparisons are separate from timing.",
+  "unitTests": 111,
+  "driving": [
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Falloux",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1130,
+        "to": 1260,
+        "seconds": 31,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2018,
+      "seconds": 15.3,
+      "avgFps": 131.91,
+      "late": 1,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.9,
+      "cpu50": 6.6,
+      "cpu95": 9.8,
+      "cpuMax": 16.4
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Falloux",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1130,
+        "to": 1260,
+        "seconds": 31,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1801,
+      "seconds": 15.26,
+      "avgFps": 117.99,
+      "late": 5,
+      "overTwo": 0,
+      "median": 7,
+      "p95": 13.9,
+      "p99": 14,
+      "worst": 20.9,
+      "cpu50": 6.7,
+      "cpu95": 10,
+      "cpuMax": 18.3
+    }
+  ],
+  "materialComparisons": [
+    {
+      "renderer": "WebGPU",
+      "views": 79,
+      "width": 1920,
+      "height": 1080,
+      "trianglesChanged": 0,
+      "fewerMaterialBindings": 649,
+      "pixelsOverThreeLevels": 36,
+      "peakChannelDelta": 45
+    },
+    {
+      "renderer": "WebGL2",
+      "views": 79,
+      "width": 1920,
+      "height": 1080,
+      "trianglesChanged": 0,
+      "fewerMaterialBindings": 649,
+      "pixelsOverThreeLevels": 37,
+      "peakChannelDelta": 40
+    }
+  ]
+}
