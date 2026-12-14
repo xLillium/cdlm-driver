@@ -17,19 +17,22 @@ if(args[0]==='--diff'){
     const read=dir=>PNG.sync.read(readFileSync(join(dir,name+'.png')))
     const s=read(before),t=read(after),pixels=s.width*s.height
     assert.deepEqual([s.width,s.height],[t.width,t.height])
-    let peak=0,overThreeLevels=0,changed=0
+    let peak=0,overThreeLevels=0,overOneLevel=0,sum=0,changed=0
     for(let i=0;i<4*pixels;i+=4){
       const diff=Math.max(Math.abs(s.data[i]-t.data[i]),
         Math.abs(s.data[i+1]-t.data[i+1]),Math.abs(s.data[i+2]-t.data[i+2]))
       if(diff)changed++
+      sum+=diff
+      if(diff>1)overOneLevel++
       if(diff>3)overThreeLevels++
       peak=Math.max(peak,diff)
     }
-    shots.push({name,pixels,changed,overThreeLevels,peak})
+    shots.push({name,pixels,changed,overOneLevel,overThreeLevels,peak,sum})
   }
   const total=k=>shots.reduce((n,r)=>n+r[k],0)
   const data={renderer:a.backend,views:shots.length,pixels:total('pixels'),changed:total('changed'),
-    pixelsOverThreeLevels:total('overThreeLevels'),peak:Math.max(...shots.map(s=>s.peak))}
+    pixelsOverOneLevel:total('overOneLevel'),pixelsOverThreeLevels:total('overThreeLevels'),
+    meanPeakChannelDifference:total('sum')/total('pixels'),peak:Math.max(...shots.map(s=>s.peak))}
   console.log(data)
   writeFileSync(join(after,'differences.json'),JSON.stringify({...data,shots},null,2)+'\n')
   if(process.env.QA_MAX_DELTA)assert.ok(data.peak<=Number(process.env.QA_MAX_DELTA))
