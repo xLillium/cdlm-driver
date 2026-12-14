@@ -139,3 +139,9 @@ python qa/patine-alignment.py
 Run the publication checks above to repack the shared map and both light volumes. For a detail-only change with an unchanged roof and unchanged map layers, rebuild the Blender model and run `python scripts/skyfield.py` followed by `python scripts/lamplight.py` and `python scripts/window_probes.py`. Check the published map and rebuild the client before using the captures.
 
 For each production version, set `QA_URL` to the corresponding preview URL, `QA_OUT` to a separate directory and run `node qa/gambetta.mjs`. For a compatibility smoke check, set `QA_FALLBACK=1` for `node qa/deployment.mjs`. It simulates an unavailable WebGPU API on the ordinary URL. The stonework gallery generator compares the two WebGPU folders. It requires identical camera locations, rotations, lenses and clocks. With all three environment overrides removed, run `node qa/gambetta-walk.mjs <before-folder> <after-folder>`. To test the packaged gallery without regenerating it, use `node qa/gambetta-walk.mjs --verify`.
+
+## Gambetta street surface
+
+Run `python scripts/granite.py` for the stone and gutter maps. `scripts/surfaces.py` preserves the base mesh as `data/wide/release/subgrade.bin.gz` before applying `scripts/caniveau.py`. For a local adjustment, rerun `python scripts/caniveau.py` against that base and follow the map publication and lighting steps above. Rebuild the window probes with `python scripts/window_probes.py`.
+
+`python qa/caniveau-alignment.py public/map/land.bin.gz` compares the packed ground with v0.6.3. It tests continuity against the previous mesh. The 27 June 2026 Panoramax sequence informed the finishes, gutter and cellar. Tread heights, offsets, wear and cover positions are estimates. No driving paths changed.

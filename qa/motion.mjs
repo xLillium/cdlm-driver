@@ -43,5 +43,27 @@ await inspect('motion',async({page,out,log,shot})=>{
       log.poses.push({name,v,mode,...row})
     }
   }
+  await shot('at330')
+  log.launch=await page.evaluate(()=>{
+    const g=window.langeais,{car,cam}=g
+    cam.mode=0;cam.reset();g.acc=0
+    g.settings.motion=true
+    const hits=car.collisions,trace=[]
+    // Exercise the fixed-step simulation. Camera updates are at 30 Hz.
+    for(let i=0;i<600;i++){
+      const input={gas:+(i<300),brake:+(i>=300),steer:i>=154&&i<159?1:i>=161&&i<166?-1:0,analog:false,hand:0}
+      car.step(input,0,[])
+      if(i%4!==3)continue
+      g.arrange(1/30,input,false)
+      trace.push({speed:car.speed,yaw:car.omega,fov:g.stage.camera.fov})
+      if(i>=304&&Math.abs(car.speed)<.44)break
+    }
+    return {hits:car.collisions-hits,peakMS:Math.max(...trace.map(t=>t.speed)),endMS:trace.at(-1).speed,
+      yawRate:Math.max(...trace.map(t=>Math.abs(t.yaw))),startFov:trace[0].fov,peakFov:Math.max(...trace.map(t=>t.fov))}
+  })
+  const {hits,peakMS,endMS,yawRate,startFov,peakFov}=log.launch
+  console.log(log.launch)
+  assert.equal(hits,0)
+  assert.ok(peakMS>10&&Math.abs(endMS)<.44&&yawRate>.005&&peakFov>startFov+1)
   assert.equal(log.warnings.length,0)
 })

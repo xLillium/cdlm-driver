@@ -65,6 +65,8 @@ On French AZERTY keyboards, use **Z Q S D** for movement.
 
 ### Photograph the drive
 
+In **Pause → Driving camera**, select **Dynamic** to feel the RIVE settle under braking and look into bends. **Steady** keeps a fixed field of view and disables the peripheral motion blur. Reduced motion starts in Steady.
+
 Press **O** to stop the action. The tour keeps the shot you were watching. Free roam opens on the RIVE or the walker. **F** switches between the original view and the orbit camera.
 
 - Drag to orbit. Scroll to move the camera. **Shift** with drag pans, and **Shift** with scroll changes focal length. On a touchscreen use two fingers to pan and pinch to zoom.
