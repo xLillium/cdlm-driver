@@ -1,0 +1,320 @@
+{
+  "size": [
+    4096,
+    2048
+  ],
+  "guard": 16,
+  "datum": -0.78,
+  "walls": {
+    "cave": {
+      "box": [
+        0,
+        0,
+        512,
+        1240
+      ],
+      "ppm": 93,
+      "source": "ab20197b4f6038c5c2c0021e18762cd93da597bc8e34505ea74a3defe09ee633"
+    },
+    "halles": {
+      "box": [
+        0,
+        1240,
+        824,
+        536
+      ],
+      "ppm": 56,
+      "source": "e4aba1b33d1f448c6fd4bab4b4c1dcd058273bbc609f01f9c58d4c4332d1f1b3"
+    },
+    "banque": {
+      "box": [
+        512,
+        0,
+        560,
+        784
+      ],
+      "ppm": 66,
+      "source": "fbcdc67168767d1255226c1db2e947281fbc3b1298c007f5d559a459229a7a1a"
+    },
+    "pignon": {
+      "box": [
+        824,
+        784,
+        376,
+        696
+      ],
+      "ppm": 60,
+      "source": "ef2474977daac71afe579ba6052be3e03ad3e006d14dc8da6b23c8bef026bc4b"
+    },
+    "porche": {
+      "box": [
+        1072,
+        0,
+        256,
+        688
+      ],
+      "ppm": 84,
+      "source": "c4d91620d4eb44276a474efd62a1e2ed451986fdeef2551b0c3ec88a466f8f52"
+    },
+    "coiffure": {
+      "box": [
+        824,
+        1480,
+        664,
+        416
+      ],
+      "ppm": 52,
+      "source": "615e85013a83fb5ab1147dee52ef2693eb8f13a365e6db250c07c64986f14671"
+    },
+    "fromagerie": {
+      "box": [
+        1200,
+        688,
+        624,
+        592
+      ],
+      "ppm": 52,
+      "source": "b8949bc2fa6fe896e074f47e0344109dfd7533a85fb2d34c1342df4357db1c0a"
+    },
+    "vins": {
+      "box": [
+        1328,
+        0,
+        616,
+        576
+      ],
+      "ppm": 52,
+      "source": "447a73021b6b12f32dd74abfbd34d4203bcaaab57b3193d8d29188e7780acb2e"
+    },
+    "beaute": {
+      "box": [
+        1488,
+        1280,
+        264,
+        592
+      ],
+      "ppm": 52,
+      "source": "e691b80ab7b3322cebe3e44a82ed8957e7f8774d34cf5cb7810f70889d005e13"
+    },
+    "apostrophe": {
+      "box": [
+        1752,
+        1280,
+        392,
+        584
+      ],
+      "ppm": 52,
+      "source": "05e268c1f723f847b6d4fde74c6cda52b21ee9cbdb13df2414b55daeae8f9f0b"
+    },
+    "beauterive": {
+      "box": [
+        1824,
+        576,
+        136,
+        584
+      ],
+      "ppm": 52,
+      "source": "d22d289d0d7fc45768289b19643e5f9af89107fc3480f47e1d80e0c3c5e82603"
+    },
+    "onze": {
+      "box": [
+        1960,
+        0,
+        384,
+        584
+      ],
+      "ppm": 52,
+      "source": "f65f82e62405dbe565a6b3348beffdb99e56d1e08b92a243a6711f4e673dc089"
+    },
+    "retour": {
+      "box": [
+        1960,
+        584,
+        584,
+        400
+      ],
+      "ppm": 39,
+      "source": "c181b944a8a4763db4d9fa21fdc0e58125dbe3ee8473a84c870fa426db404858"
+    },
+    "concierge": {
+      "box": [
+        2344,
+        0,
+        584,
+        384
+      ],
+      "ppm": 49,
+      "source": "10cc2d9c2f139b22d41bf3411569ecdb17a326796aa3192c62bdaa28ffe03836"
+    },
+    "cafe": {
+      "box": [
+        2144,
+        984,
+        576,
+        488
+      ],
+      "ppm": 59,
+      "source": "268b7c0b2b87df728b32311528dd8a8b405168d499e2c65cea562feccfd65199"
+    },
+    "balcon": {
+      "box": [
+        2144,
+        1472,
+        520,
+        560
+      ],
+      "ppm": 52,
+      "source": "079182d25c9a4be6f27ae46c8e54f4787c5dac7182659cdaab845a0428c1f562"
+    },
+    "boulanger": {
+      "box": [
+        2664,
+        1472,
+        264,
+        544
+      ],
+      "ppm": 52,
+      "source": "67ee5ea3f89a6a46847499cb33643d1935acfdd8cf9f34749f47a483a8b7d7b2"
+    },
+    "pause": {
+      "box": [
+        2544,
+        384,
+        440,
+        536
+      ],
+      "ppm": 52,
+      "source": "ac56ea0f612c049addbb3902a5503fbd58a9f842004a3375ee0d162efeb693ac"
+    },
+    "passage": {
+      "box": [
+        2928,
+        0,
+        528,
+        344
+      ],
+      "ppm": 42,
+      "source": "25a21636de006f73846d67517426bdc65e6dc01802e87e17cf7001bb5d1fc3d0"
+    },
+    "tourelle": {
+      "box": [
+        2720,
+        920,
+        216,
+        520
+      ],
+      "ppm": 52,
+      "source": "e489d0b5a96869151b406341a3e5a815efab6c863be55501f0b6d7267a7563e3"
+    },
+    "pavillonrue": {
+      "box": [
+        3456,
+        0,
+        520,
+        360
+      ],
+      "ppm": 49,
+      "source": "7cbee9e6b396bee30f9853ca00ac62330074c9166345fd02a0dd521a812056b1"
+    },
+    "galerie": {
+      "box": [
+        2928,
+        1440,
+        352,
+        512
+      ],
+      "ppm": 61,
+      "source": "051d17b40d36abf4adcc6291380c0c68326151741263e7954e75f531b9a333e9"
+    },
+    "robes": {
+      "box": [
+        2936,
+        920,
+        512,
+        440
+      ],
+      "ppm": 52,
+      "source": "fe11c470f3e42bbc8462b5fddf088448bc46565f451d5886d1cda3f4b0eb2e7b"
+    },
+    "boucher": {
+      "box": [
+        2984,
+        360,
+        512,
+        440
+      ],
+      "ppm": 52,
+      "source": "e73968495b70a40f64ae2cb47e71f16f322550850fed5dbdaf3f170c19139e7c"
+    },
+    "assurances": {
+      "box": [
+        512,
+        784,
+        272,
+        456
+      ],
+      "ppm": 52,
+      "source": "72727ee737115f96c05b7706dedb5a321748fef31e7bf1c1f281f4cec6fbad90"
+    },
+    "divine": {
+      "box": [
+        3280,
+        1360,
+        264,
+        448
+      ],
+      "ppm": 52,
+      "source": "564eb40df9f8a4f5d17cd9687fe926af1c49df6f9cb1a03b58e73bfc709cba4f"
+    },
+    "rabelais": {
+      "box": [
+        3448,
+        800,
+        296,
+        440
+      ],
+      "ppm": 52,
+      "source": "7360d011c55c2f417303f3ed9590d0fa6dec74851c84d9568d9157384a4d77e9"
+    },
+    "vert": {
+      "box": [
+        3496,
+        360,
+        304,
+        440
+      ],
+      "ppm": 52,
+      "source": "025e335e61b3352b8f0342d775f3e766a74d1638eac426c6bb779a13d1eebe24"
+    },
+    "patisserie": {
+      "box": [
+        3744,
+        800,
+        328,
+        416
+      ],
+      "ppm": 52,
+      "source": "3c8390a45d21e2909d005a46d07ed5e1f3d842e7ed6f9ff41698821fb23c0f9f"
+    },
+    "pavillon": {
+      "box": [
+        3800,
+        360,
+        152,
+        368
+      ],
+      "ppm": 41,
+      "source": "1881038fda6e95e55bad2adef736bb3a0bd165f803ecfd63a1deac61f2f41606"
+    },
+    "roumer": {
+      "box": [
+        3744,
+        1216,
+        272,
+        360
+      ],
+      "ppm": 44,
+      "source": "d8a7d800586af6f385dbc2742ad2640e78b26e0272f919d35857b9e254ec475b"
+    }
+  }
+}

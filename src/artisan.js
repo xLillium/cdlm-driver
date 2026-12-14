@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {tex} from './assets.js'
 import {Upstairs} from './interiors.js'
-import {Fn,If,vec2,vec3,positionWorld,cameraPosition,normalWorldGeometry,
+import {Fn,If,vec2,vec3,vec4,texture,normalMap,dFdx,dFdy,positionWorld,cameraPosition,normalWorldGeometry,
   dot,uv,attribute,diffuseColor,smoothstep,mix} from 'three/tsl'
 
 // PBR glazing looks into modelled rooms. Only purpose-built bulbs and a
@@ -17,6 +17,7 @@ export class ShopLights {
       const key=m.name.split(' | ').at(-1)
       m.side=T.DoubleSide
       if(key==='Logis'||key==='Veille')panes.push(o)
+      if(key==='Patine')o.material=limestone(m)
       if(key==='Vitrine'){
         m.transparent=true
         m.opacity=.235
@@ -51,6 +52,30 @@ export class ShopLights {
     this.upstairs.update(stage,t)
     for(const [m,p,base] of this.sources)m.emissiveIntensity=base+p*t
   }
+}
+
+// The long cuts and rain marks are unique to each elevation. Reuse the
+// red and green channels of the small roughness tile for close-range
+// pigment and grain, so this stays at the usual three surface samples.
+function limestone(source){
+  const m=new T.MeshStandardNodeMaterial()
+  T.MeshStandardMaterial.prototype.copy.call(m,source)
+  m.map=m.normalMap=m.metalnessMap=m.roughnessMap=null
+  m.color.setScalar(1.16)
+  const q=uv()
+  const grit=texture(source.roughnessMap,q.mul(vec2(38,19)))
+  // Grain breaks the edge of fresh lime at arm’s length. Take derivatives
+  // on the continuous wall to avoid blurring it or shimmering when moving.
+  const grain=grit.rg.sub(vec2(.487,.785))
+  const st=q.add(grain.mul(vec2(2.4/4096,2.4/2048)))
+  const base=texture(source.map,st).grad(dFdx(q),dFdy(q))
+  const finish=texture(source.normalMap,q)
+  m.colorNode=vec4(base.rgb.mul(grain.x.mul(.89).add(1)).mul(m.color.r),1)
+  m.roughnessNode=grit.g
+  m.metalness=0
+  const porous=vec3(finish.rg.add(grain.mul(.397)),finish.b)
+  m.normalNode=normalMap(porous,vec2(source.normalScale.x,source.normalScale.y))
+  return m
 }
 
 // The generated house atlas starts with twelve 256 × 384 window panels.

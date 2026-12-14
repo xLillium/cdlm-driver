@@ -5,10 +5,13 @@ The survey fixes the wall and every window cut. Projected profiles are
 visual estimates, with restrained plainer variants on the older gables.
 """
 from functools import wraps
+from hashlib import sha256
+import json
 from math import cos, sin, pi
 from landmark_lib import Piece
 from faubourg import Front, MATS, mod, tint, FER
 
+MATS['patine'] = ('patine', 1., 0xD4C7AF, .79, .0)
 MATS['taille'] = ('taille', 2.4, 0xD6CBB6, .79, .0)
 for key in ('logis','veille'):
     MATS[key]=(None,1,0xffffff,.195,.04)
@@ -135,6 +138,7 @@ class GambettaFront(Front):
         self.tone = self.TONES.get(name,.944)
         self.seed = sum(ord(t) for t in name)*.3027
         self.windows = []
+        self.ledges = []
         self.pieces = {}
         self.panes = 0
         self.record = dict(windows=0,hoods=0,dentils=0,keys=0,bands=0,shutters=0)
@@ -173,21 +177,59 @@ class GambettaFront(Front):
             'veille' if mat=='nuit' else 'logis',col,[[(4*code+u,1+v-4*probe)for u,v in xy]])
         return True
 
+    def finish(self,plinth=True,course=True,pipe=True):
+        if not self.S.low:
+            rain=(self.W-.077 if pipe is True else float(pipe)) if pipe and self.H>2 else None
+            cuts=dict(pipe=rain,plinth=plinth,bands=self.ledges,windows=self.windows,
+                      site=self.site,finish=self.facing)
+            if self.S.measures is not None:
+                self.S.measures[self.name]=cuts
+                return
+            self.chart=self.S.paint['walls'][self.name]
+            digest=sha256(json.dumps(cuts,sort_keys=True).encode()).hexdigest()
+            if self.chart['source']!=digest:
+                raise ValueError(f"{self.name} has moved. Measure with --courses and repeat patine.py")
+        super().finish(plinth,course,pipe)
+
     def finish_details(self):
         for part in self.pieces.values():
             if part.vertices:
                 self.S.parts.append(part)
-                # A disconnected pane has no intrinsic inside in BMesh.
-                # Its authored front fixes the room coordinate handedness.
-                part.finish(preserve_winding=all(k in ('logis','veille') for k in part.materials))
+                # Disconnected panels have no intrinsic inside in BMesh.
+                # Preserve the room axes and keep the normal of every stone
+                # panel facing the street, including around cellar vents.
+                part.finish(preserve_winding=all(k in ('logis','veille','patine') for k in part.materials))
+
+    @detail('09 · Pierre de rue')
+    def pigment(self,points,faces,tone):
+        # Both maps use the same local datum on either side of every cut.
+        # Let the baked slope mask follow the ground independently of the
+        # opening tessellation, so no arbitrary triangle casts a dark wedge.
+        plan=self.S.paint
+        left,bottom,_,_=self.chart['box']
+        scale=self.chart['ppm']
+        W,H=plan['size']
+        guard=plan['guard']
+        uv=[((left+guard+scale*x)/W,(bottom+guard+scale*(z-plan['datum']))/H)
+            for x,y,z in points]
+        self.S.put(points,faces,'patine',tone,[[uv[i]for i in f] for f in faces])
 
     def wall(self,points,mat,colour):
-        if self.S.low or self.name not in ('pause','boulanger','onze','apostrophe'):
+        if self.S.low:
             return super().wall(points,mat,colour)
-        # Fine lime render. Avoid stretching the sheet's narrow stone
-        # panels over full-height plaster. Keep the aggregate isotropic.
-        uv = [(x/1.76+self.seed,z/1.76) for x,y,z in points]
-        self.S.put(points,[tuple(range(len(points)))],'mineral',colour,[uv])
+        shade=tuple(.54+.46*c for c in tint(self.tint))
+        self.pigment(points,[tuple(range(len(points)))],shade)
+
+    def base_course(self,a,b,e):
+        if self.S.low:
+            return super().base_course(a,b,e)
+        # The projecting lip returns into the wall. Apply the same stone
+        # in x and z, with a little extra shade at the street edge.
+        p=[(x,-.03,z) for x,z in [(a,-.45),(b,-.45),(b,e),(a,e)]]
+        self.pigment(p,[(0,1,2,3)],.85)
+        # Only the very thin top and the two ends need their own mapping.
+        points=p+[(x,.006,z) for x,y,z in p]
+        self.S.put(points,[(3,2,6,7),(0,3,7,4),(1,5,6,2)],'mineral',.78)
 
     @detail('04 · Modénature')
     def eaves(self):
@@ -228,6 +270,7 @@ class GambettaFront(Front):
 
     @detail('04 · Modénature')
     def band(self,h,w=.106,d=.09,c=.97):
+        self.ledges.append((h-w*.5,d))
         if self.S.low or w<.099 or self.name in ('pignon','balcon','vins'):
             return super().band(h,w,d,c)
         shape=[(t,v*d/.133,b) for t,v,b in BELT]

@@ -21,7 +21,7 @@ PAD=4
 COLUMNS,ROWS=8,9
 COUNT=(TILE-2*PAD)*2
 TONES={
-    'Tuffeau':.89,'Taille':.86,'Enduit':.78,'Mineral':.71,'Stone':.77,
+    'Tuffeau':.89,'Patine':.86,'Taille':.86,'Enduit':.78,'Mineral':.71,'Stone':.77,
     'Ardoise':.225,'Ardoises':.225,'Toit':.249,'Slate':.226,
     'Glass':.09,'Logis':.08,'Veille':.08,'Nuit':.09,'Vitrine':.14,
     'Fer':.083,'Iron':.088,'Paint':.315,'Lampes':.745,'Buis':.185,

@@ -192,7 +192,7 @@ class Front:
                 if plinth:
                     e=min(.42,*[e[0] for e in holes],1.)
                     if e>-.08:
-                        S.block(q,-.012,(e-.45)/2,b-a,.036,e+.45,'damp',.92)
+                        self.base_course(a,b,e)
         if course and H>4.1:
             self.eaves()
         if pipe and not S.low and H>2:
@@ -201,6 +201,8 @@ class Front:
             for k in np.arange(.71,H-.12,1.82):
                 S.lathe(x,-.116,[(k-.025,.069),(k+.025,.069)],'iron',0x535250,n=8)
                 S.block(x,-.048,k,.163,.115,.024,'iron',0x645f5a)
+    def base_course(self,a,b,e):
+        self.S.block(.5*(a+b),-.012,(e-.45)/2,b-a,.036,e+.45,'damp',.92)
     def wall(self,points,mat,colour):
         self.S.put(points,[tuple(range(len(points)))],mat,colour)
     def eaves(self):
@@ -323,17 +325,19 @@ class Front:
             if not S.low:
                 p=corner(a);q=corner(a,1)
                 S.curve([p,q],-.066,.006,0xa99f8c)
+    def stair(self,x,w,z,steps):
+        S=self.S
+        s0=self.ground(x)
+        for i in range(steps):
+            t=(steps-i)*.289
+            top=lin(s0,z,(i+1)/steps)
+            S.block(x,-t*.5+.009,s0-.205+(top-s0)*.5,w+.128,t+.06,top-s0+.41,'mineral',.88,ch=.021)
+            S.block(x,-t+.006,top-.037,w+.147,.121,.078,'stone',.918,ch=.012)
     def door(self,x,w=1.02,h=2.49,c=BRUN,z=None,style='raised',d=.169,arc=0,transom=.32,steps=0):
         S=self.S
         if z is None:z=self.ground(x)+.078
         self.cut(x,z,w,h,d)
-        if steps>0:
-            s0=self.ground(x)
-            for i in range(steps):
-                t=(steps-i)*.289
-                top=lin(s0,z,(i+1)/steps)
-                S.block(x,-t*.5+.009,s0-.205+(top-s0)*.5,w+.128,t+.06,top-s0+.41,'mineral',.88,ch=.021)
-                S.block(x,-t+.006,top-.037,w+.147,.121,.078,'stone',.918,ch=.012)
+        if steps>0:self.stair(x,w,z,steps)
         if arc:self.voute(x,z+h,w,arc,.17,c)
         if not S.low:
             for a in (-1,1):

@@ -1,7 +1,7 @@
 {
   "asset": "landmark_gambetta",
-  "triangles": 123252,
-  "vertices": 87590,
+  "triangles": 122440,
+  "vertices": 88402,
   "minXYZ": [
     -54.81985092163086,
     -18.677658081054688,
@@ -33,14 +33,13 @@
     "Val de Loire | Tuile",
     "Val de Loire | Logis",
     "Val de Loire | Veille",
-    "Val de Loire | Soubassement",
-    "Val de Loire | Enduit"
+    "Val de Loire | Patine"
   ],
-  "parts": 162,
+  "parts": 188,
   "zeroAreaTriangles": 0,
-  "bytes": 19929944,
-  "draws": 22,
-  "embeddedMaps": 28,
+  "bytes": 20665648,
+  "draws": 21,
+  "embeddedMaps": 25,
   "localENU": [
     100,
     40,
@@ -1275,5 +1274,9 @@
       "width": 1.188,
       "height": 1.533
     }
+  ],
+  "facing": [
+    4096,
+    2048
   ]
 }

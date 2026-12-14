@@ -16,7 +16,7 @@ const tint={
   paving:[.57,.41,.24],cobbles:[.57,.41,.24],sheet:[.42,.48,.55],
   gardenWall:[.86,.82,.72],rubble:[.47,.41,.30],
   Chene:[.30,.17,.08],Buis:[.06,.13,.02],Soubassement:[.39,.35,.28],
-  Mineral:[.58,.52,.43],Taille:[.66,.58,.46],Tuffeau:[.63,.57,.43],Ardoise:[.04,.06,.08],
+  Mineral:[.58,.52,.43],Taille:[.66,.58,.46],Patine:[.64,.57,.45],Tuffeau:[.63,.57,.43],Ardoise:[.04,.06,.08],
   Enduit:[.53,.47,.39],Brique:[.41,.15,.08],Parement:[.71,.68,.62],
   Bacacier:[.42,.48,.55],Enrobe:[.19,.19,.18],Prairie:[.14,.20,.04],
   Moellon:[.47,.41,.30],Plomb:[.05,.07,.09],Falun:[.60,.48,.29],

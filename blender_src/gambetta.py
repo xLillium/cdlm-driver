@@ -2,7 +2,8 @@
 
 Editable façade assemblies, each modelled from the street sequence. Real
 lettering is redrawn in our type atlas. Interior fittings are interpretations.
-Run scripts/historic.py first, then headless Blender on this file.
+Run with -- --courses to measure sills and rainwater pipes, then run
+patine.py with the project Python and rebuild this file in Blender.
 """
 from pathlib import Path
 import sys
@@ -515,10 +516,18 @@ def sud(f):
         return
     raise KeyError(k)
 
-def build(low):
+def build(low,measure=False):
     S=Rue('gambetta',low)
     S.details={}
     S.rooms=[]
+    S.measures={} if measure else None
+    if measure:
+        # Exercise the actual opening and cornice layout without making
+        # any meshes or reading the images that are about to be drawn.
+        S.put=lambda *args,**kw:None
+        S.section=lambda *args,**kw:None
+    elif not low:
+        S.paint=json.loads((Path(__file__).parent/'patine_layout.json').read_bytes())
     R.seed(59931)
     ox,oy,oz=DATA['origin']
     for i,(k,p) in enumerate(DATA['facades'].items()):
@@ -527,8 +536,14 @@ def build(low):
             f=GambettaFront(S,k,p)
             (nord if i<15 else sud)(f)
             f.finish_details()
+    if measure:
+        cuts=BUILD/'patine_cuts.json'
+        cuts.write_text(json.dumps(S.measures,ensure_ascii=False,indent=2),encoding='utf-8')
+        print('COURSES',cuts,len(S.measures))
+        return
     S.write({'localENU':[ox,oy,oz],'survey':'Panoramax • atchisson • juin 2026. Volumes et arases IGN BD TOPO / LiDAR HD.',
         'buildingFaces':len(DATA['facades']),'shops':NAMES,
-        **({} if low else {'stonework':S.details,'rooms':S.rooms})})
+        **({} if low else {'stonework':S.details,'rooms':S.rooms,'facing':S.paint['size']})})
 if __name__=='__main__':
-    build(False);build(True)
+    if '--courses' in sys.argv:build(False,True)
+    else:build(False);build(True)

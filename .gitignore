@@ -16,3 +16,6 @@ data/gis/
 .vercel/
 .env*
 artifacts/game-progress.md
+
+# Temporary measurements exchanged by the Blender and PBR passes
+blender_out/patine_cuts.json
