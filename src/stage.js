@@ -10,6 +10,7 @@ import {Woodland} from './woodland.js'
 import {cloudField} from './atmosphere.js'
 import {SUN_LAYER,alignSun,prepareLandmark,solarCasters} from './shadows.js'
 import {STREET_LAYER,assembleSurvey} from './survey.js'
+import {assembleArchitecture} from './architecture.js'
 import {streetLights} from './lamplight.js'
 import {lightField,Skylight} from './skylight.js'
 import {Optics} from './optics.js'
@@ -99,6 +100,7 @@ export class Stage {
       load('land'),load('roadwork'),load('houses'),load('valley'),load('railway'),this.woodland.init()
     ])
     this.surfaces=assembleSurvey(this.survey,this.batches)
+    this.architecture=assembleArchitecture(this.survey,this.landmarks)
     this.water.ready()
   }
   async landmark(name,position,yaw=0,distance=450){

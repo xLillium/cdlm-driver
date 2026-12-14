@@ -1,10 +1,12 @@
 import * as T from 'three/webgpu'
+import {SurveySurface,STREET_LAYER,CAPTURE_LAYER} from './survey.js'
 import {Fn,attribute,cameraPosition,positionGeometry,uniform,vec2,vec3,smoothstep,dot} from 'three/tsl'
 
 // Far crowns have a fixed geographic anchor. Only the horizontal axis turns
 // toward the viewing camera, including the cockpit mirror and river reflection.
-// A sector needs one draw and never rewrites 50,000 matrices as the car moves.
-const CHUNK=415
+// One draw per view. Rebuild only the visible cell indices, leaving the
+// vertices and surveyed anchors untouched as the camera moves.
+const CHUNK=240
 export function crownTiles(stage,trees,map,palette){
   const groups=new Map()
   for(let i=0;i<trees.length;i++){
@@ -26,14 +28,17 @@ export function crownTiles(stage,trees,map,palette){
     const off=right.mul(lane).mul(active)
     return p.add(vec3(off.x,0,off.y))
   })()
-  const items=[]
+  const items=[],count=trees.length
+  const p=new Float32Array(12*count),side=new Float32Array(4*count),uv=new Float32Array(8*count)
+  const colors=new Uint8Array(16*count)
+  const point=new T.Vector3()
+  let offset=0
   for(const ids of groups.values()){
-    const n=ids.length
-    const geom=new T.BufferGeometry()
-    const p=new Float32Array(12*n),side=new Float32Array(4*n),uv=new Float32Array(8*n)
-    const colors=new Uint8Array(12*n),indices=new Uint16Array(6*n)
-    for(let i=0;i<n;i++){
-      const id=ids[i],[x,z,y,h,r,kind]=trees[id]
+    const indices=new Uint32Array(6*ids.length)
+    const box=new T.Box3()
+    for(let j=0;j<ids.length;j++){
+      const id=ids[j],[x,z,y,h,r,kind]=trees[id]
+      const i=offset+j
       const style=kind===5?3:kind
       const u=(style%4)*.25,v=style>=4?0:.5
       const s=.68+.255*Math.sin(13.13*x+z*28.69)
@@ -45,29 +50,33 @@ export function crownTiles(stage,trees,map,palette){
       uv.set((id&1)?[u1,v0,u0,v0,u0,v1,u1,v1]:[u0,v0,u1,v0,u1,v1,u0,v1],8*i)
       const amt=s*238
       const d=.391*amt
-      colors.set([d*a,d*b,d*c,d*a,d*b,d*c,amt*a,amt*b,amt*c,amt*a,amt*b,amt*c],12*i)
+      colors.set([d*a,d*b,d*c,255,d*a,d*b,d*c,255,amt*a,amt*b,amt*c,255,amt*a,amt*b,amt*c,255],16*i)
+      box.expandByPoint(point.set(x-span,base,z-span))
+      box.expandByPoint(point.set(x+span,top,z+span))
       const k=i*4
-      indices.set([k,k+1,k+2,k,k+2,k+3],6*i)
+      indices.set([k,k+1,k+2,k,k+2,k+3],6*j)
     }
-    geom.setAttribute('position',new T.BufferAttribute(p,3))
-    geom.setAttribute('lateral',new T.BufferAttribute(side,1))
-    geom.setAttribute('uv',new T.BufferAttribute(uv,2))
-    geom.setAttribute('color',new T.BufferAttribute(colors,3,true))
-    geom.setIndex(new T.BufferAttribute(indices,1))
-    geom.computeBoundingSphere();geom.boundingSphere.radius+=13
-    const tile=new T.Mesh(geom,mat)
-    tile.name='Canopée · vallée de la Loire'
-    tile.matrixAutoUpdate=false
-    stage.scene.add(tile)
-    items.push(tile)
+    offset+=ids.length
+    const sphere=box.getBoundingSphere(new T.Sphere())
+    items.push({indices,box,c:sphere.center,r:sphere.radius,obj:{visible:false}})
+  }
+  const streams={
+    position:new T.BufferAttribute(p,3),
+    lateral:new T.BufferAttribute(side,1),
+    uv:new T.BufferAttribute(uv,2),
+    color:new T.BufferAttribute(colors,4,true)
+  }
+  for(const layer of [STREET_LAYER,CAPTURE_LAYER]){
+    const mesh=new SurveySurface('Canopée · vallée de la Loire',mat,items,streams,layer)
+    mesh.receiveShadow=false
+    stage.survey.add(mesh)
   }
   const update=(focus,limit,far)=>{
     viewer.value.set(focus.x,focus.z);start.value=limit;end.value=far
     const night=1-stage.hour*.913,rain=1-stage.rain*.43
     mat.color.setRGB(.628+.135*stage.dusk,.601-.11*stage.dusk,.611-.186*stage.dusk).multiplyScalar(night*rain)
     for(const tile of items){
-      const s=tile.geometry.boundingSphere
-      tile.visible=s.center.distanceToSquared(focus)<(far+s.radius)**2
+      tile.obj.visible=tile.c.distanceToSquared(focus)<(far+tile.r)**2
     }
   }
   update.near=start
