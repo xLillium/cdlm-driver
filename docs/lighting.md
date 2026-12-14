@@ -49,6 +49,29 @@ The bake uses opaque landmark, building and ground triangles for visibility and 
 
 Moving objects can receive this light. They do not cast new shadows into a precomputed field. The directional sun map, screen-space occlusion and the car's projected passing beam are calculated while the game runs. The moving headlight uses the vehicle's sprung transform, even when an auxiliary camera hides the car. There is no hardware ray-tracing requirement in the browser.
 
+## Passing cars
+
+[Open the bridge in rain](https://cdlm-driver.vercel.app/?place=bridge&night&rain&hood). With traffic enabled, the RIVE starts facing the town. Leave it stationary. A van approaches from behind and an oncoming car passes in the opposite lane. The `night` option starts the ordinary night preset. The continuous `evening` drive takes precedence when both are present. Neither option changes stored preferences.
+
+The [lamp positions](../src/vehicles.js) are the centres of the paired lens vertices on each of the four traffic bodies. The low fog lights and central stop lights are excluded. [PassingLights](../src/passing-lights.js) uses their height, separation and longitudinal placement to shape two overlapping pools with a higher cut-off at the right kerb. The RIVE keeps its own sprung spotlight. The visible lamp colours guide the spill colour. The ranges, luminous output, roll-off and rise to the right are artistic estimates.
+
+Each frame, the [visibility test](../src/beam-visibility.js) clips the map’s collision edges to the fan in front of the lamps and stores the nearest projected depths. The 160 × 7 two-channel texture occupies 2,240 bytes before upload alignment. A traffic row covers 36 m forward and 5.2 m behind. The final row checks the RIVE’s first 52 m and works with other traffic disabled. Buildings, parapets, solid garden boundaries, parked cars and moving vehicles can interrupt the light. The solver tests height along the beam and models vehicles with an inset rectangle. A pair of lamps shares one horizontal fan, so fine shadows, low kerbs and gaps between railings are approximate. People, branches, open fences and depth changes at a hill crest have no separate shadow here.
+
+The closest two, four or six cars contribute on Performance, High and Ultra respectively. Additional cars retain their emissive lenses. Contributions fade approaching 72 m or the distance of the first car outside the budget. The surface shader reads this field for diffuse light, elongated highlights on wet paving and highlights in the RIVE’s clear coat. The rain and tyre spray sample it per particle. No extra scene render or shadow camera is needed.
+
+### Check the crossing
+
+Use a running production preview on port 4188, or set `QA_URL` to the local game. Set `QA_PARAM` to `webgl` to repeat on WebGL2. Use a separate `QA_OUT` directory for each capture you want to keep.
+
+```powershell
+$env:QA_URL = 'http://127.0.0.1:4188/'
+node --test qa/passing-lights.test.js qa/vehicle/rig.test.js
+node qa/passing-views.mjs
+node qa/night-drive.mjs
+```
+
+The paired frames use one frozen scene with the new lighting disabled and enabled. The braking pair varies only the brake input. Two controls check for unintended changes. One uses daylight with the brakes released and the other an empty crossing with the headlights off. The test checks geometry, draw counts, repeated frames and the direction of changes in the image. The second test uses the ordinary play link, enters photo mode, resumes and accelerates. For the release film, run `node qa/night-film.mjs` with FFmpeg on the path. Set `QA_CONTACT=1` for selected frames and the stereo track. The 60 Hz recording advances two simulation steps per frame, independent of the [real-time drive tests](frame-times.md).
+
 ## Vehicle reflections
 
 At High and Ultra the RIVE builds a local HDR cubemap of the glass, awnings, stonework, paving and greenery around the car. A small second scene uses the large faces of the same survey geometry and the same tree positions. It combines vertex colour, mean material colour, a sky visibility lookup, direct sun and the street light volume. The captures use a radial distance channel to reproject reflections separately at each point on the bonnet, body and glazing. The full prefiltered environment still supplies broad diffuse light. Performance mode and the compatibility path use the prefiltered environment alone.

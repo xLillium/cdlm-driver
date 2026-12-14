@@ -76,6 +76,8 @@ Press **O** to stop the action. The tour keeps the shot you were watching. Free 
 
 Press **E** in free roam to move from golden hour to a rainy night in about two and a half minutes. **E** holds the time and weather, then resumes them. **G** takes manual control of the rain while the clock keeps moving. **T** returns to the fixed time presets. The pause menu shows the local summer time during the drive. [Watch the crossing in the changing light](https://cdlm-driver.vercel.app/?tour&evening).
 
+[Stop on the bridge at 23:30](https://cdlm-driver.vercel.app/?place=bridge&night&rain&hood). Keep traffic enabled and wait about six seconds for an oncoming car. Look down at the wet lane, then press **C** for the cockpit and check the mirrors. The [lighting notes](docs/lighting.md#passing-cars) explain how the cars light each other and how to repeat the checks.
+
 ### Ride from the Loire to the château
 
 On the title screen, choose **Tour** or press **J**. The RIVE starts on the southern approach and drives the ordinary traffic lanes, passing the station and mairie before stopping under the château. The 22 shots follow the car's progress. Slower traffic and wet roads can change the length of the trip. Press **O** to stop for a photograph. Steer, touch either pedal or press **J** again to keep driving from the same spot.
