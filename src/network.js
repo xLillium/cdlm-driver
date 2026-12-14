@@ -302,8 +302,12 @@ export class RoadNetwork {
     return null
   }
   path(linkList,offset=false) {
+    const points=this.pathSamples(linkList,offset)
+    return points?track(points,true):null
+  }
+  pathSamples(linkList,offset=false) {
     if(!linkList?.length)return null
-    let points=[]
+    const points=[]
     for(const e of linkList){
       const n=Math.max(1,Math.ceil(e.len/1.8))
       const half=offset?laneOffset(e.way)*e.direction:0
@@ -316,12 +320,17 @@ export class RoadNetwork {
         points.push(p)
       }
     }
-    if(offset)for(let k=0;k<2;k++)points=points.map((p,i)=>{
-      if(i===0||i===points.length-1)return p
-      const a=points[i-1],b=points[i+1]
-      return {...p,x:(a.x+2*p.x+b.x)*.25,z:(a.z+2*p.z+b.z)*.25}
-    })
-    return track(points)
+    // Keep the original neighbour for each smoothing pass. These are
+    // newly interpolated points, never the source centreline vertices.
+    if(offset)for(let k=0;k<2;k++){
+      let x=points[0].x,z=points[0].z
+      for(let i=1;i<points.length-1;i++){
+        const p=points[i],b=points[i+1],px=p.x,pz=p.z
+        p.x=(x+2*px+b.x)*.25;p.z=(z+2*pz+b.z)*.25
+        x=px;z=pz
+      }
+    }
+    return points
   }
   navigate(position,destination,lane=false){
     const end=destination.id!==undefined?destination:this.closestNode(destination.x,destination.z,n=>n.incoming.length)

@@ -39,11 +39,13 @@ export class Grid {
   }
   segment(s,margin=0){this.rect(s.x,s.z,s.x+s.dx,s.z+s.dz,s,margin)}
 }
-export function track(samples){
+// Freshly interpolated route samples are private to the new track. Other
+// callers can safely reuse survey records without the distance being changed.
+export function track(samples,own=false){
   const pts=[], edges=[]
   let length=0
   for (const sample of samples){
-    const p={...sample}
+    const p=own?sample:{...sample}
     if(pts.length){
       const q=pts[pts.length-1],s=lineSegment(q.x,q.z,p.x,p.z,q)
       if(s.len<.01)continue

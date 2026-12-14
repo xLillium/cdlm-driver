@@ -29,6 +29,23 @@ function stoppingRoom(v,player){
   return room
 }
 
+// Cars keep the last two samples of their lane at a junction. Apply the
+// same centimetre cutoff to the new trip *before* attaching that tail. We
+// only need a full edge index for the combined route that will be driven.
+export function joinLane(route,at,points){
+  let n=1,length=0
+  for(let i=1;i<points.length;i++){
+    const p=points[i],d=dist(p,points[n-1])
+    if(d<.01)continue
+    length+=d
+    points[n++]=p
+  }
+  if(length<260)return null
+  points.length=n
+  points.unshift(route.at(at),route.at(at+2))
+  return track(points,true)
+}
+
 export class Traffic {
   constructor(net,seed=37130){
     this.net=net
@@ -76,10 +93,8 @@ export class Traffic {
       const destination=this.nodes[Math.floor(this.rng()*this.nodes.length)]
       const links=this.net.find(inbound.end,destination,inbound)
       if(!links?.length)continue
-      const onward=this.net.path(links,true)
-      if(!onward||onward.length<260)continue
-      const tail=[route.at(car.s),route.at(Math.min(car.s+2,route.length))]
-      const continuation=track([...tail,...onward.pts])
+      const continuation=joinLane(route,car.s,this.net.pathSamples(links,true))
+      if(!continuation)continue
       continuation.last=links.at(-1)
       car.route=continuation;car.s=0
       return
