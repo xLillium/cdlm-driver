@@ -386,7 +386,7 @@ class Langeais {
     else if(this.promenade.active)this.promenade.frame(stage.camera,pose,sim,cam,model,this.acc)
     else if(!walk.active){
       observation.input(input,dt)
-      cam.driving(dt,pose,car,model,input)
+      cam.driving(dt,pose,car,model,input,this.settings.traffic?traffic.near:null)
     }
     const focus=walk.active?walk.figure.root.position:model.root.position
     if(title)this.sceneTime+=dt

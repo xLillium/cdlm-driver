@@ -1,12 +1,13 @@
-import {Vector3, Euler, Quaternion} from 'three'
-import {angle,clamp,damp,mix,project,smooth} from './math.js'
+import {Vector3,Euler} from 'three'
+import {angle,clamp,damp,mix,smooth} from './math.js'
+import {boomReach} from './boom.js'
 
-const up=new Vector3(0,1,0)
-const yawQ=new Quaternion()
 const pos=new Vector3(),target=new Vector3(),forward=new Vector3(),right=new Vector3()
 const base=new Vector3(),euler=new Euler()
+const ahead=new Vector3(),behind=new Vector3()
 export class CameraRig {
   constructor(camera,network){
+    this.lastBase=new Vector3();this.lastEye=new Vector3()
     this.cam=camera
     this.net=network
     this.mode=0;this.orbit=0;this.look=0
@@ -14,32 +15,47 @@ export class CameraRig {
     this.reset()
   }
   reset(){
-    this.snap=true;this.shake=0;this.orbit=0;this.look=0;this.pitch=0
+    this.snap=true;this.history=false;this.reach=1;this.shake=0;this.orbit=0;this.look=0;this.pitch=0
   }
   next(){
     this.mode=(this.mode+1)%this.names.length
     this.reset()
     return this.names[this.mode]
   }
-  avoid(from,to){
-    const steps=Math.ceil(from.distanceTo(to)/.45)
-    for(let i=1;i<=steps;i++){
-      const t=i/steps,x=mix(from.x,to.x,t),z=mix(from.z,to.z,t)
-      for(const s of this.net.walls.at(x,z)){
-        if(s.feature.id==='bridge')continue
-        if(s.feature.top!=null&&(mix(from.y,to.y,t)>s.feature.top||mix(from.y,to.y,t)<s.feature.base))continue
-        const k=project(s,x,z)
-        if((s.x+s.dx*k-x)**2+(s.z+s.dz*k-z)**2<.44**2){
-          to.lerp(from,1-Math.max(.21,t-.08))
-          return
-        }
+  avoid(from,to,dt,traffic=null,walking=false){
+    const follow=dt!==undefined
+    const limit=boomReach(this.net,from,to,walking?.19:follow?.33:.21,traffic)
+    // Compress immediately. Release over time so alternating doorways and
+    // garden gates do not whip the lens between a close and a wide shot.
+    let arm=limit
+    if(follow){
+      if(this.history&&dt>0){
+        // Preview the next tenth of a second of the boom's motion. Pull
+        // in early on a bend. Clamp prediction during a fast look-around.
+        const span=Math.max(.001,to.distanceTo(this.lastEye),from.distanceTo(this.lastBase))
+        const lead=Math.min(.11/dt,1.3/span)
+        ahead.subVectors(from,this.lastBase).multiplyScalar(lead).add(from)
+        behind.subVectors(to,this.lastEye).multiplyScalar(lead).add(to)
+        const next=boomReach(this.net,ahead,behind,walking?.19:.33,traffic)
+        const predicted=next<this.reach?damp(this.reach,next,17.4,dt):1
+        arm=Math.min(limit,predicted,damp(this.reach,limit,6.6,dt))
       }
+      this.lastBase.copy(from);this.lastEye.copy(to)
+      this.history=true;this.reach=arm
     }
+    const range=Math.hypot(to.x-from.x,to.z-from.z)*arm
+    const tight=!follow||walking?0:1-smooth(1.95,5.75,range)
+    if(arm<1)to.lerp(from,1-arm)
+    // See the rear deck instead of looking through the glass if the RIVE
+    // reverses up to a wall. Stay below the railway and bridge soffits.
+    if(tight>0)to.y=mix(to.y,from.y+2.86,tight)
     const floor=this.net.deckAt(to.x,to.z,from.y)?.y??this.net.height(to.x,to.z,from.y)
-    to.y=Math.max(to.y,floor+.37)
-    to.y=Math.min(to.y,this.net.headroom(to.x,to.z,from.y))
+    this.roof=this.net.headroom(to.x,to.z,from.y)
+    this.floor=Math.min(this.roof,Math.max(floor+.37,tight>.25?from.y+tight*1.52:-Infinity))
+    to.y=clamp(to.y,this.floor,this.roof)
+    return tight
   }
-  driving(dt,pose,d,model,input={}){
+  driving(dt,pose,d,model,input={},traffic=null){
     const {cam,mode}=this
     const v=Math.abs(d.speed),boost=smooth(7,51,v)
     this.orbit=damp(this.orbit,input.lookBack?Math.PI:(input.lookX||0)*2.12,12,dt)
@@ -75,17 +91,18 @@ export class CameraRig {
       pos.addScaledVector(forward,-distance)
       target.set(pose.x,pose.y+1.03+this.pitch*4.4,pose.z).addScaledVector(forward,4.35+boost*1.3)
       target.addScaledVector(right,clamp(-d.omega*.52,-.65,.65))
-      this.avoid(base,pos)
+      const tight=this.avoid(base,pos,dt,traffic)
+      target.lerp(base,tight*.87)
       if(this.snap)cam.position.copy(pos)
       else{
         const y=damp(cam.position.y,pos.y,13,dt)
-        cam.position.copy(pos);cam.position.y=Math.min(y,this.net.headroom(pos.x,pos.z,base.y))
+        cam.position.copy(pos);cam.position.y=clamp(y,this.floor,this.roof)
       }
       cam.position.y+=shake*Math.sin(time*53)
       cam.position.x+=shake*.68*Math.sin(time*72)
       cam.lookAt(target)
       cam.rotateZ(clamp(-d.ay*.00165,-.027,.027))
-      fov=(wide?61:54)+boost*10
+      fov=(wide?61:54)+boost*10+tight*12
       cam.near=.13
     }
     cam.fov=this.snap?fov:damp(cam.fov,fov,6,dt)

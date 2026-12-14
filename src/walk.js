@@ -118,7 +118,7 @@ export class Walk {
       const reach=cam.aspect<1?5:3.64
       view.set(s*Math.cos(this.pitch),Math.sin(this.pitch),c*Math.cos(this.pitch)).multiplyScalar(reach).add(base)
       view.x+=c*.35;view.z-=s*.35
-      rig.avoid(base,view)
+      rig.avoid(base,view,dt,null,true)
       cam.position.copy(view)
       cam.lookAt(base.x-s,base.y-Math.sin(this.pitch),base.z-c)
       cam.fov=57;cam.near=.07
