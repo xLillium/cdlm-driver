@@ -49,6 +49,10 @@ await inspect('site-bindings',async({page,log})=>{
       }
       test=ro
       try{
+        // The fixed-site path also omits local node updates. Recompute
+        // every node with the stock traversal before trying a full write.
+        const nodes=renderer._nodes,frame=nodes.getNodeFrameForRender(ro)
+        for(const node of ro.getNodeBuilderState().updateNodes)frame.updateNode(node)
         geometry.updateForRender(ro)
         return this.updateForRender(ro)
       }finally{test=null}

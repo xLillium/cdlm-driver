@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,InstancedMesh,MeshStandardMaterial,Color} from 'three'
-import {SiteState,siteBindings} from '../src/site-bindings.js'
+import {Node,NodeFrame,UniformNode,ReferenceNode} from 'three/webgpu'
+import {renderGroup} from 'three/tsl'
+import {SiteState,SiteUpdates,siteBindings} from '../src/site-bindings.js'
 
 test('fixed scenery can change draw ranges without replaying frame-independent uniforms',()=>{
   const state=new SiteState(),mesh=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial(),4)
@@ -47,4 +49,47 @@ test('the packed-index fallback retains the renderer refresh policy',()=>{
     assert.equal(siteBindings(stage),false)
   }
   assert.equal(renderer._nodes.needsRefresh,needsRefresh)
+})
+
+test('survey reuses local data while shared lights, mixed cameras and callbacks stay live',()=>{
+  const frame=new NodeFrame(),calls=[]
+  const render=new Node().onRenderUpdate(f=>calls.push(f.renderId))
+  const time=new Node().onFrameUpdate(f=>calls.push('frame '+f.frameId))
+  const local=new UniformNode(1).onObjectUpdate(()=>{calls.push('local');return 2})
+  const shared=new UniformNode(0).setGroup(renderGroup).onObjectUpdate(()=>{calls.push('shared');return 7})
+  const source={value:1}
+  const ref=new ReferenceNode('value','float',source)
+  const global=new ReferenceNode('value','float',source).setGroup(renderGroup)
+  const event=new Node().onObjectUpdate(()=>calls.push('event'))
+  const list=[render,time,local,ref,shared,global,event]
+  frame.frameId=1;frame.renderId=12
+  for(const node of list)frame.updateNode(node)
+  const plan=new SiteUpdates(list,frame)
+  calls.length=0
+  source.value=5
+  plan.apply(frame)
+  assert.deepEqual(calls,['shared','event'])
+  assert.equal(ref.node.value,1)
+  assert.equal(global.node.value,5)
+  frame.renderId=13
+  frame.updateNode(render)
+  frame.renderId=12
+  plan.apply(frame)
+  frame.frameId++
+  plan.apply(frame)
+  assert.deepEqual(calls,['shared','event',13,12,'shared','event','frame 2','shared','event'])
+})
+
+test('custom reference keys and failed updates retry inside a render',()=>{
+  const frame=new NodeFrame(),keys=[{},{}]
+  let tries=0,updates=0,key=0
+  const retry=new Node().onRenderUpdate(()=>{tries++;return false})
+  const keyed=new Node().onRenderUpdate(()=>updates++)
+  keyed.updateReference=()=>keys[key]
+  frame.renderId=4
+  frame.updateNode(keyed);frame.updateNode(retry)
+  const plan=new SiteUpdates([retry,keyed],frame)
+  for(const i of [0,1,1,0]){key=i;plan.apply(frame)}
+  assert.equal(updates,2)
+  assert.equal(tries,5)
 })

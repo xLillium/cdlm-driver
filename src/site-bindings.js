@@ -1,4 +1,6 @@
 import {REVISION,RenderObjectRefreshType} from 'three'
+import {Node,UniformNode,ModelNode,MaterialReferenceNode,ReferenceNode} from 'three/webgpu'
+import {objectGroup} from 'three/tsl'
 import {STREET_LAYER} from './survey.js'
 
 // The survey meshes have fixed transforms, vertex streams and material
@@ -29,6 +31,60 @@ export class SiteState {
   }
 }
 
+// A SHARED draw does not read object uniforms. Three still runs every
+// animation callback for them. On the fixed survey, these are just the
+// standard material and model lookups. Keep events, arbitrary callbacks
+// and any reference feeding a shared group on the normal path.
+function localField(node){
+  if(node.updateType!=='object'||node.getUpdateType!==Node.prototype.getUpdateType)return false
+  if(node===objectGroup)return true
+  if(node.constructor===UniformNode)return node.groupNode===objectGroup
+  if(node.constructor===ModelNode)return node.uniformNode.groupNode===objectGroup
+  if(node.constructor===MaterialReferenceNode||node.constructor===ReferenceNode){
+    return node.node?.groupNode===objectGroup
+  }
+  return false
+}
+
+// A compiled shader has a fixed update list. For nodes whose update key
+// is the node itself, consult Three's actual update stamp. Nested views
+// may have overwritten it. Never assume that the last camera stayed live.
+export class SiteUpdates {
+  constructor(list,frame){
+    this.map=frame.updateMap
+    this.steps=[]
+    for(const node of list){
+      if(localField(node))continue
+      const direct=node.getUpdateType===Node.prototype.getUpdateType&&
+        node.updateReference===Node.prototype.updateReference
+      const type=direct?node.updateType:null
+      const stamp=type==='render'||type==='frame'?this.map.get(node):null
+      this.steps.push({node,stamp,render:type==='render'})
+    }
+  }
+  apply(frame){
+    const steps=this.steps
+    for(let i=0;i<steps.length;i++){
+      const {stamp,render,node}=steps[i]
+      if(stamp&&(render?stamp.renderId===frame.renderId:stamp.frameId===frame.frameId))continue
+      frame.updateNode(node)
+    }
+  }
+}
+
+function updateFixed(nodes,states){
+  const plans=new WeakMap(),all=nodes.updateForRender
+  nodes.updateForRender=function(ro){
+    const state=states.get(ro)
+    if(!state?.shared)return all.call(this,ro)
+    state.shared=false
+    const frame=this.getNodeFrameForRender(ro),list=ro.getNodeBuilderState().updateNodes
+    let plan=plans.get(list)
+    if(!plan||plan.map!==frame.updateMap)plans.set(list,plan=new SiteUpdates(list,frame))
+    plan.apply(frame)
+  }
+}
+
 // Three r187 selects FULL for all node materials, including those whose
 // only animation comes from the shared sky. Narrow that decision to the
 // known scene streams. Retain the stock path for other versions, arbitrary
@@ -45,6 +101,7 @@ export function siteBindings(stage){
   for(const part of stage.plants?.meshes??[])fixed.add(part)
   stage.parking?.root.traverse(o=>{if(o.isInstancedMesh)fixed.add(o)})
   const states=new WeakMap()
+  if(nodes.nodeFrame?.updateMap instanceof WeakMap&&typeof nodes.updateForRender==='function')updateFixed(nodes,states)
   const check=nodes.needsRefresh
   nodes.needsRefresh=function(ro){
     const mesh=ro.object
@@ -52,7 +109,8 @@ export function siteBindings(stage){
       let state=states.get(ro)
       if(!state)states.set(ro,state=new SiteState())
       const shadow=sun.shadow.map?.depthTexture
-      if(state.reusable(mesh,renderer.getRenderTarget(),shadow,ro._geometries.attributes.disposeVersion)){
+      state.shared=state.reusable(mesh,renderer.getRenderTarget(),shadow,ro._geometries.attributes.disposeVersion)
+      if(state.shared){
         this.getNodeFrameForRender(ro)
         return RenderObjectRefreshType.SHARED
       }
