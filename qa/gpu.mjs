@@ -129,23 +129,27 @@ try{
     await page.addScriptTag({content:driver.outputFiles[0].text})
     const frames=[]
     for(const state of ['at1423','at1423nightrain']){
-      await page.evaluate(async state=>{
+      await page.evaluate(async({state,subframes})=>{
         const g=window.langeais,{stage,car}=g
         stage.time=14
         await g.setShot(state)
         const pilot=roadTest.pilot(g.tour,car,.85,1423)
         window.transportFrame=take=>{
-          let input
+          let input,farUpdates=0,mirrorUpdates=0
           for(let j=0;j<4;j++){
             input=Object.assign(g.controls.poll(),pilot(stage.wetness,[]))
             car.step(input,stage.wetness,[]);g.playTime+=1/120
+            if(subframes||j===3){
+              g.render(subframes?1/120:1/30,input)
+              farUpdates+=+(stage.splits?.far.shadow.autoUpdate??false)
+              mirrorUpdates+=+(stage.mirrorFrame===stage.frame)
+            }
           }
-          g.render(1/30,input)
-          if(take)return {distance:input.s,speed:car.speed,eye:stage.camera.matrixWorld.elements,fov:stage.camera.fov,
+          if(take)return {farUpdates,mirrorUpdates,distance:input.s,speed:car.speed,eye:stage.camera.matrixWorld.elements,fov:stage.camera.fov,
             hits:car.collisions,frame:stage.canvas.toDataURL('image/jpeg',.98).split(',')[1]}
         }
         for(let i=0;i<88;i++)window.transportFrame(false)
-      },state)
+      },{state,subframes:env.QA_SUBFRAMES==='1'})
       for(let f=0;f<42;f++){
         const {frame,...pose}=await page.evaluate(()=>window.transportFrame(true))
         assert.ok(!pose.hits&&Number.isFinite(pose.speed))

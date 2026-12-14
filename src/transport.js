@@ -17,6 +17,7 @@ export function transportOptions(backend,renderer,query=globalThis.location?.sea
     contact:!gi&&flags.has('contact'),surface:gi||flags.has('surface'),
     indirect:gi||flags.has('indirect'),field:flags.has('field'),
     span:flags.has('span'),fine:flags.has('fine'),
+    reuse:flags.has('reuse')||flags.has('stagger'),stagger:flags.has('stagger'),
     dense:flags.has('dense')&&params.has('qa'),
     hiz:flags.has('hiz'),march:flags.has('march')
   }

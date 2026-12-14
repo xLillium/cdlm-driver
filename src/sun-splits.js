@@ -23,7 +23,9 @@ export function sunSplits(stage){
   setMap(sun,23,stage.quality==='ultra'?3072:2048,-.000075,.011,1.7)
   setMap(far,157,2048,-.00045,.055,1.4)
   // The planar river and mirror deliberately reuse the main camera's maps.
-  Object.defineProperty(far.shadow,'autoUpdate',{get:()=>sun.shadow.autoUpdate,configurable:true})
+  let refresh=true,last=-Infinity
+  const centre=new Vector3(),source=new Vector3()
+  Object.defineProperty(far.shadow,'autoUpdate',{get:()=>refresh&&sun.shadow.autoUpdate,configurable:true})
   const focus=uniform(new Vector3()).setGroup(renderGroup)
   const detail=shadow(sun),valley=shadow(far)
   sun.shadow.shadowNode=Fn(()=>{
@@ -38,8 +40,19 @@ export function sunSplits(stage){
     })
     return result
   })()
-  return {far,update(dir,point){
+  return {far,update(dir,point,capture=false){
     focus.value.copy(point)
+    // Only the distant map may be reused. Keep its matrix and depth together.
+    // Invalidate on a cut, weather scrub or an animation reset even at rest.
+    const elapsed=stage.time-last
+    // A rear view or river reflection already drew the street. Defer a
+    // refresh by one high-rate frame on those ticks, never beyond 33 ms.
+    const interval=flags.stagger&&capture?1/30:1/60
+    refresh=!flags.reuse||!Number.isFinite(elapsed)||elapsed<0||elapsed>=interval-1e-6||
+      centre.distanceToSquared(point)>.64||source.distanceToSquared(dir)>4e-7
+    if(!refresh)return
+    last=stage.time
+    centre.copy(point);source.copy(dir)
     alignSun(far,dir,point)
     far.updateMatrixWorld();far.target.updateMatrixWorld()
   }}

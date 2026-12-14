@@ -230,7 +230,7 @@ export class Stage {
     this.focus.copy(focus)
     this.sunVector.copy(sky.lunar?sky.moon:sky.sun)
     alignSun(sun,this.sunVector,focus)
-    this.splits?.update(this.sunVector,focus)
+    if(!this.transport.stagger)this.splits?.update(this.sunVector,focus)
     this.colour.at(sky,cover).apply(sun,hemisphere,this.ambientGain)
     this.air.update(sky,cover,rain,this.skylight.access,this.camera.position)
     this.lamps.strength.value=hour+dusk*.29+rain*day*.21
@@ -280,6 +280,8 @@ export class Stage {
     this.inFrame=false
     this.coach?.update()
     this.water.update()
+    if(this.transport.stagger)this.splits?.update(this.sunVector,this.focus,
+      this.mirrorFrame===this.frame||this.water.image.frame===this.frame)
     this.visibility?.update(this.camera)
     this.optics.render()
   }

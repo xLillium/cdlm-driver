@@ -60,3 +60,49 @@ test('both sun cameras stay on their texel grids and honour capture freezes',()=
     assert.equal(far.shadow.autoUpdate,state)
   }
 })
+
+test('reuse keeps distant depth and transform together across high refresh callbacks',()=>{
+  const sun=new DirectionalLight(),dir=new Vector3(.3,.6,-.1).normalize()
+  const point=new Vector3(5,2,1)
+  const stage={sun,time:0,transport:options('?transport=span,reuse'),quality:'high'}
+  const {far,update}=sunSplits(stage)
+  update(dir,point)
+  assert.ok(far.shadow.autoUpdate)
+  const original=far.matrixWorld.clone()
+  stage.time=1/144
+  update(dir,point.clone().addScalar(.35))
+  assert.ok(!far.shadow.autoUpdate)
+  assert.ok(far.matrixWorld.equals(original))
+  assert.ok(sun.shadow.autoUpdate)
+  stage.time=3/144
+  update(dir,point.clone().addScalar(.35))
+  assert.ok(far.shadow.autoUpdate)
+  assert.ok(!far.matrixWorld.equals(original))
+  update(dir,point.clone().addScalar(100))
+  assert.ok(far.shadow.autoUpdate)
+  update(dir,point.clone().addScalar(100))
+  assert.ok(!far.shadow.autoUpdate)
+  update(dir.negate(),point.clone().addScalar(100))
+  assert.ok(far.shadow.autoUpdate)
+  stage.time=0
+  update(dir,point.clone().addScalar(100))
+  assert.ok(far.shadow.autoUpdate)
+})
+
+test('a mirror can postpone a distant refresh for a frame, never a camera cut',()=>{
+  const stage={sun:new DirectionalLight(),time:1,transport:options('?transport=span,stagger')}
+  const dir=new Vector3(1,.7,.1).normalize(),focus=new Vector3()
+  const {far,update}=sunSplits(stage)
+  update(dir,focus,true)
+  assert.ok(far.shadow.autoUpdate)
+  stage.time+=.020
+  update(dir,focus,true)
+  assert.ok(!far.shadow.autoUpdate)
+  update(dir,focus,false)
+  assert.ok(far.shadow.autoUpdate)
+  stage.time+=.034
+  update(dir,focus,true)
+  assert.ok(far.shadow.autoUpdate)
+  update(dir,focus.addScalar(30),true)
+  assert.ok(far.shadow.autoUpdate)
+})
