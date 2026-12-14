@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#122f32">
+<title>Rue Gambetta · RIVE 37</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#123638;--quiet:#475f5d;--paper:#f7f3e8;--line:#c9c7bc;--brick:#8b371e;--gold:#ffce72;--red:#af4125}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.48 'Segoe UI',system-ui,sans-serif}
+button,a,select,input{font:inherit;color:inherit;touch-action:manipulation}
+button,a,select{cursor:pointer}
+a{text-decoration:none}
+button{border:none;background:none;padding:0}
+:focus-visible{outline:3px solid #e58012;outline-offset:3px}
+svg{display:block}
+nav{background:#122f32;color:#fff8e9}
+header,main{max-width:1760px;margin:auto;padding-inline:clamp(16px,4.4vw,82px)}
+header,.mark,.row,.links,.controls,.notes,.go,.stamp,.facts,.cue,.foot,.steps{display:flex;align-items:center}
+header,.row,.controls,.notes,.foot,.steps{justify-content:space-between}
+header{height:66px;gap:14px}
+.mark{gap:13px;font-weight:800;letter-spacing:.23em;font-size:14px;line-height:1}
+.mark svg{width:53px;height:34px;color:var(--gold)}
+.fine{font-size:11px;text-transform:uppercase;letter-spacing:.145em;font-weight:700;line-height:1.55}
+.mark span{color:#d6e0d9;font-weight:500;letter-spacing:.18em;border-left:1px solid #ffffff42;padding-left:17px}
+.links{gap:25px}
+.links a:hover,.foot a:hover{text-decoration:underline;text-underline-offset:.25em}
+.go{gap:10px;font-size:14px;font-weight:700;padding:8px 15px;border:1px solid #d5cba766;color:var(--gold)}
+.row{margin:clamp(20px,3.8vh,44px) 0 clamp(16px,2.4vh,30px);align-items:end;gap:15px}
+h1,h2,.num{font-family:Georgia,'Times New Roman',serif;font-weight:400;margin:0}
+h1{font-size:clamp(46px,4.4vw,75px);line-height:1.05;letter-spacing:-.05em}
+.stamp{gap:10px;color:var(--brick);margin-bottom:5px}
+.stamp:before{content:'';display:block;width:25px;height:2px;background:var(--red)}
+.facts{gap:22px;color:var(--quiet);padding-bottom:6px}
+.facts b{font-size:27px;font-weight:400;font-family:Georgia,serif;color:var(--ink);margin-right:6px;vertical-align:-2px}
+.facts span+span{border-left:1px solid var(--line);padding-left:22px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(302px,24vw,390px);gap:clamp(24px,3.1vw,58px);align-items:stretch}
+.photos{min-width:0}
+#frame{aspect-ratio:16/9;width:100%;isolation:isolate;position:relative;overflow:hidden;background:#142d30;--pos:40%;--scale:1;--px:50%;--py:50%}
+.pair,.photo,.edge,.flag,.range,.grip,#wait{position:absolute}
+.pair,.photo,.range,.edge,#wait{inset:0}
+.photo{width:100%;height:100%;display:block;transform:scale(var(--scale));transform-origin:var(--px) var(--py);pointer-events:none;user-select:none}
+.edge{clip-path:inset(0 calc(100% - var(--pos)) 0 0)}
+.pair{overflow:hidden;pointer-events:none}
+.flag{top:13px;background:#0d252be3;font-size:10px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;line-height:1;padding:8px 11px;color:white;pointer-events:none}
+.before{left:13px}
+.after{right:13px;color:var(--gold)}
+.grip{top:0;bottom:0;left:var(--pos);width:2px;background:#fffcf0;box-shadow:0 0 5px #0007;transform:translateX(-1px);pointer-events:none}
+.grip svg{position:absolute;top:50%;left:50%;padding:5px;transform:translate(-50%,-50%);border-radius:50%;width:43px;box-shadow:0 2px 6px #0005;background:var(--paper)}
+.range{opacity:0;width:100%;height:100%;margin:0;cursor:ew-resize;touch-action:pan-y}
+#frame:focus-within{outline:3px solid var(--red);outline-offset:3px}
+#wait{display:grid;place-items:center;background:var(--ink);color:var(--paper);font-size:13px;letter-spacing:.08em;text-align:center;padding:15px}
+#wait[hidden],.flag[hidden]{display:none}
+.controls{margin-top:12px;gap:14px;line-height:1.2}
+.cue{gap:9px;color:var(--quiet);font-size:13px}
+.cue svg{color:var(--brick)}
+.pills{display:flex;gap:0;flex-shrink:0;border:1px solid #aeb8af;background:#fff3}
+.pills button,#zoom{font-size:12px;font-weight:650;min-height:37px;padding:7px 13px}
+.pills button+button{border-left:1px solid #aeb8af}
+.pills button:hover,#zoom:hover,.steps button:hover{background:#e5e3d6}
+button[aria-pressed=true],button[aria-pressed=true]:hover{color:white;background:var(--ink)}
+#zoom{display:inline-flex;align-items:center;gap:6px;justify-content:center;min-width:69px;border:1px solid #aeb8af}
+aside{display:flex;flex-direction:column;min-width:0;border-top:3px solid var(--ink)}
+.steps{padding:10px 0 12px;border-bottom:1px solid var(--line);line-height:1}
+.steps button{display:inline-grid;place-items:center;width:44px;height:44px;border:1px solid var(--line);border-radius:50%}
+.steps button:active{background:#dad8c9}
+.num{font-size:36px;font-style:italic;letter-spacing:-.04em}
+.num small{color:#637570;font-size:19px;letter-spacing:.01em}
+#text{padding:clamp(17px,2.4vh,35px) 0 18px;min-height:186px}
+.notes{color:var(--brick);gap:8px;margin-bottom:9px}
+.notes time{font-variant-numeric:tabular-nums;letter-spacing:.09em}
+h2{font-size:clamp(31px,2.35vw,42px);letter-spacing:-.04em;line-height:1.08;text-wrap:balance}
+p{margin:12px 0 0;color:var(--quiet);text-wrap:pretty;font-size:clamp(15px,1.12vw,18px)}
+.locator{margin-top:auto;margin-bottom:17px}
+.locator svg{width:100%;height:auto;background-color:#eeebde;background-image:linear-gradient(to right,#12444608 1px,transparent 1px),linear-gradient(#12444608 1px,transparent 1px);background-size:8% 25%;border:1px solid #dedacc}
+.locator .notes{margin:6px 0 0;color:var(--quiet);letter-spacing:.06em;font-size:11px;font-weight:550}
+#address{width:100%;background:var(--paper);font-size:14px;padding:11px 9px;border:1px solid #aeb8af;color:var(--ink);text-overflow:ellipsis;border-radius:0}
+.plates{margin-top:clamp(19px,3.8vh,45px);border-top:1px solid var(--line);padding-top:18px}
+.plates .notes{color:var(--ink);margin-bottom:11px;gap:18px}
+.plates .notes div{color:var(--quiet);font-size:12px;font-weight:500}
+#strip{display:flex;overflow-x:auto;gap:10px;scroll-padding-left:2px;scroll-snap-type:x proximity;scrollbar-color:#87968e #e2e1d7;scrollbar-width:thin;padding:4px 3px 13px}
+#strip button{display:block;position:relative;flex:0 0 clamp(103px,8.6vw,151px);scroll-snap-align:start}
+#strip img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:#e4e0d4}
+#strip span{position:absolute;bottom:0;left:0;padding:2px 6px;color:white;font-size:11px;font-weight:600;background:#102e31eb}
+#strip button[aria-current=true]{outline:3px solid var(--red);outline-offset:1px}
+#strip button[aria-current=true] span{background:var(--red)}
+#strip button:hover img{filter:brightness(1.13)}
+.foot{gap:20px;margin:17px 0 26px;color:var(--quiet);font-size:12px}
+.foot a{font-weight:650;color:var(--brick);white-space:nowrap}
+@media(min-width:1001px) and (max-height:850px){
+  header{height:52px}
+  .row{margin:16px 0}
+  h1{font-size:43px}
+  .layout{grid-template-columns:minmax(0,1fr) 325px}
+  main,header{max-width:calc(120vh + 515px)}
+  .plates{margin-top:19px;padding-top:11px}
+  #text{padding-top:16px}
+}
+@media(max-width:1000px){
+  .layout{display:block}
+  aside{display:grid;margin-top:22px;grid-template-columns:1fr minmax(230px,36%);gap:0 28px}
+  .steps,.locator{grid-column:2}
+  .steps{grid-row:1}
+  #text{grid-column:1;grid-row:1/3;min-height:0}
+  .locator{margin:18px 0 4px;grid-row:2/4}
+  .locator svg{max-height:120px}
+  #address{margin-bottom:6px;grid-column:1;grid-row:3}
+  .facts{gap:12px}
+  .facts span+span{padding-left:12px}
+}
+@media(max-width:720px){
+  header{height:56px}
+  .row{margin:19px 0 15px}
+  h1{font-size:42px}
+  .fine{font-size:10px}
+  .facts,.cue,.links>a:first-child,.mark span,.plates .notes div{display:none}
+  .go{font-size:13px;padding:7px 12px}
+  .mark{font-size:12px;gap:7px}
+  .mark svg{width:47px}
+  #frame{margin-inline:calc(-1 * clamp(16px,4.4vw,82px));width:100vw}
+  .flag{top:9px;font-size:9px;padding:7px 8px}
+  .flag.before{left:9px}.flag.after{right:9px}
+  .grip svg{width:36px}
+  .pills button,#zoom{padding:8px 12px;min-height:42px}
+  .controls{gap:4px}
+  aside{display:flex;margin-top:16px;border-top-width:2px}
+  .steps{padding:7px 0}
+  #text{padding:14px 0 16px}
+  .num{font-size:29px}
+  h2{font-size:30px}
+  p{margin-top:8px}
+  .locator{order:6;margin:11px 0 0}
+  .foot{display:block;line-height:1.6}
+  .foot a{display:block;margin-top:10px}
+}
+@media(max-width:360px){.pills button,#zoom{padding:8px}.mark{font-size:11px}.go{padding:6px 9px}}
+</style>
+</head>
+<body>
+<nav><header>
+<div class="mark"><svg viewBox="0 0 58 36" aria-hidden="true" fill="none" stroke="currentColor">
+<g transform="skewX(-11) translate(4 0)"><rect x="2" y="2" width="47" height="32" rx="14" stroke-width="1.6"/>
+<path d="M12 9h12l-7 8h3q5 0 3 6t-13 3M28 9h12L29 28" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></g></svg>
+LANGEAIS <span class="fine">RIVE 37 GT</span></div>
+<div class="links"><a class="fine" href="https://github.com/xLillium/cdlm-driver/releases/tag/v0.6.1">Release notes</a>
+<a class="go" href="https://cdlm-driver.vercel.app/?place=gambetta">Drive here <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13 13 3M3 3h10v10"/></svg></a></div>
+</header></nav>
+<main>
+<div class="row"><div><div class="stamp fine">Street study &nbsp;·&nbsp; v0.6.1</div><h1 lang="fr">Rue Gambetta</h1></div>
+<div class="facts fine"><span><b>31</b> frontages</span><span><b>30</b> comparisons</span></div></div>
+<div class="layout">
+<section class="photos" aria-label="Interactive comparison">
+<div id="frame">
+<div class="pair" id="pair"></div>
+<span class="flag before" id="old">0.6.0 · Before</span><span class="flag after" id="new">0.6.1 · After</span>
+<div class="grip" id="grip"><svg viewBox="0 0 32 32" stroke="#123638" stroke-width="2" fill="none" aria-hidden="true"><path d="m11 10-6 6 6 6m10-12 6 6-6 6"/></svg></div>
+<input class="range" id="range" type="range" min="0" max="100" step="1" value="40" aria-label="Percentage of previous release shown on the left">
+<div id="wait" role="status">Loading the pair…</div>
+</div>
+<div class="controls">
+<div class="pills" aria-label="Compare versions"><button id="before">Before</button><button id="split">Compare</button><button id="after">After</button></div>
+<div class="cue" id="hint"><svg width="20" height="14" viewBox="0 0 20 14" stroke="currentColor" fill="none" stroke-width="1.5" aria-hidden="true"><path d="M1 7h18m-5-5 5 5-5 5M6 2 1 7l5 5"/></svg><span>Drag to compare</span></div>
+<button id="zoom" aria-pressed="false" aria-label="Magnify image two times"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5"/><path d="m10 10 5 5"/></svg>2×</button>
+</div>
+</section>
+<aside aria-label="View details">
+<div class="steps">
+<button id="prev" aria-label="Previous view"><svg width="23" height="16" viewBox="0 0 23 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 8H2l7-7M2 8l7 7"/></svg></button>
+<div class="num"><span id="num"></span> <small>/ 30</small></div>
+<button id="next" aria-label="Next view"><svg width="23" height="16" viewBox="0 0 23 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 8h20l-7-7m7 7-7 7"/></svg></button>
+</div>
+<div id="text" aria-live="polite">
+<div class="notes fine"><span id="group" lang="fr"></span><time id="time"></time></div>
+<h2 id="title"></h2><p id="caption"></p>
+</div>
+<div class="locator">
+<svg viewBox="39 -56 122 42" role="img" aria-label="North-up plan of the street with the camera location, direction and highlighted frontage">
+<g id="walls" stroke="#5d7470" stroke-linecap="square" stroke-width="1.25"></g>
+<g id="eye" fill="#ad331f"><path d="M0 0-5-9Q0-12 5-9Z" opacity=".27"/><path d="M0 -5.3 -2 0h4z"/><circle r="2.1" stroke="#fff9ee" stroke-width=".76"/></g>
+<path d="M156 -44v-7l-1.6 3.5M156 -51l1.6 3.5M44 -18v-1.8m10 1.8v-1.8M44 -19h10" stroke="#16393b" fill="none" stroke-width=".55"/>
+<g fill="#16393b" font-size="3.6" font-weight="650"><text x="154.7" y="-52">N</text><text x="55.3" y="-17.6">10 m</text></g>
+</svg>
+<div class="notes"><span>← Château</span><span>Roumer →</span></div>
+</div>
+<select id="address" aria-label="Jump to a view"></select>
+</aside>
+</div>
+<section class="plates" aria-label="All views">
+<div class="notes"><span class="fine">Explore the street</span><div>Use ← and → to move between views</div></div>
+<div id="strip"></div>
+</section>
+<div class="foot"><span>Matched 1080p game captures with WebGPU. The plan follows the surveyed wall lines. Decorative profiles and colours are estimates.</span>
+<a href="https://cdlm-driver.vercel.app/releases/v0.6.0/colour.html#gambetta/day">See this street through the day →</a></div>
+</main>
+<script>
+
+'use strict'
+const {views,walls}={"walls":[["patisserie",46.7,-48.305,48.5,-43.005],["rabelais",48.5,-43.005,50.3,-38.305],["pignon",50.3,-38.305,55.9,-39.305],["cave",55.9,-39.305,60.9,-40.405],["vert",61.4,-38.805,66.5,-39.805],["assurances",66.5,-39.805,70.9,-40.505],["apostrophe",70.9,-40.205,77.6,-41.605],["banque",77.9,-41.005,85.7,-42.005],["balcon",85.7,-42.005,95,-43.005],["galerie",95,-43.005,100.1,-43.905],["robes",100.1,-43.905,109.1,-45.005],["divine",109.1,-45.005,113.5,-45.405],["boucher",113.5,-45.405,122.5,-46.605],["porche",122.5,-46.605,125.1,-46.705],["cafe",125.1,-46.705,134.1,-47.905],["fromagerie",61,-28.505,50.4,-24.605],["tourelle",50.4,-24.605,51.7,-21.405],["vins",71.8,-31.005,61,-28.505],["beaute",78,-32.105,73.6,-31.505],["beauterive",73.6,-31.505,71.8,-31.005],["onze",84.6,-33.105,78,-32.105],["halles",99.7,-34.805,85.7,-33.305],["passage",102.1,-23.305,99.7,-34.805],["pause",118.9,-38.205,111.2,-37.205],["retour",111.2,-37.205,118.4,-25.205],["boulanger",123.3,-38.805,118.9,-38.205],["coiffure",135.3,-40.505,123.3,-38.805],["roumer",137,-35.405,135.3,-40.505],["pavillon",146.6,-41.205,144.5,-39.305],["concierge",153.2,-32.205,146.6,-41.205],["pavillonrue",144.3,-37.605,150.2,-29.805]],"views":[{"id":"chateau","wall":"","title":"Château in sight","caption":"From the RIVE, follow the strip of bright limestone on the right. The tops of the shop windows now pick up the sun all the way to the castle.","group":"La rue","at":[130.218,-43.193,-97.101],"time":"11:20"},{"id":"volant","wall":"","title":"Behind the wheel","caption":"Watch the upper edge of the shop signs from the driver’s seat. Small shadows under the window sills give some depth to the narrow stretch ahead.","group":"La rue","at":[112.106,-40.496,-97.78],"time":"11:20"},{"id":"marche","wall":"","title":"Towards the square","caption":"The Galerie on the right sits in sunlight. Au Coin des Halles opposite stays in cool shade. Look for the changes just above the two signs.","group":"La rue","at":[104.442,-39.793,-98.058],"time":"11:20"},{"id":"cafe","wall":"cafe","title":"Café du Château","caption":"Above the parasols, three carved hoods sit under a long line of stone teeth. A short gap at the drainpipe breaks the rhythm.","group":"Côté nord","at":[127.374,-41.379,15.331],"time":"11:20"},{"id":"boucher","wall":"boucher","title":"Maison De Loof","caption":"Look up under the amber canopy. Its ribs meet a dark steel frame. Two tiers of carving catch the light above each window.","group":"Côté nord","at":[120.038,-40.557,-21.083],"time":"11:20"},{"id":"porche","wall":"boucher","title":"The carriage entrance","caption":"The red blade sign stands against a deeper stone profile. Follow the shadow along the projecting hoods and down to the iron rails.","group":"Côté nord","at":[126.306,-42.199,-51.332],"time":"11:20"},{"id":"dentils","wall":"boucher","title":"Dentils in the sun","caption":"The large teeth under the eaves have real depth. The much finer line just above the window uses a strip of carved stone shared across the street.","group":"Côté nord","at":[118.116,-42.187,-25.531],"time":"11:20"},{"id":"galerie","wall":"galerie","title":"Galerie du Château","caption":"A shutter folded back beside the glass makes a different silhouette from the closed pair. Check the narrow shadow each casts onto the tuffeau.","group":"Côté nord","at":[99.693,-38.736,-23.991],"time":"11:20"},{"id":"banque","wall":"banque","title":"The bank gable","caption":"A deliberately plain gable between neighbouring roofs. The low projecting sills and edges of two closed shutters are the main accents.","group":"Côté nord","at":[84.517,-36.419,-26.344],"time":"11:20"},{"id":"taille","wall":"assurances","title":"The carved frieze","caption":"Above the insurance office, a slim band of stone follows the tops of the folded shutters. The new hip keeps the eaves level.","group":"Côté nord","at":[67.481,-35.293,14.727],"time":"11:20"},{"id":"vert","wall":"vert","title":"Sage green","caption":"Slide across the two shops. Two short slate slopes now meet a nearly level line of eaves above them.","group":"Côté nord","at":[64.121,-33.713,1.468],"time":"11:20"},{"id":"cave","wall":"cave","title":"Steps to the cellar","caption":"Look between the stepped doorway and the green shop. The older openings are deliberately small, with uneven spacing and a quieter finish.","group":"Côté nord","at":[58.5,-33.211,-0.776],"time":"11:20"},{"id":"rabelais","wall":"pignon","title":"Maison de Rabelais","caption":"Look along the gutter and the edge of the first floor. Stone bands frame the narrow windows next to the much taller gable.","group":"Côté nord","at":[51.886,-32.382,9.428],"time":"11:20"},{"id":"vins","wall":"vins","title":"Maison des Vins","caption":"Even in shade the sill edges and the row beneath the roof read as separate layers. Look at the repeating shadows above the lettering.","group":"Côté sud","at":[67.223,-36.279,-174.154],"time":"11:20"},{"id":"halles","wall":"halles","title":"Au Coin des Halles","caption":"The scrolls are drawn as curved iron bars with gaps between them. The wall is visible through the rails above the lanterns.","group":"Côté sud","at":[87.898,-39.263,139.32],"time":"11:20"},{"id":"ferrure","wall":"halles","title":"Hearts in iron","caption":"Use the magnifier to follow the curves of the iron rails. On the right, a closed shutter makes the smaller curls easy to see.","group":"Côté sud","at":[91.598,-38.614,168.723],"time":"11:20"},{"id":"pause","wall":"pause","title":"Pause Gourmande","caption":"One opening has shutters spread wide, two are closed. A rough lime finish stops at the stone edges of the windows.","group":"Côté sud","at":[114.696,-43.558,-172.468],"time":"11:20"},{"id":"ciselure","wall":"pause","title":"A pale render","caption":"Use the magnifier on the lintels. A pale mineral grain meets the warmer trimmed edges under the cornice.","group":"Côté sud","at":[115.791,-43.821,-171.505],"time":"11:20"},{"id":"coiffure","wall":"coiffure","title":"Duo Coiffure","caption":"Three dark windows sit over the salon. Follow the scalloped lower edge of the blinds where the sun glances across the wall.","group":"Côté sud","at":[124.988,-44.215,138.118],"time":"11:20"},{"id":"lucarnes","wall":"vert","title":"Above the green shop","caption":"Two adjoining roofs used to rise from the street as gables. A slate dormer now stands clear of the shared line of eaves.","group":"Les toits","at":[69.475,-32.807,-24.621],"time":"11:20"},{"id":"galerie-toit","wall":"galerie","title":"The gallery dormer","caption":"The little pediment and the folded shutters below it line up on the same elevation. Look for the second roof just beyond the downpipe.","group":"Les toits","at":[101.402,-37.281,-29.43],"time":"11:20"},{"id":"toits","wall":"vert","title":"The shape of the hips","caption":"From above, trace the short sloping ends of the slate roofs. Their intersection with the older side planes follows the height of the surveyed eaves.","group":"Les toits","at":[71.957,-32.988,-39.58],"time":"11:20"},{"id":"souches","wall":"boucher","title":"Brick and clay","caption":"The chimney stacks continue above the roof with a cap and clay pots. Check the roofline behind the projecting sign.","group":"Les toits","at":[124.414,-39.375,-55.764],"time":"11:20"},{"id":"salon","wall":"coiffure","title":"Last light at the salon","caption":"Warm light works its way down the stone and picks out the folds above the two windows. The sills are deeper at their outer edges.","group":"Après le jour","at":[128.617,-43.831,142.367],"time":"19:40"},{"id":"porche-or","wall":"boucher","title":"Gilded edges","caption":"As the shop lights come on, the tiny teeth below the carved hoods are still visible. Compare the layers from the bottom of the sill up.","group":"Après le jour","at":[119.975,-42.011,15.275],"time":"19:40"},{"id":"village","wall":"","title":"Under the first lamps","caption":"The two sides of the street draw the eye towards the lit towers. The new stonework should still read as a single line from the bonnet.","group":"Après le jour","at":[104.934,-39.865,-97.86],"time":"19:40"},{"id":"apres","wall":"","title":"Crossing the Roumer","caption":"Looking down the street from the east, the RIVE passes the salon and the café. The alternating bands of light lead to the château.","group":"Après le jour","at":[144.029,-45.454,-100.648],"time":"20:54"},{"id":"nuit","wall":"boucher","title":"The night shift","caption":"An orange glow behind the railings makes the stone projections easier to see against the night sky.","group":"Après le jour","at":[125.994,-41.966,-53.814],"time":"23:30"},{"id":"pluie","wall":"halles","title":"A shower at Les Halles","caption":"A soft grey sky flattens the walls. The closed shutter on the right reveals the whole pattern of hearts, rings and scrolls.","group":"Après le jour","at":[88.221,-39.066,136.316],"time":"11:20"},{"id":"averse","wall":"","title":"The wet drive home","caption":"The same approach in rain. Follow the bright café side of the street down to the reflection in the road.","group":"Après le jour","at":[130.218,-43.193,-97.101],"time":"23:30"}]}
+const $=id=>document.getElementById(id)
+const pad=n=>String(n).padStart(2,'0')
+const n=views.length
+const controls=['before','split','after']
+const range=$('range'),frame=$('frame'),address=$('address'),strip=$('strip')
+const lines=walls.map(([id,x,y,u,v])=>{
+  const line=document.createElementNS('http://www.w3.org/2000/svg','path')
+  line.setAttribute('d','M'+x+' '+y+' L'+u+' '+v)
+  $('walls').append(line)
+  return [line,id]
+})
+let selected=-1,request=0,zoom=false,pan=[50,50],last,gesture=null
+const buttons=views.map(({id,title,group},i)=>{
+  if(group!==last?.label){
+    last=document.createElement('optgroup')
+    last.label=group
+    address.append(last)
+  }
+  last.append(new Option(pad(i+1)+' · '+title,id))
+  const b=document.createElement('button')
+  b.type='button'
+  b.setAttribute('aria-label',title)
+  b.title=title
+  const p=new Image(256,144)
+  p.alt=''
+  p.loading='lazy'
+  p.src=id+'-s.webp'
+  const number=document.createElement('span')
+  number.textContent=pad(i+1)
+  b.append(p,number)
+  b.onclick=()=>choose(i)
+  strip.append(b)
+  return b
+})
+function position(p){
+  range.value=Math.round(p)
+  const x=+range.value
+  frame.style.setProperty('--pos',x+'%')
+  $('old').hidden=x<(frame.clientWidth<600?28:17)
+  $('new').hidden=x>(frame.clientWidth<600?72:83)
+  $('grip').hidden=x===0||x===100
+  for(const [i,key] of controls.entries())$(key).setAttribute('aria-pressed',String((x===100?0:x===0?2:1)===i))
+}
+function move(x,y){
+  pan=[x,y].map(v=>Math.max(0,Math.min(100,v)))
+  frame.style.setProperty('--px',pan[0]+'%')
+  frame.style.setProperty('--py',pan[1]+'%')
+}
+function magnify(on){
+  zoom=on
+  move(50,50)
+  frame.style.setProperty('--scale',zoom?2:1)
+  range.style.cursor=zoom?'grab':'ew-resize'
+  range.style.touchAction=zoom?'none':'pan-y'
+  $('zoom').setAttribute('aria-pressed',String(zoom))
+  $('hint').lastElementChild.textContent=zoom?'Drag image to pan · line to compare':'Drag to compare'
+}
+function selectHash(){
+  const index=views.findIndex(v=>v.id===location.hash.slice(1))
+  choose(index===-1?views.findIndex(v=>v.id==='boucher'):index)
+}
+async function choose(i){
+  selected=(i+n)%n
+  const token=++request
+  const item=views[selected],id=item.id
+  if(location.hash!=='#'+id)history.replaceState(null,'','#'+id)
+  const current=buttons[selected]
+  buttons.forEach((b,j)=>b.setAttribute('aria-current',String(j===selected)))
+  strip.scrollLeft=current.offsetLeft-strip.offsetLeft-(strip.clientWidth-current.clientWidth)/2
+  address.value=id
+  $('num').textContent=pad(selected+1)
+  $('title').textContent=item.title
+  $('caption').textContent=item.caption
+  $('group').textContent=item.group
+  $('time').textContent=item.time
+  const [x,y,a]=item.at
+  $('eye').setAttribute('transform','translate('+x+' '+y+') rotate('+a+')')
+  for(const [line,k] of lines){
+    line.setAttribute('stroke',k===item.wall?'#a93018':'#54716c')
+    line.setAttribute('stroke-width',k===item.wall?'2.2':'1.1')
+  }
+  const wait=$('wait')
+  wait.textContent='Loading the pair…'
+  wait.hidden=false
+  delete frame.dataset.id
+  try{
+    const [prev,next]=await Promise.all(['a','b'].map(async(key,index)=>{
+      const p=new Image()
+      p.className='photo'
+      p.src=id+'-'+key+'.webp'
+      p.alt=item.title+(index?' in version 0.6.1':' in version 0.6.0')
+      await p.decode()
+      return p
+    }))
+    if(token!==request)return
+    const clip=document.createElement('div')
+    clip.className='edge'
+    clip.append(prev)
+    $('pair').replaceChildren(next,clip)
+    move(50,50)
+    frame.dataset.id=id
+    wait.hidden=true
+  }catch{
+    if(token===request)wait.textContent='This view could not load. Select it again to retry.'
+  }
+}
+function pointer(e){
+  const {left,width,height}=frame.getBoundingClientRect()
+  if(gesture.pan)move(gesture.x-100*(e.clientX-gesture.u)/width,gesture.y-100*(e.clientY-gesture.v)/height)
+  else position((e.clientX-left)*100/width)
+}
+range.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!e.isPrimary)return
+  e.preventDefault()
+  const b=frame.getBoundingClientRect()
+  const split=Math.abs(e.clientX-b.left-Number(range.value)*b.width/100)<24
+  gesture={id:e.pointerId,u:e.clientX,v:e.clientY,x:pan[0],y:pan[1],pan:zoom&&!split}
+  range.setPointerCapture(e.pointerId)
+  pointer(e)
+})
+range.addEventListener('pointermove',e=>{if(gesture?.id===e.pointerId)pointer(e)})
+range.addEventListener('lostpointercapture',e=>{if(gesture?.id===e.pointerId)gesture=null})
+range.oninput=()=>position(range.value)
+$('prev').onclick=()=>choose(selected-1)
+$('next').onclick=()=>choose(selected+1)
+$('zoom').onclick=()=>magnify(!zoom)
+controls.forEach((id,i)=>{$(id).onclick=()=>position([100,50,0][i])})
+address.onchange=()=>choose(views.findIndex(v=>v.id===address.value))
+window.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||e.target===address||e.target===range)return
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    e.preventDefault()
+    choose(selected+(e.key==='ArrowRight'?1:-1))
+  }
+  if(e.key==='Escape')magnify(false)
+  if(zoom&&e.key==='a')move(pan[0]-10,pan[1])
+  if(zoom&&e.key==='d')move(pan[0]+10,pan[1])
+  if(zoom&&e.key==='w')move(pan[0],pan[1]-10)
+  if(zoom&&e.key==='s')move(pan[0],pan[1]+10)
+})
+window.addEventListener('hashchange',selectHash)
+window.addEventListener('resize',()=>position(range.value))
+position(range.value)
+selectHash()
+</script>
+</body>
+</html>

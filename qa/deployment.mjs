@@ -12,6 +12,13 @@ const files=readdirSync(join(root,'assets')).filter(n=>/^(index-|processor-|cont
 const browser=await chromium.launch({channel:'chromium',headless:true,args:[
   '--enable-gpu','--enable-unsafe-webgpu','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
 const page=await browser.newPage({viewport:{width:1920,height:1080}})
+// Simulate a browser without the API. This exercises Three's automatic
+// fallback on the ordinary URL rather than forcing a backend in the game.
+const compatibility=env.QA_FALLBACK==='1'
+if(compatibility){
+ assert.ok(!new URLSearchParams(env.QA_PARAM).has('webgl'))
+ await page.addInitScript(()=>Object.defineProperty(navigator,'gpu',{value:undefined}))
+}
 const errors=[],warnings=[],bad=[],seen=[],events=[],workers=[]
 page.on('worker',worker=>workers.push(new URL(worker.url()).pathname.slice(1)))
 page.on('pageerror',err=>errors.push(err.message))
@@ -36,7 +43,8 @@ try{
  const wait=(fn,t=13000)=>page.waitForFunction(fn,null,{timeout:t})
  await wait(()=>window.__THREE_GAME_TEST_HOOKS__?.getDiagnostics()?.speed>14||window.loadError,270000)
  const start=await snapshot('intro')
- assert.equal(start.backend,new URLSearchParams(env.QA_PARAM).has('webgl')?'WebGL2':'WebGPU')
+ assert.equal(start.backend,compatibility||new URLSearchParams(env.QA_PARAM).has('webgl')?'WebGL2':'WebGPU')
+ if(compatibility)assert.equal(await page.evaluate(()=>typeof navigator.gpu),'undefined')
  assert.equal(start.camera,'Tour')
  assert.equal(start.evening,'running')
  assert.equal(start.car,'rive')
@@ -78,9 +86,12 @@ try{
  }
  assert.deepEqual(bad,[])
  assert.deepEqual(errors,[])
+ const notices=warnings.filter(m=>compatibility&&m.includes('WebGPU is not available, running under WebGL2 backend.'))
+ assert.deepEqual(warnings,notices)
+ if(compatibility)console.log('Automatic fallback. Expected Three.js notices',notices.length)
  console.log('Runtime files',seen.length,'release images',keys.length,'errors',errors.length,'warnings',warnings.length)
 }finally{
- writeFileSync(out+'/deployment.json',JSON.stringify({url,files,events,bad,errors,warnings,seen,workers},null,2))
+ writeFileSync(out+'/deployment.json',JSON.stringify({url,files,events,bad,errors,warnings,seen,workers,compatibility},null,2))
  if(errors.length||warnings.length||bad.length)console.log(errors.slice(0,4),warnings.slice(0,3),bad.slice(0,7))
  await browser.close()
 }
