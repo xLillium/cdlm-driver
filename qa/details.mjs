@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 
 // Toggle between the original Blender nodes and shared surfaces without
 // moving the camera. Include the sky, shadows and the two auxiliary views.
-process.env.QA_PARAM=(process.env.QA_PARAM||'')+'&details'
+const group=process.env.QA_PAIR||'details'
+process.env.QA_PARAM=(process.env.QA_PARAM||'')+'&details='+group
 await inspect('details',async({shot,page,log,out})=>{
   const names=process.argv.slice(2)
   if(!names.length){
@@ -14,7 +15,7 @@ await inspect('details',async({shot,page,log,out})=>{
       'at335cockpit','at1215cockpit','at1334cockpit','thiersnightrain','at1466nightrain')
     for(let i=1060;i<=1565;i+=10)names.push('at'+i)
   }
-  log.group=process.env.QA_PAIR==='finishes'?'architecture':'details'
+  log.group=group==='details'?'details':'architecture'
   log.rows=[]
   for(const name of names){
     await shot(name)

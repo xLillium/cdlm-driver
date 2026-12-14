@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {architecturePages,mappedMaterial} from './architecture-maps.js'
 import {attribute,uniformArray,cameraViewMatrix,positionGeometry,vec4} from 'three/tsl'
 import {SUN_LAYER,boundSurveyMesh} from './shadows.js'
 import {SurveySurface,STREET_LAYER,CAPTURE_LAYER} from './survey.js'
@@ -7,7 +8,8 @@ import {SurveySurface,STREET_LAYER,CAPTURE_LAYER} from './survey.js'
 // Merge only opaque finishes with the same complete rendering state.
 // Transparent glazing stays separate. Handle cutouts, labels, silhouettes and animated
 // bulbs below where their depth geometry and light schedules are retained.
-function state(mesh,detail=false,palette=false){
+function state(mesh,detail=false,kind,layer){
+  const palette=kind==='finishes'
   const m=mesh.material,g=mesh.geometry
   if(!m.isMeshStandardMaterial||m.isMeshPhysicalMaterial||m.transparent||
     m.alphaMap||m.emissiveMap||!mesh.receiveShadow||!g.index||g.groups.length)return null
@@ -19,15 +21,17 @@ function state(mesh,detail=false,palette=false){
     color.isInterleavedBufferAttribute||uv?.isInterleavedBufferAttribute||Object.keys(g.attributes).length!==(uv?4:3))return null
   if(mesh.matrixWorld.determinant()<=0)return null
   return [
-    palette?'Finitions':m.name.split(' | ').at(-1),color.array.BYTES_PER_ELEMENT,m.side,m.color.r,m.color.g,m.color.b,
+    layer?.key??(palette?'Finitions':m.name.split(' | ').at(-1)),color.array.BYTES_PER_ELEMENT,m.side,
+    layer?null:m.color.r,layer?null:m.color.g,layer?null:m.color.b,
     palette?null:m.metalness,palette?null:m.roughness,m.vertexColors,m.flatShading,m.opacity,!!uv,
     m.alphaTest,m.emissive.r,m.emissive.g,m.emissive.b,m.emissiveIntensity,
-    m.map?.uuid,m.normalMap?.uuid,m.normalMapType,m.normalScale.x,m.normalScale.y,
-    m.roughnessMap?.uuid,m.metalnessMap?.uuid,m.aoMap?.uuid,m.aoMapIntensity,m.envMapIntensity
+    layer?null:m.map?.uuid,layer?null:m.normalMap?.uuid,m.normalMapType,m.normalScale.x,m.normalScale.y,
+    layer?null:m.roughnessMap?.uuid,layer?null:m.metalnessMap?.uuid,m.aoMap?.uuid,m.aoMapIntensity,m.envMapIntensity
   ].join('/')
 }
 
-function collect(parts,local=false,palette=false){
+function collect(parts,local=false,kind){
+  const palette=kind==='finishes'
   const n=parts.reduce((sum,p)=>sum+p.mesh.geometry.attributes.position.count,0)
   const position=new T.BufferAttribute(new Float32Array(3*n),3)
   const normal=new T.BufferAttribute(new Float32Array(3*n),3)
@@ -36,15 +40,17 @@ function collect(parts,local=false,palette=false){
   const color=new T.BufferAttribute(new Channel(4*n),4,true)
   const streams={position,normal,color}
   if(uv)streams[palette?'siteFinish':'uv']=uv
+  if(kind==='maps')streams.siteLayer=new T.BufferAttribute(new Float32Array(2*n),2)
   if(local)streams.siteFrame=new T.BufferAttribute(new Float32Array(n),1)
   const tiles=[]
   const matrix=new T.Matrix3(),v=new T.Vector3()
   let offset=0
-  for(const {mesh,root} of parts){
+  for(const {mesh,root,layer} of parts){
     const {index,attributes:a}=mesh.geometry
     matrix.getNormalMatrix(mesh.matrixWorld)
     for(let i=0;i<a.position.count;i++){
       const j=offset+i
+      if(streams.siteLayer)streams.siteLayer.setXY(j,layer.index,layer.tint)
       if(palette)uv.setXY(j,mesh.material.metalness,mesh.material.roughness)
       if(local){
         position.copyAt(j,a.position,i)
@@ -94,11 +100,13 @@ export function assembleArchitecture(scene,landmarks,inspect=false){
     if(!parts)groups.set(key,parts=[])
     parts.push({root,mesh})
   })
+  const layers=architecturePages(groups)
   const batches=[],families=new Map(),reference=[],merged=[]
-  const add=(parts,palette,target)=>{
+  const add=(parts,kind,target)=>{
     const source=parts[0].mesh.material
-    const material=palette?untexturedMaterial(source):source
-    const {streams,tiles}=collect(parts,false,palette)
+    const material=kind==='maps'?mappedMaterial(source,parts[0].layer.maps):
+      kind==='finishes'?untexturedMaterial(source):source
+    const {streams,tiles}=collect(parts,false,kind)
     const label='Architecture / '+material.name.split(' | ').at(-1)
     for(const layer of [STREET_LAYER,CAPTURE_LAYER]){
       const packed=new SurveySurface(label,material,tiles,streams,layer)
@@ -110,18 +118,23 @@ export function assembleArchitecture(scene,landmarks,inspect=false){
   for(const parts of groups.values()){
     if(parts.length<2)continue
     const {mesh}=parts[0]
-    if(!untextured(mesh)){add(parts,false);continue}
-    const key=state(mesh,false,true)
-    let list=families.get(key)
-    if(!list)families.set(key,list=[])
-    list.push(parts)
+    const layer=layers.get(mesh.material)
+    if(!layer&&!untextured(mesh)){add(parts);continue}
+    const kind=layer?'maps':'finishes'
+    if(layer)for(const part of parts)part.layer=layer
+    const key=state(mesh,false,kind,layer)
+    let family=families.get(key)
+    if(!family)families.set(key,family={sets:[],kind})
+    family.sets.push(parts)
   }
-  for(const sets of families.values()){
-    if(sets.length===1){add(sets[0],false);continue}
-    if(inspect)for(const parts of sets)add(parts,false,reference)
-    add(sets.flat(),true,merged)
+  for(const {sets,kind} of families.values()){
+    if(sets.length===1){add(sets[0]);continue}
+    const verify=inspect===kind
+    if(verify)for(const parts of sets)add(parts,null,reference)
+    add(sets.flat(),kind,verify?merged:null)
   }
   if(inspect){
+    if(inspect==='maps')batches.atlas=layers
     batches.enable=active=>{
       for(const m of merged)m.visible=active
       for(const m of reference)m.visible=!active

@@ -1,7 +1,7 @@
 import sites from './landmarks.json'
 import * as T from 'three/webgpu'
 import {pmremTexture,renderGroup,uniform} from 'three/tsl'
-import {loadModel,materials,readBatches,tex} from './assets.js'
+import {loadModel,materials,readBatches,releaseLandmarkCache,tex} from './assets.js'
 import {Daylight} from './daylight.js'
 import {damp} from './math.js'
 import {roadWater} from './weather.js'
@@ -126,7 +126,8 @@ export class Stage {
     const proxies=this.resident&&this.player?reflectionGeometry(this):null
     this.surfaces=assembleSurvey(this.survey,this.batches)
     this.architecture=assembleArchitecture(this.survey,this.landmarks,this.inspectDetails)
-    this.details=assembleDetails(this.survey,this.landmarks,this.inspectDetails)
+    this.details=assembleDetails(this.survey,this.landmarks,this.inspectDetails==='details')
+    releaseLandmarkCache()
     this.visibility=new StreetVisibility(this)
     // Mirror, river and street select different triangles but can all
     // reuse the same surveyed index buffers, including the distant crowns.

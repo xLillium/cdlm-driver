@@ -42,6 +42,12 @@ models.register(parser=>({
   }
 }))
 const sharedLandmarkTextures=new Map()
+// The loading wave is complete. Live materials still own every texture
+// they use. Allow decoded images replaced by array layers to be collected.
+export function releaseLandmarkCache(){
+  sources.clear()
+  sharedLandmarkTextures.clear()
+}
 export async function loadModel(name){
   const {scene}=await models.loadAsync(url('assets/'+name+'.glb'))
   scene.traverse(m=>{

@@ -46,7 +46,7 @@ class Langeais {
     if(!(options.has('qa')&&options.has('silent')))this.sound=new SoundStage(this.settings)
     this.stage=new Stage(el('world'),{webgl:options.has('webgl'),quality:this.settings.quality,
       sunSurvey:options.has('qa')?options.get('solar'):null,packIndices:options.has('qa')&&options.has('packed'),logDepth:options.has('qa')&&options.has('logdepth'),
-      inspectDetails:options.has('qa')&&options.has('details'),
+      inspectDetails:options.has('qa')&&options.has('details')?(options.get('details')||'details'):null,
       timings:options.has('qa')&&options.has('timings')})
     this.state='loading';this.weather={rain:0,night:false,dusk:false}
     this.evening=new EveningDrive()

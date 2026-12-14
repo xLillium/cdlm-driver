@@ -202,3 +202,54 @@ test('untextured landmark finishes share geometry only with identical face and s
     assert.equal(batch.geometry.drawRange.count,6*36)
   }
 })
+
+test('only identical resolution and sampler groups share architecture layers',async t=>{
+  const {architecturePages,mappedMaterial}=await import('../src/architecture-maps.js')
+  const old=globalThis.OffscreenCanvas
+  t.after(()=>{if(old)globalThis.OffscreenCanvas=old;else delete globalThis.OffscreenCanvas})
+  globalThis.OffscreenCanvas=class{
+    getContext(){
+      let image
+      return {drawImage(i){image=i},getImageData(){return {data:image.rgba.slice()}}}
+    }
+  }
+  const image=(n,rgba)=>{
+    const map=new T.Texture({width:n,height:1,rgba:Uint8Array.from(Array(n).fill(rgba).flat())})
+    map.flipY=false
+    map.wrapS=map.wrapT=T.RepeatWrapping
+    return map
+  }
+  const make=(i,n=2)=>{
+    const map=image(n,[226,194,i,255])
+    map.colorSpace=T.SRGBColorSpace
+    const normalMap=image(n,[132,109,245,255]),roughnessMap=image(n,[250,215,i,255])
+    return new T.MeshStandardMaterial({map,normalMap,metalnessMap:roughnessMap,roughnessMap,metalness:1})
+  }
+  const a=make(5),b=make(29),plus=a.clone(),single=make(7,4),offset=make(6),ao=make(9)
+  plus.side=T.DoubleSide
+  plus.color.setScalar(1.23)
+  offset.map.offset.y=.125
+  ao.aoMap=ao.roughnessMap
+  const shared=make(32),other=shared.clone()
+  const sets=[a,b,plus,single,offset,ao,make(4),make(15),make(94),shared].map(material=>Array(2).fill({mesh:{material}}))
+  sets.push([{mesh:{material:other}}])
+  const pages=architecturePages(sets)
+  assert.equal(pages.size,6)
+  for(const entry of [offset,single,ao,shared,other])assert.equal(pages.has(entry),false)
+  assert.equal(pages.get(plus).tint,1.23)
+  const {maps}=pages.get(a)
+  assert.equal(maps,pages.get(b).maps)
+  assert.equal(pages.get(plus).index,pages.get(a).index)
+  assert.equal(maps.color.image.depth,5)
+  assert.equal(maps.color.colorSpace,T.SRGBColorSpace)
+  assert.equal(maps.response.colorSpace,T.NoColorSpace)
+  assert.equal(maps.detail.colorSpace,T.NoColorSpace)
+  for(const [texture,source] of [[maps.color,b.map],[maps.detail,b.normalMap],[maps.response,b.roughnessMap]]){
+    assert.deepEqual(texture.image.data.slice(8,16),source.image.rgba)
+    assert.equal(texture.minFilter,source.minFilter)
+    assert.equal(texture.anisotropy,source.anisotropy)
+  }
+  const material=mappedMaterial(a,maps)
+  assert.ok(material.normalNode&&material.roughnessNode&&material.metalnessNode&&material.colorNode)
+  assert.equal(material.map,null)
+})
