@@ -4,6 +4,7 @@
 // of GPU resources. No screenshots or console traffic during the sample.
 import {chromium} from 'playwright'
 import {build} from 'esbuild'
+import {beginProfile,endProfile} from './profile.mjs'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const env=process.env
@@ -28,12 +29,19 @@ try{
   const fail=await page.evaluate(()=>window.loadError)
   if(fail)throw Error(fail)
   await page.addScriptTag({content:code.outputFiles[0].text})
+  if(env.QA_METRICS==='1'){
+    const trace=await build({entryPoints:['qa/drive-trace.mjs'],bundle:true,format:'iife',globalName:'driveTrace',write:false})
+    await page.addScriptTag({content:trace.outputFiles[0].text})
+  }
   await page.keyboard.press('Enter')
   const config=evidence.config={
     from:+(env.QA_FROM||0),to:+(env.QA_TO||0),seconds:+(env.QA_DURATION||210),
     pace:+(env.QA_PACE||.85),view:env.QA_VIEW||'',weather:env.QA_WEATHER||'',
-    trace:!!env.QA_TRACE,destination:env.QA_DEST||'',traffic:env.QA_TRAFFIC!=='0',events:env.QA_EVENTS||''
+    trace:!!env.QA_TRACE,measure:env.QA_METRICS==='1',isolate:env.QA_ISOLATE||'',destination:env.QA_DEST||'',traffic:env.QA_TRAFFIC!=='0',events:env.QA_EVENTS||''
   }
+  const sampling=env.QA_PROFILE==='1'
+  if(sampling)console.log('Sampling CPU stacks. Use a separate run for frame times.')
+  const session=sampling?await beginProfile(page):null
   const trial=await page.evaluate(async opts=>{
     const game=window.langeais
     const {car,stage,nav,controls}=game
@@ -51,6 +59,10 @@ try{
     const pilot=roadTest.pilot(route,car,pace,destination?0:from)
     const endpoint=Math.min(to||Infinity,route.length-3)
     const actions=events.split(',').filter(Boolean).map(s=>s.split('/'))
+    const modes=opts.isolate.split(',')
+    if(modes.includes('visibility'))stage.visibility.enabled=false
+    if(modes.includes('walls'))stage.visibility.occlusion=false
+    const metrics=opts.measure?driveTrace.instrumentDrive(game):null
     const records=[]
     let cmd,progress=0,previous,initial,off=0,peak=0
     const poll=controls.poll,loop=game.loop
@@ -111,6 +123,7 @@ try{
               i.drawCalls,i.triangles,game.frame,round(stage.rain),round(stage.hour),round(stage.dusk),
               renderer.info.memory.geometries,renderer.info.memory.textures,renderer.info.memory.programs,
               Math.round(renderer.info.memory.total/1048576)])
+            metrics?.record()
             previous=t
             progress=cmd.s
             off=Math.max(off,cmd.off)
@@ -122,12 +135,14 @@ try{
       })
     }finally{
       if(opts.trace){backend.draw=draw;backend.createRenderPipeline=pipeline;nodes.getForRender=builder}
+      metrics?.close()
       controls.poll=poll
       game.loop=loop
       window.__THREE_GAME_TEST_HOOKS__.setPausedForScreenshot(true)
     }
     const canvas=renderer.domElement
-    return {start,end:game.diagnostics(),records,resources,endpoint,progress,off,peak,
+    const timings=metrics&&{labels:metrics.labels,rows:metrics.rows.slice(1),top:metrics.top}
+    return {start,end:game.diagnostics(),records,resources,timings,endpoint,progress,off,peak,
       finished:progress>=endpoint,output:[canvas.width,canvas.height]}
   },config)
   const {records,...result}=trial
@@ -144,6 +159,10 @@ try{
   }
   assert.ok(records.length,'No driving frames')
   const stats=summary(records)
+  if(session){
+    evidence.sampling=true
+    await endProfile(session,out,{frames:stats.frames,time:stats.seconds*1000},trial.start,errors)
+  }
   const groups={}
   for(const row of records)(groups[Math.floor(row[2]/100)*100]??=[]).push(row)
   const intervals=Object.fromEntries(Object.entries(groups).map(([k,rows])=>[k,summary(rows)]))
@@ -158,6 +177,7 @@ try{
   assert.ok(records.every((r,i)=>i===0||records[i-1][6]+1===r[6]),'Missing game frames')
   assert.equal(errors.length,0)
   if(env.QA_STRICT==='1'){
+    assert.ok(!sampling&&!config.measure&&!config.isolate,'Use an unmodified driving run for a strict timing result')
     assert.equal(result.finished,true)
     assert.equal(result.end.collisions,result.start.collisions)
     assert.equal(stats.late,0)
