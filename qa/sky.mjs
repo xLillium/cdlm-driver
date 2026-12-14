@@ -54,7 +54,7 @@ await inspect('sky',async({page,out,log,shot})=>{
     }
     at(21.5)
     stage.rain=1
-    stage.optics.rain.value=1
+    stage.optics.rain.value=stage.overcast=stage.optics.overcast.value=1
     await compare('overcast',daylight.moon,39)
     atmosphere.cover.value=1
     return result

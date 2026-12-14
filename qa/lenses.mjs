@@ -16,8 +16,8 @@ await inspect('lenses',async({page,out,log})=>{
     g.hold=true
     g.weather.night=weather.includes('night')
     g.weather.dusk=weather.includes('dusk')
-    stage.resetTime(g.weather)
     stage.wetness=g.weather.rain=stage.rain=+weather.includes('rain')
+    stage.resetTime(g.weather)
     g.sound.enable(false)
   },weather)
   await page.keyboard.press('j')
@@ -31,6 +31,10 @@ await inspect('lenses',async({page,out,log})=>{
         let skipped=0
         while(r.s<s&&r.active&&skipped++<30000){
           const {stage,car,traffic,rail}=g
+          if(g.evening.active){
+            g.evening.step(g.weather,1/120)
+            stage.advanceWeather(1/120,g.weather)
+          }
           rail.step(g.playTime)
           traffic.step(car,stage.wetness,g.settings.traffic)
           car.step(r.drive(stage.wetness,traffic.near),stage.wetness,traffic.near)
@@ -52,7 +56,7 @@ await inspect('lenses',async({page,out,log})=>{
         screen.project(camera)
         const pose=[camera.position,screen].map(p=>p.toArray().map(x=>+x.toFixed(3)))
         const photo=stage.canvas.toDataURL('image/jpeg',.91).split(',')[1]
-        return {photo,info:{s:r.s,shot:r.cut,mode:r.onboard,pose,speed:car.speed,hits:car.collisions,distance:dir.length()}}
+        return {photo,info:{s:r.s,utc:stage.daylight.utc,rain:stage.rain,shot:r.cut,mode:r.onboard,pose,speed:car.speed,hits:car.collisions,distance:dir.length()}}
       },s)
       const key=i+'-'+j
       rows.push({...info,key})
@@ -67,6 +71,10 @@ await inspect('lenses',async({page,out,log})=>{
         const g=window.langeais,r=g.promenade
         for(let i=0;i<216;i++){
           const {stage,car,traffic,rail}=g
+          if(g.evening.active){
+            g.evening.step(g.weather,1/120)
+            stage.advanceWeather(1/120,g.weather)
+          }
           rail.step(g.playTime)
           traffic.step(car,stage.wetness,g.settings.traffic)
           car.step(r.drive(stage.wetness,traffic.near),stage.wetness,traffic.near)

@@ -76,7 +76,7 @@ export class Loire {
   surface(){
     const {chop,banks,rings}=this.kit
     const {image,time:t,level}=this
-    const {rain,dusk,night}=this.stage.optics
+    const {rain,overcast,dusk,night}=this.stage.optics
     const surface=new T.MeshStandardNodeMaterial({side:T.DoubleSide,name:'Loire · eaux courantes'})
     const p=positionWorld.xz
     const depth=texture(banks,p.sub(vec2(-3500,1700)).div(vec2(6300,-1800))).rgb
@@ -115,7 +115,7 @@ export class Loire {
       const h=level.x.add(level.y.mul(positionWorld.x))
       const ok=smoothstep(.103,.668,abs(h.sub(positionWorld.y))).oneMinus()
       const pearl=mix(vec3(.324,.44,.605),vec3(.815,.416,.20),dusk)
-      const sky=pearl.mul(night.mul(.967).oneMinus()).mul(rain.mul(.661).oneMinus())
+      const sky=pearl.mul(night.mul(.967).oneMinus()).mul(overcast.mul(.661).oneMinus())
       const d=distance.max(1.78)
       const slope=vec2(dot(current,vec2(view.z,view.x.negate())),dot(current,view.xz))
       const distortion=slope.mul(vec2(.205,.567)).mul(d.reciprocal().mul(4).add(.86))
@@ -168,7 +168,7 @@ export class Loire {
     // Do not pay for both auxiliary cameras in one frame unless the view
     // changes abruptly (a cut, teleport, changed water level or weather).
     const interval=(low?6:high?2:3)+(stage.mirrorFrame===stage.frame?1:0)
-    const weather=stage.dusk+stage.rain*2+stage.hour*3
+    const weather=stage.dusk+stage.rain+stage.overcast+stage.hour*3
     const force=Math.abs(weather-this.lastWeather)>.156||this.level.value.x!==h||
       Math.abs(this.lastSun-stage.daylight.utc)>.125
     if(!force&&stage.frame-image.frame<interval&&image.strength.value&&

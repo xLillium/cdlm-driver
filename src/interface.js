@@ -1,4 +1,5 @@
 import {angle,clamp,smooth,dist} from './math.js'
+import {summerTime} from './weather.js'
 import {metres} from './navigation.js'
 import {Atlas} from './cartography.js'
 export const el=id=>document.getElementById(id)
@@ -7,7 +8,7 @@ const keyBindings=[
  ['Handbrake','Space'],['Look behind','Shift'],['Look around','Drag'],['Cycle cameras','C'],
  ['Park and get out · get in','F'],['Walk · run','WASD · Shift'],['Recover car · return to car','R'],
  ['Map · GPS display','M · N'],['Toggle HUD · photo mode','H · O'],['Bridge to château · take the wheel','J'],
- ['Headlights · time of day','L · T'],['Wet weather · mute','G · V'],['Pause · confirm','Esc · Enter']
+ ['Headlights · time of day','L · T'],['Evening drive · hold or resume','E'],['Wet weather · mute','G · V'],['Pause · confirm','Esc · Enter']
 ]
 const padBindings=[
  ['Accelerate · brake / reverse','RT · LT'],['Steer · walk','Left stick'],['Look around','Right stick'],
@@ -129,8 +130,10 @@ export class Interface {
       input.parentElement.querySelector('output').value=value+'%'
     }
     el('carsSetting').textContent=settings.traffic?'On':'Off'
-    el('weatherSetting').textContent=weather.rain?'Rain':'Clear'
-    el('lightSetting').textContent=weather.night?'Night':weather.dusk?'Golden hour':'Day'
+    const {evening}=this.game
+    el('eveningSetting').textContent=evening.active?(evening.held?'Held':'On'):'Off'
+    el('weatherSetting').textContent=weather.rain>.01?'Rain':weather.overcast>.1?'Clouding over':'Clear'
+    el('lightSetting').textContent=Number.isFinite(weather.utc)?summerTime(weather.utc):weather.night?'Night':weather.dusk?'Golden hour':'Day'
     el('qualitySetting').textContent=stage.quality[0].toUpperCase()+stage.quality.slice(1)
     el('device').textContent=stage.backend+'   ·   RIVE 37 GT   ·   120 Hz physics'
   }
@@ -168,7 +171,7 @@ export class Interface {
   }
   state(name){
     document.body.dataset.state=name
-    if(name==='pause')this.focus(0)
+    if(name==='pause'){this.refresh();this.focus(0)}
     if(name==='audio'){this.refresh();this.audioFocus(0)}
     if(name==='map')this.atlas.open(this.game.focus)
     if(name==='controls')this.bindings(this.game.controls.gamepad)

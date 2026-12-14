@@ -53,12 +53,17 @@ These controls are for the local build. The linked public preview is still v0.1.
 | Atlas · clear route | **M** · **X** | View |
 | Minimap · full HUD | **N** · **H** | Right stick click for HUD |
 | Day, dusk, night · rain · headlights | **T** · **G** · **L** | Left stick click for lights |
+| Start, hold or resume the evening drive | **E** | Menu → Evening drive |
 | Bridge to château tour · take the wheel | **J** | Menu → Bridge to château |
 | Photo mode · save | **O** · **Enter** | RB · A |
 | Mute · adjust the mix | **V** · **Esc** → Sound | Menu → Sound |
 | Pause and settings · controls | **Esc** · **K** | Menu |
 
 On French AZERTY keyboards, use **Z Q S D** for movement. In photo mode, drag to orbit, scroll to zoom and press **H** for a clean frame.
+
+### Drive into the evening
+
+Press **E** in free roam to move from golden hour to a rainy night in about two and a half minutes. **E** holds the time and weather, then resumes them. **G** takes manual control of the rain while the clock keeps moving. **T** returns to the fixed time presets. The pause menu shows the local summer time during the drive. Open `?tour&evening` on your local server to watch the crossing in the changing light.
 
 ### Ride from the Loire to the château
 

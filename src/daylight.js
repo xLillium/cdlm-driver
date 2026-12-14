@@ -38,6 +38,13 @@ export class Daylight {
       this.start=this.utc
       this.elapsed=0
       this.target=target
+      // The continuous drive hands back control within one frame of
+      // night. Finish that last fraction directly, rather than starting
+      // another multi-second preset transition.
+      if(Math.abs(target-this.start)<.005){
+        this.duration=0
+        return this.at(target)
+      }
       this.duration=2.4+Math.abs(target-this.start)*.07
     }
     if(this.elapsed<this.duration){

@@ -54,7 +54,7 @@ export class Stage {
     this.renderer.shadowMap.type=T.PCFShadowMap
     this.renderer.info.autoReset=false
     this.quality=settings.quality??'high'
-    this.rain=0;this.wetness=0;this.hour=0;this.dusk=0;this.time=0;this.frame=0
+    this.rain=0;this.overcast=0;this.wetness=0;this.hour=0;this.dusk=0;this.time=0;this.frame=0
     this.daylight=new Daylight()
     this.sunVector=this.daylight.sun.clone()
     this.batches=[];this.landmarks=[]
@@ -165,25 +165,30 @@ export class Stage {
     this.camera.updateProjectionMatrix()
   }
   resetTime(weather){
+    this.overcast=weather.overcast??weather.rain??0
     const sky=this.daylight.reset(weather)
     this.hour=sky.hour;this.dusk=sky.dusk
+  }
+  advanceWeather(dt,weather){
+    this.rain=damp(this.rain,weather.rain,1.4,dt)
+    this.overcast=damp(this.overcast,weather.overcast??weather.rain,1.4,dt)
+    const sky=this.daylight.step(dt,weather)
+    this.hour=sky.hour;this.dusk=sky.dusk
+    this.wetness=roadWater(this.wetness,this.rain,this.hour,this.dusk,dt)
   }
   update(dt,focus,weather){
     // Include the atmosphere, mirrors and reflection passes in frame totals.
     this.renderer.info.reset()
     this.inFrame=true
-    const rain=this.rain=damp(this.rain,weather.rain,1.4,dt)
-    const sky=this.daylight.step(dt,weather)
-    this.hour=sky.hour;this.dusk=sky.dusk
-    const {sun,hemisphere,scene,hour,dusk}=this
-    const wet=this.wetness=roadWater(this.wetness,rain,hour,dusk,dt)
+    this.advanceWeather(dt,weather)
+    const {sun,hemisphere,scene,hour,dusk,daylight:sky,rain,overcast:cover,wetness:wet}=this
     const day=1-hour
     this.time+=dt;this.frame++
     this.focus.copy(focus)
     this.sunVector.copy(sky.lunar?sky.moon:sky.sun)
     alignSun(sun,this.sunVector,focus)
     if(sky.lunar){
-      sun.intensity=.27*sky.beam*(1-rain*.62)
+      sun.intensity=.27*sky.beam*(1-cover*.62)
       sun.color.setRGB(.42,.651,1)
     }else{
       // Normalize the clear beam to the reference morning. Preserve the
@@ -191,17 +196,17 @@ export class Stage {
       const {x,y,z}=sky.direct
       const strength=1.10*x
       const unit=1/Math.max(.0001,strength)
-      sun.intensity=3.82*sky.beam*(1-rain*.91)*(1+sky.warm*.38)*strength
+      sun.intensity=3.82*sky.beam*(1-cover*.91)*(1+sky.warm*.38)*strength
       sun.color.setRGB(1,y*(1.074-.206*sky.warm)*unit,z*(1.073-.427*sky.warm)*unit)
     }
     const {fill,blue,red}=sky
-    hemisphere.intensity=.173+(.487-.086*dusk+rain*.31)*fill
+    hemisphere.intensity=.173+(.487-.086*dusk+cover*.31)*fill
     hemisphere.color.setRGB(.775-.39*hour-.136*blue,.855-.276*hour-.058*blue,1)
     hemisphere.groundColor.setRGB(.658-.336*hour,.468-.107*hour,.258+.167*hour)
     scene.environmentIntensity=.149+(.591-.068*dusk)*fill
     scene.fog.color.setRGB(.545+.261*dusk+.17*red-.282*blue,.65-.162*dusk-.082*red-.17*blue,.79-.395*dusk+.16*blue)
-      .multiplyScalar((1-.52*rain)*(.044+.956*fill))
-    scene.fog.density=.00063+rain*.00131+hour*.00063+dusk*.00027
+      .multiplyScalar((1-.52*cover)*(.044+.956*fill))
+    scene.fog.density=.00063+cover*.00051+rain*.00080+hour*.00063+dusk*.00027
     this.lamps.strength.value=hour+dusk*.29+rain*day*.21
     this.skylight.update()
     this.optics.update()

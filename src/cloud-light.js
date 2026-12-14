@@ -40,7 +40,7 @@ export class CloudLight {
       node.shadowColorNode.mul(this.light):node.shadowColorNode
   }
   update(stage,time,cover){
-    const {sunVector:s,daylight:sky,rain}=stage
+    const {sunVector:s,daylight:sky,overcast}=stage
     const {width,level,count,start,step}=this.paths
     // Match the near-horizon curvature used in the view ray integration.
     const scale=1/Math.sqrt(s.y*s.y+.0035)
@@ -48,7 +48,7 @@ export class CloudLight {
     this.offset.value.set((this.origin.x+this.wind.x*time)/width+x*level,
       (this.origin.y+this.wind.y*time)/width+z*level,-x,-z)
     const frame=clamp((sky.utc-start)/step,0,count-1)
-    const power=(sky.lunar?.368:.577)*(1-rain)*smooth(.014,.123,s.y)*cover
+    const power=(sky.lunar?.368:.577)*(1-overcast)*smooth(.014,.123,s.y)*cover
     this.weight.value.set((frame+.5)/count,this.enabled?power:0)
   }
 }

@@ -105,7 +105,7 @@ export class Atmosphere {
   }
   scattering(noise,lut){
     const {width:w,height:h,depth:n}=lut.image
-    const {rain,night}=this.lighting
+    const {overcast:rain,night}=this.lighting
     const {celestial}=this
     const {sun:sunDir,light,air:airlight}=celestial
     const dusk=light.y

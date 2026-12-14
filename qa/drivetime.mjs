@@ -55,8 +55,8 @@ try{
       if(!ride.active)throw Error('J did not start the tour')
       game.weather.night=weather.includes('night')
       game.weather.dusk=weather.includes('dusk')
-      stage.resetTime(game.weather)
       game.weather.rain=stage.wetness=stage.rain=+weather.includes('rain')
+      stage.resetTime(game.weather)
     }else await game.setShot('at'+from+view+weather)
     if(destination){
       const goal=nav.places.find(p=>p.id===destination)

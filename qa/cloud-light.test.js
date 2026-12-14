@@ -57,7 +57,7 @@ test('projected shade follows the same rays through the height slices as the sky
 })
 
 test('cloud projection is continuous over roofs, ground, wind and shadow handoff',()=>{
-  const stage={daylight:new Daylight(),rain:0,renderer:{contextNode:{value:{}}}}
+  const stage={daylight:new Daylight(),overcast:0,renderer:{contextNode:{value:{}}}}
   const shade=new CloudLight(stage,paths)
   for(const utc of [9.5,17.625,21.5]){
     const sky=stage.daylight.at(utc)
@@ -75,10 +75,10 @@ test('cloud projection is continuous over roofs, ground, wind and shadow handoff
     for(const row of [roof,drift])for(let i=0;i<2;i++)assert.ok(Math.abs(row[i]-original[i])<1e-8)
     assert.ok(shade.weight.value.y>0)
   }
-  stage.rain=1
+  stage.overcast=1
   shade.update(stage,30,1)
   assert.equal(shade.weight.value.y,0)
-  stage.rain=0
+  stage.overcast=0
   shade.update(stage,0,0)
   assert.equal(shade.weight.value.y,0)
 })

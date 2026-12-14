@@ -3,7 +3,7 @@ const actions={
   Enter:'accept',NumpadEnter:'accept',Escape:'pause',KeyP:'pause',KeyC:'camera',
   KeyR:'reset',KeyL:'lights',KeyT:'time',KeyG:'weather',KeyM:'map',KeyH:'hud',
   KeyN:'gps',KeyF:'walk',KeyO:'photo',KeyJ:'promenade',KeyX:'cancel',
-  KeyV:'mute',KeyK:'controls',KeyZ:'fovMinus',KeyY:'fovPlus',
+  KeyE:'evening',KeyV:'mute',KeyK:'controls',KeyZ:'fovMinus',KeyY:'fovPlus',
   ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'
 }
 const padActions={0:'accept',1:'cancel',2:'reset',3:'camera',4:'walk',5:'photo',8:'map',9:'pause',12:'up',13:'down',14:'left',15:'right',10:'lights',11:'hud'}

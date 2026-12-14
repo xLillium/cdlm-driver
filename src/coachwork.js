@@ -187,7 +187,7 @@ export class Coachwork {
   }
   update(){
     const {stage,camera,centre,light,ambient}=this
-    const {player,renderer,sun,hemisphere,time,rain,hour,dusk}=stage
+    const {player,renderer,sun,hemisphere,time,overcast,hour,dusk}=stage
     if(!this.enabled||stage.quality==='performance'||player.position.distanceToSquared(stage.camera.position)>42**2){
       this.gain.value=0;this.last=-Infinity
       return
@@ -197,7 +197,7 @@ export class Coachwork {
     this.gain.value=1/Math.max(.09,stage.scene.environmentIntensity)
     const utc=stage.daylight.utc
     const changed=Math.max(Math.abs(this.hour-hour),Math.abs(this.dusk-dusk),
-      Math.abs(this.rain-rain),Math.abs(this.utc-utc)*.38)
+      Math.abs(this.overcast-overcast),Math.abs(this.utc-utc)*.38)
     const elapsed=time-this.last
     const distance=this.origin.value.distanceTo(centre)
     const stride=stage.quality==='ultra'?.18:.34
@@ -216,7 +216,7 @@ export class Coachwork {
     this.lead=blend?(distance>.05?.34:0):1
     this.fade=blend?(distance>.05?.031:.18):0
     this.phase.value=this.current?this.lead:1-this.lead
-    this.last=time;this.rain=rain;this.dusk=dusk;this.hour=hour;this.utc=utc
+    this.last=time;this.overcast=overcast;this.dusk=dusk;this.hour=hour;this.utc=utc
     camera.position.copy(centre);this.origin.value.copy(centre)
     light.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(sun.intensity*.39)
     ambient.value.set(hemisphere.color.r,hemisphere.color.g,hemisphere.color.b)

@@ -5,6 +5,8 @@ import {readLevels} from './sound/mix.js'
 import {FrameTimes} from './pacing.js'
 import {prepareDrive,finishUploads} from './warmup.js'
 import {Stage} from './stage.js'
+import {EveningDrive} from './weather.js'
+import {GOLD} from './daylight.js'
 import {RoadNetwork} from './network.js'
 import {Driver,STEP} from './driving.js'
 import {CameraRig} from './camera.js'
@@ -48,6 +50,11 @@ class Langeais {
       inspectDetails:options.has('qa')&&options.has('details'),
       timings:options.has('qa')&&options.has('timings')})
     this.state='loading';this.weather={rain:0,night:false,dusk:false}
+    this.evening=new EveningDrive()
+    if(options.has('evening')){
+      this.evening.begin(this.weather,GOLD)
+      this.stage.resetTime(this.weather)
+    }
     this.playTime=0;this.sceneTime=0;this.lightSwitch=null;this.frame=0
     this.last=0;this.acc=0;this.hold=false;this.stateTime=0
     this.pacing=new FrameTimes()
@@ -181,6 +188,7 @@ class Langeais {
       x:focus.x,z:focus.z,y:focus.y,yaw:focus.yaw,street:focus.road?.way.name,car:car.id,
       camera:this.promenade.active?'Tour':this.walk.active?'Walk':cam.names[cam.mode],
       scenic:this.promenade.active?{s:this.promenade.s,shot:this.promenade.cut}:null,fps:this.pacing.fps,pacing:this.pacing.summary(),odometer:car.odometer,collisions:car.collisions,
+      overcast:stage.overcast,evening:this.evening.active?(this.evening.held?'held':'running'):'off',
       rain:stage.rain,wetness:stage.wetness,night:stage.hour,dusk:stage.dusk,
       utc:stage.daylight.utc,time:this.playTime,route:this.nav.goal?.name||null,quality:stage.quality,loadMs:this.loadMs,
       traffic:this.traffic.near.length,pedestrians:this.residents.live.size,walking:this.walk.active}
@@ -312,13 +320,21 @@ class Langeais {
       }
     }
     if(['pause','map','photo','controls'].includes(k)){this.change(k);return}
+    if(k==='evening'){
+      if(!this.evening.active)this.lightSwitch=null
+      this.evening.toggle(weather,stage.daylight.utc)
+      ui.refresh()
+      this.notify(this.evening.held?'Evening on hold · E to resume':'Evening drive · E to hold')
+      return
+    }
     if(k==='time'){
+      this.evening.end(weather)
       const dusk=!weather.dusk&&!weather.night
       weather.night=weather.dusk;weather.dusk=dusk
       this.lightSwitch=null;ui.refresh();this.notify(el('lightSetting').textContent);return
     }
     if(k==='weather'){
-      weather.rain=weather.rain?0:1;ui.refresh();this.notify(el('weatherSetting').textContent);return
+      this.evening.overrideRain(weather);ui.refresh();this.notify(el('weatherSetting').textContent);return
     }
     if(state!=='play')return
     if(this.promenade.active&&['reset','camera','walk','cancel'].includes(k))this.takeWheel()
@@ -376,6 +392,7 @@ class Langeais {
     const title=preview||state==='title'||!this.started&&state==='pause'
     const live=state==='play'
     const sim=live?dt:0
+    if(live&&this.evening.active)this.evening.step(weather,sim)
     const pose=title?this.hero:car.interpolate(this.acc/STEP)
     model.root.position.set(pose.x,pose.y+.006,pose.z)
     model.root.rotation.set(title?0:car.roadPitch,pose.yaw,title?0:car.roadRoll,'YXZ')
@@ -414,6 +431,7 @@ class Langeais {
     this.started=true
     const {stage,weather}=this
     stage.mist.reset()
+    this.evening.end(weather)
     weather.rain=stage.rain=stage.wetness=name.includes('rain')?1:0
     weather.night=name.includes('night');weather.dusk=name.includes('dusk')
     stage.resetTime(weather)
