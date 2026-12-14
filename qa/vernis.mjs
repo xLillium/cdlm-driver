@@ -50,6 +50,9 @@ await inspect('vernis',async({page,out,shot,log})=>{
       const fb=document.createElement('canvas')
       fb.width=canvas.width;fb.height=canvas.height
       const ctx=fb.getContext('2d',{willReadFrequently:true})
+      // Copy, never accumulate the canvas alpha over earlier captures.
+      // WebGL2 can retain coverage in its direct-to-screen colour buffer.
+      ctx.globalCompositeOperation='copy'
       const {width:w,height:h}=fb
       const input={lookX:0,lookY:0,steer:0,brake:0,gas:0}
       const p=model.root.position

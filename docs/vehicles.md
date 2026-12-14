@@ -66,6 +66,46 @@ To verify these paths, run `node qa/cabin.mjs` and `node qa/instruments.mjs` aga
 
 [Visual tyre contact](../src/vehicle_contact.js) runs **after** the final root and spring poses. Provide `network.height(x,z,referenceY)` or `network.sample(x,z,referenceY).y`. The reference elevation disambiguates overlapping bridge and land surfaces. The solver estimates the rolling tangent and low tread edge, tests sharp steps separately, then adjusts only local hub height within travel limits. `car.ground(network, true)` returns one diagnostic per wheel with `point`, `hub`, `radius`, `surfaceY`, `before`, `correction`, `residual`, `travel` and `limited`. Positive residual means a gap, negative means penetration. Results are in metres. The correction never changes gameplay suspension state. Extreme terrain can legitimately exhaust travel.
 
+## Water on the RIVE
+
+[Open the south-bank crossing in rain](https://cdlm-driver.vercel.app/?drive&rain&hood). **G** stops the shower. The bonnet remains wet as it clears. **O** freezes the simulation for a photograph. Both URL options work with a named place such as [Rue Gambetta](https://cdlm-driver.vercel.app/?place=gambetta&rain&hood) and leave saved preferences alone.
+
+The original GLB has no UVs on the paint. [Vernis](../src/vernis.js) samples the curved panels in the supplied model’s metre frame. The teal enamel and the masked ivory, pinstriping and door number use identical coordinates. The gold wheel accents share a source finish with the pinstripes, so the [batcher](../src/vehicle_finish.js) also checks the parent group. Glass, seals and cabin materials follow their own paths.
+
+The [generator](../scripts/vernis.py) checks the source GLB digest and casts 64 hemisphere rays at each of the 16,538 enamel vertices. The windscreen and side glass shelter the cabin. The computed weights are stored in the original vertex order. A front-face test keeps the interior of a double-sided sheet dry. For example, the roof and the headliner share a surface.
+
+The generator also builds two periodic fields. The 312 mm tile contains stationary caps. A separate 406 mm tile carries larger drops with thinning tails. Both store the horizontal slope components, area and deposit order. The shader filters these together, bends the base and clear coat reflections separately and spreads bright highlights at subpixel scale. The Performance preset retains the beads and skips the running layer.
+
+Over a long camera pullback the fine slopes average into a sheen. There is no camera distance threshold for the paint effect.
+
+A single deposit level belongs to the car. Rain renews part of the pattern until the centre of the roof is under a surveyed deck. Travel sends the running layer rearwards over the bonnet. Drainage continues after the shower and accelerates with speed. Drop sizes, timing and wet roughness are visual estimates. The surface model does not resolve fluid volume, air turbulence, individual overhangs or spray striking another vehicle.
+
+### Reproduce the wet and dry checks
+
+The game uses the checked-in texture. To regenerate it, run the first line from the project root using the same Python environment as the map build. With the local preview on port 4188, the remaining commands exercise both renderer paths.
+
+```powershell
+.venv/Scripts/python scripts/vernis.py
+$env:QA_URL='http://127.0.0.1:4188/'
+foreach ($backend in 'native','webgl') {
+  $env:QA_PARAM = if ($backend -eq 'webgl') { 'webgl' } else { '' }
+  $env:QA_OUT="qa/tmp/vernis-$backend"
+  node qa/vernis.mjs
+  $env:QA_OUT="qa/tmp/vernis-control-$backend"
+  node qa/vernis-drive.mjs
+}
+```
+
+[Matched views](../qa/vernis.mjs) compare raw canvas samples before JPEG encoding. Across 14 views, the camera, falling rain, sky, road film and local reflection captures remain fixed as the paint response changes. The orbit test reaches beyond 38 m. The cockpit test checks the ceiling and instrument cluster independently of the visible bonnet. [Control checks](../qa/vernis-drive.mjs) use the public URL and actual key events, including **G**, **O**, throttle and **C**. No timings are derived from image capture.
+
+To record the four-camera demonstration, use the same local build with FFmpeg on the command path. The [capture script](../qa/vernis-film.mjs) advances in exact 1/60 s increments, toggles the same rain control twice and synthesizes stereo engine and rain tracks from that run. It writes intermediate JPEGs and a WAV alongside the MP4. Allow 1 GB of scratch space.
+
+```powershell
+$env:QA_PARAM=''
+$env:QA_OUT='qa/tmp/vernis-film'
+node qa/vernis-film.mjs
+```
+
 ## Civilian traffic and parking
 
 `make('traffic')` creates the Quai five-door, `make('van')` the Atelier van, `make('estate')` the Vallée wagon and `make('city')` the Mésange compact hatch. Their four skinned batches support independent paint, brake lights, steering and rolling. Each has a separate contact patch. Use `car.setPaint(0x67807d)` for an individual finish.
