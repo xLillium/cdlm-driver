@@ -143,7 +143,7 @@ export class PaintRain {
     this.down=0;this.back=0;this.sweep=0
   }
   update(dt,stage,speed){
-    const {player,camera,shower,rain,hour}=stage
+    const {player,shower,rain,hour}=stage
     if(!this.amount&&rain<.012){
       this.water.value.setScalar(0)
       this.flow.value=0
@@ -165,8 +165,9 @@ export class PaintRain {
       this.back=(this.back+dt*(.0038+.29*wind*wind)*charge*Math.sign(speed)/this.data.stride)%1
       this.sweep+=(Math.min(1,wind*2.7)-this.sweep)*-Math.expm1(-3.7*dt)
     }
-    const selected=this.enabled&&player.position.distanceToSquared(camera.position)<38**2
-    this.water.value.set(selected?this.amount:0,this.down,this.back,this.sweep)
+    // The orbit lens reaches 56 m. Let the filtered slopes converge to a
+    // sheen there, without making the paint suddenly dry as the lens moves.
+    this.water.value.set(this.enabled?this.amount:0,this.down,this.back,this.sweep)
     this.flow.value=stage.quality==='performance'?0:Math.min(1,Math.max(0,2.1*this.amount-.86))
   }
 }

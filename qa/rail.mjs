@@ -1,5 +1,6 @@
 import {loadMap} from './map.mjs'
 import {catchment} from '../src/shower.js'
+import {underCover} from '../src/vernis.js'
 import {RailTraffic,servicePeriod} from '../src/rail.js'
 import {Driver,STEP} from '../src/driving.js'
 import {CameraRig} from '../src/camera.js'
@@ -11,12 +12,16 @@ const net=loadMap(),rail=new RailTraffic(net)
 const report={underpasses:[],crossings:[],arrivals:[],collision:[]}
 // Use the original crossing rings. A point in the centre must lie
 // behind all four clipping edges and each corner must touch two edges.
+const roofs=[]
 for(const cover of new Set([...net.ceilings.buckets.values()].flat())){
   const {planes,ceiling}=catchment(cover)
+  roofs.push({planes,ceiling})
   const x=cover.ring.reduce((s,p)=>s+p[0]*.25,0)
   const z=cover.ring.reduce((s,p)=>s+p[1]*.25,0)
   const signed=(p,x,z)=>p.x*x+p.y+p.z*z
   assert.ok(planes.every(p=>signed(p,x,z)<-.5))
+  assert.equal(underCover([{planes,ceiling}],{x,y:ceiling-3,z}),true)
+  assert.equal(underCover([{planes,ceiling}],{x,y:ceiling+.5,z}),false)
   assert.ok(Math.abs(net.headroom(x,z,ceiling-1)+.34-ceiling)<.001)
   for(const [u,v] of cover.ring){
     assert.equal(planes.filter(p=>Math.abs(signed(p,u,v))<.0001).length,2)
@@ -30,12 +35,15 @@ for(const [id,x,z] of [[39195762,25,226],[230863398,-26,249]]){
   const s=way.route.nearest(x,z).s
   for(const mode of [0,3]){
     rig.mode=mode;rig.reset()
-    let h=Infinity,wall=Infinity,samples=0
+    let h=Infinity,wall=Infinity,samples=0,sheltered=0,separated=0
     for(let i=-16;i<=15;i+=.15){
       const p=way.route.at(s+i)
       driver.place(p)
       rig.driving(1/60,p,driver,null,{})
       const {x,y,z}=cam.position
+      const covered=underCover(roofs,driver)
+      sheltered+=covered
+      separated+=covered!==underCover(roofs,cam.position)
       const ceiling=net.headroom(x,z,p.y)
       h=Math.min(h,ceiling+.34-y)
       for(const q of net.walls.at(x,z)){
@@ -45,6 +53,9 @@ for(const [id,x,z] of [[39195762,25,226],[230863398,-26,249]]){
       }
       samples++
     }
+    // At a portal the RIVE and chase camera cross at different times.
+    // The paint must stop receiving rain when the roof reaches the deck.
+    assert(sheltered>0&&sheltered<samples&&separated>0,'Missing rain boundary')
     report.underpasses.push({name:way.name,mode:rig.names[mode],h,wall,samples})
     assert(h>.16&&wall>.22,'Camera under structure')
   }

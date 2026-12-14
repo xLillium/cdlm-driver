@@ -97,8 +97,11 @@ test('Photo mode locks trails, retreating reverses the bonnet flow, quality only
   stage.quality='performance';step(0)
   assert.equal(film.flow.value,0)
   const water=film.amount
-  eye.x=112;step(0)
+  eye.x=58;step(0)
+  assert.equal(film.water.value.x,water)
+  film.enabled=false;step(0)
   assert.equal(film.water.value.x,0)
+  film.enabled=true
   stage.quality='high';eye.x=5;step(0)
   assert.equal(film.water.value.x,water)
   assert.ok(film.flow.value>.9)
