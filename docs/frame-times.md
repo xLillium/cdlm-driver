@@ -72,3 +72,46 @@ A forced WebGL2 evening drive recorded a 145.8 ms interval at 95.73 s after a 24
 
 
 On a second launch of the evening route in the same Chromium process, the WebGL2 drive recorded 40 late intervals out of 20,756, with a maximum of 27.8 ms. Its longest interval followed 26.1 ms of work in the game callback near the station. The preceding run in that process had 51 late intervals and a 403 ms maximum. These observations distinguish the two conditions. Neither run met the strict target.
+
+## Compare two builds through the centre
+
+Use each tagged build's production preview with `qa/drivetime.mjs` as above. Make a separate directory for each launch. This 295 m leg starts at Place du 14 Juillet with the RIVE stationary. It ends on Place Pierre de Brosse. A handoff to a landmark through the in-game map can face a different direction.
+
+```powershell
+$env:QA_URL = 'http://127.0.0.1:4188/'
+$env:QA_FROM = 1270
+$env:QA_TO = 1565
+$env:QA_DURATION = 51
+$env:QA_PACE = '0.85'
+$env:QA_WEATHER = 'nightrain'
+$env:QA_TRAFFIC = 1
+# Set the build label to match the currently served checkout.
+$label = 'before'
+foreach ($run in 1,2,3) {
+  foreach ($api in 'webgpu','webgl') {
+    $env:QA_OUT = "qa/tmp/$label-$api-$run"
+    $env:QA_PARAM = if ($api -eq 'webgl') { 'webgl' } else { '' }
+    node qa/drivetime.mjs
+    if ($LASTEXITCODE) { throw 'Drive failed' }
+  }
+}
+```
+
+With the second build served, repeat with `$label = 'after'`. Keep the old recording directories. In the newer checkout use the command below, replacing the tags for other pairs. Run this outside the timed sessions.
+
+```powershell
+$before = (Get-ChildItem qa/tmp/before-*-? -Directory).FullName
+$after = (Get-ChildItem qa/tmp/after-*-? -Directory).FullName
+$env:QA_OUT = 'qa/tmp/comparison'
+node qa/drive-comparison.mjs v0.3.0 v0.3.1 @before '--' @after
+```
+
+The report accepts an odd, equal number of sessions per renderer and version. It checks route, display, browser, audio, collisions, measurement flags and continuity of the frame numbers. The SVG and JPEG plot the median of each session's 95th-percentile game callback duration by distance. The last bin ends at the destination. The game callback covers CPU work between entry and return, including command submission. Presentation intervals include time between callbacks as well. A browser stall, a scheduling delay or waiting on the GPU can push the interval over budget even with a short callback. The bottom rows count every miss and take the worst interval across all sessions.
+
+### Check the street geometry
+
+Run these separately, with the production preview available. `QA_PARAM=webgl` selects WebGL2 for the browser checks. Set a new `QA_OUT` before each command or remove that variable for the default output directories.
+
+- `node qa/survey-distance.mjs` compares the packed visibility ranges against scalar distance tests using the actual map tiles. It visits the introductory drive at 80 cm spacing and samples each public way, at all three quality settings.
+- `node qa/street-selection.mjs` compares the driver's retained draw ranges and sort origins to a fresh frustum scan of the same view. It turns, crosses tile boundaries, zooms and temporarily disables occlusion. The sun, river and mirrors keep independent visibility lists.
+- `node qa/site-bindings.mjs` reruns the full renderer update on proposed reuses. The test checks for missed changes to local uniform bytes and resource uploads while the sun moves, rain starts and stops and quality changes. Unchanged arrays that would have been uploaded again are counted separately.
