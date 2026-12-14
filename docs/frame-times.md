@@ -27,6 +27,37 @@ The test presses **J**. The RIVE uses the same fixed-step vehicle, traffic and w
 
 For a short local comparison, clear `QA_TOUR`, set `QA_FROM=1130`, `QA_TO=1260`, `QA_VIEW=cockpit` and `QA_WEATHER=nightrain`. This passes the station and Rue Falloux with the rear-view camera and wet street effects active. Use an empty parameter string for WebGPU, or `webgl` for WebGL2.
 
+## Time a launch
+
+Start the production preview above. Run this in a fresh PowerShell window. Each command launches a clean Chromium process, opens the title, presses **Enter** and repeats the visit in a second tab of the same context. The first tab closes between visits. Keep additional playtests and captures out of these sessions.
+
+```powershell
+$env:QA_URL = 'http://127.0.0.1:4188/'
+$dirs = @()
+foreach ($sample in 1,2,3) {
+  foreach ($api in 'webgpu','webgl') {
+    $env:QA_PARAM = if ($api -eq 'webgl') { 'webgl' } else { '' }
+    $env:QA_OUT = "qa/tmp/startup-$api-$sample"
+    node qa/startup.mjs
+    if ($LASTEXITCODE) { throw 'Launch failed' }
+    $dirs += $env:QA_OUT
+  }
+}
+$env:QA_REPORT = 'qa/tmp/startup-report.json'
+node qa/startup-report.mjs @dirs
+```
+
+- **Time to title** runs from navigation to the first observation of the interactive title. It includes local transfers, survey assembly, material compilation, HUD preparation and GPU fences. A revisit can reuse browser and driver state. The local Vite server can still resend the asset bodies.
+- **Loading gap** is the longest interval between observed animation callbacks while the cover is present. The gold progress line tracks completed work in stages. It does not estimate remaining seconds or bytes.
+- **First submission** begins at the Enter event timestamp and ends when the first driving callback returns. It includes input handling and CPU submission. Display latency is additional.
+- **Late intervals** count all 119 gaps across the first 120 driving callbacks, including the first transition. The report sums the misses and shows the single worst interval. Timing columns use the median across sessions.
+
+For separate diagnostics, set `QA_VISITS=1`. Set `QA_CONTACT=1` to compare every terrain lookup cell with a fresh main-thread build. Add `QA_NO_WORKER=1` to exercise the restricted-browser fallback. Use `QA_CAPTURE=1` for a loading-screen photograph or `QA_PROFILE=1` for a Chromium CPU trace. The report rejects captures and profiles. Run `node qa/arrival-layout.mjs` to check the cover at 23 sizes and a real failed-download retry. Run `node qa/arrival.mjs` to reshoot the three cover images from the game.
+
+### Compare the rendered town
+
+With the same Chromium build and GPU, run `node qa/reference-views.mjs` against each preview. Use a separate `QA_OUT` directory per version and renderer. The camera script freezes wind, samples the same 14 views in order and saves the canvas as lossless PNGs. Compare the two directories with `node qa/reference-views.mjs --diff old-directory new-directory`. The output gives the peak RGB difference, the number of changed pixels and the number differing by more than three levels in any channel. Set `QA_MAX_DELTA` to enforce a limit for a change expected to preserve the image.
+
 ## Diagnose an outlier
 
 The interval in a row starts at the **preceding** animation-frame timestamp. Inspect that earlier callback, the gap before the next callback and the current delay relative to its timestamp. These values include scheduling effects and should not be added as independent sources of slowdown.

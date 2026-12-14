@@ -1,0 +1,793 @@
+{
+  "version": "v0.2.1",
+  "runtime": "c5815ed8d04ce6871624eda02663c05751d9571d",
+  "conditions": "Local production build on RTX 2080 Ti, desktop Chromium. Separate startup, frame and image tests at 1920 ? 1080 High. All intervals over 1000/60 ms count as misses, including the first after Enter.",
+  "unitTests": 115,
+  "driving": [
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Falloux",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1130,
+        "to": 1260,
+        "seconds": 31,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 2004,
+      "seconds": 15.22,
+      "avgFps": 131.69,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 14.9,
+      "worst": 15.1,
+      "cpu50": 6.3,
+      "cpu95": 8.6,
+      "cpuMax": 12.5
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Falloux",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1130,
+        "to": 1260,
+        "seconds": 31,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1683,
+      "seconds": 15.19,
+      "avgFps": 110.76,
+      "late": 5,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 15,
+      "p99": 15.1,
+      "worst": 22.5,
+      "cpu50": 7.5,
+      "cpu95": 12.4,
+      "cpuMax": 18.3
+    }
+  ],
+  "loadingScreen": {
+    "viewports": [
+      [
+        1920,
+        1080
+      ],
+      [
+        2560,
+        1080
+      ],
+      [
+        3840,
+        1080
+      ],
+      [
+        1664,
+        900
+      ],
+      [
+        1440,
+        1080
+      ],
+      [
+        1024,
+        701
+      ],
+      [
+        1210,
+        885
+      ],
+      [
+        945,
+        920
+      ],
+      [
+        768,
+        1024
+      ],
+      [
+        820,
+        1180
+      ],
+      [
+        570,
+        640
+      ],
+      [
+        576,
+        556
+      ],
+      [
+        412,
+        892
+      ],
+      [
+        390,
+        844
+      ],
+      [
+        320,
+        568
+      ],
+      [
+        320,
+        720
+      ],
+      [
+        932,
+        430
+      ],
+      [
+        844,
+        390
+      ],
+      [
+        740,
+        360
+      ],
+      [
+        667,
+        375
+      ],
+      [
+        640,
+        360
+      ],
+      [
+        568,
+        320
+      ],
+      [
+        480,
+        320
+      ]
+    ],
+    "retryOn503": true
+  },
+  "startup": {
+    "method": "Three fresh processes per build and renderer. One second visit per process. Vite preview, loopback and default HTTP caching. Enter-to-submission ends at the first return from the render loop. The loading gap is the longest interval between animated frames while waiting. Counts sum all three runs. Disk cache, GPU clocks and OS scheduling are uncontrolled.",
+    "priorVersion": "v0.2.0",
+    "prior": {
+      "browser": "160.0.8195.19",
+      "width": 1920,
+      "height": 1080,
+      "quality": "high",
+      "frames": 120,
+      "budgetMs": 16.666666666666668,
+      "groups": {
+        "WebGPU first": {
+          "count": 3,
+          "medianNavigationToTitleMs": 17629,
+          "medianLongestLoadingIntervalMs": 3381.5,
+          "medianEnterToSubmissionMs": 20.1,
+          "medianTransferredBytes": 322335950,
+          "late": 8,
+          "intervals": 357,
+          "worstMs": 37.6,
+          "runs": [
+            {
+              "navigationToTitleMs": 17629,
+              "firstPaintWithContentMs": 788,
+              "longestLoadingIntervalMs": 3347.2,
+              "enterToSubmissionMs": 20.1,
+              "transferredBytes": 322335950,
+              "intervals": 119,
+              "late": 0,
+              "worstMs": 13.9
+            },
+            {
+              "navigationToTitleMs": 17556.2,
+              "firstPaintWithContentMs": 852,
+              "longestLoadingIntervalMs": 3381.5,
+              "enterToSubmissionMs": 17.3,
+              "transferredBytes": 322335950,
+              "intervals": 119,
+              "late": 0,
+              "worstMs": 15
+            },
+            {
+              "navigationToTitleMs": 17697,
+              "firstPaintWithContentMs": 732,
+              "longestLoadingIntervalMs": 3465.5,
+              "enterToSubmissionMs": 27.6,
+              "transferredBytes": 322335950,
+              "intervals": 119,
+              "late": 8,
+              "worstMs": 37.6
+            }
+          ]
+        },
+        "WebGPU revisit": {
+          "count": 3,
+          "medianNavigationToTitleMs": 17586.4,
+          "medianLongestLoadingIntervalMs": 3340.2,
+          "medianEnterToSubmissionMs": 18.2,
+          "medianTransferredBytes": 322335583,
+          "late": 1,
+          "intervals": 357,
+          "worstMs": 22.6,
+          "runs": [
+            {
+              "navigationToTitleMs": 17586.4,
+              "firstPaintWithContentMs": 68,
+              "longestLoadingIntervalMs": 3340.2,
+              "enterToSubmissionMs": 15.2,
+              "transferredBytes": 322335583,
+              "intervals": 119,
+              "late": 0,
+              "worstMs": 14
+            },
+            {
+              "navigationToTitleMs": 16968.7,
+              "firstPaintWithContentMs": 60,
+              "longestLoadingIntervalMs": 3300.1,
+              "enterToSubmissionMs": 18.2,
+              "transferredBytes": 322335583,
+              "intervals": 119,
+              "late": 0,
+              "worstMs": 15.1
+            },
+            {
+              "navigationToTitleMs": 17818.3,
+              "firstPaintWithContentMs": 100,
+              "longestLoadingIntervalMs": 3585,
+              "enterToSubmissionMs": 25.7,
+              "transferredBytes": 322335583,
+              "intervals": 119,
+              "late": 1,
+              "worstMs": 22.6
+            }
+          ]
+        },
+        "WebGL2 first": {
+          "count": 3,
+          "medianNavigationToTitleMs": 24496.1,
+          "medianLongestLoadingIntervalMs": 8805.1,
+          "medianEnterToSubmissionMs": 18.3,
+          "medianTransferredBytes": 322335950,
+          "late": 22,
+          "intervals": 357,
+          "worstMs": 41.6,
+          "runs": [
+            {
+              "navigationToTitleMs": 23831.2,
+              "firstPaintWithContentMs": 792,
+              "longestLoadingIntervalMs": 8513.8,
+              "enterToSubmissionMs": 27.9,
+              "transferredBytes": 322335950,
+              "intervals": 119,
+              "late": 9,
+              "worstMs": 41.6
+            },
+            {
+              "navigationToTitleMs": 24952.1,
+              "firstPaintWithContentMs": 836,
+              "longestLoadingIntervalMs": 9404.5,
+              "enterToSubmissionMs": 17,
+              "transferredBytes": 322335950,
+              "intervals": 119,
+              "late": 7,
+              "worstMs": 37.5
+            },
+            {
+              "navigationToTitleMs": 24496.1,
+              "firstPaintWithContentMs": 748,
+              "longestLoadingIntervalMs": 8805.1,
+              "enterToSubmissionMs": 18.3,
+              "transferredBytes": 322335950,
+              "intervals": 119,
+              "late": 6,
+              "worstMs": 37.5
+            }
+          ]
+        },
+        "WebGL2 revisit": {
+          "count": 3,
+          "medianNavigationToTitleMs": 14918.4,
+          "medianLongestLoadingIntervalMs": 3622.9,
+          "medianEnterToSubmissionMs": 20.3,
+          "medianTransferredBytes": 322335583,
+          "late": 4,
+          "intervals": 357,
+          "worstMs": 22.6,
+          "runs": [
+            {
+              "navigationToTitleMs": 15127,
+              "firstPaintWithContentMs": 60,
+              "longestLoadingIntervalMs": 3722.1,
+              "enterToSubmissionMs": 17.7,
+              "transferredBytes": 322335583,
+              "intervals": 119,
+              "late": 0,
+              "worstMs": 13.9
+            },
+            {
+              "navigationToTitleMs": 14918.4,
+              "firstPaintWithContentMs": 44,
+              "longestLoadingIntervalMs": 3622.9,
+              "enterToSubmissionMs": 20.3,
+              "transferredBytes": 322335583,
+              "intervals": 119,
+              "late": 4,
+              "worstMs": 22.6
+            },
+            {
+              "navigationToTitleMs": 14730.4,
+              "firstPaintWithContentMs": 68,
+              "longestLoadingIntervalMs": 3570,
+              "enterToSubmissionMs": 22.3,
+              "transferredBytes": 322335583,
+              "intervals": 119,
+              "late": 0,
+              "worstMs": 15.1
+            }
+          ]
+        }
+      }
+    },
+    "current": {
+      "browser": "160.0.8195.19",
+      "width": 1920,
+      "height": 1080,
+      "quality": "high",
+      "frames": 120,
+      "budgetMs": 16.666666666666668,
+      "groups": {
+        "WebGPU first": {
+          "count": 3,
+          "medianNavigationToTitleMs": 13272.9,
+          "medianLongestLoadingIntervalMs": 697.4,
+          "medianEnterToSubmissionMs": 21.5,
+          "medianTransferredBytes": 322935222,
+          "late": 0,
+          "intervals": 357,
+          "worstMs": 15.1,
+          "runs": [
+            {
+              "navigationToTitleMs": 13272.9,
+              "firstPaintWithContentMs": 1148,
+              "longestLoadingIntervalMs": 697.4,
+              "enterToSubmissionMs": 21.5,
+              "transferredBytes": 322935222,
+              "intervals": 119,
+              "late": 0,
+              "worstMs": 15.1
+            },
+            {
+              "navigationToTitleMs": 13220,
+              "firstPaintWithContentMs": 1280,
+              "longestLoadingIntervalMs": 772.6,
+              "enterToSubmissionMs": 24.2,
+              "transferredBytes": 322935222,
+              "intervals": 119,
+              "late": 0,
+              "worstMs": 15
+            },
+            {
+              "navigationToTitleMs": 13472.6,
+              "firstPaintWithContentMs": 1300,
+              "longestLoadingIntervalMs": 682,
+              "enterToSubmissionMs": 19,
+              "transferredBytes": 322935222,
+              "intervals": 119,
+              "late": 0,
+              "worstMs": 15
+            }
+          ]
+        },
+        "WebGPU revisit": {
+          "count": 3,
+          "medianNavigationToTitleMs": 12699.1,
+          "medianLongestLoadingIntervalMs": 615,
+          "medianEnterToSubmissionMs": 16.6,
+          "medianTransferredBytes": 322934855,
+          "late": 0,
+          "intervals": 357,
+          "worstMs": 15.1,
+          "runs": [
+            {
+              "navigationToTitleMs": 12699.1,
+              "firstPaintWithContentMs": 236,
+              "longestLoadingIntervalMs": 630.1,
+              "enterToSubmissionMs": 17.2,
+              "transferredBytes": 322934855,
+              "intervals": 119,
+              "late": 0,
+              "worstMs": 15.1
+            },
+            {
+              "navigationToTitleMs": 12729.7,
+              "firstPaintWithContentMs": 216,
+              "longestLoadingIntervalMs": 615,
+              "enterToSubmissionMs": 16.6,
+              "transferredBytes": 322934855,
+              "intervals": 119,
+              "late": 0,
+              "worstMs": 15
+            },
+            {
+              "navigationToTitleMs": 11751.6,
+              "firstPaintWithContentMs": 268,
+              "longestLoadingIntervalMs": 472.5,
+              "enterToSubmissionMs": 14.7,
+              "transferredBytes": 322934855,
+              "intervals": 119,
+              "late": 0,
+              "worstMs": 15
+            }
+          ]
+        },
+        "WebGL2 first": {
+          "count": 3,
+          "medianNavigationToTitleMs": 15383.9,
+          "medianLongestLoadingIntervalMs": 1283.1,
+          "medianEnterToSubmissionMs": 16.9,
+          "medianTransferredBytes": 322935222,
+          "late": 10,
+          "intervals": 357,
+          "worstMs": 45.1,
+          "runs": [
+            {
+              "navigationToTitleMs": 15250.9,
+              "firstPaintWithContentMs": 1212,
+              "longestLoadingIntervalMs": 1252.5,
+              "enterToSubmissionMs": 16.9,
+              "transferredBytes": 322935222,
+              "intervals": 119,
+              "late": 4,
+              "worstMs": 37.5
+            },
+            {
+              "navigationToTitleMs": 15383.9,
+              "firstPaintWithContentMs": 1204,
+              "longestLoadingIntervalMs": 1305,
+              "enterToSubmissionMs": 23.1,
+              "transferredBytes": 322935222,
+              "intervals": 119,
+              "late": 2,
+              "worstMs": 30.1
+            },
+            {
+              "navigationToTitleMs": 15512.1,
+              "firstPaintWithContentMs": 1244,
+              "longestLoadingIntervalMs": 1283.1,
+              "enterToSubmissionMs": 16.7,
+              "transferredBytes": 322935222,
+              "intervals": 119,
+              "late": 4,
+              "worstMs": 45.1
+            }
+          ]
+        },
+        "WebGL2 revisit": {
+          "count": 3,
+          "medianNavigationToTitleMs": 13135.8,
+          "medianLongestLoadingIntervalMs": 494.9,
+          "medianEnterToSubmissionMs": 21.5,
+          "medianTransferredBytes": 322934855,
+          "late": 0,
+          "intervals": 357,
+          "worstMs": 15.1,
+          "runs": [
+            {
+              "navigationToTitleMs": 10438.2,
+              "firstPaintWithContentMs": 232,
+              "longestLoadingIntervalMs": 450,
+              "enterToSubmissionMs": 21.5,
+              "transferredBytes": 322934855,
+              "intervals": 119,
+              "late": 0,
+              "worstMs": 15.1
+            },
+            {
+              "navigationToTitleMs": 13135.8,
+              "firstPaintWithContentMs": 232,
+              "longestLoadingIntervalMs": 495,
+              "enterToSubmissionMs": 17.3,
+              "transferredBytes": 322934855,
+              "intervals": 119,
+              "late": 0,
+              "worstMs": 15.1
+            },
+            {
+              "navigationToTitleMs": 13489.9,
+              "firstPaintWithContentMs": 232,
+              "longestLoadingIntervalMs": 494.9,
+              "enterToSubmissionMs": 21.6,
+              "transferredBytes": 322934855,
+              "intervals": 119,
+              "late": 0,
+              "worstMs": 15.1
+            }
+          ]
+        }
+      }
+    }
+  },
+  "renderComparisons": [
+    {
+      "renderer": "WebGPU",
+      "views": 14,
+      "pixels": 29030400,
+      "changed": 181,
+      "pixelsOverThreeLevels": 0,
+      "peak": 1,
+      "shots": [
+        {
+          "name": "at1180raincockpit",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at335",
+          "pixels": 2073600,
+          "changed": 11,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at520nightrain",
+          "pixels": 2073600,
+          "changed": 3,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at520rainphoto",
+          "pixels": 2073600,
+          "changed": 6,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at850",
+          "pixels": 2073600,
+          "changed": 17,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1207cockpitnightrain",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at1345nightrain",
+          "pixels": 2073600,
+          "changed": 2,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1466",
+          "pixels": 2073600,
+          "changed": 22,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1466dusk",
+          "pixels": 2073600,
+          "changed": 21,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "thiersnightrain",
+          "pixels": 2073600,
+          "changed": 7,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "cinema",
+          "pixels": 2073600,
+          "changed": 34,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "mairie",
+          "pixels": 2073600,
+          "changed": 31,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "motte",
+          "pixels": 2073600,
+          "changed": 17,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "mottewalk",
+          "pixels": 2073600,
+          "changed": 10,
+          "overThreeLevels": 0,
+          "peak": 1
+        }
+      ]
+    },
+    {
+      "renderer": "WebGL2",
+      "views": 14,
+      "pixels": 29030400,
+      "changed": 2012,
+      "pixelsOverThreeLevels": 0,
+      "peak": 1,
+      "shots": [
+        {
+          "name": "at1180raincockpit",
+          "pixels": 2073600,
+          "changed": 1,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at335",
+          "pixels": 2073600,
+          "changed": 33,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at520nightrain",
+          "pixels": 2073600,
+          "changed": 10,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at520rainphoto",
+          "pixels": 2073600,
+          "changed": 15,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at850",
+          "pixels": 2073600,
+          "changed": 21,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1207cockpitnightrain",
+          "pixels": 2073600,
+          "changed": 212,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1345nightrain",
+          "pixels": 2073600,
+          "changed": 16,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1466",
+          "pixels": 2073600,
+          "changed": 31,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1466dusk",
+          "pixels": 2073600,
+          "changed": 15,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "thiersnightrain",
+          "pixels": 2073600,
+          "changed": 878,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "cinema",
+          "pixels": 2073600,
+          "changed": 34,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "mairie",
+          "pixels": 2073600,
+          "changed": 655,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "motte",
+          "pixels": 2073600,
+          "changed": 63,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "mottewalk",
+          "pixels": 2073600,
+          "changed": 28,
+          "overThreeLevels": 0,
+          "peak": 1
+        }
+      ]
+    }
+  ],
+  "roadLookup": [
+    {
+      "renderer": "WebGPU",
+      "worker": true,
+      "quality": "high",
+      "confirmed": {
+        "cells": 1732500,
+        "entries": 10583570
+      }
+    },
+    {
+      "renderer": "WebGL2",
+      "worker": false,
+      "quality": "performance",
+      "confirmed": {
+        "cells": 1732500,
+        "entries": 10583570
+      }
+    }
+  ]
+}

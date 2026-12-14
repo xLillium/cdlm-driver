@@ -8,6 +8,7 @@
 <p align="center">
   <a href="https://cdlm-driver.vercel.app/"><strong>Play in your browser</strong></a> &nbsp; · &nbsp;
   <a href="https://cdlm-driver.vercel.app/?tour&amp;evening">Evening tour</a> &nbsp; · &nbsp;
+  <a href="https://github.com/xLillium/cdlm-driver/releases/latest">What’s new</a> &nbsp; · &nbsp;
   <a href="https://github.com/xLillium/cdlm-driver/releases">Release history</a> &nbsp; · &nbsp;
   <a href="#controls">Controls</a> &nbsp; · &nbsp;
   <a href="docs/geography.md">How the map was made</a>
@@ -124,7 +125,8 @@ npm run preview
 | Atmosphere and acoustics | [Light transport and reflections](docs/lighting.md) · [Real-time sound](docs/sound.md) |
 | Cinematic tour | [Camera positions](src/promenade.js) · [Driving controller](src/pilot.js) · [Route checks](qa/tour-route.mjs) |
 | Photography | [Virtual lens](src/photo-lens.js) · [Framing checks](qa/photo-layout.mjs) · [Control and export tests](qa/viewfinder.mjs) |
-| Frame pacing | [Driving benchmark and trace guide](docs/frame-times.md) |
+| Frame pacing | [Driving benchmark](docs/frame-times.md) · [Startup comparison](docs/frame-times.md#time-a-launch) |
+| v0.2.1 · A quicker start | [Release notes](docs/releases/v0.2.1) · [Launch and frame timings](docs/releases/v0.2.1/checks.json) |
 | v0.2.0 · De la Loire au château | [Scenes, controls and measurements](docs/releases/v0.2.0) · [Recorded checks](docs/releases/v0.2.0/checks.json) |
 | v0.1.0 release checks | [Test results and limits](artifacts/final-evidence.md) · [Chromium captures](artifacts/free-roam-01) |
 
