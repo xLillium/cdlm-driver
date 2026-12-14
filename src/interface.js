@@ -195,8 +195,8 @@ export class Interface {
     }
     return show
   }
-  draw(dt){
-    const {settings,car,walk,nav,focus,cam,controls,playTime,state}=this.game
+  draw(dt,state=this.game.state){
+    const {settings,car,walk,nav,focus,cam,controls,playTime}=this.game
     this.timer=Math.max(0,this.timer-dt)
     if(!this.timer)el('toast').classList.remove('visible')
     if(state!=='play'||!this.drivingHud())return

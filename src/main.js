@@ -158,14 +158,26 @@ class Langeais {
     // pipelines. Present both interfaces behind the loading screen.
     document.body.classList.add('starting')
     this.ui.state('play')
-    el('guidance').hidden=true
-    this.ui.tach.draw(car)
-    this.ui.atlas.hud(car,car.yaw,0)
+    // Prepare the actual nearby traffic and instrument labels too. Loading
+    // stays noninteractive. Neither the simulation nor its audio advances.
+    const {traffic}=this,near=traffic.near
+    if(this.settings.traffic)traffic.near=traffic.cars.filter(v=>v.active&&Math.hypot(v.x-car.x,v.z-car.z)<225)
     this.render(0,input)
+    this.ui.draw(0,'play')
     await finishUploads(stage.renderer)
-    await tick()
-    this.render(0,input)
-    await tick()
+    // Some drivers defer compilation to the next few presentations. Stop
+    // as soon as the chase settles, with a bound on slower devices.
+    let last=await tick(),stable=0
+    const limit=last+300
+    const settled=stage.backend==='WebGL2'?12:4
+    for(let i=0;i<20&&last<limit&&stable<settled;i++){
+      this.render(0,input)
+      this.ui.draw(0,'play')
+      const now=await tick()
+      stable=now-last<=1000/60?stable+1:0
+      last=now
+    }
+    traffic.near=near
     progress(99,'Preparing the RIVE 37 GT')
     this.ui.state('title')
     this.render(0,input,true)

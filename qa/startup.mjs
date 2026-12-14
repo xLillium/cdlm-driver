@@ -14,7 +14,7 @@ mkdirSync(out,{recursive:true})
 const browser=await chromium.launch({channel:'chromium',headless:true,args:[
   '--enable-gpu','--enable-unsafe-webgpu','--disable-background-timer-throttling','--disable-renderer-backgrounding'
 ]})
-const log={browser:browser.version(),arg,width,height,sampled:env.QA_PROFILE==='1',runs:[],errors:[],warnings:[]}
+const log={browser:browser.version(),arg,width,height,sampled:env.QA_PROFILE==='1',captured:env.QA_CAPTURE==='1',runs:[],errors:[],warnings:[]}
 const context=await browser.newContext({viewport:{width,height}})
 if(env.QA_NO_WORKER==='1')await context.addInitScript(()=>{window.Worker=undefined})
 await context.addInitScript(()=>{
@@ -53,6 +53,11 @@ try{
     })
     const session=log.sampled&&i===0?await beginProfile(page):null
     await page.goto(base+'?qa&'+arg,{waitUntil:'domcontentloaded',timeout:120000})
+    if(log.captured){
+      await page.waitForFunction(()=>parseInt(document.getElementById('loadingFill').style.width)>=45)
+      await page.screenshot({path:out+'/arrival.jpg',type:'jpeg',quality:94})
+      assert.equal(await page.locator('#loader').isVisible(),true)
+    }
     await page.waitForFunction(()=>window.langeais||window.loadError,null,{timeout:210000})
     const error=await page.evaluate(()=>window.loadError)
     if(error)throw Error(error)
