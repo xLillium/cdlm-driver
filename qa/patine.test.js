@@ -35,7 +35,7 @@ test('the 31 fronts share one weathered draw with the original colour, relief an
   }
   assert.equal(Object.keys(site.facades).length,31)
   assert.deepEqual(Object.keys(sheet.walls).sort(),Object.keys(site.facades).sort())
-  const boxes=Object.values(sheet.walls).map(({box})=>box)
+  const boxes=Object.values({...sheet.walls,...sheet.insets}).map(({box})=>box)
   for(const [i,[x,y,w,h]] of boxes.entries()){
     assert.ok(x>=0&&y>=0&&x+w<=W&&y+h<=H)
     for(const [a,b,c,d] of boxes.slice(0,i)){
@@ -47,12 +47,12 @@ test('the 31 fronts share one weathered draw with the original colour, relief an
 test('the assembled street faces outwards and the stain field follows every surveyed cut to 0.1 mm',()=>{
   const {indices,attributes:a}=faces[0]
   const xyz=data(a.POSITION),normal=data(a.NORMAL),uv=data(a.TEXCOORD_0),idx=data(indices)
-  const local=Object.entries(sheet.walls).map(([key,{box,ppm}])=>{
-    const {origin,angle}=site.facades[key]
-    return {box,ppm,key,c:Math.cos(angle),s:Math.sin(angle),o:origin.map((v,i)=>v-site.origin[i])}
+  const local=Object.entries({...sheet.walls,...sheet.insets}).map(([key,{box,ppm,at,wall}])=>{
+    const {origin,angle}=site.facades[wall??key]
+    return {box,ppm,key,at,c:Math.cos(angle),s:Math.sin(angle),o:origin.map((v,i)=>v-site.origin[i])}
   })
   const seen=new Set()
-  let walls=0,bases=0
+  let walls=0,bases=0,insets=0
   for(let i=0;i<idx.length;i+=3){
     let face,depth
     for(let j=0;j<3;j++){
@@ -60,7 +60,7 @@ test('the assembled street faces outwards and the stain field follows every surv
       const u=uv[2*p]*W,v=(1-uv[2*p+1])*H
       const tile=local.find(({box:[a,b,w,h]})=>a<u&&u<a+w&&b<v&&v<b+h)
       assert.ok(tile)
-      const {key,box:[a,b,w,h],ppm,c,s,o}=tile
+      const {key,box:[a,b,w,h],ppm,c,s,o,at}=tile
       if(j===0)face=key
       assert.equal(key,face)
       seen.add(key)
@@ -68,15 +68,19 @@ test('the assembled street faces outwards and the stain field follows every surv
       assert.ok(Math.min(u-a,v-b,a+w-u,b+h-v)>=sheet.guard-.08)
       const east=xyz[p*3]-o[0],north=-xyz[p*3+2]-o[1],z=xyz[p*3+1]-o[2]
       const x=east*c+north*s,y=north*c-east*s
-      const match=Math.hypot((u-a-sheet.guard)/ppm-x,(v-b-sheet.guard)/ppm+sheet.datum-z)
+      const dx=u-a-sheet.guard,dz=v-b-sheet.guard
+      const match=at?Math.hypot(at[0]+(dx/(w-2*sheet.guard)-.5)*at[3]-x,
+        at[2]+(dz/(h-2*sheet.guard)-.5)*at[4]-z):Math.hypot(dx/ppm-x,dz/ppm+sheet.datum-z)
       assert.ok(match<.0001,key+' drift '+match)
       assert.ok(normal[p*3]*s+normal[p*3+2]*c>.99999,key+' inward normal')
-      if(j===0)depth=y<-.015?-.03:0
+      if(j===0)depth=at?at[1]:y<-.015?-.03:0
       assert.ok(Math.abs(y-depth)<.0001)
     }
-    if(depth)bases++
+    if(depth&&depth!==-.03)insets++
+    else if(depth)bases++
     else walls++
   }
-  assert.equal(seen.size,31)
+  assert.equal(seen.size,35)
+  assert.equal(insets,2*Object.values(sheet.insets).reduce((n,t)=>n+t.boards,0))
   assert.ok(walls>1000&&bases>200)
 })

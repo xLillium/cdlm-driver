@@ -196,11 +196,13 @@ class Front:
         if course and H>4.1:
             self.eaves()
         if pipe and not S.low and H>2:
-            x=W-.077 if pipe==True else float(pipe)
-            S.lathe(x,-.116,[(-.33,.059),(.77,.059),(.80,.069),(.83,.069),(.85,.052),(H-.36,.052),(H-.24,.070),(H-.18,.078)],'iron',ZINC,n=9)
-            for k in np.arange(.71,H-.12,1.82):
-                S.lathe(x,-.116,[(k-.025,.069),(k+.025,.069)],'iron',0x535250,n=8)
-                S.block(x,-.048,k,.163,.115,.024,'iron',0x645f5a)
+            self.pipe(W-.077 if pipe==True else float(pipe))
+    def pipe(self,x):
+        S=self.S;H=self.H
+        S.lathe(x,-.116,[(-.33,.059),(.77,.059),(.80,.069),(.83,.069),(.85,.052),(H-.36,.052),(H-.24,.070),(H-.18,.078)],'iron',ZINC,n=9)
+        for k in np.arange(.71,H-.12,1.82):
+            S.lathe(x,-.116,[(k-.025,.069),(k+.025,.069)],'iron',0x535250,n=8)
+            S.block(x,-.048,k,.163,.115,.024,'iron',0x645f5a)
     def base_course(self,a,b,e):
         self.S.block(.5*(a+b),-.012,(e-.45)/2,b-a,.036,e+.45,'damp',.92)
     def wall(self,points,mat,colour):
@@ -333,25 +335,26 @@ class Front:
             top=lin(s0,z,(i+1)/steps)
             S.block(x,-t*.5+.009,s0-.205+(top-s0)*.5,w+.128,t+.06,top-s0+.41,'mineral',.88,ch=.021)
             S.block(x,-t+.006,top-.037,w+.147,.121,.078,'stone',.918,ch=.012)
-    def door(self,x,w=1.02,h=2.49,c=BRUN,z=None,style='raised',d=.169,arc=0,transom=.32,steps=0):
+    def frame(self,x,w,z,h,arc,c):
         S=self.S
-        if z is None:z=self.ground(x)+.078
-        self.cut(x,z,w,h,d)
-        if steps>0:self.stair(x,w,z,steps)
         if arc:self.voute(x,z+h,w,arc,.17,c)
         if not S.low:
             for a in (-1,1):
                 S.block(x+a*(w*.5+.086),-.012,z+h*.5,.175,.064,h,'stone',.97)
             if not arc:S.block(x,-.029,z+h+.099,w+.37,.086,.2,'stone',.98,ch=.008)
+    def door(self,x,w=1.02,h=2.49,c=BRUN,z=None,style='raised',d=.169,arc=0,transom=.32,steps=0):
+        S=self.S
+        if z is None:z=self.ground(x)+.078
+        self.cut(x,z,w,h,d)
+        if steps>0:self.stair(x,w,z,steps)
+        self.frame(x,w,z,h,arc,c)
         if style=='gate':
             S.block(x,d,z+h*.5,w,.036,h,'paint',mod(c,.64))
             if S.low:return
             for i in range(round(w/.135)):
                 part=w/round(w/.135)
                 S.block(x-w*.5+part*(i+.5),d-.033,z+h*.5,part-.005,.042,h-.013,'paint',mod(c,.80+.24*R.random()))
-            S.block(x,d-.078,z+h/2,.063,.071,h,'paint',c)
-            S.block(x-.111,d-.108,z+1.12,.04,.031,.18,'bronze',LAITON)
-            S.block(x+.218,d-.111,z+.86,.316,.044,.054,'iron',FER)
+            self.gate_fittings(x,d,z,h,c)
             return
         S.block(x,d+.016,z+h*.5,w,.062,h,'paint',c)
         if S.low:return
@@ -383,9 +386,17 @@ class Front:
                                 S.curve(path,f-.043,.016,c)
                 else:
                     for k in (-1,1):S.panel(u+k*span*.204,f,z+.695+(clear-.77)*.5,span*.367,clear-.789,c)
-            S.block(u-.29*span,f-.047,z+1.018,.035,.045,.243,'bronze',LAITON,ch=.005)
-            S.block(u-.29*span+.039,f-.101,z+1.07,.129,.054,.03,'bronze',LAITON,ch=.009)
-            S.block(u,f-.068,z+.709,.297,.044,.037,'bronze',LAITON)
+            self.pull(u,f,z,span)
+    def gate_fittings(self,x,d,z,h,c):
+        S=self.S
+        S.block(x,d-.078,z+h/2,.063,.071,h,'paint',c)
+        S.block(x-.111,d-.108,z+1.12,.04,.031,.18,'bronze',LAITON)
+        S.block(x+.218,d-.111,z+.86,.316,.044,.054,'iron',FER)
+    def pull(self,u,f,z,span):
+        S=self.S
+        S.block(u-.29*span,f-.047,z+1.018,.035,.045,.243,'bronze',LAITON,ch=.005)
+        S.block(u-.29*span+.039,f-.101,z+1.07,.129,.054,.03,'bronze',LAITON,ch=.009)
+        S.block(u,f-.068,z+.709,.297,.044,.037,'bronze',LAITON)
     def auvent(self,x,z,w,depth,c,label=None,text=BLANC,light=False):
         S=self.S
         fall=min(.61,.11+depth*.247)

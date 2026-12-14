@@ -228,6 +228,10 @@ def wall(name,measures,chart):
     if name=='halles':
         foot=s(.44,.411,z)*.45
     age_map=age*(.57*weather+.34*veining+.32*track)
+    # A thin coat of lime on the cream fronts nearly bridges the joint.
+    # A hard black joint on these houses makes them read as brickwork.
+    line_gain={'balcon':.47,'halles':.39,'boucher':.53,'coiffure':.45,
+               'vins':.58,'pignon':.69,'beaute':.69,'assurances':.78}.get(name,1.)
     # Surface pigment and rough open pores. Retain the pale sheltered areas.
     level=var*(7.2*tone+3.7*amber+4.*depth)+4.6*veining+3.1*pores+2.3*sand+2.9*cut
     level+=-10.5*foot-16.*age_map-12.5*age*chips-14.4*pits-20*age*holes
@@ -282,8 +286,8 @@ def wall(name,measures,chart):
     clear=sat(.71*fresh+repair)
     rgb=paint(rgb,(228,218,197),clear*.79)
     rgb=paint(rgb,(229,220,204),fill*(.86+.07*cut))
-    rgb-=colour((61,58,51),joint*(1.-white*.93)+.19*(1.-bevel))
-    bump+=(6.3-2.16*white)*bevel-3.98*joint+3.02*fill+1.45*clear
+    rgb-=colour((61,58,51),line_gain*(joint*(1.-white*.93)+.19*(1.-bevel)))
+    bump+=line_gain*((6.3-2.16*white)*bevel-3.98*joint)+3.02*fill+1.45*clear
     rgb-=colour((49,45,38),sat(wet)*(.63+.48*age)*(.84+.21*cut))
     rgb-=colour((29.,57.,60.),sat(rust)*age)
     rgb-=colour((62.,58.,51.),sat(tide)*(.61+.43*age))
@@ -293,7 +297,7 @@ def wall(name,measures,chart):
     # Preserve pigment through the mip border. Extend the *visible* limits,
     # including the wall behind the street level, without another facade.
     # Contact in porous horizontal beds, fine tool and lime cuts.
-    rgb-=colour((32,29,25),s(.010,.001,dist+.002*pores)*(1.-white*.84)) if bed else 0
+    if bed:rgb-=colour((32,29,25),line_gain*s(.010,.001,dist+.002*pores)*(1.-white*.84))
     rgb-=colour((19,16,13),s(1.47,1.92,.88*cut+.6*pores+.24*scale)*age)
     rgb=cv2.resize(rgb,(w,h),interpolation=cv2.INTER_AREA)
     rgb+=.69*(rgb-cv2.GaussianBlur(rgb,(5,5),.913))
@@ -326,16 +330,107 @@ def grit():
     rough=199.+4.*sand+6.*frost+51.*points+21.*ny
     return np.stack((grains,rough,np.zeros_like(grains)),axis=2)
 
+# Narrow surfaces that project out of the surveyed wall. Their rectangles
+# occupy the offcuts left around the gables. Coordinates are elevation-local
+# (centre in X, front depth, centre in Z, width, height), in metres.
+TRIMS={
+    'carriage':dict(box=[3544,1576,392,376],wall='boucher',at=[7.374,.109,1.443,2.99,2.794],boards=22),
+    'fascia':dict(box=[0,1896,1248,144],wall='banque',at=[4.651,-.191,3.022,6.36,.648],boards=10),
+    'balcony':dict(box=[0,1776,656,104],wall='balcon',at=[2.245,-.816,3.883,3.294,.232],boards=1),
+    'lintel':dict(box=[2928,1952,648,72],wall='boucher',at=[7.236,-.204,2.956,3.559,.253],boards=1)
+}
+
+def offcuts(layout):
+    used=np.zeros((H,W),dtype='uint8')
+    for slot in (*layout['walls'].values(),*TRIMS.values()):
+        x,y,w,h=slot['box']
+        assert 0<=x<x+w<=W and 0<=y<y+h<=H
+        assert not used[y:y+h,x:x+w].any(),('Chart collision',slot)
+        used[y:y+h,x:x+w]=1
+    layout['insets']=TRIMS
+
+def trim(key,slot):
+    _,_,w,h=slot['box']
+    _,_,_,width,height=slot['at']
+    n=slot['boards']
+    z,x=np.indices((h,w),dtype='f')
+    px=(w-2*GUARD)/width
+    pz=(h-2*GUARD)/height
+    x=(x+.5-GUARD)/px
+    z=(z+.5-GUARD)/pz
+    rng=np.random.default_rng(1284+len(key)*7)
+    def noise(hx,hz=None):
+        a=rng.standard_normal((max(2,round(h/pz/(hz or hx))),max(2,round(w/px/hx))),dtype='f')
+        return cv2.resize(a,(w,h),interpolation=cv2.INTER_CUBIC)
+    fleck=rng.standard_normal((h,w),dtype='f')
+    grain=noise(.014,.092)
+    base=noise(.211,.195)
+    tide=noise(.088,.169)
+    beat=noise(.041,.032)
+    line=s(.28,.92,.4*grain+.3*fleck+.37*beat)
+    index=np.clip(np.floor(x*n/width).astype('i'),0,n-1)
+    tone=rng.normal(size=n).astype('f')[index]
+    dist=np.abs((x*n/width+.5)%1.-.5)*width/n
+    joint=s(.009,.001,dist)
+    rim=s(.013,.005,dist)*(1.-joint)
+    edge=s(.085,.01,np.minimum(z,height-z)+.011*beat)
+    if key=='carriage':
+        # Oxide-red paint. A pale worn ribbon on the lock side, a ghost
+        # rail above the latch and scratches interrupted by the battens.
+        mask=s(.46,.052,z+.14*base+.093*tide)+.18*s(.7,.29,np.abs(x-1.355))
+        scuff=s(.67,1.44,.38*fleck+.54*beat+.51*grain+.19*tide-.19*base)
+        chips=s(.43,.88,scuff*(mask+.31))+line*edge*.6
+        rub=s(.09,.006,np.abs(z-1.791+.013*beat))*(.29+1.16*scuff)
+        nails=s(.009,.001,np.hypot(dist-.048,z-1.783+.009*tide))*s(-.45,1.08,beat+.49*tone)
+        worn=sat(.71*chips+.59*rub*scuff+.5*nails)
+        rgb=colour((108,55,52),np.ones_like(x))
+        rgb+=(4.*tone+4.1*grain+2.7*fleck+3.8*base-12*edge-38*joint+9*rim+9*rub)[...,None]
+        rgb=paint(rgb,(197,162,129),worn*.85)
+        rgb-=colour((19,15,12),s(.118,.006,z)*(.66+.26*grain))
+        bump=-4.*joint+.63*grain+.27*fleck-.97*worn
+    elif key=='fascia':
+        # The cooler fluted facing below the old gable. Narrow joint cuts
+        # through a diffuse vertical grain, old water streaks from above.
+        lines=noise(.007,.38)
+        wash=s(.213,.007,height-z+.018*base)*(.27+.67*line)
+        rgb=colour((207,185,173),np.ones_like(x))
+        rgb+=(6.2*grain+7.7*lines+2.95*base+2.1*tone+2.7*fleck-13*edge-39*joint+4*rim-37*wash)[...,None]
+        bump=.227*lines+.31*grain-3.1*joint
+    elif key=='balcony':
+        # Black accretion follows the front of the projecting slab only.
+        veil=s(-.62,.76,.61*tide+.38*grain+.42*base+.29*beat)
+        soot=sat(.21+.74*veil+.22*s(.15,.024,z)+.11*fleck)
+        rgb=colour((201,188,171),np.ones_like(x))
+        rgb=paint(rgb,(71,62,54),soot)
+        rgb+=(5*base+5.6*grain+7.4*fleck-15.*edge+19*line)[...,None]
+        bump=1.2*grain+.85*fleck-2.7*line
+    elif key=='lintel':
+        # Deep longitudinal shakes, old split oak and a rubbed lower edge.
+        g=noise(.131,.009)
+        shakes=s(.51,1.26,.65*g+.38*beat+.37*fleck)
+        rgb=colour((94,67,52),np.ones_like(x))
+        rgb+=(12.9*g+9.3*fleck+8.9*base-34*shakes+25*edge+21*line)[...,None]
+        bump=1.3*g+.37*fleck-3.3*shakes
+    else:
+        raise ValueError(key)
+    dy,dx=np.gradient(bump)
+    dx*=px*.001
+    dy*=pz*.001
+    amp=127.5/np.sqrt(1.+dx*dx+dy*dy)
+    return rgb,np.stack([127.5-dx*amp,127.5-dy*amp,127.5+amp],axis=2)
+
+
 def run():
     cv2.setNumThreads(1)
     cuts=json.loads((BUILD/'patine_cuts.json').read_bytes())
     plan=layout(cuts)
+    offcuts(plan)
     base=np.full((H,W,3),[207,193,169],dtype='uint8')
     normal=np.full_like(base,[128,128,255])
     def pixels(a):return np.clip(a+.5,0,255).astype('uint8')
-    for key,chart in plan['walls'].items():
+    for key,chart in {**plan['walls'],**TRIMS}.items():
         x,y,w,h=chart['box']
-        colour,norm=wall(key,cuts[key],chart)
+        colour,norm=trim(key,chart) if key in TRIMS else wall(key,cuts[key],chart)
         def guard(a):
             # Leave unclipped corners for the few millimetres of overhang
             # around the roof edge. Extend painted samples into the gutter.

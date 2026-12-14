@@ -10,6 +10,7 @@ import sys
 sys.path.insert(0,str(Path(__file__).parent))
 from faubourg import *
 from taille import GambettaFront
+import seuils
 DATA=json.loads((Path(__file__).parent/'gambetta_site.json').read_bytes())
 NAMES={
  'patisserie':'Pâtissier · Chocolatier','rabelais':'Maison de Rabelais','pignon':'Pignon de la pâtisserie',
@@ -71,7 +72,7 @@ def nord(f):
         f.door(.765,1.012,2.287,0x99978f,z=1.008,steps=5,arc=.31,style='bois',transom=0)
         f.window(3.14,1.729,1.312,1.75,0x665d54,'open',grid=3,arc=.121,volet=0x9c9b95)
         for x in (2.12,2.728):
-            f.cut(x,.346,.32,.419,.27)
+            f.vent(x,.346,.32,.419,.27)
             S.slab(x,.244,.546,.349,.471,0x261f1b)
         f.door(4.16,1.124,1.889,0x79776d,z=-.579,style='bois',arc=.296,transom=0)
         top()
@@ -81,7 +82,7 @@ def nord(f):
         f.window(.506,7.878,.376,.569,0x524a42,grid=2,arc=.091,trim=.05)
         for t in (0,1):
             S.beam((1.984,-.081,10.36+t*.60),(2.36,-.081,10.89-t*.55),.059,'iron',0x63564d)
-        f.finish(False,False,4.986)
+        f.finish(False,False,.112)
         return
     if k=='vert':
         c=0x749267
@@ -149,6 +150,8 @@ def nord(f):
         S.block(3.277,-.337,1.063,.347,.219,.079,'iron',0xa3a5a9)
         S.label('express',3.277,-.062,2.324,.841,.127)
         f.board(4.651,3.022,6.36,.648,0xc9bdaf,None,rebate=False)
+        f.facing_panel('fascia')
+        if not S.low:seuils.bank(S)
         f.placard(6.928,3.039,.762,.58,0x192466,'banque',0xf1ba4a,-.213)
         f.blade(1.839,3.171,.746,.65,0x1e2859,'banque')
         top();f.tint=.806
@@ -175,6 +178,7 @@ def nord(f):
         f.oeil(5.979,-.19,8.175,.341)
         S.block(2.245,-.401,3.878,3.313,.82,.238,'mineral',.757,ch=.022)
         S.block(2.245,-.419,4.012,3.403,.855,.093,'stone',.923,ch=.011)
+        f.facing_panel('balcony')
         S.rail(2.24,-.821,4.036,3.288,.917,0x797872)
         for j in [1.029,1.725,2.762,3.449]:
             S.prism([(-.68,3.789),(.10,3.789),(.10,3.276),(-.21,3.302),(-.25,3.589),(-.61,3.626)],j-.094,j+.094,'mineral',.82,0)
@@ -235,6 +239,8 @@ def nord(f):
         f.blade(5.346,5.291,.486,2.046,BORDEAUX,'TRAITEUR',True)
         f.door(7.374,2.99,2.794,0x704036,z=.046,style='gate')
         S.block(7.236,-.083,2.956,3.58,.229,.264,'oak',0x7f7169,ch=.035)
+        f.facing_panel('carriage')
+        f.facing_panel('lintel')
         f.plate(10,5.683,3.136)
         top();f.window(x+.13,3.646,1.219,2.091,0x674537,trim=.117)
         f.window(7.016,3.585,1.002,1.895,0x57332b,bar=1)

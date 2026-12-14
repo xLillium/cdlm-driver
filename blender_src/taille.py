@@ -7,9 +7,10 @@ visual estimates, with restrained plainer variants on the older gables.
 from functools import wraps
 from hashlib import sha256
 import json
+import seuils
 from math import cos, sin, pi
 from landmark_lib import Piece
-from faubourg import Front, MATS, mod, tint, FER
+from faubourg import Front, MATS, mod, tint, FER, R
 
 MATS['patine'] = ('patine', 1., 0xD4C7AF, .79, .0)
 MATS['taille'] = ('taille', 2.4, 0xD6CBB6, .79, .0)
@@ -200,6 +201,67 @@ class GambettaFront(Front):
                 # panel facing the street, including around cellar vents.
                 part.finish(preserve_winding=all(k in ('logis','veille','patine') for k in part.materials))
 
+    @detail('11 · Patines rapportées')
+    def facing_panel(self,name):
+        if self.S.low or self.S.measures is not None:return
+        plan=self.S.paint
+        inset=plan['insets'][name]
+        assert inset['wall']==self.name
+        a,b,W,H=inset['box']
+        w0,h0=plan['size'];guard=plan['guard']
+        x,y,z,w,h=inset['at']
+        n=inset['boards']
+        gap=.002 if n>1 else 0
+        for i in range(n):
+            l=i/n+gap/w
+            r=(i+1)/n-gap/w
+            st=[(l,0.),(r,0.),(r,1.),(l,1.)]
+            pts=[(x+(u-.5)*w,y,z+(v-.5)*h) for u,v in st]
+            uv=[((a+guard+u*(W-2*guard))/w0,(b+guard+v*(H-2*guard))/h0) for u,v in st]
+            self.S.put(pts,[(0,1,2,3)],'patine',1.,[uv])
+
+    def gate_fittings(self,x,d,z,h,c):
+        if self.name!='boucher':
+            return super().gate_fittings(x,d,z,h,c)
+        seuils.carriage(self.S,x,d,z,h)
+
+    def pull(self,u,f,z,span):
+        if self.name!='cave':
+            return super().pull(u,f,z,span)
+        if z>0:seuils.knocker(self.S,u,f,z+1.252)
+
+    def frame(self,x,w,z,h,arc,c):
+        if self.S.low or self.name!='cave' or not arc:
+            return super().frame(x,w,z,h,arc,c)
+        self.portal(x,z,w,h,arc)
+
+    @detail('10 · Seuils et soupiraux')
+    def portal(self,x,z,w,h,arc):
+        seuils.portal(self.S,x,z,w,h,arc,R.random)
+
+    def pipe(self,x):
+        if self.name!='cave':
+            return super().pipe(x)
+        self.abutment(x)
+
+    @detail('10 · Seuils et soupiraux')
+    def abutment(self,x):
+        if self.S.low:return
+        seuils.downpipe(self.S,x,self.site['outline'][0][2],self.ground(x))
+        seuils.cellar(self.S)
+
+    @detail('10 · Seuils et soupiraux')
+    def stair(self,x,w,z,steps):
+        if self.S.low:
+            return super().stair(x,w,z,steps)
+        seuils.stair(self,x,w,z,steps)
+
+    @detail('10 · Seuils et soupiraux')
+    def vent(self,x,z,w,h,depth):
+        self.cut(x,z,w,h,0. if not self.S.low else depth)
+        if not self.S.low:
+            seuils.vents(self.S,x,z,w,h,depth)
+
     @detail('09 · Pierre de rue')
     def pigment(self,points,faces,tone):
         # Both maps use the same local datum on either side of every cut.
@@ -326,7 +388,11 @@ class GambettaFront(Front):
         self.record['windows']+=1
         S=self.S;k=self.name;top=z+h;tone=self.tone
         width=min(2*min(x,self.W-x)-.02,w+(.403 if k=='halles' and z>3 else .233))
-        course(S,x,z-.175,width,.185,APPUI,SILL,tone,over=.036,phase=self.seed+x)
+        # The top of the sill catches runoff from iron railings and
+        # shutters. Leave the underside and the white surround separate.
+        mark={'banque':.37,'halles':.58,'vins':.61,'balcon':.63,'coiffure':.763}.get(k,1.)
+        appui=[(v,d,b*(mark if .53<=v<.92 else 1.)) for v,d,b in APPUI]
+        course(S,x,z-.175,width,.185,appui,SILL,tone,over=.036,phase=self.seed+x)
         if trim<=0:return
         trim=min(trim,min(x,self.W-x)-w/2-.012)
         if trim<.022:return
@@ -397,6 +463,16 @@ class GambettaFront(Front):
             self.record['shutters']+=1
             return
         return super().shade(x,z,w,h,c,kind,side)
+
+    def leaf(self,x,d,z,w,h,c,kind):
+        super().leaf(x,d,z,w,h,c,kind)
+        if self.S.low:return
+        if self.name=='cave' and kind=='open':
+            seuils.shutter(self.S,x,d,z,w,h,c)
+        if kind=='louvre' and self.name in ('balcon','banque'):
+            for v in (-.25,0,.25):
+                self.S.slab(x+v*w,d-.032,z+.335*h,.007,h*.642,mod(c,.48),'paint')
+            self.S.block(x,d-.039,z+h*.673,w*.96,.029,.035,'paint',mod(c,.79))
 
     @detail('05 · Volets')
     def blind_roll(self,x,z,w,col):

@@ -1,7 +1,7 @@
 {
   "asset": "landmark_gambetta",
-  "triangles": 122440,
-  "vertices": 88402,
+  "triangles": 131698,
+  "vertices": 93420,
   "minXYZ": [
     -54.81985092163086,
     -18.677658081054688,
@@ -35,9 +35,9 @@
     "Val de Loire | Veille",
     "Val de Loire | Patine"
   ],
-  "parts": 188,
+  "parts": 197,
   "zeroAreaTriangles": 0,
-  "bytes": 20665648,
+  "bytes": 21259232,
   "draws": 21,
   "embeddedMaps": 25,
   "localENU": [
