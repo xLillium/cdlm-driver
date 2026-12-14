@@ -153,11 +153,11 @@ def street(sites):
             label=name(m)
             if label=='Lampes':
                 bulbs.extend(lanterns(asset,xyz))
-            elif label=='Nuit':
+            elif label in ('Nuit','Veille'):
                 for p,s in centers(xyz,1.52):
                     if s.max()>.58:
                         bulbs.append(Source('windows',p,2.38,5,housing=.54))
-            elif label not in ('Glass','Vitrine','Type','Buis','Rameaux','Prairie') and m.get('alphaMode','OPAQUE')=='OPAQUE':
+            elif label not in ('Glass','Logis','Vitrine','Type','Buis','Rameaux','Prairie') and m.get('alphaMode','OPAQUE')=='OPAQUE':
                 add(xyz[indices].reshape(-1,3,3))
     flush()
     lights=bulbs+list(floodlights(next(q for q in sites if q['asset']=='bridge')))

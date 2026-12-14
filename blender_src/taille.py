@@ -10,6 +10,18 @@ from landmark_lib import Piece
 from faubourg import Front, MATS, mod, tint, FER
 
 MATS['taille'] = ('taille', 2.4, 0xD6CBB6, .79, .0)
+for key in ('logis','veille'):
+    MATS[key]=(None,1,0xffffff,.195,.04)
+
+# Art direction per opening, left to right, among the visible panes.
+# Indices follow the eight original sets in logis.py.
+ROOMS={
+    'boucher':(0,1),'coiffure':(0,3,4,5),'cafe':(5,2,6),
+    'assurances':(6,),'halles':(4,3,0,6,3,5),'roumer':(5,),
+    'cave':(7,4,5,1,0),'pignon':(6,1,0),'vins':(6,3,0,2),
+    'rabelais':(2,7),'galerie':(1,5),'concierge':(4,1,3),
+    'pause':(2,),'porche':(5,),'pavillonrue':(6,4,7)
+}
 BLOCK, BEAD, DENTIL, FLUTE, LEAF, CUT, SILL, COPING = range(8)
 
 
@@ -124,6 +136,7 @@ class GambettaFront(Front):
         self.seed = sum(ord(t) for t in name)*.3027
         self.windows = []
         self.pieces = {}
+        self.panes = 0
         self.record = dict(windows=0,hoods=0,dentils=0,keys=0,bands=0,shutters=0)
         if not S.low:
             S.details[name]=self.record
@@ -133,11 +146,38 @@ class GambettaFront(Front):
             elif name in ('divine','robes','galerie'):
                 self.tint=(.92,.887,.826)
 
+    @detail('08 · Fenêtres habitées')
+    def glazing(self,x,y,z,w,h,col,mat,tone=None,dormer=False):
+        if self.S.low:
+            return super().glazing(x,y,z,w,h,col,mat,tone,dormer)
+        assert mat in ('glass','nuit') and w<3.72 and h<2.34
+        choices=ROOMS.get(self.name)
+        if dormer:
+            index=7
+        else:
+            index=choices[self.panes%len(choices)] if choices else (int(self.seed*31)+self.panes*3)%7
+            self.panes+=1
+        flipped=(int(self.seed)+self.panes)%2
+        code=index+flipped*8
+        self.S.rooms.append(dict(facade=self.name,room=index,mirrored=bool(flipped),
+            lit=mat=='nuit',dormer=dormer,centre=[round(q,5) for q in self.S.world(x,y,z)],
+            width=round(w,5),height=round(h,5)))
+        # Signed distances from the centre in metres. A four-metre U
+        # interval identifies the set without using an extra vertex stream.
+        # The glTF writer converts Blender V to 1-V.
+        xy=[(-w/2,-h/2),(w/2,-h/2),(w/2,h/2),(-w/2,h/2)]
+        if tone:col=[mod(col,tone),mod(col,tone),tint(col),tint(col)]
+        self.S.put([(x+u,y,z+v)for u,v in xy],[(0,1,2,3)],
+            'veille' if mat=='nuit' else 'logis',col,[[(4*code+u,1+v)for u,v in xy]])
+        return True
+
     def finish_details(self):
         for part in self.pieces.values():
             if part.vertices:
                 self.S.parts.append(part)
-                part.finish()
+                # A disconnected pane has no intrinsic inside in BMesh.
+                # Its authored front fixes the room coordinate handedness.
+                part.finish(preserve_winding=all(k in ('logis','veille') for k in part.materials))
 
     def wall(self,points,mat,colour):
         if self.S.low or self.name not in ('pause','boulanger','onze','apostrophe'):
@@ -430,7 +470,7 @@ class GambettaFront(Front):
                 if not S.low:
                     S.beam((0,-.165,height),(e,-.165,h-.014),.049,'iron',0x716d68)
                     S.beam((e,-.156,h-.051),(0,-.156,height-.044),.037,'paint',0xaea292)
-            S.slab(0,-.018,.485*h,w*.8,.839*h,0x41474e,'glass')
+            self.glazing(0,-.018,.485*h,w*.8,.839*h,0x41474e,'glass',dormer=True)
             for i in (-1,0,1):
                 S.block(.397*w*i,-.041,h*.50,.068,.084,h*.895,'paint',0xd1ccbf)
             for j in (.075,.685,.912):

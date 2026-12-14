@@ -316,7 +316,7 @@ def sud(f):
         for t in [7.938,8.464,9.912]:
             S.block(5.937,-.297,t,3.431,.142,.094,'paint',wood)
         S.slab(5.937,-.231,9.184,.924,1.251,BORDEAUX,'paint')
-        S.slab(5.937,-.248,9.173,.831,1.046,0x344351,'glass')
+        f.glazing(5.937,-.248,9.173,.831,1.046,0x344351,'glass',dormer=True)
         for q in (-.143,.143):S.strip(5.933+q,-.267,9.173,.046,1.128,BORDEAUX)
         for q in (-.243,.0,.244):S.strip(5.937,-.286,9.173,.89,.048,BORDEAUX)
         for u in [3.39,8.42]:
@@ -518,6 +518,7 @@ def sud(f):
 def build(low):
     S=Rue('gambetta',low)
     S.details={}
+    S.rooms=[]
     R.seed(59931)
     ox,oy,oz=DATA['origin']
     for i,(k,p) in enumerate(DATA['facades'].items()):
@@ -528,6 +529,6 @@ def build(low):
             f.finish_details()
     S.write({'localENU':[ox,oy,oz],'survey':'Panoramax • atchisson • juin 2026. Volumes et arases IGN BD TOPO / LiDAR HD.',
         'buildingFaces':len(DATA['facades']),'shops':NAMES,
-        **({} if low else {'stonework':S.details})})
+        **({} if low else {'stonework':S.details,'rooms':S.rooms})})
 if __name__=='__main__':
     build(False);build(True)

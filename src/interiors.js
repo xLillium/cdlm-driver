@@ -1,0 +1,89 @@
+import * as T from 'three/webgpu'
+import {Fn,attribute,cameraPosition,normalWorldGeometry,positionWorld,
+  renderGroup,texture,uniform,float,vec2,vec3,vec4,dot,mix,smoothstep,dFdx,dFdy} from 'three/tsl'
+
+// Depths and axes follow blender_src/logis.py. The clear opening is a
+// rectangle in metres about its centre. Project a ray through the entire
+// pane, so the room stays continuous under the real wooden crossbars.
+const width=3.76,height=3.14,depth=3.12
+const half=vec2(width/2,height/2)
+const columns=16,rows=8,usable=240
+
+// Take derivatives of the continuous hit, before selecting an atlas page.
+// This avoids wide bands of blur at the junctions between walls. The
+// gutters insulate the first three mips, including the transparent cards.
+function level(q){
+  const u=dFdx(q),v=dFdy(q)
+  return dot(u,u).max(dot(v,v)).mul(usable**2).max(1).log2().mul(.5).min(3)
+}
+
+function room(atlas,power,lit){
+  // Fetch constant size and style in the vertex shader. Four metres of
+  // signed U per style and UV.y down are preserved by the packed glTF.
+  const a=attribute('uv','vec2')
+  const code=a.x.mul(.25).round()
+  const frame=vec4(a.x.sub(code.mul(4)).abs(),a.y.abs(),code.mod(8),
+    code.lessThan(8).select(1,-1)).toVarying().setInterpolation('flat')
+  return Fn(()=>{
+    const eye=cameraPosition.sub(positionWorld)
+    const n=normalWorldGeometry
+    const facing=dot(n,eye).abs().max(.001)
+    const ratio=facing.div(eye.length().max(.001))
+    const slope=vec2(dot(eye.xz,vec2(n.z,n.x.negate())).mul(frame.w),eye.y).div(facing).negate().toVar()
+    const offset=vec2(a.x.sub(a.x.mul(.25).round().mul(4)).mul(frame.w),a.y.negate())
+    const sill=float(.78)
+    const start=offset.add(vec2(0,frame.y.add(sill).sub(height*.5))).toVar()
+    const coord=p=>p.div(vec2(width,height)).add(.5)
+
+    // Intersect in 2D with the left/right walls and floor/ceiling. The
+    // rear is a cap on the travel distance, including a straight-on ray.
+    const delta=half.sub(start.mul(slope.sign())).div(slope.abs().max(.00001)).toVar()
+    const t=delta.x.min(delta.y).min(depth).max(0).toVar()
+    const end=coord(start.add(slope.mul(t))).toVar()
+    const dz=t.div(depth)
+    const side=delta.x.lessThan(delta.y)
+    const back=delta.x.min(delta.y).greaterThanEqual(depth)
+    const page=back.select(0,side.select(slope.x.lessThan(0).select(1,2),slope.y.greaterThan(0).select(3,4)))
+    const hit=back.select(end,side.select(vec2(dz,end.y),vec2(end.x,dz)))
+    const sheet=texture(atlas)
+    const read=(index,xy,mip)=>{
+      const uv=vec2(index,frame.z.negate().add(7)).add(xy.clamp(0,1).mul(usable/256).add(8/256)).div(vec2(columns,rows))
+      const sun=sheet.sample(uv).level(mip)
+      // Both exposures share coverage. Screens and foliage use straight
+      // alpha, the shell is solid. All radiances here are linear.
+      const light=sun.rgb.mul(power.x)
+      if(!lit)return vec4(light,sun.a)
+      return vec4(light.add(sheet.sample(uv.add(vec2(.5,0))).level(mip).rgb.mul(power.y)),sun.a)
+    }
+    const result=read(page,hit,level(vec3(end,dz))).rgb.toVar()
+    const place=(index,z,xy)=>{
+      const sample=read(index,xy,level(xy)).toVar()
+      const edge=xy.sub(.5).abs()
+      const mask=smoothstep(.495,.5,edge.x.max(edge.y)).oneMinus().mul(t.greaterThan(z).select(1,0))
+      result.assign(mix(result,sample.rgb,mask.mul(sample.a)))
+    }
+    place(5,1.90,coord(start.add(slope.mul(1.90))))
+    place(6,.904,coord(start.add(slope.mul(.904))))
+    place(7,.081,offset.add(slope.mul(.081)).div(frame.xy.mul(2)).add(.5))
+    // At a grazing view the PBR reflection takes over from the room.
+    const transmit=float(1).sub(ratio.oneMinus().pow(5))
+    return result.mul(transmit)
+  })()
+}
+
+export class Upstairs {
+  power=uniform(new T.Vector2(.24,0)).setGroup(renderGroup)
+  paint(mesh,atlas){
+    const src=mesh.material
+    const m=new T.MeshStandardNodeMaterial({
+      name:src.name,vertexColors:true,side:T.FrontSide,color:0x626568,
+      roughness:.165,metalness:.09,envMapIntensity:.91
+    })
+    m.emissiveNode=room(atlas,this.power,src.name.endsWith(' | Veille'))
+    mesh.material=m
+  }
+  update(stage,lamps){
+    const sky=1-stage.hour
+    this.power.value.set(.006+sky*(.219-.083*stage.dusk-.046*stage.rain),lamps*.78)
+  }
+}

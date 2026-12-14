@@ -246,6 +246,10 @@ class Front:
             if kind=='iron':S.block(x,d-.04,z+h*u,w*.79,.025,.032,'iron',FER)
 
 
+    def glazing(self,x,y,z,w,h,col,mat,tone=None,dormer=False):
+        self.S.slab(x,y,z,w,h,col,mat,tone)
+        return False
+
     def window(self,x,z,w=1.05,h=1.70,c=CLAIR,shutter=None,bar=0,grid=3,arc=0.,trim=.12,
                pediment=False,blind=False,volet=None,depth=.217):
         S=self.S
@@ -256,7 +260,7 @@ class Front:
         if not solid:
             # Ebonised or pale timber, real muntins and graded, dark glass.
             glass=R.choice([0x3e4543,0x344351,0x333333,0x423e39,0x3d474e,0x2d3e4c])
-            S.slab(x,d+.016,z+.5*h,w+.022,h+.023,glass,'nuit' if R.random()>.48 else 'glass',.33)
+            mapped=self.glazing(x,d+.016,z+.5*h,w+.022,h+.023,glass,'nuit' if R.random()>.48 else 'glass',.33)
             if not S.low:
                 if blind:
                     v=R.choice([.12,.28,.96,.8])
@@ -269,7 +273,10 @@ class Front:
                         for k in range(5):
                             width=w*.036
                             q=x+side*(w*.464-width*k)
-                            S.slab(q,d+.012,z+h*.5,width,h*.935,mod(0x877b73,.52+.32*R.random()),'matte',.55)
+                            # Maintain the street's seeded night schedule even when
+                            # the curtain is part of the projected room.
+                            shade=mod(0x877b73,.52+.32*R.random())
+                            if not mapped:S.slab(q,d+.012,z+h*.5,width,h*.935,shade,'matte',.55)
                 for pos in (l+.032,r-.032,x):
                     S.block(pos,d-.008,z+h*.5,.071 if pos==x else .074,.064,h,'paint',c)
                 for a in span(.038,h-.044,grid):
@@ -562,7 +569,7 @@ class Front:
                 S.block(s*w*.50,.927,h*.5,.019,1.795,h-.037,'slate',.92)
             S.block(0,-.071,.029,w*1.12,.32,.113,'mineral',.901,ch=.015)
             S.block(0,-.098,.124,w*1.052,.273,.096,'mineral',.932,ch=.009)
-            S.slab(0,-.105,h*.505,stem,h*.785,0x263344,'glass',.69)
+            self.glazing(0,-.105,h*.505,stem,h*.785,0x263344,'glass',.69,dormer=True)
             for s in [-1,1]:
                 u=s*stem*.5
                 S.block(u,-.142,h*.51,w*.059,.082,h*.792,'paint',frame)

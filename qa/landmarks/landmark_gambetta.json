@@ -1,7 +1,7 @@
 {
   "asset": "landmark_gambetta",
-  "triangles": 123912,
-  "vertices": 88910,
+  "triangles": 123252,
+  "vertices": 87590,
   "minXYZ": [
     -54.81985092163086,
     -18.677658081054688,
@@ -31,13 +31,15 @@
     "Val de Loire | Taille",
     "Val de Loire | Brique",
     "Val de Loire | Tuile",
+    "Val de Loire | Logis",
+    "Val de Loire | Veille",
     "Val de Loire | Soubassement",
     "Val de Loire | Enduit"
   ],
-  "parts": 134,
+  "parts": 162,
   "zeroAreaTriangles": 0,
-  "bytes": 19984580,
-  "draws": 20,
+  "bytes": 19929944,
+  "draws": 22,
   "embeddedMaps": 28,
   "localENU": [
     100,
@@ -333,5 +335,945 @@
       "bands": 0,
       "shutters": 0
     }
-  }
+  },
+  "rooms": [
+    {
+      "facade": "patisserie",
+      "room": 0,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -52.05342,
+        5.26578,
+        6.768
+      ],
+      "width": 1.243,
+      "height": 2.091
+    },
+    {
+      "facade": "rabelais",
+      "room": 2,
+      "mirrored": true,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        -50.4605,
+        0.85834,
+        6.955
+      ],
+      "width": 1.312,
+      "height": 1.943
+    },
+    {
+      "facade": "pignon",
+      "room": 6,
+      "mirrored": false,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        -47.14242,
+        -1.03208,
+        4.5645
+      ],
+      "width": 1.177,
+      "height": 1.404
+    },
+    {
+      "facade": "pignon",
+      "room": 1,
+      "mirrored": true,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        -48.32106,
+        -1.24255,
+        6.821
+      ],
+      "width": 0.973,
+      "height": 1.869
+    },
+    {
+      "facade": "pignon",
+      "room": 0,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -45.81865,
+        -0.79569,
+        6.821
+      ],
+      "width": 1.205,
+      "height": 1.869
+    },
+    {
+      "facade": "pignon",
+      "room": 7,
+      "mirrored": false,
+      "lit": false,
+      "dormer": true,
+      "centre": [
+        -47.26217,
+        -1.44963,
+        10.04145
+      ],
+      "width": 1.0855,
+      "height": 1.40593
+    },
+    {
+      "facade": "cave",
+      "room": 7,
+      "mirrored": false,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        -41.07695,
+        0.17792,
+        3.926
+      ],
+      "width": 1.334,
+      "height": 1.773
+    },
+    {
+      "facade": "cave",
+      "room": 4,
+      "mirrored": true,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -43.46973,
+        -0.34849,
+        6.392
+      ],
+      "width": 0.511,
+      "height": 0.863
+    },
+    {
+      "facade": "cave",
+      "room": 5,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -41.10625,
+        0.17148,
+        6.753
+      ],
+      "width": 1.232,
+      "height": 1.733
+    },
+    {
+      "facade": "cave",
+      "room": 1,
+      "mirrored": true,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        -39.63933,
+        0.4942,
+        6.68
+      ],
+      "width": 0.308,
+      "height": 0.519
+    },
+    {
+      "facade": "cave",
+      "room": 0,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -41.95496,
+        -0.01524,
+        10.365
+      ],
+      "width": 1.001,
+      "height": 1.619
+    },
+    {
+      "facade": "cave",
+      "room": 7,
+      "mirrored": true,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -43.64943,
+        -0.38802,
+        9.4845
+      ],
+      "width": 0.398,
+      "height": 0.592
+    },
+    {
+      "facade": "vert",
+      "room": 7,
+      "mirrored": true,
+      "lit": false,
+      "dormer": true,
+      "centre": [
+        -36.01626,
+        -0.6517,
+        8.76735
+      ],
+      "width": 0.9424,
+      "height": 1.0939
+    },
+    {
+      "facade": "assurances",
+      "room": 6,
+      "mirrored": true,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        -31.33189,
+        0.35548,
+        5.8075
+      ],
+      "width": 1.239,
+      "height": 2.048
+    },
+    {
+      "facade": "apostrophe",
+      "room": 1,
+      "mirrored": true,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        -25.82025,
+        1.0977,
+        7.8415
+      ],
+      "width": 0.978,
+      "height": 1.202
+    },
+    {
+      "facade": "balcon",
+      "room": 1,
+      "mirrored": true,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -8.38194,
+        2.84552,
+        5.8635
+      ],
+      "width": 1.212,
+      "height": 1.804
+    },
+    {
+      "facade": "balcon",
+      "room": 4,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -6.23233,
+        3.07666,
+        5.564
+      ],
+      "width": 1.074,
+      "height": 1.771
+    },
+    {
+      "facade": "galerie",
+      "room": 1,
+      "mirrored": true,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -3.84074,
+        3.41571,
+        4.922
+      ],
+      "width": 0.946,
+      "height": 1.883
+    },
+    {
+      "facade": "galerie",
+      "room": 5,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -1.45264,
+        3.83714,
+        4.922
+      ],
+      "width": 0.946,
+      "height": 1.883
+    },
+    {
+      "facade": "galerie",
+      "room": 7,
+      "mirrored": false,
+      "lit": false,
+      "dormer": true,
+      "centre": [
+        -2.08319,
+        3.63549,
+        7.64027
+      ],
+      "width": 1.0088,
+      "height": 1.24599
+    },
+    {
+      "facade": "robes",
+      "room": 3,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        2.8805,
+        4.44935,
+        5.2
+      ],
+      "width": 1.133,
+      "height": 1.895
+    },
+    {
+      "facade": "robes",
+      "room": 6,
+      "mirrored": true,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        6.7239,
+        4.9191,
+        5.2
+      ],
+      "width": 1.133,
+      "height": 1.895
+    },
+    {
+      "facade": "divine",
+      "room": 4,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        11.28162,
+        5.40717,
+        5.042
+      ],
+      "width": 1.133,
+      "height": 1.895
+    },
+    {
+      "facade": "boucher",
+      "room": 0,
+      "mirrored": false,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        16.33187,
+        5.98738,
+        4.4935
+      ],
+      "width": 1.241,
+      "height": 2.114
+    },
+    {
+      "facade": "boucher",
+      "room": 1,
+      "mirrored": true,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        20.42763,
+        6.53348,
+        4.3345
+      ],
+      "width": 1.024,
+      "height": 1.918
+    },
+    {
+      "facade": "boucher",
+      "room": 7,
+      "mirrored": true,
+      "lit": false,
+      "dormer": true,
+      "centre": [
+        21.74338,
+        6.26704,
+        7.1997
+      ],
+      "width": 0.68575,
+      "height": 1.2089
+    },
+    {
+      "facade": "porche",
+      "room": 5,
+      "mirrored": true,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        23.45948,
+        6.84505,
+        4.34
+      ],
+      "width": 1.039,
+      "height": 1.909
+    },
+    {
+      "facade": "cafe",
+      "room": 5,
+      "mirrored": true,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        26.47477,
+        7.0931,
+        4.68
+      ],
+      "width": 1.016,
+      "height": 1.793
+    },
+    {
+      "facade": "cafe",
+      "room": 2,
+      "mirrored": false,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        29.50892,
+        7.49765,
+        4.68
+      ],
+      "width": 1.016,
+      "height": 1.793
+    },
+    {
+      "facade": "cafe",
+      "room": 6,
+      "mirrored": true,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        32.62633,
+        7.91331,
+        4.68
+      ],
+      "width": 1.016,
+      "height": 1.793
+    },
+    {
+      "facade": "cafe",
+      "room": 7,
+      "mirrored": true,
+      "lit": false,
+      "dormer": true,
+      "centre": [
+        28.89541,
+        6.93867,
+        7.14395
+      ],
+      "width": 0.8047,
+      "height": 1.40515
+    },
+    {
+      "facade": "fromagerie",
+      "room": 6,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -42.1114,
+        -12.85606,
+        3.9275
+      ],
+      "width": 1.104,
+      "height": 2.242
+    },
+    {
+      "facade": "fromagerie",
+      "room": 2,
+      "mirrored": true,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        -44.21363,
+        -13.62953,
+        3.9275
+      ],
+      "width": 1.104,
+      "height": 2.242
+    },
+    {
+      "facade": "fromagerie",
+      "room": 5,
+      "mirrored": false,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        -42.1114,
+        -12.85606,
+        7.5295
+      ],
+      "width": 1.313,
+      "height": 1.948
+    },
+    {
+      "facade": "fromagerie",
+      "room": 1,
+      "mirrored": true,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        -46.83203,
+        -14.5929,
+        7.5295
+      ],
+      "width": 1.313,
+      "height": 1.948
+    },
+    {
+      "facade": "fromagerie",
+      "room": 7,
+      "mirrored": true,
+      "lit": false,
+      "dormer": true,
+      "centre": [
+        -44.65747,
+        -13.31227,
+        10.704
+      ],
+      "width": 0.831,
+      "height": 1.046
+    },
+    {
+      "facade": "fromagerie",
+      "room": 7,
+      "mirrored": true,
+      "lit": false,
+      "dormer": true,
+      "centre": [
+        -42.27783,
+        -12.40371,
+        11.29179
+      ],
+      "width": 1.43715,
+      "height": 1.53703
+    },
+    {
+      "facade": "fromagerie",
+      "room": 7,
+      "mirrored": true,
+      "lit": false,
+      "dormer": true,
+      "centre": [
+        -46.99846,
+        -14.14054,
+        11.29179
+      ],
+      "width": 1.43715,
+      "height": 1.53703
+    },
+    {
+      "facade": "tourelle",
+      "room": 2,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -48.84736,
+        -16.7083,
+        3.5735
+      ],
+      "width": 1.102,
+      "height": 1.98
+    },
+    {
+      "facade": "tourelle",
+      "room": 5,
+      "mirrored": true,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        -48.84736,
+        -16.7083,
+        6.6125
+      ],
+      "width": 1.138,
+      "height": 1.792
+    },
+    {
+      "facade": "vins",
+      "room": 6,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -34.70695,
+        -10.70961,
+        6.632
+      ],
+      "width": 1.14,
+      "height": 2.161
+    },
+    {
+      "facade": "vins",
+      "room": 3,
+      "mirrored": true,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        -37.38513,
+        -11.32956,
+        6.632
+      ],
+      "width": 1.14,
+      "height": 2.161
+    },
+    {
+      "facade": "vins",
+      "room": 7,
+      "mirrored": true,
+      "lit": false,
+      "dormer": true,
+      "centre": [
+        -32.17929,
+        -9.84736,
+        11.11871
+      ],
+      "width": 1.0231,
+      "height": 1.52447
+    },
+    {
+      "facade": "vins",
+      "room": 7,
+      "mirrored": true,
+      "lit": false,
+      "dormer": true,
+      "centre": [
+        -34.99874,
+        -10.50001,
+        11.11871
+      ],
+      "width": 1.0231,
+      "height": 1.52447
+    },
+    {
+      "facade": "beauterive",
+      "room": 4,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -27.20224,
+        -8.92853,
+        5.827
+      ],
+      "width": 1.149,
+      "height": 1.953
+    },
+    {
+      "facade": "onze",
+      "room": 1,
+      "mirrored": true,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -19.1534,
+        -7.66901,
+        7.433
+      ],
+      "width": 0.852,
+      "height": 1.129
+    },
+    {
+      "facade": "halles",
+      "room": 4,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -1.63063,
+        -5.54173,
+        1.9785
+      ],
+      "width": 1.384,
+      "height": 2.156
+    },
+    {
+      "facade": "halles",
+      "room": 3,
+      "mirrored": true,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -4.80149,
+        -5.88146,
+        1.9785
+      ],
+      "width": 1.384,
+      "height": 2.156
+    },
+    {
+      "facade": "halles",
+      "room": 0,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -1.63063,
+        -5.54173,
+        5.196
+      ],
+      "width": 1.262,
+      "height": 2.149
+    },
+    {
+      "facade": "halles",
+      "room": 6,
+      "mirrored": true,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -4.80149,
+        -5.88146,
+        5.196
+      ],
+      "width": 1.262,
+      "height": 2.149
+    },
+    {
+      "facade": "halles",
+      "room": 3,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        -7.24948,
+        -6.14375,
+        5.196
+      ],
+      "width": 1.262,
+      "height": 2.149
+    },
+    {
+      "facade": "passage",
+      "room": 6,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        1.08206,
+        -12.81104,
+        1.9215
+      ],
+      "width": 0.674,
+      "height": 0.504
+    },
+    {
+      "facade": "passage",
+      "room": 2,
+      "mirrored": true,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        1.08206,
+        -12.81104,
+        5.0215
+      ],
+      "width": 0.74,
+      "height": 1.356
+    },
+    {
+      "facade": "pause",
+      "room": 2,
+      "mirrored": true,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        17.52491,
+        -2.17829,
+        5.2945
+      ],
+      "width": 1.054,
+      "height": 2.092
+    },
+    {
+      "facade": "retour",
+      "room": 1,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        16.63736,
+        -11.46271,
+        1.908
+      ],
+      "width": 1.04,
+      "height": 0.705
+    },
+    {
+      "facade": "boulanger",
+      "room": 3,
+      "mirrored": true,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        21.12743,
+        -1.69614,
+        5.1445
+      ],
+      "width": 1.113,
+      "height": 1.996
+    },
+    {
+      "facade": "coiffure",
+      "room": 0,
+      "mirrored": false,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        33.37696,
+        0.02754,
+        4.294
+      ],
+      "width": 1.093,
+      "height": 1.779
+    },
+    {
+      "facade": "coiffure",
+      "room": 3,
+      "mirrored": true,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        30.55018,
+        -0.37292,
+        4.294
+      ],
+      "width": 1.093,
+      "height": 1.779
+    },
+    {
+      "facade": "coiffure",
+      "room": 4,
+      "mirrored": false,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        27.6947,
+        -0.77744,
+        4.294
+      ],
+      "width": 1.093,
+      "height": 1.779
+    },
+    {
+      "facade": "coiffure",
+      "room": 5,
+      "mirrored": true,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        24.87782,
+        -1.1765,
+        4.294
+      ],
+      "width": 1.093,
+      "height": 1.779
+    },
+    {
+      "facade": "roumer",
+      "room": 5,
+      "mirrored": false,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        35.69366,
+        -1.31793,
+        4.237
+      ],
+      "width": 0.966,
+      "height": 1.627
+    },
+    {
+      "facade": "concierge",
+      "room": 4,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        52.03216,
+        -6.54577,
+        2.006
+      ],
+      "width": 1.24,
+      "height": 2.037
+    },
+    {
+      "facade": "concierge",
+      "room": 1,
+      "mirrored": true,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        47.78736,
+        -0.7574,
+        2.006
+      ],
+      "width": 1.24,
+      "height": 2.037
+    },
+    {
+      "facade": "concierge",
+      "room": 7,
+      "mirrored": true,
+      "lit": false,
+      "dormer": true,
+      "centre": [
+        50.24404,
+        -3.25515,
+        5.48549
+      ],
+      "width": 0.9139,
+      "height": 0.93965
+    },
+    {
+      "facade": "pavillonrue",
+      "room": 6,
+      "mirrored": false,
+      "lit": false,
+      "dormer": false,
+      "centre": [
+        47.08852,
+        -5.74502,
+        1.958
+      ],
+      "width": 1.124,
+      "height": 1.941
+    },
+    {
+      "facade": "pavillonrue",
+      "room": 4,
+      "mirrored": true,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        49.21444,
+        -8.55555,
+        1.958
+      ],
+      "width": 1.124,
+      "height": 1.941
+    },
+    {
+      "facade": "pavillonrue",
+      "room": 7,
+      "mirrored": false,
+      "lit": true,
+      "dormer": false,
+      "centre": [
+        45.44885,
+        -3.57731,
+        4.198
+      ],
+      "width": 1.188,
+      "height": 1.533
+    }
+  ]
 }

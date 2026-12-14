@@ -407,7 +407,7 @@ class Piece:
                 a,b=[j for j in range(3) if j!=k]
                 self.uv.extend([(verts[j][a]/pitch,verts[j][b]/pitch) for j in face])
 
-    def finish(self):
+    def finish(self,preserve_winding=False):
         if len(self.vertices)==0 or self.ob: return
         S=self.S
         mesh=bpy.data.meshes.new(self.name)
@@ -431,7 +431,8 @@ class Piece:
         assert not mesh.validate(),self.name
         bm=bmesh.new()
         bm.from_mesh(mesh)
-        bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+        if not preserve_winding:
+            bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
         bm.to_mesh(mesh)
         bm.free()
         mesh.update()

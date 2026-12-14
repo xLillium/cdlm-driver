@@ -2,7 +2,7 @@
 
 A room is a 3.76 × 3.12 × 3.14 metre stage. X follows the window, Y goes
 in and Z is up. Collections are independent depth layers. Rebuild the
-editable scenes with Blender and bake the projections with scripts/logis.py.
+editable scenes with Blender and bake the projections with scripts/interior_bake.py.
 No imagery, surveyed interior layouts or external assets are used here.
 """
 from collections import defaultdict

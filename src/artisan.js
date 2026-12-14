@@ -1,4 +1,6 @@
 import * as T from 'three/webgpu'
+import {tex} from './assets.js'
+import {Upstairs} from './interiors.js'
 import {Fn,If,vec2,vec3,positionWorld,cameraPosition,normalWorldGeometry,
   dot,uv,attribute,diffuseColor,smoothstep,mix} from 'three/tsl'
 
@@ -6,12 +8,15 @@ import {Fn,If,vec2,vec3,positionWorld,cameraPosition,normalWorldGeometry,
 // subset of the upstairs windows light up, leaving the shutters opaque.
 export class ShopLights {
   sources = []
-  wire(model) {
+  upstairs=new Upstairs()
+  async wire(model) {
+    const panes=[]
     model.traverse(o=>{
       if(!o.isMesh)return
       const m=o.material
       const key=m.name.split(' | ').at(-1)
       m.side=T.DoubleSide
+      if(key==='Logis'||key==='Veille')panes.push(o)
       if(key==='Vitrine'){
         m.transparent=true
         m.opacity=.235
@@ -35,9 +40,15 @@ export class ShopLights {
       }
       if(key==='Iron')m.side=T.DoubleSide
     })
+    if(panes.length){
+      const atlas=await tex('logis',true,false)
+      atlas.anisotropy=1
+      for(const pane of panes)this.upstairs.paint(pane,atlas)
+    }
   }
   update(stage) {
     const t=Math.min(1,stage.hour+.36*stage.dusk+.28*stage.rain)
+    this.upstairs.update(stage,t)
     for(const [m,p,base] of this.sources)m.emissiveIntensity=base+p*t
   }
 }

@@ -184,9 +184,9 @@ export class Stage {
     // newly authored neighbourhoods registered by the map generator.
     let streetMaterials=false
     high.traverse(o=>{
-      if(o.isMesh&&/ \| (Vitrine|Lampes|Nuit|Piece|Type)$/.test(o.material?.name))streetMaterials=true
+      if(o.isMesh&&/ \| (Vitrine|Lampes|Nuit|Piece|Type|Veille|Logis)$/.test(o.material?.name))streetMaterials=true
     })
-    if(streetMaterials)this.shops.wire(high)
+    if(streetMaterials)await this.shops.wire(high)
     const box=new T.Box3().setFromObject(high)
     for(const obj of [high,low]){
       if(!obj)continue

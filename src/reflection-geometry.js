@@ -53,7 +53,7 @@ export class ReflectionGeometry {
     const v=this.vertices,c=this.colors
     const rgb=tint[label]||white
     const r=base.r*rgb[0],g=base.g*rgb[1],b=base.b*rgb[2]
-    const glow=label==='river'?48:label==='Lampes'?255:label==='Nuit'?149:label==='Vitrine'?96:0
+    const glow=label==='river'?48:label==='Lampes'?255:(label==='Nuit'||label==='Veille')?149:label==='Vitrine'?96:0
     const convert=i=>{
       if(map[i])return map[i]-1
       const x=xyz[3*i],y=xyz[3*i+1],z=xyz[3*i+2]
@@ -127,7 +127,7 @@ export function reflectionGeometry(stage){
     const label=o.material.name.split(' | ').at(-1)
     // Cutout tree cards have a separate, direction-facing representation.
     if(o.material.alphaTest||label==='Type'||label==='Mailles'||label==='Rameaux')return
-    const min=label==='Lampes'?.001:label==='Iron'||label==='Paint'?.051:label==='Glass'?.034:.13
+    const min=label==='Lampes'?.001:label==='Iron'||label==='Paint'?.051:(label==='Glass'||label==='Logis')?.034:.13
     const a=o.geometry.attributes
     field.source(label,a.position,o.geometry.index.array,a.color,o.material.color,o.matrixWorld,min)
   })
