@@ -6,7 +6,11 @@ import assert from 'node:assert/strict'
 // The first oncoming car passes a stationary RIVE after about six seconds.
 const env=process.env,out=env.QA_OUT||'qa/tmp/night-drive'
 mkdirSync(out,{recursive:true})
-const url=(env.QA_URL||'http://127.0.0.1:4188/')+'?place=bridge&night&rain&hood'+(env.QA_PARAM?'&'+env.QA_PARAM:'')
+const place=env.QA_PLACE||'bridge'
+assert.ok(['bridge','falloux'].includes(place))
+const bridge=place==='bridge'
+const link=bridge?'?place=bridge&night&rain&hood':'?place=falloux&night&rain&cockpit'
+const url=(env.QA_URL||'http://127.0.0.1:4188/')+link+(env.QA_PARAM?'&'+env.QA_PARAM:'')
 const browser=await chromium.launch({channel:'chromium',headless:true,args:[
   '--enable-gpu','--enable-unsafe-webgpu','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
 const page=await browser.newPage({viewport:{width:1920,height:1080}})
@@ -28,16 +32,16 @@ try{
   const start=await read('start')
   assert.equal(start.backend,new URL(url).searchParams.has('webgl')?'WebGL2':'WebGPU')
   assert.equal(start.car,'rive')
-  assert.equal(start.camera,'Hood')
+  assert.equal(start.camera,bridge?'Hood':'Cockpit')
   assert.equal(start.utc,21.5)
   assert.ok(start.rain===1&&start.wetness===1&&start.traffic>0)
-  assert.match(start.street,/Pont suspendu/)
+  assert.match(start.street,bridge?/Pont suspendu/:/^Rue Falloux$/)
   await page.keyboard.press('h')
   for(const time of [2.4,4.35,5.25,5.72,6.6]){
     await page.waitForFunction(t=>window.__THREE_GAME_DIAGNOSTICS__().time>=t,time,{timeout:18000})
-    const d=await read('bridge-'+time)
+    const d=await read(place+'-'+time)
     assert.ok(d.speed<1&&d.time<time+.42)
-    await page.screenshot({path:out+'/bridge-'+time+'.jpg',quality:96})
+    await page.screenshot({path:out+'/'+place+'-'+time+'.jpg',quality:96})
   }
   await page.keyboard.press('o')
   await page.waitForFunction(()=>window.__THREE_GAME_DIAGNOSTICS__().screen==='photo')
@@ -50,6 +54,8 @@ try{
   await page.keyboard.up('ArrowUp')
   const drive=await read('drive')
   assert.equal(drive.screen,'play')
+  assert.equal(drive.camera,start.camera)
+  if(!bridge)assert.equal(drive.street,'Rue Falloux')
   assert.equal(drive.audio,'running')
   assert.deepEqual(errors,[])
   assert.deepEqual(warnings,[])

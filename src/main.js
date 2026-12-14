@@ -86,7 +86,8 @@ class Langeais {
     this.nav=new Exploration(net,car,this.notify)
     this.sound?.prepare(net)
     this.cam=new CameraRig(stage.camera,net)
-    if(options.has('hood'))this.cam.mode=1
+    if(options.has('cockpit'))this.cam.mode=2
+    else if(options.has('hood'))this.cam.mode=1
     this.traffic=new Traffic(net)
     this.rail=new RailTraffic(net)
     this.civilians=new TrafficModels(stage,factory)

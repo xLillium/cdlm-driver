@@ -13,6 +13,7 @@ const PLACES=[
  ['anne','Rue Anne de Bretagne',171599802,94,1],
  ['eglise','Place Saint-Jean',1173984517,5,1],
  ['gare','Gare de Langeais',171603657,62,1],
+ ['falloux','Rue Falloux',1151011752,3.8,1],
  ['bridge','Pont suspendu',23453430,260,-1],
  ['south','Route de Lignières',171234697,160,1],
  ['tours','Rue de Tours',39195804,71,-1],
