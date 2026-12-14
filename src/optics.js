@@ -23,12 +23,13 @@ export class Optics {
     const color=image.getTextureNode('output')
     const depth=image.getTextureNode('depth')
     const gtao=this.gtao=ao(depth,null,camera)
-    gtao.resolutionScale=.58
+    gtao.resolutionScale=this.ambientScale()
     gtao.radius.value=1.48
     gtao.thickness.value=1.35
     gtao.scale.value=1.16
     gtao.samples.value=15
     const obscurance=gtao.getTextureNode()
+    const aoScale=reference('resolutionScale','float',gtao)
     const glow=this.glow=bloom(color,.25,.28,1.10)
     glow.setResolutionScale(.34)
     const pipeline=this.renderPipeline=new T.RenderPipeline(renderer)
@@ -39,9 +40,10 @@ export class Optics {
       const z=worldZ(at).negate().toVar()
       const ambient=obscurance.sample(at).r.toVar()
       const total=float(1).toVar()
-      // Preserve silhouettes and fine rails while filtering the half-res AO.
+      // Preserve silhouettes and fine rails when reconstructing contact shadows.
+      const spacing=aoScale.max(.125).reciprocal().mul(.43).max(1).div(screenSize)
       for(const [x,y] of [[-1.6,.6],[.6,1.6],[1.6,-.6],[-.6,-1.6]]){
-        const off=at.add(vec2(x,y).div(screenSize))
+        const off=at.add(vec2(x,y).mul(spacing))
         const tap=exp(abs(worldZ(off).add(z)).mul(-4.3)).mul(.65)
         ambient.addAssign(obscurance.sample(off).r.mul(tap))
         total.addAssign(tap)
@@ -60,13 +62,21 @@ export class Optics {
     })
     pipeline.outputNode=grade()
   }
+  ambientScale(){
+    // Keep five radial steps in each direction for the close shadow under
+    // the car. Above 1080p the full-resolution depth-aware filter can
+    // reconstruct from the same angular grid.
+    const {stage}=this
+    const cap=stage.quality==='ultra'?864:464
+    return Math.min(stage.quality==='ultra'?.82:.55,cap/stage.canvas.height)
+  }
   update(){
     const {stage}=this
     this.night.value=stage.hour;this.dusk.value=stage.dusk;this.rain.value=stage.rain
     this.sunDir.value.copy(stage.sunVector)
     this.atmosphere.update()
     if(this.gtao){
-      this.gtao.resolutionScale=stage.quality==='ultra'?.82:.55
+      this.gtao.resolutionScale=this.ambientScale()
       this.glow.strength.value=.25+stage.hour*.19
     }
   }

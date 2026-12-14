@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { Matrix4, Quaternion, Vector3 } from 'three'
+import { Color, Matrix4, Quaternion, Vector3 } from 'three'
 import { trainFactory } from '../../src/vehicle_train.js'
 import { track } from '../../src/math.js'
 
@@ -153,4 +153,19 @@ test('the raised pantograph maintains both rigid link lengths and tyre roll foll
     for (const axle of t.axles) near(axle.rotation.x, -s/.46)
   }
   t.dispose()
+})
+
+test('train interiors fade to black without changing the daylight shader layout', () => {
+  const train = make()
+  const saloon = train.lights.Saloon, glass = train.lights.Glass
+  for (const night of [0, .35, 1, .84, 0, 1]) {
+    train.update({ night })
+    for (const [material, gain, tint] of [[saloon, .27, 0xffe6bc], [glass, .17, 0xfcd8ac]]) {
+      assert.equal(material.emissiveIntensity, gain)
+      const expected = new Color(tint).multiplyScalar(night)
+      for (const component of ['r', 'g', 'b']) near(material.emissive[component], expected[component])
+      if (!night) assert.equal(material.emissive.getHex(), 0)
+    }
+  }
+  train.dispose()
 })

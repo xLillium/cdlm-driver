@@ -185,6 +185,13 @@ function rig(template) {
     }
     lights[part] = mat
   })
+  // Three caches a separate graph for zero-valued intensity. Dim these
+  // two materials through their linear colour uniforms so a first sighting
+  // at dusk reuses the daylight program, with exact black when unlit.
+  const saloonLight = lights.Saloon.emissive.clone()
+  const windowLight = lights.Glass.emissive.clone()
+  lights.Saloon.emissiveIntensity = .27
+  lights.Glass.emissiveIntensity = .17
   const cars = ['A', 'M', 'B'].map(get)
   const stations = cars.map(car => -car.position.z)
   const bogies = cars.flatMap(car => [get('Bogie' + car.name + '1'), get('Bogie' + car.name + '2')])
@@ -277,9 +284,9 @@ function rig(template) {
     lights.TailB.emissiveIntensity = forward ? 1.85 + night * .75 : 0
     lights.Warning.emissiveIntensity = moving && Math.sin(elapsed * 10) > 0 ? 3.6 : 0
     lights.Ceiling.emissiveIntensity = .83 + night * 3.9
-    lights.Saloon.emissiveIntensity = .27 * night
+    lights.Saloon.emissive.copy(saloonLight).multiplyScalar(night)
     lights.Glass.opacity = .694 - night * .24
-    lights.Glass.emissiveIntensity = .17 * night
+    lights.Glass.emissive.copy(windowLight).multiplyScalar(night)
   }
   function dispose() {
     root.removeFromParent()

@@ -57,6 +57,7 @@ try{
     const start=game.diagnostics()
     const resources=[],backend=renderer.backend
     const pipeline=backend.createRenderPipeline,draw=backend.draw
+    const nodes=renderer._nodes,builder=nodes.getForRender
     if(opts.trace){
       const seen=new WeakSet()
       const save=(ro,event,duration)=>{
@@ -66,6 +67,16 @@ try{
         const l=stage.landmarks.find(l=>l.high===parent||l.low===parent)
         resources.push([round(cmd?.s||0),game.frame,event,round(duration),l?.name||parent.name,mesh.name,
           ro.material.name||ro.material.type,ro.camera===stage.sun.shadow.camera?'sun':ro.camera===stage.camera?'main':'other'])
+      }
+      // A new shader graph can reuse the final device pipeline and still
+      // block presentation. Record these misses independently of compilation.
+      nodes.getForRender=function(ro,...args){
+        if(this.get(ro).nodeBuilderState!==undefined)return builder.call(this,ro,...args)
+        const t=performance.now()
+        try{return builder.call(this,ro,...args)}finally{
+          const cost=performance.now()-t
+          if(cost>.5)save(ro,'graph',cost)
+        }
       }
       backend.createRenderPipeline=function(ro,...args){
         const t=performance.now()
@@ -110,7 +121,7 @@ try{
         window.__THREE_GAME_TEST_HOOKS__.setPausedForScreenshot(false)
       })
     }finally{
-      if(opts.trace){backend.draw=draw;backend.createRenderPipeline=pipeline}
+      if(opts.trace){backend.draw=draw;backend.createRenderPipeline=pipeline;nodes.getForRender=builder}
       controls.poll=poll
       game.loop=loop
       window.__THREE_GAME_TEST_HOOKS__.setPausedForScreenshot(true)
