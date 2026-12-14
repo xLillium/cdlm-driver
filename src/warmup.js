@@ -95,3 +95,22 @@ export async function prepareDrive(stage,model,observation){
     for(const o of culled)o.frustumCulled=true
   }
 }
+
+// Compiling pipelines and submitting the first transfers can leave more than
+// a second of work queued on a cold GPU. Fence only at startup. Never block
+// the render loop on a readback or a gl.finish().
+export async function finishUploads(renderer){
+  const backend=renderer.backend
+  if(backend.isWebGPUBackend){
+    await backend.device.queue.onSubmittedWorkDone()
+    return
+  }
+  const gl=backend.gl
+  const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+  if(!fence)return
+  gl.flush()
+  try{
+    while(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)
+      await new Promise(resolve=>requestAnimationFrame(resolve))
+  }finally{gl.deleteSync(fence)}
+}

@@ -34,7 +34,7 @@ export function indexControls(net){
   }
 }
 
-function crossings(path){
+export function crossings(path){
   const events=[],seen=new Set()
   for(const p of path.pts){
     if(!p.way||seen.has(p.way))continue

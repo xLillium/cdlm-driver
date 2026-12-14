@@ -1,7 +1,7 @@
 import {SoundStage} from './sound.js'
 import {readLevels} from './sound/mix.js'
 import {FrameTimes} from './pacing.js'
-import {prepareDrive} from './warmup.js'
+import {prepareDrive,finishUploads} from './warmup.js'
 import {Stage} from './stage.js'
 import {RoadNetwork} from './network.js'
 import {Driver,STEP} from './driving.js'
@@ -107,8 +107,30 @@ class Langeais {
     this.residents.prepare()
     this.civilians.prepare()
     await Promise.all([prepareDrive(stage,this.model,this.observation),this.sound?.ready])
-    progress(99,'Ready to drive')
-    this.render(0,this.controls.poll(),true)
+    progress(98,'Preparing the south bank')
+    // Entering free roam jumps from the bridge portrait to the approach.
+    // Prime the real chase view and HUD without moving the world clock.
+    const input=this.controls.poll()
+    // Rasterizing canvas, text and browser filters also compiles GPU
+    // pipelines. Present both interfaces behind the loading screen.
+    document.body.classList.add('starting')
+    this.ui.state('play')
+    el('guidance').hidden=true
+    this.ui.tach.draw(car)
+    this.ui.atlas.hud(car,car.yaw,0)
+    this.render(0,input)
+    await finishUploads(stage.renderer)
+    await tick()
+    this.render(0,input)
+    await tick()
+    progress(99,'Preparing the RIVE 37 GT')
+    this.ui.state('title')
+    this.render(0,input,true)
+    await tick()
+    this.render(0,input,true)
+    await finishUploads(stage.renderer)
+    await tick()
+    document.body.classList.remove('starting')
     this.change('title')
     if(options.has('drive')||options.has('place')){
       this.launch()

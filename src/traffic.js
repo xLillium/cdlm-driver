@@ -1,6 +1,6 @@
 import {angle,clamp,damp,dist,random,track} from './math.js'
 import {STEP} from './driving.js'
-import {approach} from './priority.js'
+import {approach,crossings} from './priority.js'
 
 const palette=[0x8e3030,0x26374d,0xcac7b7,0x355649,0x8c979b,0x47372f,0x606974,0xdedbcf,0x667857,0x272d32,0xc09b4e,0x426078]
 // Waypoints chosen on the actual map. All intermediate links are computed
@@ -41,6 +41,9 @@ export class Traffic {
       const path=net.path(links,true)
       if(!path||path.length<100)continue
       path.last=links.at(-1)
+      // Resolve stop lines and give-way rules during map preparation. Doing
+      // all initial routes at once is expensive on the first driving tick.
+      path.controls=crossings(path)
       this.routes.push(path)
     }
     const add=(route,s,manual=false)=>{

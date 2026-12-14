@@ -31,7 +31,9 @@ kbd svg{width:1.2em;height:1.2em;stroke-width:2}
 .eyebrow i{width:24px;height:1px;background:currentColor;opacity:.8}
 #world{display:block;touch-action:none}
 #vignette {pointer-events:none;background:radial-gradient(ellipse at 50% 44%,transparent 44%,#010e1512 80%,#030f1940 117%)}
-[data-state=loading] #loader{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:radial-gradient(ellipse at 50% 40%,#153337,#071719 80%);text-align:center;z-index:10}
+[data-state=loading] #loader,.starting #loader{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:radial-gradient(ellipse at 50% 40%,#153337,#071719 80%);text-align:center;z-index:10}
+/* Let the first real frames reach the compositor before offering control. */
+body.starting #loader{background:radial-gradient(ellipse at 50% 40%,#153337fc,#071719fc 80%)}
 #loader img{width:65px}
 #loader h1{font-size:clamp(60px,6.5vw,120px);padding-right:.08em}
 #loadingText{font-size:14px;color:#c5cfce;margin-top:16px;letter-spacing:.04em;max-width:min(420px,86vw)}
