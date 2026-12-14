@@ -497,6 +497,16 @@ test('RIVE batching retains all triangles, original pivots, tyre width and per-v
   assert.equal(fresh.indices, old.indices)
   assert.ok(fresh.calls < old.calls - 46)
   assert.ok(car.paint && car.paint !== original.paint)
+  const body = car.native.getObjectByName('RIVE_37_GT_Surface · fittings')
+  const mask = body.geometry.attributes.enamel
+  assert.equal(mask.count, body.geometry.attributes.position.count)
+  const names = /^(02|04|25) /
+  const decal = original.native.getObjectByName('RIVE_37_GT_Surface').children
+    .filter(mesh => names.test(mesh.material.name))
+  assert.equal(decal.length, 3)
+  const count = decal.reduce((n, mesh) => n + mesh.geometry.attributes.position.count, 0)
+  assert.equal(mask.array.reduce((n, v) => n + v, 0), count)
+  assert.ok(count > 6000 && count < mask.count / 2)
   const state = { speed: 17, steer: .38, pitch: .012, roll: -.027,
     compression: [.015, -.018, .032, -.005], rpm: 3920 }
   const road = { height: (x, z) => .022 * x - .012 * z }
@@ -512,6 +522,7 @@ test('RIVE batching retains all triangles, original pivots, tyre width and per-v
     const source = other.wheel.getObjectByName(other.wheel.name + '_Surface')
     const result = w.wheel.getObjectByName(w.wheel.name + '_Surface · fittings')
     const attrs = result.geometry.attributes
+    assert.ok(attrs.enamel.array.every(v => v === 0))
     let j = 0
     for (const part of source.children) {
       const m = part.material

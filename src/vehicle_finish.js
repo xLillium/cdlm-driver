@@ -19,6 +19,7 @@ export function bakeFinish(group, material, resources) {
   const normal = new Float32Array(size * 3)
   const color = new Float32Array(size * 3)
   const finish = new Float32Array(size * 4)
+  const enamel = new Float32Array(size)
   const indices = size > 65535 ? new Uint32Array(length) : new Uint16Array(length)
   const geom = new T.BufferGeometry()
   const transform = new T.Matrix3(), v = new T.Vector3()
@@ -32,6 +33,11 @@ export function bakeFinish(group, material, resources) {
     transform.getNormalMatrix(part.matrix)
     const m = part.material
     const {attributes: a, index} = part.geometry
+    // The pinstripe finish is also used on the rims. Only the body carries
+    // the continuous field across the ivory, gold and ink of the livery.
+    if (group.name === 'RIVE_37_GT_Surface' && /^(02|04|25) /.test(m.name)) {
+      enamel.fill(1, start, start + a.position.count)
+    }
     for (let i = 0; i < a.position.count; i++) {
       const j = start + i
       v.fromBufferAttribute(a.position, i).applyMatrix4(part.matrix).toArray(pos, j * 3)
@@ -55,6 +61,7 @@ export function bakeFinish(group, material, resources) {
   geom.setAttribute('normal', new T.BufferAttribute(normal, 3))
   geom.setAttribute('color', new T.BufferAttribute(color, 3))
   geom.setAttribute('finish', new T.BufferAttribute(finish, 4))
+  geom.setAttribute('enamel', new T.BufferAttribute(enamel, 1))
   const mesh = new T.Mesh(geom, material)
   mesh.name = group.name + ' · fittings'
   mesh.receiveShadow = true
