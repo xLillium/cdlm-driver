@@ -111,7 +111,10 @@ export class Stage {
     this.skylight=new Skylight(this,field)
     this.wetStreet=new WetStreet(this)
     this.shower=new Shower(this,net)
-    if(paint)this.paintRain=new PaintRain(paintTextures(paint))
+    if(paint){
+      this.paintRain=new PaintRain(paintTextures(paint))
+      this.paintRain.reset(this.rain)
+    }
     this.mist=new Mist(this)
     return this.mats
   }

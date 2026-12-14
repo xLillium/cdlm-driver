@@ -24,7 +24,7 @@ The whole map is open from the first drive. Each photograph below is an in-game 
 |:---|:---|
 | **Le pont suspendu** · Press **T** for golden hour. | **Rue Gambetta** · Follow the shopfronts to the château. |
 | [![Driver's view across the bridge, with rear-view mirror and gauges](docs/images/cockpit.jpg)](https://cdlm-driver.vercel.app/?place=south) | [![Hedges and houses along Allée du Champ de la Motte](docs/images/motte.jpg)](https://cdlm-driver.vercel.app/?place=motte) |
-| **Rive sud** · Try the crossing in the rain with **G**. | **Champ de la Motte** · Wind back down to the old town. |
+| **Rive sud** · [Cross in the rain](https://cdlm-driver.vercel.app/?drive&rain&hood), then press **G** to clear the sky. | **Champ de la Motte** · Wind back down to the old town. |
 
 [Château](https://cdlm-driver.vercel.app/?place=chateau) &nbsp; / &nbsp; [Place Saint-Jean](https://cdlm-driver.vercel.app/?place=eglise) &nbsp; / &nbsp; [Gare](https://cdlm-driver.vercel.app/?place=gare) &nbsp; / &nbsp; [La Roumer](https://cdlm-driver.vercel.app/?place=river) &nbsp; / &nbsp; [Les Mistrais](https://cdlm-driver.vercel.app/?place=mistrais) &nbsp; / &nbsp; [Collège](https://cdlm-driver.vercel.app/?place=college)
 

@@ -57,8 +57,14 @@ class Langeais {
     this.evening=new EveningDrive()
     if(options.has('evening')){
       this.evening.begin(this.weather,GOLD)
-      this.stage.resetTime(this.weather)
     }
+    // Shared drives can start in a settled shower. This never changes the
+    // player's stored preferences. G still clears the rain normally.
+    if(options.has('rain')){
+      this.evening.overrideRain(this.weather)
+      this.stage.rain=this.stage.wetness=1
+    }
+    this.stage.resetTime(this.weather)
     this.playTime=0;this.sceneTime=0;this.lightSwitch=null;this.frame=0
     this.last=0;this.acc=0;this.hold=false;this.stateTime=0
     this.pacing=new FrameTimes()
@@ -79,6 +85,7 @@ class Langeais {
     this.nav=new Exploration(net,car,this.notify)
     this.sound?.prepare(net)
     this.cam=new CameraRig(stage.camera,net)
+    if(options.has('hood'))this.cam.mode=1
     this.traffic=new Traffic(net)
     this.rail=new RailTraffic(net)
     this.civilians=new TrafficModels(stage,factory)
@@ -230,7 +237,7 @@ class Langeais {
       camera:this.promenade.active?'Tour':this.walk.active?'Walk':cam.names[cam.mode],
       scenic:this.promenade.active?{s:this.promenade.s,shot:this.promenade.cut}:null,fps:this.pacing.fps,pacing:this.pacing.summary(),odometer:car.odometer,collisions:car.collisions,
       overcast:stage.overcast,evening:this.evening.active?(this.evening.held?'held':'running'):'off',
-      rain:stage.rain,wetness:stage.wetness,night:stage.hour,dusk:stage.dusk,
+      rain:stage.rain,wetness:stage.wetness,paintWater:stage.paintRain?.amount,night:stage.hour,dusk:stage.dusk,
       utc:stage.daylight.utc,time:this.playTime,route:this.nav.goal?.name||null,quality:stage.quality,loadMs:this.loadMs,
       traffic:this.traffic.near.length,pedestrians:this.residents.live.size,walking:this.walk.active}
   }

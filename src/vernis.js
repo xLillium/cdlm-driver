@@ -39,7 +39,7 @@ export function underCover(roofList,position){
 // Sample in that frame to keep the fine details stuck to the curved body.
 // The runner layer falls towards -Y on the doors and sheds towards +X on the
 // bonnet. The stationary population never scrolls with the car or the camera.
-function drops(data,water,flow,wet){
+function drops(data,water,flow,cycle,wet){
   const {caps,tracks,spacing,stride}=data
   return Fn(()=>{
     const result=vec4(0).toVar()
@@ -57,7 +57,14 @@ function drops(data,water,flow,wet){
       const sample=(map,coord,x,y,offset,scale)=>{
         const value=texture(map,coord.div(scale).add(offset)).grad(x.div(scale),y.div(scale))
         const birth=value.a.div(value.b.max(.004)).mul(.77)
-        const amount=smoothstep(birth,birth.add(.245),wet)
+        let amount=smoothstep(birth,birth.add(.245),wet)
+        if(map===caps){
+          // A pinned drop thins slowly and refills quickly on impact.
+          // Vary the time across tiles. Only resolved caps need animation.
+          const age=cycle.add(dot(q,vec3(1.23,-1.43,.816))).add(birth.mul(1.17)).fract()
+          const refill=smoothstep(0,.024,age).mul(smoothstep(.76,.994,age).oneMinus())
+          amount=amount.mul(mix(1,refill,smoothstep(.26,.86,value.b)))
+        }
         return vec3(value.rg.mul(255/127).sub(128/127),value.b).mul(amount)
       }
       const top=sample(caps,q.xz,dx.xz,dy.xz,0,spacing).mul(w.y).toVar()
@@ -83,7 +90,7 @@ function drops(data,water,flow,wet){
 function varnish(material,paint,mixed){
   const {water,flow,data}=paint
   const wet=water.x.mul(mixed?attribute('enamel','float'):float(1))
-  const field=drops(data,water,flow,wet)
+  const field=drops(data,water,flow,paint.cycle,wet)
   // Rotate only the perturbation. Translating the world position through
   // a kilometre-scale scene here would introduce visible swimming.
   const base=negateOnBackSide(normalViewGeometry)
@@ -108,6 +115,7 @@ function varnish(material,paint,mixed){
 export class PaintRain {
   water=uniform(new T.Vector4(0,0,0,0))
   flow=uniform(0)
+  cycle=uniform(0)
   enabled=true
   constructor(data){
     this.data=data
@@ -131,6 +139,7 @@ export class PaintRain {
   }
   reset(deposit){
     this.amount=deposit
+    this.cycle.value=0
     this.down=0;this.back=0;this.sweep=0
   }
   update(dt,stage,speed){
@@ -150,6 +159,7 @@ export class PaintRain {
       const rate=fill+drain
       this.amount+=(fill/rate-this.amount)*-Math.expm1(-rate*dt)
       if(!caught&&this.amount<.001)this.amount=0
+      this.cycle.value=(this.cycle.value+dt*caught*(.183+.061*wind))%1
       const charge=this.amount*this.amount
       this.down=(this.down+dt*(.026+.079*charge)/this.data.stride)%1
       this.back=(this.back+dt*(.0038+.29*wind*wind)*charge*Math.sign(speed)/this.data.stride)%1

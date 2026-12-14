@@ -49,8 +49,10 @@ test('Deposits follow the car through a portal, regardless of which side the eye
   assert.ok(film.amount>.95)
   car.set(1,32,2);eye.set(-6,33,2)
   assert.equal(underCover(stage.shower.roofs,car),true)
-  const was=film.amount
+  const was=film.amount,cycle=film.cycle.value
+  assert.ok(cycle>0)
   step(12)
+  assert.equal(film.cycle.value,cycle)
   assert.ok(film.amount<was&&film.amount>.5)
   car.y=36
   assert.equal(underCover(stage.shower.roofs,car),false)
@@ -85,9 +87,10 @@ test('Photo mode locks trails, retreating reverses the bonnet flow, quality only
   assert.equal(film.back,0)
   step(.09,27)
   assert.ok(film.sweep>0&&film.back>0)
-  const snapshot=film.water.value.clone()
+  const snapshot=film.water.value.clone(),cycle=film.cycle.value
   for(let i=0;i<180;i++)step(0,-24)
   assert.deepEqual(film.water.value,snapshot)
+  assert.equal(film.cycle.value,cycle)
   step(.03,-24)
   assert.ok(film.back<snapshot.z)
   assert.ok(film.flow.value>.9)

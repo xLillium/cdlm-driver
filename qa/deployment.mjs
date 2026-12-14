@@ -59,7 +59,7 @@ try{
  assert.equal(drive.collisions,0)
  await page.screenshot({path:out+'/drive.jpg',quality:92})
  await page.keyboard.press('Escape')
- for(const f of ['assets/Rive37.glb','map/world.json.gz','map/lamplight.bin.gz','map/skyfield.bin.gz','arrival/quai.webp']){
+ for(const f of ['assets/Rive37.glb','map/world.json.gz','map/lamplight.bin.gz','map/skyfield.bin.gz','textures/vernis.bin.gz','arrival/quai.webp']){
   assert.ok(seen.includes(f),f+' not served')
  }
  for(const f of files){
