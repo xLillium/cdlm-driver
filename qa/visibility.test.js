@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Frustum,Box3,Vector3 as V,BufferAttribute,FrontSide,DoubleSide,Matrix4} from 'three'
+import {StreetSelection} from '../src/ranges.js'
 import {rectangles,asWall,WallCone,partition,StreetVisibility} from '../src/visibility.js'
 
 const positions=new BufferAttribute(new Float32Array([
@@ -142,4 +143,40 @@ test('reused section list contains every box in the moving frustum',()=>{
     for(const part of tile.chunks)if(f.intersectsBox(part.box))assert.ok(listed.has(part))
   }
   assert.ok(visibility.revision>1&&visibility.revision<60)
+})
+
+test('every stable decision agrees with independent box tests through turns, zooms and LOD changes',()=>{
+  const view=new StreetVisibility({mats:{},landmarks:[],surfaces:[],architecture:[]})
+  const camera=new PerspectiveCamera(58,16/9,.12,3800)
+  const exact=new Frustum(),matrix=new Matrix4()
+  const boxes=[],chosen=[]
+  const selection=new StreetSelection()
+  for(let i=0;i<630;i++){
+    const r=[.16,1,16,150,920,3780,3990][i%7]
+    const angle=Math.PI*2*i/630
+    const centre=new V(854+r*Math.sin(angle),75+r*Math.sin(i*.155)*.3,-561+r*Math.cos(angle))
+    boxes.push(new Box3().setFromCenterAndSize(centre,new V(i%9+1,i%12+.5,i%6+.1)))
+  }
+  let reused=0,boundary=0
+  for(let i=0;i<270;i++){
+    camera.position.set(854+i*.026,75+.14*Math.sin(i*.1),-561-i*.03)
+    camera.rotation.set(.013*Math.cos(i*.05),i*.0022,0)
+    camera.fov=i<173?58+i*.02:37
+    camera.updateProjectionMatrix()
+    if(i===12)view.sites++
+    view.enabled=!(i>=114&&i<122)
+    view.update(camera)
+    camera.updateMatrixWorld()
+    exact.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    const reuse=selection.reuse(exact,view,view.sites)
+    if(i===12||!view.enabled)assert.equal(reuse,false)
+    if(reuse)reused++
+    for(const [j,box] of boxes.entries()){
+      if(!reuse)chosen[j]=selection.sees(box,exact,view)
+      assert.equal(chosen[j],exact.intersectsBox(box))
+    }
+    boundary+=selection.edge.length
+  }
+  assert.ok(reused>100)
+  assert.ok(boundary>100)
 })

@@ -27,12 +27,16 @@ export class SurveySurface extends T.Mesh {
   intersectsFrustum(frustum){
     const {active,geometry,castShadow,visibility,runs,region}=this
     const tiles=region?.enabled?region.near:this.tiles
+    const sight=runs?.sight
+    if(sight?.reuse(frustum,visibility,region?.revision??visibility.sites))return runs.count>0
     if(runs)runs.clear()
     const index=geometry.index
     let count=0,n=0,dirty=-1,first=null
     for(let i=0;i<tiles.length;i++){
       const tile=tiles[i]
-      if(!tile.obj.visible||(castShadow&&!tile.obj.castShadow)||!frustum.intersectsBox(tile.box))continue
+      if(!tile.obj.visible||(castShadow&&!tile.obj.castShadow))continue
+      const inFrame=sight?sight.sees(tile.box,frustum,visibility):frustum.intersectsBox(tile.box)
+      if(!inFrame)continue
       // Keep the original material sort origin when a doorway or a whole
       // block leaves the index list. Coplanar trim must retain draw order.
       first??=tile
@@ -156,6 +160,7 @@ export class SurveyRegion {
         near.length=n
       }else batchVisibility(row.tiles,eye,factor,row.near)
       row.enabled=true
+      row.revision=(row.revision??0)+1
     }
   }
 }

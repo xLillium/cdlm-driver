@@ -127,7 +127,27 @@ export function asWall(a,b,facing,owner){
     score:0,box:new Box3().setFromPoints([a,b])}
 }
 
+// The same conservative envelope used for sections also tells us when
+// the parent cannot cross the edge of the image. Only the ambiguous band
+// needs another exact box test until the eye leaves the envelope.
+export function classifyBox(box,origin,planes){
+  const {min,max}=box
+  const x=Math.max(max.x-origin.x,origin.x-min.x)
+  const y=Math.max(max.y-origin.y,origin.y-min.y)
+  const z=Math.max(max.z-origin.z,origin.z-min.z)
+  const pad=Math.sqrt(x*x+y*y+z*z)*turn+travel+lift+.002
+  let inside=1
+  for(let i=0;i<6;i++){
+    const plane=planes[i],n=plane.normal
+    const d=n.x*(n.x<0?min.x:max.x)+n.y*(n.y<0?min.y:max.y)+n.z*(n.z<0?min.z:max.z)+plane.constant
+    if(d< -pad)return -1
+    if(d<=pad)inside=0
+  }
+  return inside
+}
+
 export class StreetVisibility {
+  sites=0
   enabled=true
   grid=new Map()
   count=0
@@ -193,8 +213,9 @@ export class StreetVisibility {
     if(dx*dx+dz*dz<travel*travel&&Math.abs(this.origin.y-eye.y)<lift){
       let ready=this.occluding===this.occlusion&&camera.near===this.near&&camera.far===this.far
       for(let i=0;i<6&&ready;i++){
-        const a=current.planes[i].normal,b=this.frustum.planes[i].normal
-        if(a.distanceToSquared(b)>turn*turn)ready=false
+        const a=current.planes[i],b=this.frustum.planes[i]
+        if(a.normal.distanceToSquared(b.normal)>turn*turn||
+          Math.abs(a.distanceToPoint(this.origin)-b.distanceToPoint(this.origin))>travel+lift)ready=false
       }
       for(let i=0;i<this.count;i++)if(!this.cones[i].owner.visible){ready=false;break}
       if(ready)return
@@ -232,24 +253,17 @@ export class StreetVisibility {
   // A camera move of e metres changes the signed plane distance by at
   // most e + |delta normal| * range. Pad each child conservatively. The
   // parent still uses the precise frustum for sorting and LOD changes.
+  classify(box){
+    return classifyBox(box,this.origin,this.frustum.planes)
+  }
   sections(tile){
     if(tile.visibilityFrame===this.revision)return tile.sections
     tile.visibilityFrame=this.revision
     const active=tile.selection??=[]
     active.length=0
     const origin=this.origin,planes=this.frustum.planes
-    outer:for(const part of tile.chunks){
-      const {box}=part,{min,max}=box
-      const x=Math.max(max.x-origin.x,origin.x-min.x)
-      const y=Math.max(max.y-origin.y,origin.y-min.y)
-      const z=Math.max(max.z-origin.z,origin.z-min.z)
-      const pad=Math.sqrt(x*x+y*y+z*z)*turn+travel+lift+.002
-      for(let i=0;i<6;i++){
-        const plane=planes[i],n=plane.normal
-        const d=n.x*(n.x<0?min.x:max.x)+n.y*(n.y<0?min.y:max.y)+n.z*(n.z<0?min.z:max.z)
-        if(d+plane.constant< -pad)continue outer
-      }
-      if(!this.hidden(box))active.push(part)
+    for(const part of tile.chunks){
+      if(classifyBox(part.box,origin,planes)>=0&&!this.hidden(part.box))active.push(part)
     }
     tile.sections=active.length===tile.chunks.length?null:active
     return tile.sections

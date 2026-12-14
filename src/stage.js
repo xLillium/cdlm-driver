@@ -268,7 +268,9 @@ export class Stage {
     for(const l of this.landmarks){
       const d=l.box.distanceToPoint(focus)
       const range=this.quality==='ultra'?l.distance:l.distance*(this.quality==='performance'?.48:.734)
-      l.high.visible=!l.low||d<range
+      const show=!l.low||d<range
+      if(show!==l.high.visible)this.visibility.sites++
+      l.high.visible=show
       if(l.low)l.low.visible=!l.high.visible && d<2000
     }
   }

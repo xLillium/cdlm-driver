@@ -1,5 +1,35 @@
 import {REVISION} from 'three'
 
+// The driver can see the same blocks for several frames. Keep the
+// selected runs, including their first sort origin, only while the same
+// tiles and occlusion cones are live and every boundary test agrees.
+// Auxiliary cameras and solar casters use their independent exact scans.
+export class StreetSelection {
+  revision=-1
+  edge=[]
+  visible=[]
+  reuse(frustum,view,membership){
+    if(view.enabled&&view.revision>0&&view.revision===this.revision&&membership===this.membership){
+      let i=0
+      for(;i<this.edge.length;i++)if(frustum.intersectsBox(this.edge[i])!==this.visible[i])break
+      if(i===this.edge.length)return true
+    }
+    this.revision=view.enabled?view.revision:-1
+    this.membership=membership
+    this.edge.length=this.visible.length=0
+    return false
+  }
+  sees(box,frustum,view){
+    if(!view.enabled||!view.revision)return frustum.intersectsBox(box)
+    const result=view.classify(box)
+    if(result)return result>0
+    const visible=frustum.intersectsBox(box)
+    this.edge.push(box)
+    this.visible.push(visible)
+    return visible
+  }
+}
+
 // All buildings in a survey surface share their vertex streams, finish and
 // render state. Their indices are already in paint order. Keep a single
 // immutable copy on the device and submit only visible contiguous runs.
@@ -78,6 +108,7 @@ export function installRuns(backend,surfaces){
   for(const mesh of surfaces){
     const shared=layouts.get(mesh.tiles)
     mesh.runs=new IndexRuns(mesh,shared)
+    if(mesh.visibility)mesh.runs.sight=new StreetSelection()
     if(!shared)layouts.set(mesh.tiles,mesh)
   }
   return true
