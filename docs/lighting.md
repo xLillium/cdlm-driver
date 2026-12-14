@@ -31,6 +31,44 @@ Run `python scripts/ciel.py` from the repository root with [the generator depend
 
 The bake produces a half-float volume with 48 relative azimuths, 72 view elevations and 81 Sun elevations. Half of the viewing samples lie within 15° of the horizon. Near sunset the intervals between Sun elevations are about half a degree. [The direct and diffuse light table](../src/irradiance.json) uses the same solar coordinates. The renderer samples the volume for sky radiance and adjusts the beam colour, ambient fill and haze as the light fades. The blue-hour fill and cloud colours include artistic adjustments. Run `python scripts/scattering.py` to regenerate the two files without an internet connection.
 
+## Valley haze
+
+[Look west from the suspension bridge](https://cdlm-driver.vercel.app/releases/v0.5.0/light.html#west/sundown) at 20:30, then select the view above the rooftops. The lit bank, distant slopes and nearby parapet each have a different amount of air in front of them. The sky and cloud cache still supply the background.
+
+[The air model](../src/valley.js) reads four bearings from the existing sky table at each of its 81 solar elevations. It interpolates these samples with the drive clock. Two forward lobes approximate light scattered towards the viewer. A broader term adds colour when facing away from the sun.
+
+[Local light access](../src/sky-access.js) uses the sky probes along the first 48 m of the solar bearing. This keeps sheltered streets cooler. To estimate where the ridge hides the sun, the game samples the terrain along three lines every 16 m, starting 40 m from the camera and ending at 1,192 m. The ridge softens the forward glow as the sun drops. Both estimates describe the air around the camera. They cannot resolve every branch or a single shaft of light between two roofs.
+
+The damp layer follows the [same sloping plane](../src/river-plane.js) as the Loire. At height `h` above the river, its relative density is `1 / (1 + h / H)²`, with `H = 21 m`. For a straight path of length `s` between nonnegative heights `a` and `b`, the integrated column is exactly `s / ((1 + a/H)(1 + b/H))`. The calculation works for horizontal rays too. An ambient term and distance falloff extend the effect to the far terrain. The depth, colour response and 18–138 m foreground fade are artistic choices. The first 18 m remain clear.
+
+The cabin mirror supplies its own eye. Reflections on the Loire and side channels integrate from the waterline to the reflected object. The visible surface already accounts for the path from the water to the driver. This avoids counting that section twice.
+
+### Repeat the visual checks
+
+With the production build on port 4188, run these checks once with an empty `QA_PARAM` for WebGPU, then again with `$env:QA_PARAM = 'webgl'`. Use separate output folders. The [path check](../qa/valley-paths.mjs) compares the actual GPU response against an 8,192-point numerical integral at three times and weather states.
+
+```powershell
+$env:QA_URL = 'http://127.0.0.1:4188/'
+$env:QA_OUT = 'qa/tmp/paths'
+node qa/valley-paths.mjs
+$env:QA_OUT = 'qa/tmp/sky'
+node qa/sky.mjs at335 at520-west at1466
+```
+
+To rebuild the gallery, run [the capture](../qa/valley.mjs) against v0.4.3 and v0.5.0 with WebGPU at 1920 × 1080. The comparison tool checks the camera transforms and clock before encoding the images.
+
+```powershell
+$env:QA_PARAM = ''
+$env:QA_URL = 'http://127.0.0.1:4288/'
+$env:QA_OUT = 'qa/tmp/before'
+node qa/valley.mjs
+$env:QA_URL = 'http://127.0.0.1:4188/'
+$env:QA_OUT = 'qa/tmp/after'
+node qa/valley.mjs
+$env:QA_OUT = 'qa/tmp/gallery'
+node qa/valley-report.mjs qa/tmp/before qa/tmp/after
+```
+
 ## Moving cloud shadows
 
 Run `python scripts/aerologie.py` after the ephemeris generator. It builds cloud density, two light fields within the clouds, a rain deck and a shadow atlas. For each of 97 positions of the Sun or Moon it integrates the cloud column along the light direction. Indexing the rays at the mean cloud height lets the shadows travel sideways between samples. Time and wind match the two hemispheres currently being blended by the sky renderer.
