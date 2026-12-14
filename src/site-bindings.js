@@ -1,6 +1,6 @@
 import {REVISION,RenderObjectRefreshType} from 'three'
 import {Node,UniformNode,ModelNode,MaterialReferenceNode,ReferenceNode} from 'three/webgpu'
-import {objectGroup} from 'three/tsl'
+import {objectGroup,renderGroup} from 'three/tsl'
 import {STREET_LAYER} from './survey.js'
 
 // The survey meshes have fixed transforms, vertex streams and material
@@ -33,8 +33,8 @@ export class SiteState {
 
 // A SHARED draw does not read object uniforms. Three still runs every
 // animation callback for them. On the fixed survey, these are just the
-// standard material and model lookups. Keep events, arbitrary callbacks
-// and any reference feeding a shared group on the normal path.
+// standard material and model lookups. Keep event nodes, custom references
+// and references resolved from the draw on the normal path.
 function localField(node){
   if(node.updateType!=='object'||node.getUpdateType!==Node.prototype.getUpdateType)return false
   if(node===objectGroup)return true
@@ -46,11 +46,33 @@ function localField(node){
   return false
 }
 
+// Three treats references as per-object by default. These two explicit
+// sources belong to the scene and never change midway through a view.
+// Keep a stamp for each field (not each source, which has many fields).
+// Material references and objects resolved from the draw remain live.
+export class ViewFields {
+  constructor(fog,shadow){
+    this.fog=fog
+    this.shadow=shadow
+  }
+  stamp(node,map){
+    if(node.constructor!==ReferenceNode||node.node?.groupNode!==renderGroup||!node.object||
+      (node.object!==this.fog&&node.object!==this.shadow))return
+    if(this.map!==map){
+      this.map=map
+      this.stamps=new WeakMap()
+    }
+    let row=this.stamps.get(node)
+    if(!row)this.stamps.set(node,row={renderId:-1})
+    return row
+  }
+}
+
 // A compiled shader has a fixed update list. For nodes whose update key
 // is the node itself, consult Three's actual update stamp. Nested views
 // may have overwritten it. Never assume that the last camera stayed live.
 export class SiteUpdates {
-  constructor(list,frame){
+  constructor(list,frame,view){
     this.map=frame.updateMap
     this.steps=[]
     for(const node of list){
@@ -58,21 +80,23 @@ export class SiteUpdates {
       const direct=node.getUpdateType===Node.prototype.getUpdateType&&
         node.updateReference===Node.prototype.updateReference
       const type=direct?node.updateType:null
-      const stamp=type==='render'||type==='frame'?this.map.get(node):null
-      this.steps.push({node,stamp,render:type==='render'})
+      const field=view?.stamp(node,this.map)
+      const stamp=field||((type==='render'||type==='frame')&&this.map.get(node))
+      this.steps.push({node,stamp,field,render:!!field||type==='render'})
     }
   }
   apply(frame){
     const steps=this.steps
     for(let i=0;i<steps.length;i++){
-      const {stamp,render,node}=steps[i]
+      const {stamp,render,node,field}=steps[i]
       if(stamp&&(render?stamp.renderId===frame.renderId:stamp.frameId===frame.frameId))continue
       frame.updateNode(node)
+      if(field)field.renderId=frame.renderId
     }
   }
 }
 
-function updateFixed(nodes,states){
+function updateFixed(nodes,states,view){
   const plans=new WeakMap(),all=nodes.updateForRender
   nodes.updateForRender=function(ro){
     const state=states.get(ro)
@@ -80,7 +104,7 @@ function updateFixed(nodes,states){
     state.shared=false
     const frame=this.getNodeFrameForRender(ro),list=ro.getNodeBuilderState().updateNodes
     let plan=plans.get(list)
-    if(!plan||plan.map!==frame.updateMap)plans.set(list,plan=new SiteUpdates(list,frame))
+    if(!plan||plan.map!==frame.updateMap)plans.set(list,plan=new SiteUpdates(list,frame,view))
     plan.apply(frame)
   }
 }
@@ -101,7 +125,9 @@ export function siteBindings(stage){
   for(const part of stage.plants?.meshes??[])fixed.add(part)
   stage.parking?.root.traverse(o=>{if(o.isInstancedMesh)fixed.add(o)})
   const states=new WeakMap()
-  if(nodes.nodeFrame?.updateMap instanceof WeakMap&&typeof nodes.updateForRender==='function')updateFixed(nodes,states)
+  if(nodes.nodeFrame?.updateMap instanceof WeakMap&&typeof nodes.updateForRender==='function'){
+    updateFixed(nodes,states,new ViewFields(stage.scene.fog,sun.shadow))
+  }
   const check=nodes.needsRefresh
   nodes.needsRefresh=function(ro){
     const mesh=ro.object

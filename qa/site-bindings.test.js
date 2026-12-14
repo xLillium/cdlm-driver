@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {BoxGeometry,InstancedMesh,MeshStandardMaterial,Color} from 'three'
 import {Node,NodeFrame,UniformNode,ReferenceNode} from 'three/webgpu'
 import {renderGroup} from 'three/tsl'
-import {SiteState,SiteUpdates,siteBindings} from '../src/site-bindings.js'
+import {SiteState,SiteUpdates,ViewFields,siteBindings} from '../src/site-bindings.js'
 
 test('fixed scenery can change draw ranges without replaying frame-independent uniforms',()=>{
   const state=new SiteState(),mesh=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial(),4)
@@ -92,4 +92,30 @@ test('custom reference keys and failed updates retry inside a render',()=>{
   for(const i of [0,1,1,0]){key=i;plan.apply(frame)}
   assert.equal(updates,2)
   assert.equal(tries,5)
+})
+
+test('fog and shadow references refresh per field and camera while model values update per draw',()=>{
+  const fog={density:.22,color:23},shadow={bias:.004},other={bias:.008}
+  const lookups=[[fog,'density'],[fog,'color'],[shadow,'bias'],[other,'bias']]
+  const nodes=lookups.map(([obj,key])=>new ReferenceNode(key,'float',obj).setGroup(renderGroup))
+  const frame=new NodeFrame(),calls=[0,0,0,0]
+  frame.renderId=12
+  for(const [i,node] of nodes.entries()){
+    frame.updateNode(node)
+    const update=node.update
+    node.update=function(f){calls[i]++;return update.call(this,f)}
+  }
+  const view=new ViewFields(fog,shadow)
+  const a=new SiteUpdates(nodes,frame,view),b=new SiteUpdates(nodes.slice(0,3),frame,view)
+  a.apply(frame);b.apply(frame);a.apply(frame)
+  assert.deepEqual(calls,[1,1,1,2])
+  frame.renderId=13;fog.density=.8;shadow.bias=.008
+  b.apply(frame);a.apply(frame)
+  assert.equal(nodes[0].node.value,.8)
+  assert.equal(nodes[2].node.value,.008)
+  assert.deepEqual(calls,[2,2,2,3])
+  frame.renderId=12;fog.density=.22
+  a.apply(frame);b.apply(frame)
+  assert.equal(nodes[0].node.value,.22)
+  assert.deepEqual(calls,[3,3,3,4])
 })
