@@ -49,6 +49,16 @@ export function instrumentDrive(game){
   time('submit',backend,'finishRender')
   time('attributes',backend,'updateAttribute')
   time('textures',backend,'updateTexture')
+  const uniformCalls=field('uniformCalls'),uniformBytes=field('uniformBytes')
+  const sharedCalls=field('sharedCalls'),objectCalls=field('objectCalls')
+  wrap(backend,'updateBinding',fn=>function(binding,...args){
+    if(binding.isUniformBuffer){
+      next[uniformCalls]++
+      next[uniformBytes]+=binding.buffer?.byteLength||0
+      next[binding.groupNode?.shared?sharedCalls:objectCalls]++
+    }
+    return fn.call(this,binding,...args)
+  })
   const sources=new Map()
   for(const s of [...surfaces,...views]){
     sources.set(s.geometry.index,s.name)

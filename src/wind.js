@@ -1,13 +1,13 @@
-import {positionGeometry,positionLocal,uniform,vec3,sin,cos,smoothstep,Fn} from 'three/tsl'
+import {positionGeometry,positionLocal,uniform,renderGroup,vec3,sin,cos,smoothstep,Fn} from 'three/tsl'
 
 // The wave runs in the same Lambert frame for the whole river and hillside.
 // Instanced positionLocal is already in scene coordinates at this stage of
 // the vertex pipeline. positionGeometry retains the original height above
 // the root collar. Both levels of the same model move on the same phase.
 export class Wind {
-  time=uniform(0)
-  speed=uniform(0)
-  force=uniform(.48)
+  time=uniform(0).setGroup(renderGroup)
+  speed=uniform(0).setGroup(renderGroup)
+  force=uniform(.48).setGroup(renderGroup)
   update(stage,dt){
     this.time.value=stage.time
     this.speed.value+=dt*(1.15+stage.rain*.685)

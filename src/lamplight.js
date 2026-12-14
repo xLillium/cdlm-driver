@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,If,uniform,texture3DLevel,vec3,vec4,positionWorld,normalWorldGeometry,
+import {Fn,If,uniform,renderGroup,texture3DLevel,vec3,vec4,positionWorld,normalWorldGeometry,
   dot,mix,smoothstep} from 'three/tsl'
 import {compressed} from './assets.js'
 
@@ -18,7 +18,7 @@ export async function streetLights(){
   pages.minFilter=pages.magFilter=T.NearestFilter
   lamps.minFilter=lamps.magFilter=T.LinearFilter
   pages.needsUpdate=lamps.needsUpdate=true
-  const strength=uniform(0)
+  const strength=uniform(0).setGroup(renderGroup)
   const at=Fn(([p])=>{
     const result=vec4(0).toVar()
     If(strength.greaterThan(.0001),()=>{

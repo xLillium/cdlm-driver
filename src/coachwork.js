@@ -169,7 +169,7 @@ export class Coachwork {
     const distance=d.y.negate().max(.0042).reciprocal()
     const ground=vec4(floor,distance.div(256))
     this.scene.backgroundNode=mix(ground,vec4(stage.scene.backgroundNode.min(3.35),1),mask)
-    const env=environment(stage,this)
+    const env=environment(stage,this).mul(stage.ambientGain)
     const converted=new Map()
     stage.player.traverse(mesh=>{
       if(!mesh.isMesh||(!/^01 |^13 /.test(mesh.material.name)&&!mesh.material.name.startsWith('RIVE · metal')))return
@@ -194,7 +194,7 @@ export class Coachwork {
     }
     centre.copy(player.position)
     centre.y+=1.04
-    this.gain.value=1/Math.max(.09,stage.scene.environmentIntensity)
+    this.gain.value=1/Math.max(.09,stage.ambientGain.value)
     const utc=stage.daylight.utc
     const changed=Math.max(Math.abs(this.hour-hour),Math.abs(this.dusk-dusk),
       Math.abs(this.overcast-overcast),Math.abs(this.utc-utc)*.38)
@@ -220,7 +220,7 @@ export class Coachwork {
     camera.position.copy(centre);this.origin.value.copy(centre)
     light.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(sun.intensity*.39)
     ambient.value.set(hemisphere.color.r,hemisphere.color.g,hemisphere.color.b)
-      .multiplyScalar(hemisphere.intensity*.43+stage.scene.environmentIntensity*.37)
+      .multiplyScalar(hemisphere.intensity*.43+stage.ambientGain.value*.37)
     if(this.town.select(centre))this.trees.select(centre)
     // Prepare both attachment sets before the first public frame.
     if(!this.captures){

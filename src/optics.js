@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {renderOutput,If,pass,uniform,vec2,vec3,vec4,dot,mix,smoothstep,uv,screenSize,float,Fn,exp,abs,logarithmicDepthToViewZ,perspectiveDepthToViewZ,reference,clamp} from 'three/tsl'
+import {renderOutput,If,pass,uniform,renderGroup,vec2,vec3,vec4,dot,mix,smoothstep,uv,screenSize,float,Fn,exp,abs,logarithmicDepthToViewZ,perspectiveDepthToViewZ,reference,clamp} from 'three/tsl'
 import {ContactNormal} from './contact-light.js'
 import {PhotoLens} from './photo-lens.js'
 import {Atmosphere} from './atmosphere.js'
@@ -11,8 +11,9 @@ import {bloom} from 'three/addons/tsl/display/BloomNode.js'
 export class Optics {
   constructor(stage,volume,sun){
     this.stage=stage
-    this.overcast=uniform(0);this.rain=uniform(0);this.wetness=uniform(0);this.dusk=uniform(0);this.night=uniform(0)
-    this.sunDir=uniform(sun.clone())
+    const light=value=>uniform(value).setGroup(renderGroup)
+    this.overcast=light(0);this.rain=light(0);this.wetness=light(0);this.dusk=light(0);this.night=light(0)
+    this.sunDir=light(sun.clone())
     this.atmosphere=new Atmosphere(stage,volume,this)
     stage.scene.backgroundIntensity=1
     this.renderPipeline=null

@@ -1,5 +1,6 @@
 import sites from './landmarks.json'
 import * as T from 'three/webgpu'
+import {pmremTexture,renderGroup,uniform} from 'three/tsl'
 import {loadModel,materials,readBatches,tex} from './assets.js'
 import {Daylight} from './daylight.js'
 import {damp} from './math.js'
@@ -91,7 +92,11 @@ export class Stage {
     this.scene.backgroundRotation.y=2.27
     this.scene.environmentRotation.y=2.27
     this.scene.environment=sky
-    this.scene.environmentIntensity=.80
+    // Scene environmentIntensity is resolved per material in Three. A
+    // changing sky would dirty the property block on every static surface.
+    // Instead apply the exposure to the shared prefiltered environment.
+    this.ambientGain=uniform(.80).setGroup(renderGroup)
+    this.scene.environmentNode=pmremTexture(sky).mul(this.ambientGain)
   }
   async world(net){
     const [palette,water,field,lamps]=await Promise.all([
@@ -203,7 +208,7 @@ export class Stage {
     hemisphere.intensity=.173+(.487-.086*dusk+cover*.31)*fill
     hemisphere.color.setRGB(.775-.39*hour-.136*blue,.855-.276*hour-.058*blue,1)
     hemisphere.groundColor.setRGB(.658-.336*hour,.468-.107*hour,.258+.167*hour)
-    scene.environmentIntensity=.149+(.591-.068*dusk)*fill
+    this.ambientGain.value=.149+(.591-.068*dusk)*fill
     scene.fog.color.setRGB(.545+.261*dusk+.17*red-.282*blue,.65-.162*dusk-.082*red-.17*blue,.79-.395*dusk+.16*blue)
       .multiplyScalar((1-.52*cover)*(.044+.956*fill))
     scene.fog.density=.00063+cover*.00051+rain*.00080+hour*.00063+dusk*.00027

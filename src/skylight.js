@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,uniform,texture,texture3DLevel,vec2,vec3,positionWorld,normalWorldGeometry,
+import {Fn,uniform,renderGroup,texture,texture3DLevel,vec2,vec3,positionWorld,normalWorldGeometry,
   dot,mix,log2,smoothstep} from 'three/tsl'
 import {compressed} from './assets.js'
 
@@ -37,9 +37,11 @@ export class Skylight {
     this.at=sample
     const field=sample(positionWorld.add(normalWorldGeometry.mul(.68))).toVar()
     this.stage=stage
-    const sun=this.sun=uniform(new T.Vector3())
-    const sky=this.sky=uniform(new T.Vector3())
-    const amount=this.amount=uniform(1)
+    // These are common to every receiver in the view. Sharing the render
+    // uniforms keeps changing daylight out of the per-mesh property buffer.
+    const sun=this.sun=uniform(new T.Vector3()).setGroup(renderGroup)
+    const sky=this.sky=uniform(new T.Vector3()).setGroup(renderGroup)
+    const amount=this.amount=uniform(1).setGroup(renderGroup)
     const bent=field.gb.sub(128/255).mul(2/1.28)
     const skyFraction=field.r.add(dot(bent,normalWorldGeometry.xz).mul(.47)).clamp(0,1)
     const obstruction=skyFraction.oneMinus()
