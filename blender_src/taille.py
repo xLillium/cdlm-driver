@@ -4,7 +4,9 @@ X follows the street, Y points into the house, Z is height in metres.
 The survey fixes the wall and every window cut. Projected profiles are
 visual estimates, with restrained plainer variants on the older gables.
 """
+from functools import wraps
 from math import cos, sin, pi
+from landmark_lib import Piece
 from faubourg import Front, MATS, mod, tint, FER
 
 MATS['taille'] = ('taille', 2.4, 0xD6CBB6, .79, .0)
@@ -82,6 +84,29 @@ BELT = [(0,.039,.65),(.16,.069,.75),(.25,.071,.79),(.47,.092,.83),
         (.58,.133,.82),(.83,.133,.95),(.94,.116,1.),(1,.012,.88)]
 
 
+def detail(collection):
+    """Keep edits local to one trade and elevation in the .blend file.
+    Material batching for the game still happens across the whole street.
+    """
+    def decorate(method):
+        @wraps(method)
+        def draw(self,*args,**kwargs):
+            S=self.S
+            if S.low:
+                return method(self,*args,**kwargs)
+            if collection not in self.pieces:
+                label=self.name+' · '+collection.split(' · ')[-1]
+                self.pieces[collection]=Piece(S,collection,label)
+            original=S.part
+            S.part=self.pieces[collection]
+            try:
+                return method(self,*args,**kwargs)
+            finally:
+                S.part=original
+        return draw
+    return decorate
+
+
 class GambettaFront(Front):
     # The first row is continuous across the gallery, butcher and café.
     # The other side has mostly plain beds with keyed lintels or a frieze.
@@ -98,6 +123,7 @@ class GambettaFront(Front):
         self.tone = self.TONES.get(name,.944)
         self.seed = sum(ord(t) for t in name)*.3027
         self.windows = []
+        self.pieces = {}
         self.record = dict(windows=0,hoods=0,dentils=0,keys=0,bands=0,shutters=0)
         if not S.low:
             S.details[name]=self.record
@@ -107,6 +133,21 @@ class GambettaFront(Front):
             elif name in ('divine','robes','galerie'):
                 self.tint=(.92,.887,.826)
 
+    def finish_details(self):
+        for part in self.pieces.values():
+            if part.vertices:
+                self.S.parts.append(part)
+                part.finish()
+
+    def wall(self,points,mat,colour):
+        if self.S.low or self.name not in ('pause','boulanger','onze','apostrophe'):
+            return super().wall(points,mat,colour)
+        # Fine lime render. Avoid stretching the sheet's narrow stone
+        # panels over full-height plaster. Keep the aggregate isotropic.
+        uv = [(x/1.76+self.seed,z/1.76) for x,y,z in points]
+        self.S.put(points,[tuple(range(len(points)))],'mineral',colour,[uv])
+
+    @detail('04 · Modénature')
     def eaves(self):
         if self.S.low:
             return super().eaves()
@@ -114,6 +155,17 @@ class GambettaFront(Front):
         if self.name in ('vins','balcon','pignon'):
             return super().eaves()
         S=self.S;W=self.W;H=self.H;tone=self.tone
+        if self.name in ('halles','coiffure'):
+            # The short rake above the party wall ends well below the eave.
+            # Stop the return there instead of running it through the keys.
+            start,stop,left,right=max(self.site['outline'],key=lambda t:t[1]-t[0])
+            H=min(left,right)
+            u=(start+stop)*.5
+            width=stop-start-.006
+            course(S,u,H-.455,width,.118,BELT,BEAD,tone,phase=self.seed)
+            panel(S,u,H-.338,width,.161,.072,-.009,COPING,tone*.9,phase=self.seed)
+            course(S,u,H-.193,width,.173,HOOD,BEAD,tone,phase=self.seed)
+            return
         fancy=self.name in self.DENTILS
         course(S,W/2,H-.208,W-.006,.198,CORNICE if fancy else HOOD,COPING,tone,phase=self.seed)
         course(S,W/2,H-.483,W-.006,.104,BELT,BEAD,tone,phase=self.seed+.64)
@@ -129,9 +181,10 @@ class GambettaFront(Front):
             if self.name=='cafe' and abs(u-3.793)<.67:continue
             if self.name=='boucher' and abs(u-8.285)<.562:continue
             v=tone*(.90+.06*cos(self.seed+i*2.7))
-            panel(S,u,H-.354,stride*.495,.148,.217,.067,CUT,v,phase=u)
+            panel(S,u,H-.354,stride*.481,.146,.181,.067,CUT,v,phase=u)
             self.record['dentils']+=1
 
+    @detail('04 · Modénature')
     def band(self,h,w=.106,d=.09,c=.97):
         if self.S.low or w<.099 or self.name in ('pignon','balcon','vins'):
             return super().band(h,w,d,c)
@@ -180,13 +233,14 @@ class GambettaFront(Front):
         course(S,x,top+cap-rise,width+.07,rise,HOOD,BEAD,tone,over=.073,phase=x)
         self.record['hoods']+=1
 
+    @detail('04 · Modénature')
     def surround(self,x,z,w,h,trim,arc,c,pediment):
         if self.S.low:
             return super().surround(x,z,w,h,trim,arc,c,pediment)
         self.windows.append((x,z,w,h))
         self.record['windows']+=1
         S=self.S;k=self.name;top=z+h;tone=self.tone
-        width=min(2*min(x,self.W-x)-.02,w+.233)
+        width=min(2*min(x,self.W-x)-.02,w+(.403 if k=='halles' and z>3 else .233))
         course(S,x,z-.175,width,.185,APPUI,SILL,tone,over=.036,phase=self.seed+x)
         if trim<=0:return
         trim=min(trim,min(x,self.W-x)-w/2-.012)
@@ -211,22 +265,32 @@ class GambettaFront(Front):
             # Radiating stone joints above the lintels, with a pronounced
             # key over the bay on axis with the Halles restaurant entrance.
             n=7 if w>1.3 else 5
-            for i in range(n):
-                u=(i-n*.5+.5)/n
+            for i in range(1,n):
+                u=i/n-.5
                 a=w+trim;b=w+trim*2.8
                 q=u*a
                 pts=[(x+q-.004,-depth-.003,top+.001),(x+q+.004,-depth-.003,top+.001),
                      (x+u*b+.005,-depth-.003,top+trim*1.17),(x+u*b-.005,-depth-.003,top+trim*1.17)]
-                if i<n-1:
-                    pts=[(p[0]+(.5*a/n if j<2 else .5*b/n),p[1],p[2]) for j,p in enumerate(pts)]
-                    S.put(pts,[(0,1,2,3)],'matte',0x907e68)
+                S.put(pts,[(0,1,2,3)],'matte',0x907e68)
             if k=='halles' and abs(x-7.011)<.01:self.key(x,top,.313,.207,tone)
         elif k in ('coiffure','pignon','rabelais'):
             course(S,x,top+.002,w+.175,.071,BELT,BEAD,tone)
 
+    @detail('05 · Volets')
     def shade(self,x,z,w,h,c,kind='slat',side=0):
         if self.S.low:
             return super().shade(x,z,w,h,c,kind,side)
+        if side and self.name=='assurances':
+            # Hinged pair of narrow, partially folded persiennes at the
+            # left reveal, with the two right leaves pulled closed.
+            S=self.S
+            width=w*.25-.015
+            with S.local(x+side*(w*.5-.014),-.033,z+.014,ang=side*(.379 if side<0 else .03)):
+                self.leaf(-side*.5*width,0,0,width,h-.03,c,'slat')
+                with S.local(-side*width,0.,0.,ang=-side*(.869 if side<0 else .076)):
+                    self.leaf(-side*width*.5,0.,0.,width,h-.03,mod(c,.946),'slat')
+            self.record['shutters']+=2
+            return
         if side and self.name=='galerie':
             # Blue board shutters, almost drawn on one side and folded just
             # off the front on the other. The pivot stays in the reveal.
@@ -249,17 +313,18 @@ class GambettaFront(Front):
             return
         return super().shade(x,z,w,h,c,kind,side)
 
+    @detail('05 · Volets')
     def blind_roll(self,x,z,w,col):
         # Scalloped valance and folded canvas at the salon, behind the
         # original stone reveal. Eight to ten shallow folds per light.
         S=self.S
         for i in range(5):
-            S.block(x,.071-i*.006,z-i*.024,w-.046,.046,.026,'tissu',mod(col,.55+.077*i))
+            S.block(x,.042-i*.011,z-i*.024,w-.046,.046,.026,'tissu',mod(col,.55+.077*i))
         n=round(w/.123)
         span=(w-.064)/n
         for j in range(n):
             u=x+(j-(n-1)*.5)*span
-            line=[(u+span*(t*.25-.50),.013,z-.144-.035*sin(t*pi/4)) for t in range(5)]
+            line=[(u+span*(t*.25-.50),-.033,z-.144-.035*sin(t*pi/4)) for t in range(5)]
             points=[(a,b,z-.106) for a,b,_ in line]+line
             S.put(points,[(i,i+5,i+6,i+1) for i in range(4)],'tissu',mod(col,.885))
 
@@ -272,6 +337,7 @@ class GambettaFront(Front):
         # the timber frame in the same cut when replacing the broad louvres.
         if k=='cafe':shutter=None
         pierced=k=='halles' and z>3
+        if k=='halles' and shutter=='closed':volet=0xe6e1d8
         super().window(x,z,w,h,c,shutter,0 if pierced else bar,grid,arc,trim,pediment,blind,volet,depth)
         if k=='coiffure':
             self.blind_roll(x,z+h-.096,w,0x918e98)
@@ -285,40 +351,70 @@ class GambettaFront(Front):
                     self.S.block(u,-.055,z+h*v,.071,.032,.066,'iron',0x776a57)
                 self.record['shutters']+=1
         if pierced:self.halles(x,z,w)
+        if k=='halles':
+            for s in (-1,1):
+                u=x+s*(w*.5-.027)
+                S=self.S
+                for t in (.16,.5,.844):
+                    S.block(u,-.034,z+h*t,.036,.059,.059,'iron',0x716757)
+                if shutter!='closed':
+                    for i in range(3):
+                        S.block(u,.034+i*.033,z+h*.5,.062,.025,h-.083,'paint',mod(0xb9b5b0,.847-i*.095))
+                    self.record['shutters']+=1
 
+    @detail('06 · Ferronnerie')
     def halles(self,x,z,w):
-        # Three bays of the guard project in front of the central rosette.
-        # Curves use the same thin, two-sided strips as the other ironwork.
+        # The Au Coin des Halles guards have a double top rail, a heart
+        # under it, a ring just above the foot and two crossed scrolls.
+        # Cubics describe half the guard, mirrored about the bay centre.
         S=self.S
-        y=-.213
-        W=min(w+.417,1.79);h=.855
-        col=0x383432
+        y=-.214
+        W=w+.438;h=.882
+        col=0x433933
         for s in (-1,1):
             u=x+s*W*.5
-            S.block(u,y,z+h*.5,.033,.036,h,'iron',col)
-            for v in (.057,h-.009):S.block(u,y*.5,z+v,.031,-y+.027,.028,'iron',col)
-        for v in (.047,.104,h-.071,h):S.block(x,y,z+v,W+.026,.041,.021 if v<h else .041,'iron',col)
+            S.block(u,y,z+h*.5,.024,.032,h,'iron',col)
+            for v in (.048,h-.009):S.block(u,y*.5,z+v,.03,-y+.027,.026,'iron',col)
+            for v in (.055,.807):
+                S.block(u,y,z+v,.046,.048,.045,'iron',0x58493a,ch=.005)
+        for v in (.029,h-.064,h):S.block(x,y,z+v,W+.038,.039,.017 if v<h else .034,'iron',col)
+        def scroll(path,s,depth=0.,size=.012):
+            ps=[path[0]]
+            for i in range(1,len(path),3):
+                (a,b),(c,d),(e,f),(g,k)=path[i-1:i+3]
+                steps=11 if abs(g-a)+abs(k-b)>.39 else 7
+                for j in range(1,steps+1):
+                    q=j/steps;r=1-q
+                    ps.append((a*r**3+3*c*q*r*r+3*e*q*q*r+g*q**3,b*r**3+3*d*q*r*r+3*f*q*q*r+k*q**3))
+            S.curve([(x+s*W*.5*a,z+.03+(h-.094)*v) for a,v in ps],y+depth,size,col)
         for s in (-1,1):
-            # Paired S-scrolls around a central spindle.
-            for t in (-1,1):
-                pts=[]
-                for j in range(19):
-                    v=j/18
-                    a=-pi/2+1.79*pi*v
-                    r=.215*(1-.79*v)
-                    pts.append((x+s*(.393*W/1.66+r*cos(a)),z+h*.518+t*(.171+r*sin(a))))
-                S.curve(pts,y-.022,.018,col)
-                S.curve([(x+s*.011,z+h*.515+t*.165),(x+s*.152,z+h*.512+t*.138),
-                         (x+s*.27,z+h*.515+t*.034),(x+s*.393*W/1.66,z+h*.518-t*.044)],y-.024,.019,col)
-            for t in (0,1):
-                pts=[(x+s*(W*.413+.057*cos(j*pi/7)),z+(.206+t*.453)+.067*sin(j*pi/7)) for j in range(15)]
-                S.curve(pts,y-.022,.015,col)
-        S.curve([(x+.126*cos(j*pi/12),z+h*.516+.155*sin(j*pi/12)) for j in range(25)],y-.026,.023,col)
-        for j in range(4):
-            a=j*pi*.5
-            S.curve([(x+.092*cos(a+q*.46)*sin(q*pi/8),z+h*.516+.112*sin(a+q*.46)*sin(q*pi/8))
-                     for q in range(-4,5)],y-.027,.018,col)
-        S.beam((x,y-.041,z+h*.516),(x,y+.01,z+h*.516),.053,'iron',col,sides=8)
+            # Shoulder, counter-scroll and large loop approaching the foot.
+            scroll([(.933,1),(.968,.83),(.78,.74),(.715,.844),
+                    (.673,.913),(.755,.934),(.758,.887)],s,-.001)
+            scroll([(.89,1),(.965,.74),(.638,.691),(.374,.785),
+                    (.164,.86),(.265,.999),(.367,.977),
+                    (.428,.962),(.458,.927),(.414,.91)],s,-.006,.014)
+            scroll([(.802,0),(.936,.076),(1.022,.558),(.575,.724),
+                    (.346,.81),(.203,.834),(.208,.935)],s,-.009)
+            scroll([(.914,.118),(.711,-.101),(.278,.153),(.466,.337),
+                    (.565,.435),(.735,.332),(.645,.245),
+                    (.584,.187),(.533,.25),(.582,.273)],s,.002,.013)
+            scroll([(0,.355),(.326,.772),(.617,.551),(.73,.423),
+                    (.833,.293),(.735,.12),(.627,.126)],s,.005,.014)
+            scroll([(.133,.07),(.294,-.082),(.474,.098),(.346,.211),
+                    (.283,.266),(.196,.222),(.277,.181)],s,-.003)
+            # Rose at top centre and a pair of pierced corner brackets.
+            scroll([(0,.363),(.137,.453),(.344,.745),(.148,.905),
+                    (.081,.966),(-.003,.85),(.072,.813),
+                    (.13,.779),(.141,.868),(.104,.861)],s,-.008,.014)
+            scroll([(0,1),(.026,.948),(.111,.858),(.211,1)],s)
+            scroll([(.163,.671),(.219,.491),(.075,.478),(.039,.568),
+                    (.011,.637),(.116,.666),(.093,.602)],s)
+            scroll([(.967,0),(.853,.015),(.866,.17),(.976,.138)],s)
+            scroll([(.987,.967),(.887,.907),(.906,.811),(.994,.863)],s)
+        S.curve([(x+.126*cos(j*pi/13),z+.170+.128*sin(j*pi/13)) for j in range(27)],y-.013,.013,col)
+        for v in (.048,.29,h-.054):
+            S.beam((x,y-.025,z+v),(x,y+.01,z+v),.045,'iron',0x755e47,sides=8)
 
     def lucarne_rue(self,x,y,z,width,height):
         """Slate cheeks and a peaked, zinc-flashed head over paired lights."""
@@ -361,3 +457,31 @@ class GambettaFront(Front):
             S.lathe(x+t*w*.237,d,[(top,.115),(top+.215,.103),(top+.238,.113),
                       (top+.300,.113),(top+.30,.082),(top+.174,.079)],'terra',.955,n=10)
         self.record['stacks']=1
+
+    @detail('07 · Marquise')
+    def marquise(self,x,width):
+        """Amber corrugated sheet running down to the old shop's steel frame."""
+        S=self.S
+        if S.low:
+            S.block(x,-.573,3.297,width,1.283,.078,'iron',0x907455)
+            return
+        n=round(width/.077)
+        verts=[];colours=[];faces=[]
+        for i in range(2*n+1):
+            u=x+width*(i*.5/n-.5)
+            crest=i%2
+            tone=.865+.066*cos(i*.435)+.041*sin(i*.27)
+            # Fine ripples are in the silhouette, too. Age the exposed edge.
+            for v,level in enumerate((0,.062,.61,1.)):
+                d=-1.24+level*1.253
+                verts.append((u,d,3.30+.021*crest+level*.057))
+                col=0xc6a067 if crest else 0xf1d699
+                colours.append(mod(col,tone*(.529,.822,1.,.844)[v]))
+            if i:
+                a=(i-1)*4
+                faces.extend((a+j,a+4+j,a+5+j,a+1+j) for j in range(3))
+        S.put(verts,faces,'tissu',colours)
+        for t in (x-width*.5,x+width*.5):
+            S.beam((t,-1.232,3.29),(t,.018,3.352),.039,'iron',FER)
+        S.block(x,-.042,3.378,width+.058,.104,.073,'iron',0x7f7461)
+        self.record['corrugations']=n

@@ -1,7 +1,7 @@
 {
   "asset": "landmark_gambetta",
-  "triangles": 119020,
-  "vertices": 84842,
+  "triangles": 123912,
+  "vertices": 88910,
   "minXYZ": [
     -54.81985092163086,
     -18.677658081054688,
@@ -26,17 +26,17 @@
     "Val de Loire | Tuffeau",
     "Val de Loire | Glass",
     "Val de Loire | Nuit",
-    "Val de Loire | Taille",
     "Val de Loire | Chene",
     "Val de Loire | Ardoise",
+    "Val de Loire | Taille",
     "Val de Loire | Brique",
     "Val de Loire | Tuile",
     "Val de Loire | Soubassement",
     "Val de Loire | Enduit"
   ],
-  "parts": 85,
+  "parts": 134,
   "zeroAreaTriangles": 0,
-  "bytes": 19651720,
+  "bytes": 19984580,
   "draws": 20,
   "embeddedMaps": 28,
   "localENU": [
@@ -127,7 +127,7 @@
       "dentils": 17,
       "keys": 0,
       "bands": 0,
-      "shutters": 0
+      "shutters": 4
     },
     "apostrophe": {
       "windows": 2,
@@ -185,7 +185,8 @@
       "dentils": 31,
       "keys": 0,
       "bands": 0,
-      "shutters": 4
+      "shutters": 4,
+      "corrugations": 70
     },
     "porche": {
       "windows": 1,
@@ -258,7 +259,7 @@
       "dentils": 0,
       "keys": 1,
       "bands": 2,
-      "shutters": 0
+      "shutters": 10
     },
     "passage": {
       "windows": 2,

@@ -11,8 +11,11 @@ from landmark_lib import BUILD,QA
 
 labels=('bridge','approach','chateau','jardins','eglise','mairie','gare','saint_laurent','college','gymnase','sports','stade')
 labels+=tuple(p.stem.removeprefix('quartier_') for p in sorted(Path(__file__).parent.glob('quartier_*.json')))
+# A targeted check must never overwrite the complete inventory.
+selection=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 report={}
-for label in labels:
+for label in selection or labels:
+    assert label.isidentifier(),label
     name='landmark_'+label
     path=BUILD/(name+'.blend')
     bpy.ops.wm.open_mainfile(filepath=str(path),load_ui=False,use_scripts=False)
@@ -35,4 +38,5 @@ for label in labels:
                   'sceneCollections':len(scene.collection.children),
                   'packedImageBytes':sum(im.packed_file.size for im in pictures)}
     print('PACKED',name,report[name])
-(QA/'landmark_packed.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
+if not selection:
+    (QA/'landmark_packed.json').write_text(json.dumps(report,indent=2),encoding='utf-8')

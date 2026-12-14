@@ -179,11 +179,11 @@ class Front:
                         if v>3:shade*=min(1,.70+max(0,top(x)-v)*.42)
                         return mod(self.tint,shade)
                     if min(h1,h2)>l+.001:
-                        S.put(p,[(0,1,2,3)],mat,[lum(x,z) for x,y,z in p])
+                        self.wall(p,mat,[lum(x,z) for x,y,z in p])
                     elif max(h1,h2)>l+.01:
                         m=lin(a,b,(l-h1)/(h2-h1))
                         p=[(a,0,l),(m,0,l),(a,0,h1)] if h1>l else [(m,0,l),(b,0,l),(b,0,h2)]
-                        S.put(p,[(0,1,2)],mat,[lum(x,z) for x,y,z in p])
+                        self.wall(p,mat,[lum(x,z) for x,y,z in p])
                 k=lo
                 for l,u in holes:
                     if l-k>.002:write_wall(k,l)
@@ -201,6 +201,8 @@ class Front:
             for k in np.arange(.71,H-.12,1.82):
                 S.lathe(x,-.116,[(k-.025,.069),(k+.025,.069)],'iron',0x535250,n=8)
                 S.block(x,-.048,k,.163,.115,.024,'iron',0x645f5a)
+    def wall(self,points,mat,colour):
+        self.S.put(points,[tuple(range(len(points)))],mat,colour)
     def eaves(self):
         S=self.S;H=self.H;W=self.W
         for dz,out,h,c in [(-.30,.060,.16,.926),(-.172,.104,.09,.91),(-.095,.148,.063,.95)]:
@@ -414,7 +416,7 @@ class Front:
                     if vertical:
                         inc=(h-.16)/len(key)
                         for i,j in enumerate(key):
-                            S.label(j,0,-.054,(len(key)*.5-i-.5)*inc,w*.57,inc*.834)
+                            S.label(j,0,-.054,(len(key)*.5-i-.5)*inc,w*(.203 if j=='I' else .51),inc*.834)
                     else:S.label(key,0,-.054,0,w*.739,min(h*.50,w*.397))
             for u in (-w*.38,w*.38):S.block(u,0,h*.5+.04,.018,.018,.137,'iron',FER)
 

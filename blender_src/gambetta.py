@@ -227,13 +227,13 @@ def nord(f):
         f.bay(x,width,2.573,c,[1.923,1.176,.987],2,plinth=.197,stock=k,posts=False,rail=.041)
         f.board(x,2.841,width+.376,.62,0x423e3d,'boucher',0xd1ad72,.917)
         f.auvent(x,2.619,width+.24,1.183,0x817573,'maison',0xe8cfa2)
-        S.block(x,-.573,3.297,width+.30,1.283,.078,'iron',0x907455)
+        f.marquise(x,width+.30)
         for t in (x-2.546,x-1.10,x+.309,x+1.661,x+2.528):
-            S.block(t,-.609,3.28,.052,1.348,.093,'iron',FER)
+            S.beam((t,-1.23,3.281),(t,.027,3.334),.054,'iron',FER,depth=.073)
         S.block(x,-1.23,3.281,width+.378,.071,.085,'iron',FER)
         f.blade(5.346,5.291,.486,2.046,BORDEAUX,'TRAITEUR',True)
         f.door(7.374,2.99,2.794,0x704036,z=.046,style='gate')
-        S.block(7.236,-.083,2.956,3.58,.229,.264,'oak',0xb7afac,ch=.035)
+        S.block(7.236,-.083,2.956,3.58,.229,.264,'oak',0x7f7169,ch=.035)
         f.plate(10,5.683,3.136)
         top();f.window(x+.13,3.646,1.219,2.091,0x674537,trim=.117)
         f.window(7.016,3.585,1.002,1.895,0x57332b,bar=1)
@@ -476,8 +476,8 @@ def sud(f):
         top()
         for t in [1.971,4.826,7.71,10.555]:
             f.window(t,3.727,1.071,1.756,0x888d90,None,grid=2,trim=.126)
-            S.block(t,-.066,5.427,1.163,.126,.184,'paint',0x776b68,ch=.019)
-        f.finish(True,False)
+            S.block(t,-.028,5.439,1.108,.081,.086,'paint',0x97918a,ch=.009)
+        f.finish(True,True)
         return
     if k=='roumer':
         f.window(3.522,3.737,.944,1.604,0x7d8b98,'open')
@@ -525,6 +525,7 @@ def build(low):
             S.section('01 · Boutiques et portes',NAMES[k])
             f=GambettaFront(S,k,p)
             (nord if i<15 else sud)(f)
+            f.finish_details()
     S.write({'localENU':[ox,oy,oz],'survey':'Panoramax • atchisson • juin 2026. Volumes et arases IGN BD TOPO / LiDAR HD.',
         'buildingFaces':len(DATA['facades']),'shops':NAMES,
         **({} if low else {'stonework':S.details})})
