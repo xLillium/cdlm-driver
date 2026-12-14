@@ -1,7 +1,7 @@
 {
   "asset": "landmark_pellet_lod",
-  "triangles": 17954,
-  "vertices": 12678,
+  "triangles": 18066,
+  "vertices": 12734,
   "minXYZ": [
     -23.029539108276367,
     -40.157169342041016,
@@ -17,7 +17,7 @@
   ],
   "parts": 8,
   "zeroAreaTriangles": 0,
-  "bytes": 1231332,
+  "bytes": 1237380,
   "draws": 1,
   "embeddedMaps": 0,
   "position": [

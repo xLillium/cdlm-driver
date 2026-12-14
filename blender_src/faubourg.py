@@ -150,7 +150,9 @@ class Front:
         for j in [a,b]:
             S.block(j,.5*depth,.5*(u+l),.024,depth+.003,h+.022,liner,c,
                 vary=lambda X,Y,Z: max(.45,1-.51*Y/depth))
-        S.block(x,.5*depth,u,w+.01,depth,.021,liner,mod(c,.70))
+        # Project the soffit lip beyond the facade. Set the ceiling back
+        # behind that edge, leaving its depth and the room height intact.
+        S.block(x,.5*depth-.003,u,w+.01,depth+.006,.021,liner,mod(c,.70))
         if sill:S.block(x,depth*.5,l,w+.017,depth+.015,.021,liner,c)
     def finish(self,plinth=True,course=True,pipe=True):
         S=self.S;W=self.W;H=self.H;mat=self.facing
@@ -432,7 +434,7 @@ class Front:
             for j in span(left,right,len(n)):S.strip(j,.026,z+h*.5,.087,h,c)
             S.block(x,.015,z+plinth*.5,w+.023,.104,max(.071,plinth),'paint',c)
             return
-        S.block(x,room*.5,z+h-.009,w,room,.023,'piece',0x8e8070)
+        S.block(x,room*.5+.007,z+h-.009,w,room-.014,.023,'piece',0x8e8070)
         if posts:
             for j,s in [(left,-1),(right,1)]:
                 q=j+s*.045

@@ -33,6 +33,7 @@ def rgb(value):
     return tuple(np.clip(tint(value),0,1))
 
 class Quartier(Rue):
+    return_coat=0.
     grid_path='plateau_sol'
     def __init__(self,name,origin,distance,low):
         super().__init__(name,low)
@@ -105,9 +106,13 @@ class Quartier(Rue):
         if not self.low:
             for x,z,w,h in bays:
                 # Fine plaster returns, contacts and dark frame perimeter.
-                self.quad((x-w/2,y,z),(x-w/2,y+.178,z),(x-w/2,y+.178,z+h),(x-w/2,y,z+h),'crepi',mod(c,.68))
-                self.quad((x+w/2,y+.178,z),(x+w/2,y,z),(x+w/2,y,z+h),(x+w/2,y+.178,z+h),'crepi',mod(c,.74))
-                self.quad((x-w/2,y,z+h),(x+w/2,y,z+h),(x+w/2,y+.18,z+h),(x-w/2,y+.18,z+h),'crepi',mod(c,.54))
+                # A dressed reveal lies inside the clear opening. A second,
+                # shallower layer on the plinth must clear the first one.
+                t=min(self.return_coat*(1.53 if mat=='damp' else 1.),w*.08,h*.08)
+                l=x-w/2+t;r=x+w/2-t;u=z+h-t
+                self.quad((l,y,z),(l,y+.178,z),(l,y+.178,u),(l,y,u),'crepi',mod(c,.68))
+                self.quad((r,y+.178,z),(r,y,z),(r,y,u),(r,y+.178,u),'crepi',mod(c,.74))
+                self.quad((l,y,u),(r,y,u),(r,y+.18,u),(l,y+.18,u),'crepi',mod(c,.54))
     def frame(self,x,y,z,w,h,t,d,c,mat='paint'):
         for s in (-1,1):
             self.block(x+s*(w-t)/2,y,z+h/2,t,d,h,mat,c)

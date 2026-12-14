@@ -20,10 +20,13 @@ class Ecole(Mansart):
         z0=self.terrain(x0,y)+.028
         run=x1-x0;grade=(z1-z0)/run
         a,b=sorted((x0,x1))
-        self.prism([(a,z0-1.024),(b,z0-1.024),(b,z0+grade*(b-x0)),(a,z0+grade*(a-x0))],
-                   y-width/2,y+width/2,'mineral',.887,1)
+        # The 93 mm concrete cap finishes exactly at the walk plane.
+        # Its drip edge projects past the masonry on both sides.
+        l=z0+grade*(a-x0);r=z0+grade*(b-x0)
+        self.prism([(a,z0-1.024),(b,z0-1.024),(b,r-.093),(a,l-.093)],
+                   y-width/2+.014,y+width/2-.014,'mineral',.887,1)
         self.floor(rectangle(a,b,y-width/2,y+width/2),z0-grade*x0,grade,0.,'Rampe d’accès')
-        self.beam((x0,y,z0),(x1,y,z1),width,'beton',.862,.093,ref=(0,0,1))
+        self.prism([(a,l-.093),(b,r-.093),(b,r),(a,l)],y-width/2,y+width/2,'beton',.862,1)
         for s in (-1,1):
             t=y+width*s*.49
             for z in (.055,.497,.948):
@@ -158,9 +161,11 @@ class Ecole(Mansart):
                 # corridor into the courtyard, separate from the vehicle way.
                 a=.032;b=3.046
                 f.gap((a+b)/2,-.946,b-a,3.872)
-                self.block((a+b)/2,depth*.5,3.041,b-a,depth,.226,'mineral',.815)
-                self.block(b-.047,depth*.5,1.236,.151,depth,3.64,'stone',.826)
-                self.block(a+.069,depth*.5,1.236,.145,depth,3.64,'stone',.867)
+                start=.269
+                cy=.5*(depth+start)
+                self.block((a+b)/2,cy,3.041,b-a,depth-start,.226,'mineral',.815)
+                self.block(b-.047,cy,1.236,.151,depth-start,3.64,'stone',.826)
+                self.block(a+.069,cy,1.236,.145,depth-start,3.64,'stone',.867)
                 self.panel((a+b)/2,-.146,3.245,b+.071,.376,0x909a96)
                 self.lettering('ÉCOLE HENRY PELLET',(a+b)/2,-.206,3.233,2.742,.142,IVOIRE)
                 self.block(1.463,depth-.283,1.161,2.842,.178,3.614,'paint',0x383c3c)
@@ -178,9 +183,13 @@ class Ecole(Mansart):
     def porche(self,f,a,b,d,top):
         mid=.5*(a+b);w=b-a;roof=2.561
         f.gap(mid,-1.476,w,roof+1.476)
-        self.block(mid,d*.5,roof+.112,w,d,.224,'mineral',.701)
+        # Tie into the inner faces of the two cut walls. Continuing to
+        # the street face would put three finishes at the same depth.
+        front,back=.269,d-.213
+        cy=.5*(front+back)
+        self.block(mid,cy,roof+.112,w,back-front,.224,'mineral',.701)
         for x in (a-.081,b+.081):
-            self.block(x,d*.5,.828,.162,d,3.648,'stone',.767)
+            self.block(x,cy,.828,.162,back-front,3.648,'stone',.767)
         self.envelope(0,f.w,d-.213,-1.6,top,[(mid,-1.554,w,roof+1.554)],'stone',.906,.236)
         self.obstacle(a,b,0,d,roof,top,'Passage du Clos de la Fourche')
         self.block(mid,-.083,3.035,2.02,.049,.563,'paint',0x663831,ch=.016,axis=1)

@@ -1,7 +1,7 @@
 {
   "world.json.gz": {
-    "sha256": "7811e9ac63c91a123f22d1d208c0417e0c25ff5b2489ccf9836219b5a7f19491",
-    "bytes": 4410500
+    "sha256": "9bac24d5e0784fa39761e83891bd3b68cd503fb1ab039acad9827e6c2ef3151b",
+    "bytes": 4410501
   },
   "ground.bin.gz": {
     "sha256": "4d41a4ec91e008930d72a2a2401f8a6cda4f548cfadd30592ad221dbe86f8dd5",
@@ -52,15 +52,15 @@
     "bytes": 3673723
   },
   "skyfield.bin.gz": {
-    "sha256": "b3185268fed41575e3cc683b15dfe553c5a3bbcbf1be015d5c7717fb79b4c210",
+    "sha256": "329507b01be7d725d76564d60627678da9769b8dc0caee6a7834365eff2e8578",
     "bytes": 16160392,
-    "inputs": "b9cb2d9aee9c422171ece8f6297a6da8b043d7d0d3c273b20336b6398b0a5e06",
+    "inputs": "b8a3193ee30bded3a3a9a49cf73c64d3775ac3d861ef269c22d27abc8f0f446a",
     "probes": 10321920
   },
   "lamplight.bin.gz": {
-    "sha256": "5890d8c7c0b1430bd0e6e392d0a12b798c8c6ba8479e8bb1e338df509d4d334e",
-    "bytes": 4465470,
-    "inputs": "b9cb2d9aee9c422171ece8f6297a6da8b043d7d0d3c273b20336b6398b0a5e06",
+    "sha256": "a092fcc42b2eb34284bea49fc7f250eb59f92e1af2887231eb8b12eea0c9ddcd",
+    "bytes": 4465444,
+    "inputs": "b8a3193ee30bded3a3a9a49cf73c64d3775ac3d861ef269c22d27abc8f0f446a",
     "land": "ec630498a56f0352a0399ec5a58ec4c163d33e34f679a1487137f2d772823e4d",
     "cells": 1451,
     "lights": 289,

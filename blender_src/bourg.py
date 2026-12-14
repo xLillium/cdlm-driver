@@ -19,6 +19,10 @@ def releve(name):
     return {int(k):v for k,v in json.loads((Path(__file__).parent/('releve_'+name+'.json')).read_bytes()).items()}
 
 class Bourg(Pierre):
+    # Modelled thickness, in metres. The plaster on the sides of each bay
+    # should never share the plane of the masonry behind it.
+    return_coat=.004
+
     def shell(self,data,wall=.978,tile=.866,side='stone',sides=()):
         """Only skip the front wall and explicitly modelled side elevations."""
         ring=data['ring'];w=data['width']
@@ -112,7 +116,7 @@ class Bourg(Pierre):
             if not self.low:
                 self.arc(x,-.091,z+h,w*.5+.042,r+.043,.035,.063,'mineral',shade,seg=20)
             return
-        self.chaine(x,-.054,z+h,w+.414,.147,.147,shade)
+        self.chaine(x,-.054,z+h-.009,w+.414,.156,.147,shade)
         if style in ('pilastre','table','haut'):
             self.course(x,-.038,z+h+.143,w+.377,[(.079,.054,.78),(.114,.077,.96),(.153,.058,1.)])
         if style=='haut' and not self.low:

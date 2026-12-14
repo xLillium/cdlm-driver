@@ -62,7 +62,10 @@ class Mansart(Bourg):
         for a,b in zip(p[1:],p[2:]):
             self.quad((l,*a),(r,*a),(r,*b),(l,*b),mat,tile)
             self.beam((l,*a),(r,*a),.082,'iron',0x80817c)
-        for x in (l,r):self.prism(p,x-.018,x+.018,'stone',.873,0)
+        # Raise the verge above the slate. The underside still lands on
+        # the eaves and the two roof slopes pass underneath the coping.
+        verge=[p[0],*((y,z+.024) for y,z in p),p[-1]]
+        for x in (l,r):self.prism(verge,x-.018,x+.018,'stone',.873,0)
         if not self.low:
             self.gutter(l,r,-.162,top+.004)
             if back:
