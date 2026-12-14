@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night tour · {{version}} · Langeais</title>
+<meta name="theme-color" content="#09171d">
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#f8f3e7;--sea:#63e4cd;--orange:#ff9968;--soft:#bdd0d3;--dim:#91aeb4;--line:#29454d;--pane:#10282f}
+body{margin:0;color:var(--paper);font:16px/1.35 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;background:#09171d}
+main{width:min(94%,1340px);margin:0 auto 30px}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+a{color:inherit;text-underline-offset:.25em;text-decoration-color:#567176}
+a:hover{color:var(--sea)}
+header a{font-weight:600;white-space:nowrap;margin-left:20px;text-decoration:none}
+header a:last-child{color:var(--sea)}
+.tag{font-size:.84rem;letter-spacing:.15em;font-weight:700;text-transform:uppercase}
+.brand{font-size:17px;font-weight:750;display:flex;align-items:center;letter-spacing:.19em}
+.flag{display:inline-block;transform:skewX(-20deg);width:29px;height:13px;margin:1px 14px 0 2px;background:linear-gradient(to right,#64aafa 33%,#fff 33% 66%,#ff715e 66%)}
+.brand small{font-weight:500;letter-spacing:.04em;color:var(--soft);border-left:1px solid #527077;margin-left:18px;padding-left:18px}
+.cover{background:linear-gradient(90deg,#10313a 2%,#10313a 32%,#0f2a34aa 52%,transparent 84%),url(falloux.jpg) right 68%/65% auto no-repeat;min-height:170px;padding:24px 32px;border-radius:12px}
+.cover .tag,.inspect .tag{color:var(--sea)}
+h1{font-size:clamp(2.6rem,4.2vw,4.1rem);letter-spacing:-.045em;line-height:1;margin:7px 0 11px;font-weight:670}
+.cover p,.meta{font-size:1.16rem;color:var(--soft);margin:0}
+.bar,.head,.selection,.controls,footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.bar{margin:23px 0 20px}
+.legend{display:flex;align-items:center;gap:21px;color:var(--soft);font-size:1rem}
+.legend b{color:var(--paper);font-size:1.13rem}
+.key:before{content:"";display:inline-block;width:12px;height:12px;background:var(--sea);border-radius:2px;margin-right:8px}
+.key.late:before{background:var(--orange)}
+button{border:none;background:none;cursor:pointer;color:var(--soft);font:inherit;font-weight:600;min-height:42px}
+button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid white;outline-offset:3px}
+.switch{background:#19363e;border-radius:8px;padding:4px;display:flex}
+.switch button{padding:0 24px;border-radius:5px;font-size:1.09rem}
+button[aria-pressed=true]{background:var(--sea);color:#082227}
+button:hover:not([aria-pressed=true]){background:#2b4850;color:var(--paper)}
+.graphs{background:#0d2229;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.stops,.plot{position:relative;margin:0 32px 0 87px}
+.stops{height:51px}
+.stops div{position:absolute;white-space:nowrap;transform:translateX(-50%);top:16px;color:var(--soft);font-weight:600;font-size:1.04rem}
+.stops div:first-child{transform:none}
+.stops div:nth-last-child(-n+2){transform:translateX(-100%)}
+.panel{padding:17px 0 16px;border-top:1px solid var(--line)}
+.head{padding:0 32px;margin:0 0 12px}
+.head button{color:var(--paper);min-height:32px;font-size:1.42rem;letter-spacing:-.02em;padding:0;border-bottom:2px solid transparent}
+.panel.active .head button{border-color:var(--sea)}
+.stats{display:flex;gap:29px;font-size:1.12rem;color:var(--soft);line-height:1.2}
+.stats b{color:var(--paper);font-weight:650}
+.stats b.hot,.hot{color:var(--orange)}
+canvas{cursor:crosshair;display:block;width:100%;height:136px;touch-action:pan-y}
+.tick{position:absolute;right:calc(100% + 13px);color:var(--dim);font-size:.94rem;transform:translateY(-50%)}
+.tick.budget{color:var(--paper)}
+.marker{position:absolute;top:7px;bottom:6px;border-left:1px dashed #b5cfd8;pointer-events:none}
+.active .marker{border-left:2px solid var(--paper)}
+.dot{position:absolute;width:13px;height:13px;transform:translate(-57%,-50%);border-radius:50%;border:2px solid #fff;background:#11262d;box-shadow:0 0 0 3px #0e222892}
+.panel:not(.active) .dot{display:none}
+.inspect{background:#173740;padding:20px 30px 21px}
+.controls{gap:9px}
+.controls button{font-size:1rem;border:1px solid #51717a;border-radius:6px;color:var(--paper);padding:0 13px}
+.controls button:disabled{opacity:.45;cursor:default}
+.place{font-size:1.4rem;font-weight:650;letter-spacing:-.02em;margin-top:3px}
+#serial{color:var(--soft);font-weight:400;font-size:1rem;letter-spacing:0;margin-left:10px}
+.values{display:grid;grid-template-columns:repeat(6,1fr);margin:16px 0 0;padding:16px 0 0;border-top:1px solid #385860;gap:12px}
+dt{color:var(--soft);font-size:.95rem}
+dd{font-size:clamp(1.25rem,2vw,1.8rem);font-weight:650;margin:3px 0 0;letter-spacing:-.02em}
+dd small{font-weight:500;font-size:.95rem;letter-spacing:0}
+footer{color:var(--soft);align-items:flex-start;font-size:.965rem;margin-top:17px}
+footer p{margin:0}
+footer p:last-child{text-align:right}
+details{margin-top:16px;color:var(--soft);font-size:.96rem}
+details p{max-width:79ch}
+summary{cursor:pointer;color:var(--paper);font-weight:600}
+@media(max-width:1060px){
+  .legend{display:grid;grid-template-columns:auto auto;gap:4px 15px}
+  .legend b{grid-column:span 2}
+  .stats{gap:16px;font-size:1rem}
+  .stops div:nth-child(3),.stops div:nth-child(6){display:none}
+  .cover{background-size:100% 100%,80% auto;background-position:center,right 64%}
+  .values{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:1000px){
+  .stops div:nth-child(2){display:none}
+}
+@media(max-width:760px){
+  main{width:93%}
+  header{padding:14px 0}
+  .brand{font-size:13px}
+  .flag{width:21px;height:10px;margin-right:8px}
+  .brand small,header a:first-child{display:none}
+  header a{margin-left:0;font-size:.9rem}
+  .cover{padding:18px 16px;min-height:150px;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(75deg,#0b2936,#0b252cb0 58%,transparent),url(falloux.jpg) 55% 60%/cover}
+  h1{font-size:2.55rem}
+  .cover p{font-size:.99rem}
+  .tag{font-size:.74rem}
+  .bar,.selection,footer{flex-direction:column;align-items:stretch}
+  .bar{margin:15px 0}
+  .legend,.legend b{font-size:.93rem}
+  .switch button{flex:1}
+  .stops,.plot{margin:0 18px 0 56px}
+  .stops{height:41px}
+  .stops div{top:12px;font-size:.88rem}
+  .stops div:nth-child(5){display:none}
+  .panel{padding:12px 0 11px}
+  .head{padding:0 13px;gap:9px;margin:0 0 6px}
+  .head button{font-size:1.15rem;white-space:nowrap}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:.84rem;text-align:right}
+  .stats span:first-child{grid-column:span 2}
+  .tick{font-size:.8rem;right:calc(100% + 8px)}
+  canvas{height:113px}
+  .inspect{padding:16px}
+  .place{font-size:1.18rem}
+  #serial{font-size:.84rem;display:block;margin:4px 0 0}
+  .controls button{padding:0 5px;font-size:.89rem;flex:1}
+  .values{grid-template-columns:repeat(2,1fr);gap:10px}
+  dt,footer,details{font-size:.84rem}
+  dd{font-size:1.19rem}
+  footer{gap:8px}
+  footer p:last-child{text-align:left}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><i class="flag"></i>LANGEAIS <small>{{version}}</small></div>
+<nav><a href="https://github.com/xLillium/cdlm-driver/releases/tag/{{version}}">Release notes</a>
+<a href="https://cdlm-driver.vercel.app/?tour&amp;night&amp;rain">Ride the route ↗</a></nav>
+</header>
+<section class="cover">
+<div class="tag">RIVE 37 GT &nbsp; / &nbsp; 23:30 &nbsp; / &nbsp; Rain</div>
+<h1>The night tour</h1>
+<p>Pont suspendu &nbsp;→&nbsp; Château de Langeais</p>
+</section>
+<div class="bar">
+<div class="legend"><b>Longest frame per 5 m</b><span class="key">Within budget</span><span class="key late">Over 16.67 ms</span></div>
+<div class="switch" aria-label="Renderer" role="group">
+<button aria-pressed="true" id="gpu">WebGPU</button>
+<button aria-pressed="false" id="gl">WebGL2</button>
+</div>
+</div>
+<div class="graphs">
+<div class="stops" aria-hidden="true"></div>
+<div id="plots"></div>
+<section class="inspect" aria-label="Selected frame">
+<div class="selection">
+<div aria-live="polite" aria-atomic="true">
+<div class="tag" id="current"></div>
+<div class="place"><span id="landmark"></span><a id="serial" title="Link to this frame"></a></div>
+</div>
+<div class="controls">
+<button id="back" aria-label="Previous late frame">← Previous late</button>
+<button id="next" aria-label="Next late frame">Next late →</button>
+</div>
+</div>
+<dl class="values">
+<div><dt>Frame interval</dt><dd id="duration"></dd></div>
+<div><dt>Distance</dt><dd id="distance"></dd></div>
+<div><dt>Elapsed</dt><dd id="time"></dd></div>
+<div><dt>Speed</dt><dd id="speed"></dd></div>
+<div><dt>Prior game loop</dt><dd id="work"></dd></div>
+<div><dt>Between loops</dt><dd id="gap"></dd></div>
+</dl>
+</section>
+</div>
+<footer>
+<p>RTX 2080 Ti &nbsp; · &nbsp; 1920 × 1080 &nbsp; · &nbsp; High &nbsp; · &nbsp; Chromium {{browser}}</p>
+<p>Select a bar to inspect it. The frame number is a shareable link.</p>
+</footer>
+<details>
+<summary>How to read the drive</summary>
+<p>Each chart covers one complete tour with traffic and audio. The horizontal axis follows distance on the driving line, starting 134 metres into the route. Location names are approximate. The vertical scale shows milliseconds. A triangle marks any peak above 50 ms.</p>
+<p>The interval is the difference between consecutive animation timestamps. The prior game loop measures the previous callback’s CPU duration. The gap measures the wait from its return until the next starts. Browser timestamps can differ from actual callback start times, so the two durations may not add up to the interval.</p>
+<p>Choose a version to jump to its worst frame. Use ← and → to step one frame. The underlined frame number links directly to the selection. The late-frame buttons cycle within that drive. Home and End go to the ends, and Page Up and Page Down step by 100 frames. Elapsed time sums the rounded intervals in the release data. A gap on its own cannot identify the cause of a hitch.</p>
+</details>
+<noscript>Enable JavaScript to inspect the tour or use the CSV files in the release.</noscript>
+</main>
+<script>
+'use strict'
+const runs=/*DRIVES*/
+
+const $=q=>document.querySelector(q)
+const stops=[[134,'South bank'],[402,'Pont suspendu'],[779,'D 952'],[937,'Railway'],[1189,'Rue Falloux'],[1438,'Gambetta'],[1579,'Château']]
+const start=134,end=1580,step=5,span=end-start,budget=1000/60
+const fmt=n=>n.toLocaleString('en-US')
+const percent=m=>100*(m-start)/span+'%'
+const scale=v=>1-Math.min(v/50,1)
+let api=0,active,selected
+for(const [m,title] of stops){
+  const spot=document.createElement('div')
+  spot.textContent=title
+  spot.style.left=percent(m)
+  $('.stops').append(spot)
+}
+for(const run of runs){
+  const buf=new DataView(Uint8Array.from(atob(run.data),c=>c.charCodeAt(0)).buffer)
+  delete run.data
+  let elapsed=0
+  run.lates=[]
+  run.peaks=[]
+  run.worstIndex=0
+  run.rows=[]
+  for(let i=0;i<run.frames;i++){
+    const n=i*14
+    const ms=buf.getUint32(n,true)/100,m=buf.getUint32(n+4,true)/100
+    const speed=buf.getUint16(n+8,true)/100,cpu=buf.getUint16(n+10,true)/100,gap=buf.getUint16(n+12,true)/100
+    const row={ms,m,speed,cpu,gap,t:elapsed+=ms,index:i}
+    run.rows.push(row)
+    if(ms>budget)run.lates.push(i)
+    if(ms>run.rows[run.worstIndex].ms)run.worstIndex=i
+    const bin=Math.floor((m-start)/step)
+    if(ms>(run.peaks[bin]?.ms||0))run.peaks[bin]=row
+  }
+  if(run.lates.length!==run.late||run.rows[run.worstIndex].ms!==run.worst)throw Error('Missing intervals')
+}
+function draw(panel){
+  const c=panel.querySelector('canvas'),d=panel.run
+  const w=c.clientWidth,h=c.clientHeight,k=window.devicePixelRatio||1
+  c.width=Math.round(w*k)
+  c.height=Math.round(h*k)
+  const g=c.getContext('2d')
+  g.scale(k,k)
+  const bottom=h-6,top=7
+  const y=v=>top+(bottom-top)*scale(v)
+  const x=m=>w*(m-start)/span
+  function line(a,b,c,d,colour='#335159'){
+    g.strokeStyle=colour
+    g.beginPath()
+    g.moveTo(a,b)
+    g.lineTo(c,d)
+    g.stroke()
+  }
+  for(const [m] of stops)line(x(m),top,x(m),bottom)
+  for(const tick of panel.querySelectorAll('.tick')){
+    const v=Number(tick.dataset.value)
+    tick.style.top=y(v)+'px'
+    line(0,y(v),w,y(v))
+  }
+  for(let late=0;late<=1;late++){
+    g.fillStyle=late?'#ff9968':'#5bcab9'
+    d.peaks.forEach((row,i)=>{
+      if((row.ms>budget)!==!!late)return
+      const a=i*step*w/span,b=Math.min(w,(i+1)*step*w/span)
+      const width=Math.max(late?2:1,b-a-(w>700 ? .65 : 0))
+      g.fillRect(a,y(row.ms),width,bottom-y(row.ms))
+      if(row.ms>50){
+        const p=(a+b)/2
+        g.beginPath()
+        g.moveTo(p-5,top)
+        g.lineTo(p,0)
+        g.lineTo(p+5,top)
+        g.fill()
+      }
+    })
+  }
+  g.setLineDash([6,6])
+  line(0,y(budget),w,y(budget),'#fbf2da')
+  panel.y=y
+}
+const panels=[0,1].map((_,r)=>{
+  const panel=document.createElement('section')
+  panel.className='panel'
+  panel.innerHTML='<div class="head"><button></button><div class="stats"></div></div><div class="plot"><canvas role="slider" tabindex="0" aria-valuemin="1"></canvas><div class="marker"><div class="dot"></div></div></div>'
+  $('#plots').append(panel)
+  for(const ms of [50,budget*2,budget,0]){
+    const tick=document.createElement('span')
+    tick.className='tick'+(ms===budget?' budget':'')
+    tick.textContent=ms===0?'0':ms===50?'50':ms.toFixed(2)
+    tick.dataset.value=ms
+    panel.querySelector('.plot').append(tick)
+  }
+  const canvas=panel.querySelector('canvas')
+  panel.querySelector('button').onclick=()=>select(r,panel.run.worstIndex)
+  function pick(e){
+    const rect=canvas.getBoundingClientRect()
+    const pos=Math.max(0,Math.min(.999999,(e.clientX-rect.left)/rect.width))
+    const col=Math.floor(pos*span/step)
+    const row=panel.run.peaks[col]
+    if(row)select(r,row.index)
+  }
+  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pick(e)}
+  canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))pick(e)}
+  canvas.onkeydown=e=>{
+    const i=+canvas.getAttribute('aria-valuenow')-1
+    const to={ArrowLeft:i-1,ArrowRight:i+1,ArrowDown:i-1,ArrowUp:i+1,PageUp:i+100,PageDown:i-100,Home:0,End:panel.run.frames-1}
+    if(Object.hasOwn(to,e.key)){
+      e.preventDefault()
+      select(r,to[e.key])
+    }
+  }
+  return panel
+})
+const clock=ms=>{
+  const cs=Math.round(ms/10)
+  return Math.floor(cs/6000)+':'+((cs%6000)/100).toFixed(2).padStart(5,'0')
+}
+function metric(selector,num,unit){
+  const el=$(selector)
+  el.textContent=num
+  if(unit){
+    const u=document.createElement('small')
+    u.textContent=' '+unit
+    el.append(u)
+  }
+}
+function select(r,index){
+  const d=panels[r].run
+  active=r
+  selected=Math.max(0,Math.min(index,d.frames-1))
+  const row=d.rows[selected]
+  const [m,name]=stops.reduce((a,b)=>Math.abs(a[0]-row.m)<Math.abs(b[0]-row.m)?a:b)
+  const late=d.lates.indexOf(selected)
+  $('#current').textContent=d.version+'  /  '+d.backend+'  /  '+(late<0?'Within budget':'Late frame '+(late+1)+' of '+d.late)
+  $('#current').style.color=late<0?'var(--sea)':'var(--orange)'
+  $('#landmark').textContent=(Math.abs(row.m-m)>1?'Near ':'')+name
+  $('#serial').textContent='Frame '+fmt(selected+1)+' of '+fmt(d.frames)
+  $('#serial').href='#'+(api?'webgl':'webgpu')+'/'+d.version+'/'+(selected+1)
+  metric('#duration',row.ms.toFixed(2),'ms')
+  $('#duration').classList.toggle('hot',late>=0)
+  metric('#distance',row.m.toFixed(2),'m')
+  metric('#time',clock(row.t))
+  metric('#speed',row.speed.toFixed(1),'km/h')
+  metric('#work',selected?d.rows[selected-1].cpu.toFixed(2):'—',selected?'ms':'')
+  metric('#gap',row.gap.toFixed(2),'ms')
+  $('#next').disabled=$('#back').disabled=d.late===0
+  panels.forEach((p,k)=>{
+    const marker=p.querySelector('.marker'),canvas=p.querySelector('canvas')
+    p.classList.toggle('active',r===k)
+    marker.style.left=percent(row.m)
+    p.querySelector('.dot').style.top=(p.y(row.ms)-7)+'px'
+    const point=k===r?row:p.run.peaks[Math.floor((row.m-start)/step)]
+    if(!point)return
+    canvas.setAttribute('aria-valuenow',point.index+1)
+    canvas.setAttribute('aria-valuetext','Frame '+(point.index+1)+', '+point.m+' m, '+point.ms+' ms')
+  })
+}
+function seek(dir){
+  const a=panels[active].run.lates
+  if(a.length)select(active,dir>0?a.find(i=>i>selected)??a[0]:a.findLast(i=>i<selected)??a.at(-1))
+}
+function show(renderer){
+  api=renderer
+  $('#gpu').setAttribute('aria-pressed',api===0)
+  $('#gl').setAttribute('aria-pressed',api===1)
+  panels.forEach((panel,r)=>{
+    const d=panel.run=runs[api+2*r]
+    const version=panel.querySelector('button')
+    version.textContent=d.version
+    version.title='Show the longest frame in '+d.version
+    const canvas=panel.querySelector('canvas')
+    canvas.setAttribute('aria-label',d.version+' '+d.backend+' frame intervals')
+    canvas.setAttribute('aria-valuemax',d.frames)
+    panel.querySelector('.stats').innerHTML='<span><b class="'+(d.late?'hot':'')+'">'+fmt(d.late)+' late</b> / '+fmt(d.frames)+'</span><span>P99 <b>'+d.p99.toFixed(1)+' ms</b></span><span>Peak <b>'+d.worst.toFixed(1)+' ms</b></span>'
+    draw(panel)
+  })
+  select(0,panels[0].run.worstIndex)
+}
+$('#gpu').onclick=()=>show(0)
+$('#gl').onclick=()=>show(1)
+$('#back').onclick=()=>seek(-1)
+$('#next').onclick=()=>seek(1)
+window.addEventListener('keydown',e=>{
+  if(e.target.matches('canvas')||e.metaKey||e.altKey||e.ctrlKey)return
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    e.preventDefault()
+    select(active,selected+(e.key==='ArrowRight'?1:-1))
+  }
+})
+window.addEventListener('resize',()=>{panels.forEach(draw);select(active,selected)})
+function restore(){
+  const [name,version,frame]=location.hash.slice(1).split('/')
+  show(name==='webgl'?1:0)
+  const r=panels.findIndex(p=>p.run.version===version)
+  if(r>=0&&Number.isInteger(+frame)&&frame>0&&frame<=panels[r].run.frames){
+    select(r,+frame-1)
+    if($('.inspect').getBoundingClientRect().bottom>innerHeight)
+      $('.inspect').scrollIntoView({block:'end'})
+  }
+}
+window.addEventListener('hashchange',restore)
+restore()
+</script>
+</body>
+</html>

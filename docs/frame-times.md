@@ -115,3 +115,43 @@ Run these separately, with the production preview available. `QA_PARAM=webgl` se
 - `node qa/survey-distance.mjs` compares the packed visibility ranges against scalar distance tests using the actual map tiles. It visits the introductory drive at 80 cm spacing and samples each public way, at all three quality settings.
 - `node qa/street-selection.mjs` compares the driver's retained draw ranges and sort origins to a fresh frustum scan of the same view. It turns, crosses tile boundaries, zooms and temporarily disables occlusion. The sun, river and mirrors keep independent visibility lists.
 - `node qa/site-bindings.mjs` reruns the full renderer update on proposed reuses. The test checks for missed changes to local uniform bytes and resource uploads while the sun moves, rain starts and stops and quality changes. Unchanged arrays that would have been uploaded again are counted separately.
+
+## Night drive on Rue Falloux
+
+The [cockpit link](https://cdlm-driver.vercel.app/?place=falloux&night&rain&cockpit) starts about 4.5 m into the comparison section. The automated test drives from a standstill at 1,066 m on the tour line through 1,249 m. Use clean production previews for both tags. Run each renderer in its own process with traffic and sound on.
+
+```powershell
+$env:QA_URL = 'http://127.0.0.1:4188/'
+$env:QA_WEATHER = 'nightrain'
+$env:QA_VIEW = 'cockpit'
+$env:QA_FROM = '1066'
+$env:QA_TO = '1249'
+$env:QA_DURATION = '62'
+$env:QA_PARAM = 'webgl' # use '' for WebGPU
+$env:QA_OUT = 'qa/tmp/falloux-webgl'
+node qa/drivetime.mjs
+
+$env:QA_HEAP = '1'
+$env:QA_OUT = 'qa/tmp/falloux-allocations-webgl'
+node qa/drivetime.mjs
+Remove-Item Env:QA_HEAP
+```
+
+Repeat three times with distinct output paths. The second command runs the Chrome allocation sampler at a mean spacing of 32 KiB. It includes objects collected during the drive. The total is an estimate of cumulative JavaScript allocations, including the recorder. Divide by the callback count and compare medians of whole sessions. This metric cannot tell you the peak heap size or video memory consumption. The sampler adds overhead. Use only the first command for timing results. When testing an earlier build, use the same test scripts from the newer checkout and change `QA_URL`.
+
+For a deterministic check, run `node qa/street-replay.mjs` on each build with separate output paths. Copy this script to the earlier checkout if necessary. Pass the older `replay.json` path to the newer run. A mismatch fails the test. This covers the player's motion and all traffic, pedestrian poses, spray positions and state, and the RIVE's beam distances. The replay simulates the tour at 120 Hz independently of browser frame rates. Run `node qa/ground-height.mjs` to check the direct ground queries against full road samples.
+
+### Inspect a recorded tour offline
+
+The [v0.4.1 release](https://github.com/xLillium/cdlm-driver/releases/tag/v0.4.1) includes the four night tours. Extract the archive and open `stills/drive.html` beside `falloux.jpg`. No local server is needed. The interactive chart includes every interval, including those between consecutive frames in the same five metres. Click a version to inspect its worst frame or step with the arrow keys.
+
+To rebuild the chart, run this from the repository with the extracted archive in `qa/tmp/v0.4.1`. The two current tours come first, followed by the two previous tours. The generator accepts either these CSVs or matching directories containing original `drive.json` recordings.
+
+```powershell
+$env:QA_OUT = 'qa/tmp/v0.4.1/stills'
+$src = 'qa/tmp/v0.4.1/timings'
+node qa/drive-lens.mjs v0.4.1 v0.4.0 `
+  "$src/WebGPU-railNightBGPU.csv" "$src/WebGL2-railNightBwebgl.csv" `
+  "$src/WebGPU-beamTourGPU.csv" "$src/WebGL2-beamTourwebgl.csv"
+node qa/check-lens.mjs
+```
