@@ -76,6 +76,8 @@ Press **O** to stop the action. The tour keeps the shot you were watching. Free 
 
 Press **E** in free roam to move from golden hour to a rainy night in about two and a half minutes. **E** holds the time and weather, then resumes them. **G** takes manual control of the rain while the clock keeps moving. **T** returns to the fixed time presets. The pause menu shows the local summer time during the drive. [Watch the crossing in the changing light](https://cdlm-driver.vercel.app/?tour&evening).
 
+[Look above the shop signs](https://cdlm-driver.vercel.app/releases/v0.6.1/walk.html#boucher). Slide between the two versions of Rue Gambetta. Look for the amber canopy at Maison De Loof, the wrought iron at Les Halles and the two corrected slate roofs near the square. [Survey and editable model](docs/geography.md#rue-gambetta).
+
 [Drive through the shade on Rue Gambetta](https://cdlm-driver.vercel.app/?place=gambetta&evening). A band of light moves over the teal wings, and across the ivory stripes. [Compare seven views through the evening](https://cdlm-driver.vercel.app/releases/v0.6.0/colour.html#gambetta/day) or read about the [colour script](docs/lighting.md#bleu-paon).
 
 [Compare the light at six viewpoints](https://cdlm-driver.vercel.app/releases/v0.5.0/light.html#west/sundown). In the game, look west from the bridge as the sun slips behind the ridge. Climb towards Champ de la Motte to see how quickly the low haze thins. [How the valley is lit](docs/lighting.md#valley-haze).

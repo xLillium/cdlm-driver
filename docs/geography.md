@@ -63,3 +63,34 @@ A Blender neighbourhood export produces high and low GLBs, two geometry reports 
 The [plateau](../scripts/lotissements.py), [Léon Boyer](../scripts/boyer.py), [14 Juillet](../scripts/juillet.py) and [Joseph Martin](../scripts/martin.py) modules share their alignment with the road build. They refine footprints, widths, junctions and pedestrian surfaces using the survey. Centre strips and parked cars follow the final pavement. A paved yard is not automatically a road. The plateau keeps the courtyard of OSM way 368919205 and the mapped IGN access 4814701 distinct from the disputed continuation 13490276, which is excluded from routing.
 
 Generate the terrain sampling grid with `python scripts/plateau_site.py` for the heights and `python scripts/plateau_site.py bourg` for the centre. The Blender models sample these grids in the same Lambert-93 frame as the driving surface. The [neighbourhood build](../scripts/build_quartier.py) tracks replacement footprints separately from exclusion polygons and street props so a window trim edit need not rebuild the whole map. The local [map checks](../qa/quarters.mjs) compare every exported building ID and collision volume to the file served at the ordinary game URL.
+
+## Rue Gambetta
+
+[Walk the paired views](https://cdlm-driver.vercel.app/releases/v0.6.1/walk.html#lucarnes) · [Look down across the hips](https://cdlm-driver.vercel.app/releases/v0.6.1/walk.html#toits) · [See the survey results](releases/v0.6.1/checks.json)
+
+The 31 lines on the gallery plan are the wall segments in [gambetta_site.json](../blender_src/gambetta_site.json). Each line has a BD TOPO building and edge, a local origin, a bearing, a length, a sampled ground profile and a roof cut. In Blender, positive X follows the wall and positive Y goes into the building. In the gallery the red point is the camera and its small wedge shows the viewing direction. The scale bar is ten metres.
+
+The two narrow buildings above the green shop and the insurance office had false gables. At these ends the automatic fit had continued the side slopes out to the street. [gambetta_roofs.py](../scripts/gambetta_roofs.py) clips the planes against two short hips. [historic.py](../scripts/historic.py) and [town.py](../scripts/town.py) read the same repair. The 49.15 and 49.19 m NGF eaves are estimates from the near-edge LiDAR returns. The test compares 438 street-side returns and checks the fit farther back. The same survey informed the correction. A second survey could still change the profiles.
+
+### Editing the fronts
+
+Open [landmark_gambetta.blend](../blender_out/landmark_gambetta.blend) and select a trade in the Outliner. Collections 04–07 separate the stone profiles, shutters, ironwork and canopy from the masonry and signs. The models use projected profiles for broad shadows and eight 2.40 m repeating stone strips for fine relief. The trim texture has a colour map, a tangent-space normal map and packed surface channels. Each face samples one strip, with a 14-texel inset at both edges including 12 texels of padding. At distance the material collapses to a vertex colour.
+
+Upper window positions, the depth of mouldings, the amber canopy, iron scrolls, signage, colours and chimney details are visual estimates. The street references come from atchisson’s 27 June 2026 sequence on Panoramax, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). [Photo IDs, dates and links](photo-credits.json) include the `rue` entries. The game uses original geometry and procedurally generated textures. No panorama pixels are in the model or the gallery.
+
+With the project environment active, the [wide survey](#local-street-adjustments) staged and Blender 5.3.1 on the path, the following commands recreate this pass. The targeted roof step preserves all existing wall and ground measurements. The two Blender commands use separate processes to verify that the saved file can be reopened on its own.
+
+```powershell
+$env:LANGEAIS_EXTENT = "wide"
+python scripts/historic.py --hips
+python qa/roof-alignment.py
+python scripts/town.py
+python blender_src/modenature.py
+blender -b --factory-startup --python-exit-code 1 -P blender_src/gambetta.py
+blender -b --factory-startup --python-exit-code 1 -P blender_src/landmarks_packed.py -- gambetta
+node --test qa/stonework.test.js qa/joinery.test.js
+```
+
+Run the publication checks above to repack the shared map and both light volumes. For a detail-only change with an unchanged roof and unchanged map layers, rebuild the Blender model and run `python scripts/skyfield.py` followed by `python scripts/lamplight.py`. Check the published map and rebuild the client before using the captures.
+
+For each production version, set `QA_URL` to the corresponding preview URL, `QA_OUT` to a separate directory and run `node qa/gambetta.mjs`. Set `QA_PARAM=webgl` for the WebGL2 cross-check. The gallery generator compares the two WebGPU folders. It requires identical camera locations, rotations, lenses and clocks. With all three environment overrides removed, run `node qa/gambetta-walk.mjs <before-folder> <after-folder>`. To test the packaged gallery without regenerating it, use `node qa/gambetta-walk.mjs --verify`.
