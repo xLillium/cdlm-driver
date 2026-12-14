@@ -303,6 +303,7 @@ class Langeais {
     const focus=walk.active?walk.figure.root.position:model.root.position
     if(title)this.sceneTime+=dt
     stage.update(dt,focus,weather)
+    stage.wetStreet.update(model,car)
     this.civilians.update(sim,this.focus,traffic,this.through(this.playTime,focus,this.settings.traffic))
     this.rail.draw(focus,stage,sim)
     this.residents.update(this.focus,this.playTime,sim,!title&&this.settings.traffic)

@@ -13,6 +13,7 @@ import {STREET_LAYER,assembleSurvey} from './survey.js'
 import {assembleArchitecture} from './architecture.js'
 import {streetLights} from './lamplight.js'
 import {lightField,Skylight} from './skylight.js'
+import {WetStreet} from './wet-street.js'
 import {Optics} from './optics.js'
 
 const V=T.Vector3
@@ -87,6 +88,7 @@ export class Stage {
     this.lamps=lamps
     this.mats.facades=houseWindows(this.mats.facades,lamps)
     this.skylight=new Skylight(this,field)
+    this.wetStreet=new WetStreet(this)
     const load=async file=>this.batches.push(...await readBatches(file,this.mats,net))
     this.wind=new Wind()
     this.woodland=new Woodland(this,net)

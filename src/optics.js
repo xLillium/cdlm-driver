@@ -47,7 +47,8 @@ export class Optics {
         total.addAssign(tap)
       }
       const visibility=mix(float(1),clamp(ambient.div(total),.29,1.0),smoothstep(.15,1.1,z).mul(.77))
-      const raw=color.sample(at).rgb.mul(visibility).add(glow.rgb)
+      const surface=stage.wetStreet.compose(color,depth,at,z,near,far)
+      const raw=surface.mul(visibility).add(glow.rgb)
       const luminance=dot(raw,vec3(.2126,.7152,.0722)).max(.00001)
       const chroma=mix(raw,vec3(luminance),rain.mul(.20).add(.025))
       const shadow=vec3(.91,.982,1.044)
