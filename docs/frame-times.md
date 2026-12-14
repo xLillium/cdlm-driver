@@ -157,3 +157,46 @@ node qa/drive-lens.mjs v0.4.1 v0.4.0 `
   "$src/WebGPU-beamTourGPU.csv" "$src/WebGL2-beamTourwebgl.csv"
 node qa/check-lens.mjs
 ```
+
+### Measure one change at three scales
+
+The [v0.4.2 scene reader](https://cdlm-driver.vercel.app/releases/v0.4.2/costs.html) separates a single uniform upload batch, material preparation and actual driving. Switch locations to see different mixes of surface materials, rain, mirrors and the river reflection. Switching locations leaves the road test unchanged. The road test always covers the same 183 m through Rue Falloux.
+
+To compare builds, serve each production build on its own port. Use the same test scripts from v0.4.2 for both. In a separate PowerShell window, run the diagnostics sequentially. Set `QA_CHECK_SHARED` only for the new build.
+
+```powershell
+$env:QA_URL = 'http://127.0.0.1:4188/'
+$env:QA_PARAM = 'webgl'
+$env:QA_OUT = 'qa/tmp/preparation-webgl'
+node qa/scene-prep.mjs
+$env:QA_OUT = 'qa/tmp/lights-webgl'
+$env:QA_CHECK_SHARED = '1'
+node qa/light-transfers.mjs
+Remove-Item Env:QA_CHECK_SHARED
+$env:QA_OUT = 'qa/tmp/verify-sites-webgl'
+node qa/site-bindings.mjs
+$env:QA_OUT = 'qa/tmp/verify-lighting-webgl'
+node qa/passing-views.mjs
+```
+
+- **Preparation time** covers Three’s `updateForRender` node traversal. Each view starts with 32 warm-up frames. Divide elapsed time accumulated across 180 frames by 180. Chromium’s 0.1 ms timer resolution and probe overhead limit precision. Count the calls separately over 12 more frames. The report separates draws that reuse their local material state from all other draws.
+- **Upload time** covers CPU submission of the traffic light table. Capture each write in a real frame, including secondary views and the separate rain and spray buffers. Replay that batch on its original buffers enough times to issue about 1,600 writes per sample. Wait for the queue outside the timed section and divide by the number of batches. Discard nine warm-up samples and take the median of 25. This measurement excludes the GPU’s execution time.
+- **Driving time** comes from fresh Chromium sessions without either diagnostic. Use the cockpit drive above with `QA_FROM=1066`, `QA_TO=1249`, `QA_DURATION=62`, `QA_PACE=0.85`, rain at night, sound and traffic. Alternate which version goes first between pairs. Report the median of the session averages and percentiles, and retain every missed interval.
+
+For the automatic fallback, remove `QA_PARAM` and check which renderer actually started. For a forced WebGL2 session, set it to `webgl`. To regenerate the offline reader and test its controls, run `node qa/frame-costs.mjs` from the v0.4.2 checkout. Its inputs are the checked results, five driving captures per renderer and the route chart. The downloaded archive also works offline. Open `stills/costs.html` beside its images.
+
+### Match individual physics steps
+
+To separate differing display cadence from the game’s work, serve both production builds locally and run the paired diagnostic below. Use the same version of the pilot for both. The default 183 m route has moving traffic and rain.
+
+```powershell
+$env:QA_BEFORE = 'http://127.0.0.1:4288/'
+$env:QA_URL = 'http://127.0.0.1:4188/'
+$env:QA_PARAM = 'webgl'
+$env:QA_OUT = 'qa/tmp/paired-webgl'
+node qa/paired-drive.mjs
+```
+
+The two builds remain resident in one Chromium process. One advances 60 simulation ticks, then the other advances the same 60 ticks. The order reverses in the next block. Each invocation gets one physics step, followed by rendering and audio. The report compares route distance and speed on every tick and counts differences in draw calls or triangles. It also checks for collisions and launch errors. The last block stops when the drive reaches 1,249 m.
+
+This test uses synthetic frame times. Resident memory, pauses between blocks and timing overhead differ from normal play. Use this test for paired CPU comparisons only. Use `drivetime.mjs` for actual callback intervals and frame rates.
