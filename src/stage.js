@@ -17,6 +17,7 @@ import {cloudField} from './atmosphere.js'
 import {SUN_LAYER,alignSun,prepareLandmark,solarCasters} from './shadows.js'
 import {STREET_LAYER,SurveySurface,SurveyRegion,assembleSurvey} from './survey.js'
 import {assembleArchitecture,assembleDetails} from './architecture.js'
+import {PassingLights} from './passing-lights.js'
 import {streetLights} from './lamplight.js'
 import {lightField,Skylight} from './skylight.js'
 import {StreetVisibility} from './visibility.js'
@@ -107,6 +108,7 @@ export class Stage {
     this.water=new Loire(this,net,water)
     this.mats.river=this.water.material
     this.lamps=lamps
+    this.passing=new PassingLights(this,net)
     this.mats.facades=houseWindows(this.mats.facades,lamps)
     this.skylight=new Skylight(this,field)
     this.wetStreet=new WetStreet(this)

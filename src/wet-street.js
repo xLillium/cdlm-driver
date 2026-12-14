@@ -40,7 +40,7 @@ export class WetStreet {
     // The alpha encoding is a pass setting, including when a photograph
     // uses the HDR camera while the driver selected Performance mode.
     this.enabled=uniform(0).setGroup(renderGroup)
-    const glint=lampGlint(stage.lamps)
+    const glint=lampGlint(stage.lamps).add(stage.passing.reflection)
     // The program cache normally shares this PBR layout with slate roofs.
     // Separate the shader but keep weights as per-material uniforms.
     for(const [key,weight] of Object.entries(finishes)){

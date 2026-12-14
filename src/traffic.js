@@ -223,5 +223,6 @@ export class TrafficModels {
       agent.lights=this.stage.hour>.23||this.stage.rain>.42
       model.update(agent,dt)
     }
+    this.stage.passing?.update(this.active)
   }
 }

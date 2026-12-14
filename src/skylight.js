@@ -69,8 +69,13 @@ export class Skylight {
     }
     const pipeline=stage.renderer.contextNode.value
     pipeline.getAO=(ao,builder)=>applies(builder)?(ao?ao.mul(visibility):visibility):ao
-    const light=bounce.add(stage.lamps.diffuse.div(visibility))
-    pipeline.getGI=(_,builder)=>applies(builder)?light:null
+    const illumination=moving=>bounce.add(stage.lamps.diffuse.add(moving).div(visibility))
+    const fixed=illumination(stage.passing.solid)
+    const street=illumination(stage.passing.paving)
+    pipeline.getGI=(_,builder)=>{
+      if(!applies(builder))return null
+      return builder.material.userData.surfaceFilm?street:fixed
+    }
     this.update()
   }
   update(){
