@@ -1,0 +1,2786 @@
+{
+  "version": "v0.4.1",
+  "runtime": "857a50e190f15c49dc8924b55acc2a262be1dc52",
+  "conditions": "Production builds in independent Chromium processes on RTX 2080 Ti, High at 1920 x 1080 with sound and traffic. J tours and 183 m cockpit drives in night rain. All consecutive animation intervals are counted. The previous night tours are the recordings released with v0.4.0.",
+  "unitTests": 137,
+  "driving": [
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Route de Lignières",
+      "toStreet": "Rue Charles VIII",
+      "config": {
+        "guided": true,
+        "traceWindow": "",
+        "from": 0,
+        "to": 0,
+        "seconds": 235,
+        "pace": 0.85,
+        "view": "",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 24386,
+      "seconds": 184.79,
+      "avgFps": 131.96,
+      "late": 5,
+      "overTwo": 1,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 7.9,
+      "worst": 45.1,
+      "cpu50": 5.4,
+      "cpu95": 8.1,
+      "cpuMax": 45,
+      "version": "v0.4.0",
+      "timingFile": "timings/WebGPU-beamTourGPU.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 12992,
+          "gameFrame": 13006,
+          "intervalMs": 45.1,
+          "metres": 1139.94,
+          "kmh": 20.17,
+          "previousGameMs": 45,
+          "betweenLoopsMs": 0.7,
+          "cameraCut": 13
+        },
+        {
+          "frameIndex": 13288,
+          "gameFrame": 13302,
+          "intervalMs": 22.5,
+          "metres": 1152.59,
+          "kmh": 20.17,
+          "previousGameMs": 7.1,
+          "betweenLoopsMs": 0.5,
+          "cameraCut": 13
+        },
+        {
+          "frameIndex": 14063,
+          "gameFrame": 14077,
+          "intervalMs": 29.9,
+          "metres": 1187.42,
+          "kmh": 20.17,
+          "previousGameMs": 5.4,
+          "betweenLoopsMs": 25.3,
+          "cameraCut": 14
+        },
+        {
+          "frameIndex": 18685,
+          "gameFrame": 18699,
+          "intervalMs": 30,
+          "metres": 1353.03,
+          "kmh": 25.46,
+          "previousGameMs": 6.5,
+          "betweenLoopsMs": 19,
+          "cameraCut": 16
+        },
+        {
+          "frameIndex": 18688,
+          "gameFrame": 18702,
+          "intervalMs": 30.1,
+          "metres": 1353.32,
+          "kmh": 25.46,
+          "previousGameMs": 4.8,
+          "betweenLoopsMs": 30.4,
+          "cameraCut": 16
+        }
+      ]
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Route de Lignières",
+      "toStreet": "Rue Charles VIII",
+      "config": {
+        "guided": true,
+        "traceWindow": "",
+        "from": 0,
+        "to": 0,
+        "seconds": 235,
+        "pace": 0.85,
+        "view": "",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 23787,
+      "seconds": 184.83,
+      "avgFps": 128.7,
+      "late": 3,
+      "overTwo": 2,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 15,
+      "worst": 135,
+      "cpu50": 6,
+      "cpu95": 9,
+      "cpuMax": 37.2,
+      "version": "v0.4.0",
+      "timingFile": "timings/WebGL2-beamTourwebgl.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 12315,
+          "gameFrame": 12331,
+          "intervalMs": 37.5,
+          "metres": 1121.63,
+          "kmh": 20.19,
+          "previousGameMs": 37.2,
+          "betweenLoopsMs": 0.4,
+          "cameraCut": 13
+        },
+        {
+          "frameIndex": 13392,
+          "gameFrame": 13408,
+          "intervalMs": 135,
+          "metres": 1168.47,
+          "kmh": 20.16,
+          "previousGameMs": 7.1,
+          "betweenLoopsMs": 132.5,
+          "cameraCut": 14
+        },
+        {
+          "frameIndex": 15452,
+          "gameFrame": 15468,
+          "intervalMs": 22.4,
+          "metres": 1248.97,
+          "kmh": 9.97,
+          "previousGameMs": 11.9,
+          "betweenLoopsMs": 15,
+          "cameraCut": 15
+        }
+      ]
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Route de Lignières",
+      "toStreet": "Rue Charles VIII",
+      "config": {
+        "guided": true,
+        "traceWindow": "",
+        "from": 0,
+        "to": 0,
+        "seconds": 235,
+        "pace": 0.85,
+        "view": "",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 24484,
+      "seconds": 184.79,
+      "avgFps": 132.49,
+      "late": 7,
+      "overTwo": 1,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 7.7,
+      "worst": 45,
+      "cpu50": 5.2,
+      "cpu95": 7.7,
+      "cpuMax": 45.4,
+      "version": "v0.4.1",
+      "timingFile": "timings/WebGPU-railNightBGPU.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 13042,
+          "gameFrame": 13055,
+          "intervalMs": 45,
+          "metres": 1143.58,
+          "kmh": 20.17,
+          "previousGameMs": 45.4,
+          "betweenLoopsMs": 0.7,
+          "cameraCut": 13
+        },
+        {
+          "frameIndex": 13272,
+          "gameFrame": 13285,
+          "intervalMs": 22.5,
+          "metres": 1153.57,
+          "kmh": 20.17,
+          "previousGameMs": 5,
+          "betweenLoopsMs": 23.4,
+          "cameraCut": 13
+        },
+        {
+          "frameIndex": 14149,
+          "gameFrame": 14162,
+          "intervalMs": 30,
+          "metres": 1190.69,
+          "kmh": 20.17,
+          "previousGameMs": 6.7,
+          "betweenLoopsMs": 24.3,
+          "cameraCut": 14
+        },
+        {
+          "frameIndex": 14372,
+          "gameFrame": 14385,
+          "intervalMs": 22.5,
+          "metres": 1200.31,
+          "kmh": 20.17,
+          "previousGameMs": 21,
+          "betweenLoopsMs": 0.7,
+          "cameraCut": 14
+        },
+        {
+          "frameIndex": 18732,
+          "gameFrame": 18745,
+          "intervalMs": 22.7,
+          "metres": 1352.97,
+          "kmh": 25.46,
+          "previousGameMs": 4.7,
+          "betweenLoopsMs": 13.3,
+          "cameraCut": 16
+        },
+        {
+          "frameIndex": 18734,
+          "gameFrame": 18747,
+          "intervalMs": 22.5,
+          "metres": 1353.26,
+          "kmh": 25.46,
+          "previousGameMs": 6.7,
+          "betweenLoopsMs": 20.5,
+          "cameraCut": 16
+        },
+        {
+          "frameIndex": 22941,
+          "gameFrame": 22954,
+          "intervalMs": 30,
+          "metres": 1549.44,
+          "kmh": 20.02,
+          "previousGameMs": 4.4,
+          "betweenLoopsMs": 27.9,
+          "cameraCut": 20
+        }
+      ]
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Route de Lignières",
+      "toStreet": "Rue Charles VIII",
+      "config": {
+        "guided": true,
+        "traceWindow": "",
+        "from": 0,
+        "to": 0,
+        "seconds": 235,
+        "pace": 0.85,
+        "view": "",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 23601,
+      "seconds": 184.84,
+      "avgFps": 127.69,
+      "late": 14,
+      "overTwo": 2,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 15,
+      "worst": 142.5,
+      "cpu50": 5.6,
+      "cpu95": 9.2,
+      "cpuMax": 69.9,
+      "version": "v0.4.1",
+      "timingFile": "timings/WebGL2-railNightBwebgl.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 4,
+          "gameFrame": 19,
+          "intervalMs": 22.5,
+          "metres": 134,
+          "kmh": 0.77,
+          "previousGameMs": 7.4,
+          "betweenLoopsMs": 15.1,
+          "cameraCut": 0
+        },
+        {
+          "frameIndex": 6,
+          "gameFrame": 21,
+          "intervalMs": 22.6,
+          "metres": 134.01,
+          "kmh": 1.35,
+          "previousGameMs": 5.4,
+          "betweenLoopsMs": 15.5,
+          "cameraCut": 0
+        },
+        {
+          "frameIndex": 8,
+          "gameFrame": 23,
+          "intervalMs": 22.5,
+          "metres": 134.03,
+          "kmh": 2.11,
+          "previousGameMs": 5.3,
+          "betweenLoopsMs": 13.6,
+          "cameraCut": 0
+        },
+        {
+          "frameIndex": 9,
+          "gameFrame": 24,
+          "intervalMs": 22.5,
+          "metres": 134.05,
+          "kmh": 2.59,
+          "previousGameMs": 4.1,
+          "betweenLoopsMs": 17.5,
+          "cameraCut": 0
+        },
+        {
+          "frameIndex": 11,
+          "gameFrame": 26,
+          "intervalMs": 22.5,
+          "metres": 134.07,
+          "kmh": 3.23,
+          "previousGameMs": 5.1,
+          "betweenLoopsMs": 14.7,
+          "cameraCut": 0
+        },
+        {
+          "frameIndex": 13,
+          "gameFrame": 28,
+          "intervalMs": 22.5,
+          "metres": 134.12,
+          "kmh": 4.04,
+          "previousGameMs": 4.9,
+          "betweenLoopsMs": 16.5,
+          "cameraCut": 0
+        },
+        {
+          "frameIndex": 14,
+          "gameFrame": 29,
+          "intervalMs": 22.5,
+          "metres": 134.13,
+          "kmh": 4.37,
+          "previousGameMs": 4.8,
+          "betweenLoopsMs": 14.8,
+          "cameraCut": 0
+        },
+        {
+          "frameIndex": 7767,
+          "gameFrame": 7782,
+          "intervalMs": 22.5,
+          "metres": 860.34,
+          "kmh": 21.22,
+          "previousGameMs": 7.9,
+          "betweenLoopsMs": 14,
+          "cameraCut": 9
+        },
+        {
+          "frameIndex": 7849,
+          "gameFrame": 7864,
+          "intervalMs": 22.5,
+          "metres": 864.88,
+          "kmh": 26.5,
+          "previousGameMs": 8.5,
+          "betweenLoopsMs": 8.2,
+          "cameraCut": 9
+        },
+        {
+          "frameIndex": 8484,
+          "gameFrame": 8499,
+          "intervalMs": 22.5,
+          "metres": 894.12,
+          "kmh": 25.21,
+          "previousGameMs": 8.7,
+          "betweenLoopsMs": 15.2,
+          "cameraCut": 10
+        },
+        {
+          "frameIndex": 12046,
+          "gameFrame": 12061,
+          "intervalMs": 67.5,
+          "metres": 1112.98,
+          "kmh": 20.2,
+          "previousGameMs": 69.9,
+          "betweenLoopsMs": 0.5,
+          "cameraCut": 13
+        },
+        {
+          "frameIndex": 12050,
+          "gameFrame": 12065,
+          "intervalMs": 30.1,
+          "metres": 1113.36,
+          "kmh": 20.2,
+          "previousGameMs": 8.3,
+          "betweenLoopsMs": 0.3,
+          "cameraCut": 13
+        },
+        {
+          "frameIndex": 12816,
+          "gameFrame": 12831,
+          "intervalMs": 22.5,
+          "metres": 1154.27,
+          "kmh": 20.17,
+          "previousGameMs": 14.4,
+          "betweenLoopsMs": 4.7,
+          "cameraCut": 14
+        },
+        {
+          "frameIndex": 12902,
+          "gameFrame": 12917,
+          "intervalMs": 142.5,
+          "metres": 1159.64,
+          "kmh": 20.17,
+          "previousGameMs": 10.6,
+          "betweenLoopsMs": 127.6,
+          "cameraCut": 14
+        }
+      ]
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1678,
+      "seconds": 12.86,
+      "avgFps": 130.53,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 15,
+      "worst": 15.1,
+      "cpu50": 6.4,
+      "cpu95": 9.2,
+      "cpuMax": 13.2,
+      "version": "v0.4.0",
+      "timingFile": "timings/WebGPU-railBefore1GPU.csv",
+      "lateFrames": []
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1475,
+      "seconds": 12.85,
+      "avgFps": 114.81,
+      "late": 1,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 15,
+      "p99": 15.1,
+      "worst": 22.6,
+      "cpu50": 7.2,
+      "cpu95": 10.5,
+      "cpuMax": 20.1,
+      "version": "v0.4.0",
+      "timingFile": "timings/WebGL2-railBefore1webgl.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 1268,
+          "gameFrame": 1288,
+          "intervalMs": 22.6,
+          "metres": 1227.5,
+          "kmh": 52.36,
+          "previousGameMs": 20.1,
+          "betweenLoopsMs": 3.3,
+          "cameraCut": -1
+        }
+      ]
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1596,
+      "seconds": 12.84,
+      "avgFps": 124.3,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 15,
+      "p99": 15.1,
+      "worst": 15.1,
+      "cpu50": 6.9,
+      "cpu95": 10.5,
+      "cpuMax": 17,
+      "version": "v0.4.0",
+      "timingFile": "timings/WebGPU-railBefore2GPU.csv",
+      "lateFrames": []
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1443,
+      "seconds": 12.84,
+      "avgFps": 112.37,
+      "late": 3,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 15,
+      "p99": 15.1,
+      "worst": 22.5,
+      "cpu50": 7.2,
+      "cpu95": 11,
+      "cpuMax": 21.2,
+      "version": "v0.4.0",
+      "timingFile": "timings/WebGL2-railBefore2webgl.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 189,
+          "gameFrame": 210,
+          "intervalMs": 22.5,
+          "metres": 1074.11,
+          "kmh": 34.91,
+          "previousGameMs": 21.2,
+          "betweenLoopsMs": 1,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 677,
+          "gameFrame": 698,
+          "intervalMs": 22.5,
+          "metres": 1141.98,
+          "kmh": 62.19,
+          "previousGameMs": 16.5,
+          "betweenLoopsMs": 2.1,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1402,
+          "gameFrame": 1423,
+          "intervalMs": 17.1,
+          "metres": 1245.26,
+          "kmh": 38.53,
+          "previousGameMs": 7.6,
+          "betweenLoopsMs": 7.1,
+          "cameraCut": -1
+        }
+      ]
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1698,
+      "seconds": 12.86,
+      "avgFps": 132.09,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 7.7,
+      "worst": 15.1,
+      "cpu50": 6.1,
+      "cpu95": 8.7,
+      "cpuMax": 12.9,
+      "version": "v0.4.0",
+      "timingFile": "timings/WebGPU-railBefore3GPU.csv",
+      "lateFrames": []
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1354,
+      "seconds": 12.88,
+      "avgFps": 105.14,
+      "late": 3,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 15.1,
+      "p99": 15.1,
+      "worst": 22.6,
+      "cpu50": 7.9,
+      "cpu95": 12.6,
+      "cpuMax": 18.9,
+      "version": "v0.4.0",
+      "timingFile": "timings/WebGL2-railBefore3webgl.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 8,
+          "gameFrame": 30,
+          "intervalMs": 22.5,
+          "metres": 1066.01,
+          "kmh": 1.55,
+          "previousGameMs": 15.3,
+          "betweenLoopsMs": 2,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 17,
+          "gameFrame": 39,
+          "intervalMs": 22.5,
+          "metres": 1066.08,
+          "kmh": 3.81,
+          "previousGameMs": 13.5,
+          "betweenLoopsMs": 9.1,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 203,
+          "gameFrame": 225,
+          "intervalMs": 22.6,
+          "metres": 1077.34,
+          "kmh": 41.17,
+          "previousGameMs": 18.3,
+          "betweenLoopsMs": 0.8,
+          "cameraCut": -1
+        }
+      ]
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1659,
+      "seconds": 12.87,
+      "avgFps": 128.91,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 15,
+      "worst": 15.1,
+      "cpu50": 6.2,
+      "cpu95": 9.5,
+      "cpuMax": 15.3,
+      "version": "v0.4.1",
+      "timingFile": "timings/WebGPU-railAfter1GPU.csv",
+      "lateFrames": []
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1489,
+      "seconds": 12.83,
+      "avgFps": 116.03,
+      "late": 1,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 15,
+      "p99": 15.1,
+      "worst": 22.5,
+      "cpu50": 6.4,
+      "cpu95": 9.5,
+      "cpuMax": 14.7,
+      "version": "v0.4.1",
+      "timingFile": "timings/WebGL2-railAfter1webgl.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 2,
+          "gameFrame": 27,
+          "intervalMs": 22.5,
+          "metres": 1066,
+          "kmh": 0.51,
+          "previousGameMs": 9.9,
+          "betweenLoopsMs": 11.9,
+          "cameraCut": -1
+        }
+      ]
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1705,
+      "seconds": 12.85,
+      "avgFps": 132.72,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 7.6,
+      "worst": 15.1,
+      "cpu50": 5.7,
+      "cpu95": 8.1,
+      "cpuMax": 11.8,
+      "version": "v0.4.1",
+      "timingFile": "timings/WebGPU-railAfter2GPU.csv",
+      "lateFrames": []
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1355,
+      "seconds": 12.82,
+      "avgFps": 105.66,
+      "late": 6,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 15,
+      "p99": 15.1,
+      "worst": 29.9,
+      "cpu50": 7.2,
+      "cpu95": 11.6,
+      "cpuMax": 17.8,
+      "version": "v0.4.1",
+      "timingFile": "timings/WebGL2-railAfter2webgl.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 3,
+          "gameFrame": 22,
+          "intervalMs": 22.5,
+          "metres": 1066,
+          "kmh": 0.94,
+          "previousGameMs": 9.3,
+          "betweenLoopsMs": 11.1,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 5,
+          "gameFrame": 24,
+          "intervalMs": 29.9,
+          "metres": 1066.01,
+          "kmh": 1.7,
+          "previousGameMs": 16.6,
+          "betweenLoopsMs": 8,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 15,
+          "gameFrame": 34,
+          "intervalMs": 22.5,
+          "metres": 1066.09,
+          "kmh": 3.97,
+          "previousGameMs": 7.5,
+          "betweenLoopsMs": 9.4,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 23,
+          "gameFrame": 42,
+          "intervalMs": 22.5,
+          "metres": 1066.19,
+          "kmh": 5.65,
+          "previousGameMs": 10.1,
+          "betweenLoopsMs": 8.9,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 149,
+          "gameFrame": 168,
+          "intervalMs": 22.5,
+          "metres": 1072.74,
+          "kmh": 31.78,
+          "previousGameMs": 14.9,
+          "betweenLoopsMs": 0.4,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 305,
+          "gameFrame": 324,
+          "intervalMs": 22.5,
+          "metres": 1097.27,
+          "kmh": 62.2,
+          "previousGameMs": 8.1,
+          "betweenLoopsMs": 7,
+          "cameraCut": -1
+        }
+      ]
+    },
+    {
+      "renderer": "WebGPU",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1696,
+      "seconds": 12.84,
+      "avgFps": 132.09,
+      "late": 0,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 7.6,
+      "p99": 7.7,
+      "worst": 15.1,
+      "cpu50": 5.8,
+      "cpu95": 8.4,
+      "cpuMax": 14.1,
+      "version": "v0.4.1",
+      "timingFile": "timings/WebGPU-railAfter3GPU.csv",
+      "lateFrames": []
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1342,
+      "seconds": 12.85,
+      "avgFps": 104.4,
+      "late": 10,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 15.1,
+      "p99": 15.1,
+      "worst": 22.6,
+      "cpu50": 7.5,
+      "cpu95": 12,
+      "cpuMax": 17.2,
+      "version": "v0.4.1",
+      "timingFile": "timings/WebGL2-railAfter3webgl.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 2,
+          "gameFrame": 20,
+          "intervalMs": 22.4,
+          "metres": 1066,
+          "kmh": 0.51,
+          "previousGameMs": 9.6,
+          "betweenLoopsMs": 9.6,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 10,
+          "gameFrame": 28,
+          "intervalMs": 22.6,
+          "metres": 1066.03,
+          "kmh": 2.49,
+          "previousGameMs": 9.8,
+          "betweenLoopsMs": 11.3,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 16,
+          "gameFrame": 34,
+          "intervalMs": 22.5,
+          "metres": 1066.09,
+          "kmh": 3.97,
+          "previousGameMs": 14.2,
+          "betweenLoopsMs": 6.7,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 30,
+          "gameFrame": 48,
+          "intervalMs": 22.5,
+          "metres": 1066.32,
+          "kmh": 7.18,
+          "previousGameMs": 9.8,
+          "betweenLoopsMs": 8.3,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 147,
+          "gameFrame": 165,
+          "intervalMs": 22.6,
+          "metres": 1071.76,
+          "kmh": 29.17,
+          "previousGameMs": 10.2,
+          "betweenLoopsMs": 7.6,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 158,
+          "gameFrame": 176,
+          "intervalMs": 22.6,
+          "metres": 1073.03,
+          "kmh": 32.3,
+          "previousGameMs": 8.3,
+          "betweenLoopsMs": 7.2,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 185,
+          "gameFrame": 203,
+          "intervalMs": 22.4,
+          "metres": 1076.41,
+          "kmh": 39.61,
+          "previousGameMs": 10.4,
+          "betweenLoopsMs": 5.5,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 586,
+          "gameFrame": 604,
+          "intervalMs": 22.4,
+          "metres": 1138.68,
+          "kmh": 62.19,
+          "previousGameMs": 11.9,
+          "betweenLoopsMs": 5.1,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1172,
+          "gameFrame": 1190,
+          "intervalMs": 22.5,
+          "metres": 1229.91,
+          "kmh": 46.77,
+          "previousGameMs": 7.1,
+          "betweenLoopsMs": 9.9,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1308,
+          "gameFrame": 1326,
+          "intervalMs": 22.2,
+          "metres": 1245.23,
+          "kmh": 38.41,
+          "previousGameMs": 10.3,
+          "betweenLoopsMs": 5.5,
+          "cameraCut": -1
+        }
+      ]
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1463,
+      "seconds": 12.86,
+      "avgFps": 113.81,
+      "late": 6,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 15,
+      "p99": 15.1,
+      "worst": 22.6,
+      "cpu50": 6.8,
+      "cpu95": 10.3,
+      "cpuMax": 15.2,
+      "version": "v0.4.0",
+      "timingFile": "timings/WebGL2-railBefore4webgl.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 1,
+          "gameFrame": 20,
+          "intervalMs": 22.5,
+          "metres": 1066,
+          "kmh": 0.24,
+          "previousGameMs": null,
+          "betweenLoopsMs": 11.1,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 4,
+          "gameFrame": 23,
+          "intervalMs": 22.5,
+          "metres": 1066,
+          "kmh": 1.09,
+          "previousGameMs": 7.9,
+          "betweenLoopsMs": 9.9,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 8,
+          "gameFrame": 27,
+          "intervalMs": 22.5,
+          "metres": 1066.03,
+          "kmh": 2.33,
+          "previousGameMs": 7.1,
+          "betweenLoopsMs": 11,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 11,
+          "gameFrame": 30,
+          "intervalMs": 22.6,
+          "metres": 1066.06,
+          "kmh": 3.31,
+          "previousGameMs": 8.2,
+          "betweenLoopsMs": 15.2,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 13,
+          "gameFrame": 32,
+          "intervalMs": 22.5,
+          "metres": 1066.1,
+          "kmh": 4.14,
+          "previousGameMs": 8.5,
+          "betweenLoopsMs": 10.2,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 15,
+          "gameFrame": 34,
+          "intervalMs": 22.5,
+          "metres": 1066.14,
+          "kmh": 4.81,
+          "previousGameMs": 9.9,
+          "betweenLoopsMs": 10.5,
+          "cameraCut": -1
+        }
+      ]
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1331,
+      "seconds": 12.83,
+      "avgFps": 103.72,
+      "late": 8,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 15.1,
+      "p99": 15.1,
+      "worst": 22.6,
+      "cpu50": 7.8,
+      "cpu95": 12.2,
+      "cpuMax": 17.7,
+      "version": "v0.4.1",
+      "timingFile": "timings/WebGL2-railAfter4webgl.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 2,
+          "gameFrame": 21,
+          "intervalMs": 22.4,
+          "metres": 1066,
+          "kmh": 0.66,
+          "previousGameMs": 15.7,
+          "betweenLoopsMs": 3.9,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 6,
+          "gameFrame": 25,
+          "intervalMs": 22.5,
+          "metres": 1066.01,
+          "kmh": 1.55,
+          "previousGameMs": 10.5,
+          "betweenLoopsMs": 6.8,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 8,
+          "gameFrame": 27,
+          "intervalMs": 22.4,
+          "metres": 1066.03,
+          "kmh": 2.33,
+          "previousGameMs": 7.9,
+          "betweenLoopsMs": 13.6,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 12,
+          "gameFrame": 31,
+          "intervalMs": 22.6,
+          "metres": 1066.08,
+          "kmh": 3.64,
+          "previousGameMs": 7.2,
+          "betweenLoopsMs": 11.8,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 14,
+          "gameFrame": 33,
+          "intervalMs": 22.6,
+          "metres": 1066.11,
+          "kmh": 4.31,
+          "previousGameMs": 7.2,
+          "betweenLoopsMs": 12.5,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 18,
+          "gameFrame": 37,
+          "intervalMs": 22.5,
+          "metres": 1066.21,
+          "kmh": 5.65,
+          "previousGameMs": 6.3,
+          "betweenLoopsMs": 16.3,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 20,
+          "gameFrame": 39,
+          "intervalMs": 22.5,
+          "metres": 1066.26,
+          "kmh": 6.5,
+          "previousGameMs": 6.9,
+          "betweenLoopsMs": 11.9,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1206,
+          "gameFrame": 1225,
+          "intervalMs": 22.5,
+          "metres": 1235.59,
+          "kmh": 40.04,
+          "previousGameMs": 10.1,
+          "betweenLoopsMs": 4.9,
+          "cameraCut": -1
+        }
+      ]
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1468,
+      "seconds": 12.85,
+      "avgFps": 114.25,
+      "late": 2,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 15,
+      "p99": 15.1,
+      "worst": 22.6,
+      "cpu50": 6.8,
+      "cpu95": 10.1,
+      "cpuMax": 15.9,
+      "version": "v0.4.1",
+      "timingFile": "timings/WebGL2-railAfter5webgl.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 25,
+          "gameFrame": 48,
+          "intervalMs": 22.6,
+          "metres": 1066.14,
+          "kmh": 4.81,
+          "previousGameMs": 9.6,
+          "betweenLoopsMs": 8.5,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1459,
+          "gameFrame": 1482,
+          "intervalMs": 17,
+          "metres": 1248.13,
+          "kmh": 34.72,
+          "previousGameMs": 10.3,
+          "betweenLoopsMs": 4,
+          "cameraCut": -1
+        }
+      ]
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1359,
+      "seconds": 12.93,
+      "avgFps": 105.12,
+      "late": 12,
+      "overTwo": 11,
+      "median": 7.5,
+      "p95": 15,
+      "p99": 15.1,
+      "worst": 125.5,
+      "cpu50": 7,
+      "cpu95": 10.4,
+      "cpuMax": 120.8,
+      "version": "v0.4.0",
+      "timingFile": "timings/WebGL2-railBefore5webgl.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 3,
+          "gameFrame": 22,
+          "intervalMs": 22.5,
+          "metres": 1066,
+          "kmh": 0.66,
+          "previousGameMs": 13.1,
+          "betweenLoopsMs": 4,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1302,
+          "gameFrame": 1321,
+          "intervalMs": 113,
+          "metres": 1233.75,
+          "kmh": 39.77,
+          "previousGameMs": 61.8,
+          "betweenLoopsMs": 54.1,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1303,
+          "gameFrame": 1322,
+          "intervalMs": 118.6,
+          "metres": 1234.86,
+          "kmh": 39.8,
+          "previousGameMs": 118.1,
+          "betweenLoopsMs": 0.6,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1304,
+          "gameFrame": 1323,
+          "intervalMs": 125.5,
+          "metres": 1235.96,
+          "kmh": 41.26,
+          "previousGameMs": 120.8,
+          "betweenLoopsMs": 0.7,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1305,
+          "gameFrame": 1324,
+          "intervalMs": 60.4,
+          "metres": 1237.09,
+          "kmh": 42.29,
+          "previousGameMs": 63.9,
+          "betweenLoopsMs": 0.6,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1306,
+          "gameFrame": 1325,
+          "intervalMs": 68.5,
+          "metres": 1237.77,
+          "kmh": 43.43,
+          "previousGameMs": 63.8,
+          "betweenLoopsMs": 0.5,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1307,
+          "gameFrame": 1326,
+          "intervalMs": 109.4,
+          "metres": 1238.56,
+          "kmh": 43.5,
+          "previousGameMs": 108,
+          "betweenLoopsMs": 0.9,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1308,
+          "gameFrame": 1327,
+          "intervalMs": 69.1,
+          "metres": 1239.77,
+          "kmh": 43.3,
+          "previousGameMs": 68.3,
+          "betweenLoopsMs": 0.7,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1309,
+          "gameFrame": 1328,
+          "intervalMs": 111.1,
+          "metres": 1240.58,
+          "kmh": 42.62,
+          "previousGameMs": 116.3,
+          "betweenLoopsMs": 0.5,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1310,
+          "gameFrame": 1329,
+          "intervalMs": 117.1,
+          "metres": 1241.77,
+          "kmh": 41.58,
+          "previousGameMs": 112.6,
+          "betweenLoopsMs": 0.8,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1311,
+          "gameFrame": 1330,
+          "intervalMs": 64.1,
+          "metres": 1242.94,
+          "kmh": 40.78,
+          "previousGameMs": 67.5,
+          "betweenLoopsMs": 0.5,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1312,
+          "gameFrame": 1331,
+          "intervalMs": 107,
+          "metres": 1243.7,
+          "kmh": 39.5,
+          "previousGameMs": 105.4,
+          "betweenLoopsMs": 0.7,
+          "cameraCut": -1
+        }
+      ]
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1328,
+      "seconds": 12.85,
+      "avgFps": 103.37,
+      "late": 3,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 15,
+      "p99": 15.1,
+      "worst": 22.5,
+      "cpu50": 7.7,
+      "cpu95": 12.6,
+      "cpuMax": 18.1,
+      "version": "v0.4.1",
+      "timingFile": "timings/WebGL2-railAfter6webgl.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 14,
+          "gameFrame": 37,
+          "intervalMs": 22.5,
+          "metres": 1066.04,
+          "kmh": 2.82,
+          "previousGameMs": 16.5,
+          "betweenLoopsMs": 1.9,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 511,
+          "gameFrame": 534,
+          "intervalMs": 22.5,
+          "metres": 1124.34,
+          "kmh": 61.01,
+          "previousGameMs": 17.2,
+          "betweenLoopsMs": 1.1,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1186,
+          "gameFrame": 1209,
+          "intervalMs": 22.5,
+          "metres": 1231.9,
+          "kmh": 42.31,
+          "previousGameMs": 6.7,
+          "betweenLoopsMs": 10.1,
+          "cameraCut": -1
+        }
+      ]
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1478,
+      "seconds": 12.85,
+      "avgFps": 115.03,
+      "late": 3,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 15,
+      "p99": 15,
+      "worst": 22.5,
+      "cpu50": 6.8,
+      "cpu95": 9.9,
+      "cpuMax": 15.7,
+      "version": "v0.4.0",
+      "timingFile": "timings/WebGL2-railBefore6webgl.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 18,
+          "gameFrame": 37,
+          "intervalMs": 22.5,
+          "metres": 1066.04,
+          "kmh": 2.65,
+          "previousGameMs": 12.6,
+          "betweenLoopsMs": 4.9,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1426,
+          "gameFrame": 1445,
+          "intervalMs": 22.5,
+          "metres": 1243.89,
+          "kmh": 39.97,
+          "previousGameMs": 15.7,
+          "betweenLoopsMs": 0.5,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1428,
+          "gameFrame": 1447,
+          "intervalMs": 17,
+          "metres": 1244.26,
+          "kmh": 39.67,
+          "previousGameMs": 12.1,
+          "betweenLoopsMs": 0.6,
+          "cameraCut": -1
+        }
+      ]
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1413,
+      "seconds": 12.85,
+      "avgFps": 109.97,
+      "late": 3,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 15,
+      "p99": 15.1,
+      "worst": 22.6,
+      "cpu50": 7.1,
+      "cpu95": 11.1,
+      "cpuMax": 18.8,
+      "version": "v0.4.0",
+      "timingFile": "timings/WebGL2-railBefore7webgl.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 156,
+          "gameFrame": 176,
+          "intervalMs": 22.6,
+          "metres": 1072.95,
+          "kmh": 32.27,
+          "previousGameMs": 13.2,
+          "betweenLoopsMs": 5,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 308,
+          "gameFrame": 328,
+          "intervalMs": 22.5,
+          "metres": 1094.39,
+          "kmh": 61.88,
+          "previousGameMs": 15.4,
+          "betweenLoopsMs": 0.6,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 310,
+          "gameFrame": 330,
+          "intervalMs": 22.5,
+          "metres": 1094.96,
+          "kmh": 62.01,
+          "previousGameMs": 11.5,
+          "betweenLoopsMs": 7.7,
+          "cameraCut": -1
+        }
+      ]
+    },
+    {
+      "renderer": "WebGL2",
+      "browser": "160.0.8195.19",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "quality": "high",
+      "fromStreet": "Rue Pierre de Ronsard",
+      "toStreet": "Rue Falloux",
+      "config": {
+        "guided": false,
+        "traceWindow": "",
+        "from": 1066,
+        "to": 1249,
+        "seconds": 62,
+        "pace": 0.85,
+        "view": "cockpit",
+        "weather": "nightrain",
+        "trace": false,
+        "measure": false,
+        "isolate": "",
+        "destination": "",
+        "traffic": true,
+        "events": ""
+      },
+      "car": "rive",
+      "completed": true,
+      "collisions": 0,
+      "warnings": 0,
+      "errors": 0,
+      "budgetMs": 16.666666666666668,
+      "frames": 1374,
+      "seconds": 12.84,
+      "avgFps": 107.01,
+      "late": 2,
+      "overTwo": 0,
+      "median": 7.5,
+      "p95": 15.1,
+      "p99": 15.1,
+      "worst": 22.5,
+      "cpu50": 7.4,
+      "cpu95": 11.7,
+      "cpuMax": 17.5,
+      "version": "v0.4.1",
+      "timingFile": "timings/WebGL2-railAfter7webgl.csv",
+      "lateFrames": [
+        {
+          "frameIndex": 1228,
+          "gameFrame": 1245,
+          "intervalMs": 22.5,
+          "metres": 1232.22,
+          "kmh": 42,
+          "previousGameMs": 6.4,
+          "betweenLoopsMs": 10.4,
+          "cameraCut": -1
+        },
+        {
+          "frameIndex": 1340,
+          "gameFrame": 1357,
+          "intervalMs": 22.4,
+          "metres": 1245.18,
+          "kmh": 38.52,
+          "previousGameMs": 14,
+          "betweenLoopsMs": 3.4,
+          "cameraCut": -1
+        }
+      ]
+    }
+  ],
+  "baseline": {
+    "version": "v0.4.0",
+    "commit": "e957c13f9969ef40a35913cd17e339d21103dea5"
+  },
+  "allocationMethod": "Chrome HeapProfiler, mean interval 32768 bytes. Includes collected and surviving JavaScript objects and the recorder. Each independent sampled session is excluded from all timing comparisons.",
+  "allocations": [
+    {
+      "version": "v0.4.0",
+      "renderer": "WebGPU",
+      "allocationFile": "allocations/railHeapBefore1GPU.json",
+      "frames": 1611,
+      "samplingInterval": 32768,
+      "samples": 19309,
+      "bytes": 633247868,
+      "bytesPerFrame": 393078
+    },
+    {
+      "version": "v0.4.0",
+      "renderer": "WebGL2",
+      "allocationFile": "allocations/railHeapBefore1webgl.json",
+      "frames": 1479,
+      "samplingInterval": 32768,
+      "samples": 21148,
+      "bytes": 693724068,
+      "bytesPerFrame": 469049
+    },
+    {
+      "version": "v0.4.0",
+      "renderer": "WebGPU",
+      "allocationFile": "allocations/railHeapBefore2GPU.json",
+      "frames": 1659,
+      "samplingInterval": 32768,
+      "samples": 19515,
+      "bytes": 640012772,
+      "bytesPerFrame": 385782
+    },
+    {
+      "version": "v0.4.0",
+      "renderer": "WebGL2",
+      "allocationFile": "allocations/railHeapBefore2webgl.json",
+      "frames": 1344,
+      "samplingInterval": 32768,
+      "samples": 20375,
+      "bytes": 668401600,
+      "bytesPerFrame": 497323
+    },
+    {
+      "version": "v0.4.0",
+      "renderer": "WebGPU",
+      "allocationFile": "allocations/railHeapBefore3GPU.json",
+      "frames": 1596,
+      "samplingInterval": 32768,
+      "samples": 18983,
+      "bytes": 622549780,
+      "bytesPerFrame": 390069
+    },
+    {
+      "version": "v0.4.0",
+      "renderer": "WebGL2",
+      "allocationFile": "allocations/railHeapBefore3webgl.json",
+      "frames": 1463,
+      "samplingInterval": 32768,
+      "samples": 21398,
+      "bytes": 701910244,
+      "bytesPerFrame": 479775
+    },
+    {
+      "version": "v0.4.1",
+      "renderer": "WebGPU",
+      "allocationFile": "allocations/railHeapAfter1GPU.json",
+      "frames": 1672,
+      "samplingInterval": 32768,
+      "samples": 13409,
+      "bytes": 439771920,
+      "bytesPerFrame": 263021
+    },
+    {
+      "version": "v0.4.1",
+      "renderer": "WebGL2",
+      "allocationFile": "allocations/railHeapAfter1webgl.json",
+      "frames": 1326,
+      "samplingInterval": 32768,
+      "samples": 13872,
+      "bytes": 455068948,
+      "bytesPerFrame": 343189
+    },
+    {
+      "version": "v0.4.1",
+      "renderer": "WebGPU",
+      "allocationFile": "allocations/railHeapAfter2GPU.json",
+      "frames": 1690,
+      "samplingInterval": 32768,
+      "samples": 13572,
+      "bytes": 445100080,
+      "bytesPerFrame": 263373
+    },
+    {
+      "version": "v0.4.1",
+      "renderer": "WebGL2",
+      "allocationFile": "allocations/railHeapAfter2webgl.json",
+      "frames": 1401,
+      "samplingInterval": 32768,
+      "samples": 14475,
+      "bytes": 474871820,
+      "bytesPerFrame": 338952
+    },
+    {
+      "version": "v0.4.1",
+      "renderer": "WebGPU",
+      "allocationFile": "allocations/railHeapAfter3GPU.json",
+      "frames": 1565,
+      "samplingInterval": 32768,
+      "samples": 13021,
+      "bytes": 427085736,
+      "bytesPerFrame": 272898
+    },
+    {
+      "version": "v0.4.1",
+      "renderer": "WebGL2",
+      "allocationFile": "allocations/railHeapAfter3webgl.json",
+      "frames": 1443,
+      "samplingInterval": 32768,
+      "samples": 14504,
+      "bytes": 475821620,
+      "bytesPerFrame": 329745
+    }
+  ],
+  "timingDesign": "The first three timings per renderer and version were followed by four additional WebGL2 timings per version to check the spread at launch. All retained. The follow-ups used old/new, new/old, new/old and old/new. The long tours from the baseline release are reused.",
+  "comparison": [
+    {
+      "version": "v0.4.0",
+      "renderer": "WebGPU",
+      "timingSessions": 3,
+      "medianLatePerRun": 0,
+      "medianAverageFps": 130.53,
+      "overTwo": 0,
+      "firstMetreLate": 0,
+      "firstTenMetresLate": 0,
+      "profileSessions": 3,
+      "medianBytesPerFrame": 390069,
+      "medianCpu95": 9.2,
+      "frames": 4972,
+      "late": 0,
+      "worst": 15.1
+    },
+    {
+      "version": "v0.4.1",
+      "renderer": "WebGPU",
+      "timingSessions": 3,
+      "medianLatePerRun": 0,
+      "medianAverageFps": 132.09,
+      "overTwo": 0,
+      "firstMetreLate": 0,
+      "firstTenMetresLate": 0,
+      "profileSessions": 3,
+      "medianBytesPerFrame": 263373,
+      "medianCpu95": 8.4,
+      "frames": 5060,
+      "late": 0,
+      "worst": 15.1
+    },
+    {
+      "version": "v0.4.0",
+      "renderer": "WebGL2",
+      "timingSessions": 7,
+      "medianLatePerRun": 3,
+      "medianAverageFps": 112.37,
+      "overTwo": 11,
+      "firstMetreLate": 10,
+      "firstTenMetresLate": 12,
+      "profileSessions": 3,
+      "medianBytesPerFrame": 479775,
+      "medianCpu95": 10.5,
+      "frames": 9985,
+      "late": 31,
+      "worst": 125.5
+    },
+    {
+      "version": "v0.4.1",
+      "renderer": "WebGL2",
+      "timingSessions": 7,
+      "medianLatePerRun": 3,
+      "medianAverageFps": 105.66,
+      "overTwo": 0,
+      "firstMetreLate": 18,
+      "firstTenMetresLate": 21,
+      "profileSessions": 3,
+      "medianBytesPerFrame": 338952,
+      "medianCpu95": 11.7,
+      "frames": 9687,
+      "late": 32,
+      "worst": 29.9
+    }
+  ],
+  "fixedStepReplay": {
+    "ticks": 22175,
+    "rendered": 11087,
+    "cars": 37,
+    "collisions": 0,
+    "metres": 1579.2530056476826,
+    "counts": {
+      "playersAndTraffic": 22175,
+      "residents": 80419,
+      "sprayPosition": 11087,
+      "sprayState": 11087,
+      "beam": 11087
+    },
+    "sha256": {
+      "playersAndTraffic": "639842a36764a6aff5c3a372dfacd2bb9e1f55a66e1095350ff2cf74bba677b0",
+      "residents": "b76cb4086e3444a1fe51feeb0f2210ee981d4a00bc44969122e6b1470ca233ad",
+      "sprayPosition": "8b05d652d213362122a68981e46377a515f713374dd21b2f34f26a2fcd3cdebb",
+      "sprayState": "9cf699867fac44eef1eee46a63caa0a4b94d01b0a825989928907213c30ddf60",
+      "beam": "e653c7615b1a69c40b82e4f704e3d4e3f97235b0172f8807e254d6f5a691578b"
+    }
+  },
+  "groundQueries": {
+    "queries": 139010,
+    "levels": 15477,
+    "deck": 6674,
+    "curbs": 8776,
+    "wet": 9361,
+    "unindexed": 1317,
+    "maxDifference": 0
+  },
+  "pixelChecks": [
+    {
+      "renderer": "WebGPU",
+      "views": 18,
+      "pixels": 37324800,
+      "changed": 151,
+      "pixelsOverThreeLevels": 0,
+      "peak": 1,
+      "shots": [
+        {
+          "name": "at402nightrainhood",
+          "pixels": 2073600,
+          "changed": 1,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at937nightraincockpit",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at1066nightrain",
+          "pixels": 2073600,
+          "changed": 8,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1097night",
+          "pixels": 2073600,
+          "changed": 3,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1121nightrain",
+          "pixels": 2073600,
+          "changed": 2,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1140nightrain",
+          "pixels": 2073600,
+          "changed": 5,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1154nightraincockpit",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at1170nightraincockpit",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at1189night",
+          "pixels": 2073600,
+          "changed": 12,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1207cockpitnightrain",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at1227nightrain",
+          "pixels": 2073600,
+          "changed": 8,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1245nightrain",
+          "pixels": 2073600,
+          "changed": 5,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1306nightrain",
+          "pixels": 2073600,
+          "changed": 8,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1363nightrain",
+          "pixels": 2073600,
+          "changed": 6,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1466",
+          "pixels": 2073600,
+          "changed": 22,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1466dusk",
+          "pixels": 2073600,
+          "changed": 19,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "mairie",
+          "pixels": 2073600,
+          "changed": 26,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "motte",
+          "pixels": 2073600,
+          "changed": 26,
+          "overThreeLevels": 0,
+          "peak": 1
+        }
+      ]
+    },
+    {
+      "renderer": "WebGL2",
+      "views": 18,
+      "pixels": 37324800,
+      "changed": 1939,
+      "pixelsOverThreeLevels": 0,
+      "peak": 1,
+      "shots": [
+        {
+          "name": "at402nightrainhood",
+          "pixels": 2073600,
+          "changed": 1,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at937nightraincockpit",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at1066nightrain",
+          "pixels": 2073600,
+          "changed": 7,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1097night",
+          "pixels": 2073600,
+          "changed": 7,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1121nightrain",
+          "pixels": 2073600,
+          "changed": 7,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1140nightrain",
+          "pixels": 2073600,
+          "changed": 7,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1154nightraincockpit",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at1170nightraincockpit",
+          "pixels": 2073600,
+          "changed": 0,
+          "overThreeLevels": 0,
+          "peak": 0
+        },
+        {
+          "name": "at1189night",
+          "pixels": 2073600,
+          "changed": 369,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1207cockpitnightrain",
+          "pixels": 2073600,
+          "changed": 223,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1227nightrain",
+          "pixels": 2073600,
+          "changed": 292,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1245nightrain",
+          "pixels": 2073600,
+          "changed": 397,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1306nightrain",
+          "pixels": 2073600,
+          "changed": 481,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1363nightrain",
+          "pixels": 2073600,
+          "changed": 10,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1466",
+          "pixels": 2073600,
+          "changed": 40,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "at1466dusk",
+          "pixels": 2073600,
+          "changed": 23,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "mairie",
+          "pixels": 2073600,
+          "changed": 26,
+          "overThreeLevels": 0,
+          "peak": 1
+        },
+        {
+          "name": "motte",
+          "pixels": 2073600,
+          "changed": 49,
+          "overThreeLevels": 0,
+          "peak": 1
+        }
+      ]
+    }
+  ],
+  "renderChecks": [
+    {
+      "renderer": "WebGPU",
+      "views": 14,
+      "uniformRechecks": 21619,
+      "trafficViews": 19
+    },
+    {
+      "renderer": "WebGL2",
+      "views": 14,
+      "uniformRechecks": 21619,
+      "trafficViews": 19
+    }
+  ],
+  "playLinks": [
+    {
+      "renderer": "WebGPU",
+      "street": "Rue Falloux",
+      "camera": "Cockpit",
+      "rain": 1,
+      "utc": 21.5,
+      "movingKmh": 30.02286973327016,
+      "audio": "running",
+      "collisions": 0
+    },
+    {
+      "renderer": "WebGL2",
+      "street": "Rue Falloux",
+      "camera": "Cockpit",
+      "rain": 1,
+      "utc": 21.5,
+      "movingKmh": 30.3656377471772,
+      "audio": "running",
+      "collisions": 0
+    }
+  ],
+  "traces": {
+    "method": "Separate v0.4.0 diagnostic runs with tracing, CPU instrumentation and resource tracking. Selected main-thread collections and GPU service tasks overlapping the estimated previous callback or gap. Temporal overlap cannot prove causality. Times are not counted in the timing runs.",
+    "runs": [
+      {
+        "renderer": "WebGPU",
+        "windowSeconds": [
+          84,
+          33
+        ],
+        "lateWithinWindow": [
+          {
+            "frame": 12961,
+            "metres": 1142.09,
+            "intervalMs": 37.5,
+            "previousGameMs": 35.3,
+            "betweenLoopsMs": 0.9,
+            "overlaps": [
+              {
+                "task": "MajorGC",
+                "thread": "CrRendererMain",
+                "durationMs": 22.659,
+                "overlapMs": 22.659
+              }
+            ]
+          },
+          {
+            "frame": 13131,
+            "metres": 1149.7,
+            "intervalMs": 22.4,
+            "previousGameMs": 7.7,
+            "betweenLoopsMs": 6,
+            "overlaps": []
+          },
+          {
+            "frame": 13158,
+            "metres": 1151.47,
+            "intervalMs": 22.4,
+            "previousGameMs": 8.5,
+            "betweenLoopsMs": 6.7,
+            "overlaps": []
+          },
+          {
+            "frame": 13162,
+            "metres": 1151.8,
+            "intervalMs": 22.4,
+            "previousGameMs": 7.5,
+            "betweenLoopsMs": 13.1,
+            "overlaps": []
+          },
+          {
+            "frame": 13167,
+            "metres": 1152.22,
+            "intervalMs": 22.5,
+            "previousGameMs": 7.3,
+            "betweenLoopsMs": 5.8,
+            "overlaps": []
+          },
+          {
+            "frame": 13169,
+            "metres": 1152.41,
+            "intervalMs": 22.5,
+            "previousGameMs": 5.4,
+            "betweenLoopsMs": 9.5,
+            "overlaps": []
+          },
+          {
+            "frame": 13204,
+            "metres": 1153.99,
+            "intervalMs": 22.6,
+            "previousGameMs": 5.9,
+            "betweenLoopsMs": 0.6,
+            "overlaps": []
+          },
+          {
+            "frame": 14006,
+            "metres": 1188.45,
+            "intervalMs": 37.5,
+            "previousGameMs": 7.4,
+            "betweenLoopsMs": 29.9,
+            "overlaps": [
+              {
+                "task": "GetDawnInfo",
+                "thread": "CrGpuMain",
+                "durationMs": 40.437,
+                "overlapMs": 34.126
+              }
+            ]
+          },
+          {
+            "frame": 14038,
+            "metres": 1190.04,
+            "intervalMs": 22.6,
+            "previousGameMs": 23.5,
+            "betweenLoopsMs": 0.9,
+            "overlaps": [
+              {
+                "task": "MajorGC",
+                "thread": "CrRendererMain",
+                "durationMs": 8.494,
+                "overlapMs": 8.494
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "renderer": "WebGL2",
+        "windowSeconds": [
+          84,
+          33
+        ],
+        "lateWithinWindow": [
+          {
+            "frame": 12246,
+            "metres": 1117.61,
+            "intervalMs": 22.5,
+            "previousGameMs": 22.9,
+            "betweenLoopsMs": 0.7,
+            "overlaps": [
+              {
+                "task": "MajorGC",
+                "thread": "CrRendererMain",
+                "durationMs": 7.878,
+                "overlapMs": 7.878
+              }
+            ]
+          },
+          {
+            "frame": 13449,
+            "metres": 1169.54,
+            "intervalMs": 104.9,
+            "previousGameMs": 6.9,
+            "betweenLoopsMs": 100.8,
+            "overlaps": [
+              {
+                "task": "GetDawnInfo",
+                "thread": "CrGpuMain",
+                "durationMs": 100.582,
+                "overlapMs": 100.582
+              }
+            ]
+          },
+          {
+            "frame": 14260,
+            "metres": 1210.62,
+            "intervalMs": 22.4,
+            "previousGameMs": 16.3,
+            "betweenLoopsMs": 0.5,
+            "overlaps": []
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -137,13 +137,15 @@ node qa/drivetime.mjs
 Remove-Item Env:QA_HEAP
 ```
 
-Repeat three times with distinct output paths. The second command runs the Chrome allocation sampler at a mean spacing of 32 KiB. It includes objects collected during the drive. The total is an estimate of cumulative JavaScript allocations, including the recorder. Divide by the callback count and compare medians of whole sessions. This metric cannot tell you the peak heap size or video memory consumption. The sampler adds overhead. Use only the first command for timing results. When testing an earlier build, use the same test scripts from the newer checkout and change `QA_URL`.
+Repeat three times with distinct output paths. For the v0.4.1 WebGL2 timing check, add four pairs of runs without sampling. Their order was old/new, new/old, new/old and old/new. Retain the first three runs in the totals.
+
+The second command runs the Chrome allocation sampler at a mean spacing of 32 KiB. It includes objects collected during the drive. The total is an estimate of cumulative JavaScript allocations, including the recorder. Divide by the callback count and compare medians of whole sessions. This metric cannot tell you the peak heap size or video memory consumption. The sampler adds overhead. Use only the first command for timing results. When testing an earlier build, use the same test scripts from the newer checkout and change `QA_URL`.
 
 For a deterministic check, run `node qa/street-replay.mjs` on each build with separate output paths. Copy this script to the earlier checkout if necessary. Pass the older `replay.json` path to the newer run. A mismatch fails the test. This covers the player's motion and all traffic, pedestrian poses, spray positions and state, and the RIVE's beam distances. The replay simulates the tour at 120 Hz independently of browser frame rates. Run `node qa/ground-height.mjs` to check the direct ground queries against full road samples.
 
 ### Inspect a recorded tour offline
 
-The [v0.4.1 release](https://github.com/xLillium/cdlm-driver/releases/tag/v0.4.1) includes the four night tours. Extract the archive and open `stills/drive.html` beside `falloux.jpg`. No local server is needed. The interactive chart includes every interval, including those between consecutive frames in the same five metres. Click a version to inspect its worst frame or step with the arrow keys.
+The [v0.4.1 release](https://github.com/xLillium/cdlm-driver/releases/tag/v0.4.1) includes the four night tours. Extract the archive and open `stills/drive.html` beside `falloux.jpg`. No local server is needed. [Open a specific late frame](https://cdlm-driver.vercel.app/releases/v0.4.1/drive.html#webgl/v0.4.1/12902) or click any underlined frame number to get its own link. The interactive chart includes every interval, including those between consecutive frames in the same five metres. Click a version to inspect its worst frame or step with the arrow keys.
 
 To rebuild the chart, run this from the repository with the extracted archive in `qa/tmp/v0.4.1`. The two current tours come first, followed by the two previous tours. The generator accepts either these CSVs or matching directories containing original `drive.json` recordings.
 
