@@ -1,13 +1,25 @@
-import {Node,UnsignedByteType,NearestFilter,AgXToneMapping} from 'three/webgpu'
-import {mrt,output,outputStruct,vec4,normalView,normalViewGeometry,roughness} from 'three/tsl'
+import {Node,UnsignedByteType,HalfFloatType,NearestFilter,AgXToneMapping} from 'three/webgpu'
+import {mrt,output,velocity,outputStruct,vec4,normalView,normalViewGeometry,roughness} from 'three/tsl'
 
 // URL switches deliberately operate on the actual play pipeline. Keep
 // captures, probes, WebGL and the player's saved quality independent.
+const driving='indirect,field,span,march'
 export function transportOptions(backend,renderer,query=globalThis.location?.search){
-  const flags=new Set(backend==='WebGPU'?(new URLSearchParams(query).get('transport')??'').split(','):[])
-  if(flags.has('agx'))renderer.toneMapping=AgXToneMapping
-  return {span:flags.has('span'),fine:flags.has('fine'),surface:flags.has('surface'),indirect:flags.has('indirect'),none:flags.has('off'),
-    show:flags.has('show'),agx:flags.has('agx')}
+  const params=new URLSearchParams(query)
+  // Explicit lists replace the shipping set so each experiment can run
+  // alone against transport=ref. The WebGL2 fallback stays single-target.
+  const flags=new Set(backend==='WebGPU'?(params.get('transport')??driving).split(','):[])
+  const agx=flags.has('agx'),gi=flags.has('gi')
+  if(agx)renderer.toneMapping=AgXToneMapping
+  return {
+    agx,gi,show:flags.has('show'),none:!gi&&flags.has('off'),
+    // GI reprojection already uses the portable color attachment budget.
+    contact:!gi&&flags.has('contact'),surface:gi||flags.has('surface'),
+    indirect:gi||flags.has('indirect'),field:flags.has('field'),
+    span:flags.has('span'),fine:flags.has('fine'),
+    dense:flags.has('dense')&&params.has('qa'),
+    hiz:flags.has('hiz'),march:flags.has('march')
+  }
 }
 
 // Capture the actual final irradiance accumulator from this material's
@@ -22,10 +34,11 @@ class LightingTap extends Node{
   }
 }
 class LightBuffer extends Node{
-  constructor(lights){super('vec4');this.lights=lights}
+  constructor(lights,direct=false){super('vec4');this.lights=lights;this.direct=direct}
   setup(builder){
     const l=this.lights.get(builder)
     if(!l||builder.material.transparent)return vec4(0)
+    if(this.direct)return vec4(l.directDiffuse.add(l.directSpecular).max(0).sqrt().div(3),1)
     // Square-root encoding resolves dark interiors in eight bits. Retain
     // headroom up to 4.0 in each channel before display exposure.
     return vec4(l.indirectDiffuse.max(0).sqrt().mul(.5),1)
@@ -43,11 +56,13 @@ class SurfaceBuffer extends Node{
 }
 
 export function transportBuffers(stage,image,view){
-  const {surface,indirect}=stage.transport
-  if(!surface&&!indirect)return {}
+  const {surface,indirect,gi,contact}=stage.transport
+  if(!surface&&!indirect&&!contact)return {}
   const outputs={output},lights=new WeakMap()
   if(indirect)outputs.bounce=new LightBuffer(lights)
+  if(contact)outputs.direct=new LightBuffer(lights,true)
   if(surface)outputs.surface=new SurfaceBuffer()
+  if(gi)outputs.motion=vec4(velocity,0,1)
   const buffers=mrt(outputs)
   image.setMRT(buffers)
   const extra=Object.keys(outputs).slice(1)
@@ -66,7 +81,7 @@ export function transportBuffers(stage,image,view){
   })
   const context=stage.renderer.contextNode.value
   const getGI=context.getGI,getOutput=context.getOutput
-  if(indirect)context.getGI=(value,builder)=>{
+  if(indirect||contact)context.getGI=(value,builder)=>{
     const gi=getGI(value,builder)
     return gi&&builder.renderer.getMRT()===buffers?new LightingTap(gi,lights):gi
   }
@@ -79,10 +94,12 @@ export function transportBuffers(stage,image,view){
   }
   const sample=name=>{
     const t=image.getTexture(name)
-    t.type=UnsignedByteType;t.minFilter=t.magFilter=NearestFilter
+    if(name==='motion')t.type=HalfFloatType
+    else t.type=UnsignedByteType
+    t.minFilter=t.magFilter=NearestFilter
     return view.samples(image.getTextureNode(name))
   }
-  return {bounce:indirect?sample('bounce'):null,surface:surface?sample('surface'):null}
+  return {direct:contact?sample('direct'):null,bounce:indirect?sample('bounce'):null,surface:surface?sample('surface'):null,motion:gi?sample('motion'):null}
 }
 
 export function bounceAt(node,at){

@@ -179,8 +179,9 @@ export class WetStreet {
     const result=vec4(0).toVar()
     const low=float(0).toVar()
     const high=float(0).toVar()
-    const steps=14
-    Loop({start:int(1),end:int(steps+1),type:'int',condition:'<'},({i})=>{
+    const steps=this.stage.transport.dense?192:this.stage.transport.march?40:14
+    if(this.hierarchy)this.hierarchy.march(at,z,delta,depthAt,sceneAt,low,high)
+    else Loop({start:int(1),end:int(steps+1),type:'int',condition:'<'},({i})=>{
       const t=float(i).div(steps)
       const q=at.add(delta.mul(t))
       If(abs(q.x.sub(.5)).max(abs(q.y.sub(.5))).greaterThan(.5),()=>{Break()})
@@ -192,7 +193,7 @@ export class WetStreet {
       low.assign(t)
     })
     If(high.greaterThan(0),()=>{
-      Loop(4,()=>{
+      Loop(this.stage.transport.dense?6:4,()=>{
         const mid=low.add(high).mul(.5).toVar()
         const dist=sceneAt(at.add(delta.mul(mid)))
         If(depthAt(mid).greaterThan(dist),()=>{high.assign(mid)}).Else(()=>{low.assign(mid)})

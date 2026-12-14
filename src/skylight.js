@@ -60,6 +60,24 @@ export class Skylight {
       const albedo=mix(vec3(.59,.456,.303),vec3(.125,.196,.068),green)
       const factor=obstruction.mul(.87).mul(albedo)
       const share=openSide.mul(.44).add(.095).mul(stage.optics.atmosphere.clouds.light)
+      if(stage.transport.field){
+        // A wall sees both the ground and the opposite frontage. Evaluate a
+        // second horizon out in the facing hemisphere so that the light at
+        // the receiving wall is not mistaken for light on the other side.
+        const n=normalWorldGeometry,s=stage.optics.sunDir
+        const remote=sample(positionWorld.add(vec3(n.x,.13,n.z).mul(3.2))).toVar()
+        const slopes=remote.gb.sub(128/255).mul(2/1.28)
+        const beam=smoothstep(.19,.79,remote.r.add(dot(slopes,s.xz).mul(1.48)))
+        const floor=n.y.oneMinus().mul(.5)
+        const faceSun=dot(n.xz,s.xz).negate().max(0)
+        const visibleSky=remote.r.clamp(.04,1)
+        const ground=mix(vec3(.156,.148,.135),vec3(.11,.164,.053),green)
+        const below=sky.mul(visibleSky).add(sun.mul(beam).mul(s.y.max(0)).mul(stage.optics.atmosphere.clouds.light))
+        const wall=sky.mul(visibleSky.mul(.55).add(.45))
+          .add(sun.mul(share.mul(.54).add(faceSun.mul(beam).mul(.69).mul(stage.optics.atmosphere.clouds.light))))
+        const one=wall.mul(factor).add(below.mul(ground).mul(floor))
+        return one.mul(factor.mul(.52).add(1)).mul(amount).div(visibility)
+      }
       const first=sky.add(sun.mul(share)).mul(factor)
       const second=first.mul(factor).mul(.57)
       // The room factor above already masks the bounce. Three applies

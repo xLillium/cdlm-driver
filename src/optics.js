@@ -1,5 +1,8 @@
 import * as T from 'three/webgpu'
 import {renderOutput,If,pass,uniform,renderGroup,vec2,vec3,vec4,dot,mix,smoothstep,uv,screenSize,float,Fn,exp,abs,logarithmicDepthToViewZ,perspectiveDepthToViewZ,reference,clamp} from 'three/tsl'
+import {solarContact} from './sun-contact.js'
+import {WetDepth} from './wet-depth.js'
+import {ScreenBounce} from './screen-bounce.js'
 import {transportBuffers,bounceAt} from './transport.js'
 import {ContactNormal} from './contact-light.js'
 import {SceneViewport} from './scene-viewport.js'
@@ -34,8 +37,10 @@ export class Optics {
     const view=this.viewport=new SceneViewport(image)
     const color=view.samples(image.getTextureNode('output'))
     const depth=view.samples(image.getTextureNode('depth'))
-    const {surface:attributes,bounce}=transportBuffers(stage,image,view)
+    const {surface:attributes,bounce,motion,direct}=transportBuffers(stage,image,view)
+    const screenBounce=stage.transport.gi?new ScreenBounce(stage,color,depth,attributes,motion):null
     stage.mist.connect(image,view)
+    if(stage.transport.hiz)stage.wetStreet.hierarchy=new WetDepth(stage,image,view)
     const gtao=this.gtao=ao(depth,new ContactNormal(depth,camera,renderer.reversedDepthBuffer,view,attributes),camera)
     gtao.resolutionScale=this.ambientScale()
     gtao.radius.value=1.48
@@ -66,8 +71,12 @@ export class Optics {
       }
       const visibility=mix(float(1),clamp(ambient.div(total),.29,1.0),smoothstep(.15,1.1,z).mul(.77))
       const depthAt=q=>toViewZ(depth.sample(q).level(0).r,near,far).negate()
-      const lost=stage.transport.none?null:bounce?bounceAt(bounce,at).mul(visibility.oneMinus()):null
-      const wet=stage.wetStreet.compose(color,at,z,depthAt,lost)
+      const irradiance=bounce?bounceAt(bounce,at):null
+      const occluded=stage.transport.none?null:bounce?irradiance.mul(visibility.oneMinus()):null
+      const lost=screenBounce?occluded.sub(screenBounce.incident(at,z,irradiance)):occluded
+      const contact=direct?solarContact(stage,direct,at,z,depthAt):null
+      const attenuation=lost&&contact?lost.add(contact):lost??contact
+      const wet=stage.wetStreet.compose(color,at,z,depthAt,attenuation)
       const surface=this.shutter?this.shutter.resolve(wet,at,z,color,depthAt,stage.wetStreet):wet
       const raw=stage.mist.compose(stage.transport.none||bounce?surface:surface.mul(visibility),at).add(glow.rgb)
       if(stage.transport.show){

@@ -28,7 +28,15 @@ try{
       const g=window.langeais,{stage}=g,{renderer:r}=stage,{backend:b}=r
       const hold=window.__THREE_GAME_TEST_HOOKS__.setPausedForScreenshot
       const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+      if(frozen)stage.time=14
       await g.setShot(name)
+      if(frozen&&name.endsWith('Tyres')){
+        const cam=stage.camera,car=g.model.root
+        cam.position.set(-3.56,.54,3.27).applyMatrix4(car.matrixWorld)
+        cam.lookAt(cam.position.clone().set(.07,.53,.44).applyMatrix4(car.matrixWorld))
+        cam.fov=48;cam.updateProjectionMatrix();cam.updateMatrixWorld()
+        stage.wetStreet.update(g.model,g.car)
+      }
       const loop=g.loop
       if(frozen){
         if(!stage.optics.fx||stage.backend!=='WebGPU')throw Error('WebGPU pipeline unavailable')
@@ -49,6 +57,15 @@ try{
       if(!b.trackTimestamp||!queries?.trackTimestamp)throw Error('GPU timestamp queries are unavailable on '+stage.backend)
       const inspector=r.inspector,start=inspector.beginRender
       const results=[],tags=new Map()
+      const beginCompute=inspector.beginCompute
+      inspector.beginCompute=function(uid,nodes){
+        tags.set(uid,nodes.name||'compute')
+        return beginCompute.call(this,uid,nodes)
+      }
+      const resolve=async()=>{
+        await r.resolveTimestampsAsync('render')
+        if(b.timestampQueryPool.compute?.trackTimestamp)await r.resolveTimestampsAsync('compute')
+      }
       inspector.beginRender=function(uid,scene,camera,rt){
         const label=camera===stage.camera?'street':camera===stage.sun.shadow.camera?'sun':camera===stage.splits?.far.shadow.camera?'sunFar':
           camera===stage.water.image.eye?'reflection':camera===g.observation.mirrorCam?'rear':
@@ -57,19 +74,20 @@ try{
         return start.call(this,uid,scene,camera,rt)
       }
       try{
-        await r.resolveTimestampsAsync('render')
+        await resolve()
         hold(false)
         for(let i=0;i<30;i++)await tick()
         for(let i=0;i<n;i+=12){
           hold(true)
-          await r.resolveTimestampsAsync('render')
+          await resolve()
           tags.clear()
           hold(false)
           for(let j=0;j<12;j++)await tick()
           hold(true)
-          await r.resolveTimestampsAsync('render')
+          await resolve()
           const frames={}
-          for(const [key,duration] of queries.timestamps){
+          const pools=[queries,b.timestampQueryPool.compute].filter(Boolean)
+          for(const pool of pools)for(const [key,duration] of pool.timestamps){
             const label=tags.get(key)
             if(!label||duration<0||!Number.isFinite(duration))continue
             const frame=key.slice(key.lastIndexOf(':')+1)
@@ -79,14 +97,14 @@ try{
           }
           results.push(...Object.values(frames))
         }
-      }finally{inspector.beginRender=start;hold(true);g.loop=loop}
+      }finally{inspector.beginRender=start;inspector.beginCompute=beginCompute;hold(true);g.loop=loop}
       const record={device:stage.backend,results}
       if(frozen){
         stage.draw()
         record.png=stage.canvas.toDataURL('image/png').split(',')[1]
         record.pose=[...stage.camera.matrixWorld.elements,stage.camera.fov,stage.daylight.utc,stage.rain,stage.wetness]
         record.size=[stage.canvas.width,stage.canvas.height,stage.optics.viewport.scale]
-        record.samples=r.samples
+        record.samples=r.samples;record.worldTime=stage.time
         record.experiment=stage.transport
       }
       return record
@@ -113,6 +131,7 @@ try{
     for(const state of ['at1423','at1423nightrain']){
       await page.evaluate(async state=>{
         const g=window.langeais,{stage,car}=g
+        stage.time=14
         await g.setShot(state)
         const pilot=roadTest.pilot(g.tour,car,.85,1423)
         window.transportFrame=take=>{
