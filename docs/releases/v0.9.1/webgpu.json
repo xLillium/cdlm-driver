@@ -1,0 +1,782 @@
+{
+  "reference": "proof091A",
+  "candidate": "proof091B",
+  "protocol": {
+    "frames": 72,
+    "reflections": true,
+    "cabin": false,
+    "subframes": false,
+    "motion": true
+  },
+  "frames": 84,
+  "motion": [
+    {
+      "day": {
+        "points": 98804,
+        "mean": 2.96,
+        "p95": 13.0,
+        "above12": 5.126
+      },
+      "nightRain": {
+        "points": 87795,
+        "mean": 4.033,
+        "p95": 15.0,
+        "above12": 6.612
+      }
+    },
+    {
+      "day": {
+        "points": 98804,
+        "mean": 2.867,
+        "p95": 12.0,
+        "above12": 4.958
+      },
+      "nightRain": {
+        "points": 87795,
+        "mean": 3.502,
+        "p95": 13.0,
+        "above12": 5.046
+      }
+    }
+  ],
+  "views": {
+    "at1466": {
+      "samples": 72,
+      "ms": {
+        "GTAONode.AO": [
+          0.89488,
+          0.887392
+        ],
+        "Render Pipeline": [
+          0.110432,
+          0.110592
+        ],
+        "UnrealBloomPass.bright": [
+          0.021136000000000002,
+          0.02048
+        ],
+        "UnrealBloomPass.h0": [
+          0.015792,
+          0.015392
+        ],
+        "UnrealBloomPass.h1": [
+          0.006112,
+          0.006144
+        ],
+        "UnrealBloomPass.h2": [
+          0.005424,
+          0.005344
+        ],
+        "UnrealBloomPass.h3": [
+          0.004128,
+          0.004096
+        ],
+        "UnrealBloomPass.h4": [
+          0.004096,
+          0.004096
+        ],
+        "UnrealBloomPass.v0": [
+          0.006784,
+          0.006784
+        ],
+        "UnrealBloomPass.v1": [
+          0.0052,
+          0.005552
+        ],
+        "UnrealBloomPass.v2": [
+          0.00384,
+          0.003888
+        ],
+        "UnrealBloomPass.v3": [
+          0.003424,
+          0.00328
+        ],
+        "UnrealBloomPass.v4": [
+          0.00328,
+          0.003408
+        ],
+        "paint": [
+          0.070112,
+          0.093104
+        ],
+        "street": [
+          1.9092,
+          1.961024
+        ],
+        "sun": [
+          0.21627200000000002,
+          0.208896
+        ],
+        "sunFar": [
+          0.18507200000000001,
+          0.181952
+        ],
+        "total": [
+          3.4674880000000003,
+          3.5191680000000005
+        ]
+      },
+      "changed": 34895,
+      "peak": 85
+    },
+    "at335dusk": {
+      "samples": 72,
+      "ms": {
+        "GTAONode.AO": [
+          0.503952,
+          0.507744
+        ],
+        "Render Pipeline": [
+          0.10827200000000001,
+          0.10896
+        ],
+        "UnrealBloomPass.bright": [
+          0.02048,
+          0.02048
+        ],
+        "UnrealBloomPass.h0": [
+          0.015824,
+          0.014848
+        ],
+        "UnrealBloomPass.h1": [
+          0.006144,
+          0.006144
+        ],
+        "UnrealBloomPass.h2": [
+          0.0050880000000000005,
+          0.005008
+        ],
+        "UnrealBloomPass.h3": [
+          0.004096,
+          0.004096
+        ],
+        "UnrealBloomPass.h4": [
+          0.004096,
+          0.004096
+        ],
+        "UnrealBloomPass.v0": [
+          0.006816,
+          0.006672
+        ],
+        "UnrealBloomPass.v1": [
+          0.005391999999999999,
+          0.005391999999999999
+        ],
+        "UnrealBloomPass.v2": [
+          0.00392,
+          0.003904
+        ],
+        "UnrealBloomPass.v3": [
+          0.003296,
+          0.003376
+        ],
+        "UnrealBloomPass.v4": [
+          0.0032,
+          0.003296
+        ],
+        "paint": [
+          0.056847999999999996,
+          0.064528
+        ],
+        "street": [
+          1.59328,
+          1.661696
+        ],
+        "sun": [
+          0.040608,
+          0.038912
+        ],
+        "sunFar": [
+          0.014512,
+          0.014447999999999999
+        ],
+        "total": [
+          2.4006080000000005,
+          2.474832
+        ]
+      },
+      "changed": 32534,
+      "peak": 169
+    },
+    "at1490duskhood": {
+      "samples": 72,
+      "ms": {
+        "GTAONode.AO": [
+          0.729712,
+          0.731136
+        ],
+        "Render Pipeline": [
+          0.108544,
+          0.10991999999999999
+        ],
+        "UnrealBloomPass.bright": [
+          0.020336,
+          0.018784000000000002
+        ],
+        "UnrealBloomPass.h0": [
+          0.016016000000000002,
+          0.014896
+        ],
+        "UnrealBloomPass.h1": [
+          0.005648,
+          0.006144
+        ],
+        "UnrealBloomPass.h2": [
+          0.005504,
+          0.005248
+        ],
+        "UnrealBloomPass.h3": [
+          0.004096,
+          0.004096
+        ],
+        "UnrealBloomPass.h4": [
+          0.004096,
+          0.004096
+        ],
+        "UnrealBloomPass.v0": [
+          0.006736000000000001,
+          0.006704
+        ],
+        "UnrealBloomPass.v1": [
+          0.005488,
+          0.00512
+        ],
+        "UnrealBloomPass.v2": [
+          0.004096,
+          0.004064
+        ],
+        "UnrealBloomPass.v3": [
+          0.00344,
+          0.0034720000000000003
+        ],
+        "UnrealBloomPass.v4": [
+          0.003264,
+          0.003248
+        ],
+        "paint": [
+          0.069488,
+          0.095216
+        ],
+        "street": [
+          1.611776,
+          1.71816
+        ],
+        "sun": [
+          0.242336,
+          0.23996800000000001
+        ],
+        "sunFar": [
+          0.170768,
+          0.172032
+        ],
+        "total": [
+          3.0144320000000002,
+          3.1464480000000004
+        ]
+      },
+      "changed": 197792,
+      "peak": 158
+    },
+    "at1466Quarter": {
+      "samples": 72,
+      "ms": {
+        "GTAONode.AO": [
+          0.9561280000000001,
+          0.953344
+        ],
+        "Render Pipeline": [
+          0.109648,
+          0.110592
+        ],
+        "UnrealBloomPass.bright": [
+          0.021184,
+          0.020464000000000003
+        ],
+        "UnrealBloomPass.h0": [
+          0.01576,
+          0.015536
+        ],
+        "UnrealBloomPass.h1": [
+          0.006144,
+          0.006144
+        ],
+        "UnrealBloomPass.h2": [
+          0.005312,
+          0.00528
+        ],
+        "UnrealBloomPass.h3": [
+          0.004096,
+          0.004096
+        ],
+        "UnrealBloomPass.h4": [
+          0.004096,
+          0.004096
+        ],
+        "UnrealBloomPass.v0": [
+          0.006816,
+          0.006895999999999999
+        ],
+        "UnrealBloomPass.v1": [
+          0.005376,
+          0.005568
+        ],
+        "UnrealBloomPass.v2": [
+          0.003904,
+          0.003968
+        ],
+        "UnrealBloomPass.v3": [
+          0.003424,
+          0.003264
+        ],
+        "UnrealBloomPass.v4": [
+          0.00296,
+          0.0031999999999999997
+        ],
+        "paint": [
+          0.070464,
+          0.09545600000000001
+        ],
+        "street": [
+          2.215872,
+          2.337072
+        ],
+        "sun": [
+          0.21608,
+          0.21051199999999998
+        ],
+        "sunFar": [
+          0.184384,
+          0.18265599999999999
+        ],
+        "total": [
+          3.8328640000000007,
+          3.977344
+        ]
+      },
+      "changed": 145471,
+      "peak": 106
+    },
+    "at335duskTyres": {
+      "samples": 72,
+      "ms": {
+        "GTAONode.AO": [
+          0.762768,
+          0.755712
+        ],
+        "Render Pipeline": [
+          0.107216,
+          0.108544
+        ],
+        "UnrealBloomPass.bright": [
+          0.02048,
+          0.02048
+        ],
+        "UnrealBloomPass.h0": [
+          0.01592,
+          0.015712
+        ],
+        "UnrealBloomPass.h1": [
+          0.006144,
+          0.006144
+        ],
+        "UnrealBloomPass.h2": [
+          0.005136,
+          0.005216
+        ],
+        "UnrealBloomPass.h3": [
+          0.004096,
+          0.004096
+        ],
+        "UnrealBloomPass.h4": [
+          0.004096,
+          0.00408
+        ],
+        "UnrealBloomPass.v0": [
+          0.006816,
+          0.006576
+        ],
+        "UnrealBloomPass.v1": [
+          0.0056159999999999995,
+          0.005504
+        ],
+        "UnrealBloomPass.v2": [
+          0.004,
+          0.003936
+        ],
+        "UnrealBloomPass.v3": [
+          0.003296,
+          0.00336
+        ],
+        "UnrealBloomPass.v4": [
+          0.003072,
+          0.00328
+        ],
+        "paint": [
+          0.057328000000000004,
+          0.064944
+        ],
+        "street": [
+          1.602912,
+          1.726528
+        ],
+        "sun": [
+          0.039648,
+          0.038912
+        ],
+        "sunFar": [
+          0.014336,
+          0.01504
+        ],
+        "total": [
+          2.6636159999999998,
+          2.789312
+        ]
+      },
+      "changed": 58398,
+      "peak": 150
+    },
+    "at1464nightrain": {
+      "samples": 72,
+      "ms": {
+        "GTAONode.AO": [
+          0.909312,
+          0.9148959999999999
+        ],
+        "Render Pipeline": [
+          0.333824,
+          0.335872
+        ],
+        "UnrealBloomPass.bright": [
+          0.022528,
+          0.022528
+        ],
+        "UnrealBloomPass.h0": [
+          0.016,
+          0.015024
+        ],
+        "UnrealBloomPass.h1": [
+          0.005296,
+          0.006144
+        ],
+        "UnrealBloomPass.h2": [
+          0.0052320000000000005,
+          0.0049759999999999995
+        ],
+        "UnrealBloomPass.h3": [
+          0.004111999999999999,
+          0.004096
+        ],
+        "UnrealBloomPass.h4": [
+          0.004096,
+          0.004096
+        ],
+        "UnrealBloomPass.v0": [
+          0.006816,
+          0.006752
+        ],
+        "UnrealBloomPass.v1": [
+          0.0056,
+          0.00544
+        ],
+        "UnrealBloomPass.v2": [
+          0.004064,
+          0.004064
+        ],
+        "UnrealBloomPass.v3": [
+          0.00336,
+          0.003184
+        ],
+        "UnrealBloomPass.v4": [
+          0.003168,
+          0.003312
+        ],
+        "paint": [
+          0.072384,
+          0.099968
+        ],
+        "street": [
+          2.048048,
+          2.11144
+        ],
+        "sun": [
+          0.159328,
+          0.15760000000000002
+        ],
+        "sunFar": [
+          0.167472,
+          0.165984
+        ],
+        "total": [
+          3.774736,
+          3.8673760000000006
+        ]
+      },
+      "changed": 41349,
+      "peak": 188
+    },
+    "at1532nightraincockpit": {
+      "samples": 72,
+      "ms": {
+        "GTAONode.AO": [
+          0.693584,
+          0.690144
+        ],
+        "Render Pipeline": [
+          0.256,
+          0.257488
+        ],
+        "UnrealBloomPass.bright": [
+          0.022032000000000003,
+          0.021184
+        ],
+        "UnrealBloomPass.h0": [
+          0.015744,
+          0.014896
+        ],
+        "UnrealBloomPass.h1": [
+          0.005488,
+          0.006144
+        ],
+        "UnrealBloomPass.h2": [
+          0.00528,
+          0.005264
+        ],
+        "UnrealBloomPass.h3": [
+          0.004144,
+          0.004096
+        ],
+        "UnrealBloomPass.h4": [
+          0.004128,
+          0.004096
+        ],
+        "UnrealBloomPass.v0": [
+          0.006864,
+          0.006704
+        ],
+        "UnrealBloomPass.v1": [
+          0.00576,
+          0.005391999999999999
+        ],
+        "UnrealBloomPass.v2": [
+          0.004096,
+          0.003872
+        ],
+        "UnrealBloomPass.v3": [
+          0.003648,
+          0.003232
+        ],
+        "UnrealBloomPass.v4": [
+          0.003488,
+          0.0030080000000000003
+        ],
+        "paint": [
+          0.063472,
+          0.09542400000000001
+        ],
+        "rear": [
+          0.651744,
+          0.653008
+        ],
+        "street": [
+          2.314752,
+          2.822128
+        ],
+        "sun": [
+          0.16384,
+          0.16408
+        ],
+        "sunFar": [
+          0.12942399999999998,
+          0.12856
+        ],
+        "total": [
+          4.345423999999999,
+          4.7222719999999985
+        ]
+      },
+      "changed": 334935,
+      "peak": 186
+    },
+    "at1466cockpit": {
+      "samples": 72,
+      "ms": {
+        "GTAONode.AO": [
+          0.751616,
+          0.751296
+        ],
+        "Render Pipeline": [
+          0.108816,
+          0.11016000000000001
+        ],
+        "UnrealBloomPass.bright": [
+          0.02048,
+          0.02048
+        ],
+        "UnrealBloomPass.h0": [
+          0.015519999999999999,
+          0.015456000000000001
+        ],
+        "UnrealBloomPass.h1": [
+          0.006144,
+          0.006144
+        ],
+        "UnrealBloomPass.h2": [
+          0.005376,
+          0.004992
+        ],
+        "UnrealBloomPass.h3": [
+          0.004096,
+          0.00408
+        ],
+        "UnrealBloomPass.h4": [
+          0.004096,
+          0.00408
+        ],
+        "UnrealBloomPass.v0": [
+          0.007072,
+          0.006768
+        ],
+        "UnrealBloomPass.v1": [
+          0.005312,
+          0.005344
+        ],
+        "UnrealBloomPass.v2": [
+          0.004096,
+          0.003936
+        ],
+        "UnrealBloomPass.v3": [
+          0.0034720000000000003,
+          0.003392
+        ],
+        "UnrealBloomPass.v4": [
+          0.00344,
+          0.003232
+        ],
+        "paint": [
+          0.06459200000000001,
+          0.08776
+        ],
+        "rear": [
+          0.309376,
+          0.316144
+        ],
+        "street": [
+          1.926496,
+          2.058992
+        ],
+        "sun": [
+          0.217088,
+          0.20928
+        ],
+        "sunFar": [
+          0.184656,
+          0.182304
+        ],
+        "total": [
+          3.6544160000000003,
+          4.110575999999998
+        ]
+      },
+      "changed": 218598,
+      "peak": 112
+    }
+  },
+  "medians": {
+    "GTAONode.AO": [
+      0.757192,
+      0.753504
+    ],
+    "Render Pipeline": [
+      0.109232,
+      0.110376
+    ],
+    "UnrealBloomPass.bright": [
+      0.020808,
+      0.02048
+    ],
+    "UnrealBloomPass.h0": [
+      0.015808000000000003,
+      0.015208
+    ],
+    "UnrealBloomPass.h1": [
+      0.006128,
+      0.006144
+    ],
+    "UnrealBloomPass.h2": [
+      0.005296,
+      0.0052320000000000005
+    ],
+    "UnrealBloomPass.h3": [
+      0.004096,
+      0.004096
+    ],
+    "UnrealBloomPass.h4": [
+      0.004096,
+      0.004096
+    ],
+    "UnrealBloomPass.v0": [
+      0.006816,
+      0.006728
+    ],
+    "UnrealBloomPass.v1": [
+      0.0054399999999999995,
+      0.005416
+    ],
+    "UnrealBloomPass.v2": [
+      0.004032,
+      0.003936
+    ],
+    "UnrealBloomPass.v3": [
+      0.003424,
+      0.00332
+    ],
+    "UnrealBloomPass.v4": [
+      0.003232,
+      0.003264
+    ],
+    "paint": [
+      0.06704,
+      0.09416
+    ],
+    "rear": [
+      0.48056,
+      0.484576
+    ],
+    "street": [
+      1.917848,
+      2.010008
+    ],
+    "sun": [
+      0.18996000000000002,
+      0.186488
+    ],
+    "sunFar": [
+      0.16912,
+      0.169008
+    ],
+    "total": [
+      3.5609520000000003,
+      3.6932720000000003
+    ]
+  },
+  "app": "v0.9.0",
+  "bundleSha256": "9d6e67cfe78a30ddbe5a249b69705703b5a527e68107e8739e099ccb46f413cb",
+  "settings": [
+    "reflect=ref",
+    "default"
+  ],
+  "unitTests": 183,
+  "scope": "Tool validation on the same game build. CI and GPU pass times do not establish presentation FPS.",
+  "captureAndCheckSeconds": 75.4,
+  "savedCheckSeconds": [
+    7.5,
+    6.6
+  ],
+  "rejectedExamples": [
+    "background mismatch at rainy frame index 42",
+    "84 versus 96 timestamps",
+    "missing simulation time",
+    "different protocol",
+    "reused destination"
+  ]
+}

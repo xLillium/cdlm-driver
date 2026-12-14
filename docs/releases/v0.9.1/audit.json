@@ -1,0 +1,162 @@
+{
+  "encoding": "o200k_base",
+  "totals": {
+    "source": 396119,
+    "minified": 259116,
+    "drivesOnly": 118509,
+    "selectedColumns": 19611,
+    "brief": 1761
+  },
+  "checks": {
+    "reports": 16,
+    "allRows": 259,
+    "shippedRows": 121,
+    "reportsWithControls": 14,
+    "groups": 31,
+    "exactFields": 279,
+    "unknownScale": 20,
+    "reducedScale": 4,
+    "withCollisions": 4,
+    "withLateFrames": 27,
+    "buildOrVariantWrong": 27,
+    "buildOrVariantFlips": 1,
+    "rendererWrong": 26,
+    "rendererFlips": 3,
+    "resolutionWrong": 6,
+    "resolutionFlips": 0,
+    "lateRuns": 72,
+    "avgFalsePass": 71,
+    "p95FalsePass": 67,
+    "p99FalsePass": 54
+  },
+  "byRelease": [
+    {
+      "version": "v0.2.0",
+      "source": 919,
+      "minified": 600,
+      "drivesOnly": 415,
+      "selectedColumns": 125,
+      "brief": 106
+    },
+    {
+      "version": "v0.2.1",
+      "source": 5799,
+      "minified": 3726,
+      "drivesOnly": 423,
+      "selectedColumns": 125,
+      "brief": 108
+    },
+    {
+      "version": "v0.3.0",
+      "source": 17386,
+      "minified": 10442,
+      "drivesOnly": 2097,
+      "selectedColumns": 567,
+      "brief": 114
+    },
+    {
+      "version": "v0.3.1",
+      "source": 9324,
+      "minified": 6002,
+      "drivesOnly": 3358,
+      "selectedColumns": 849,
+      "brief": 112
+    },
+    {
+      "version": "v0.4.0",
+      "source": 17014,
+      "minified": 9946,
+      "drivesOnly": 2499,
+      "selectedColumns": 563,
+      "brief": 111
+    },
+    {
+      "version": "v0.4.1",
+      "source": 21847,
+      "minified": 14339,
+      "drivesOnly": 10748,
+      "selectedColumns": 1695,
+      "brief": 112
+    },
+    {
+      "version": "v0.4.2",
+      "source": 22600,
+      "minified": 13971,
+      "drivesOnly": 6254,
+      "selectedColumns": 1395,
+      "brief": 114
+    },
+    {
+      "version": "v0.4.3",
+      "source": 39280,
+      "minified": 25270,
+      "drivesOnly": 12892,
+      "selectedColumns": 2513,
+      "brief": 291
+    },
+    {
+      "version": "v0.5.0",
+      "source": 33763,
+      "minified": 21103,
+      "drivesOnly": 9088,
+      "selectedColumns": 1290,
+      "brief": 114
+    },
+    {
+      "version": "v0.6.0",
+      "source": 36000,
+      "minified": 22836,
+      "drivesOnly": 12081,
+      "selectedColumns": 1592,
+      "brief": 119
+    },
+    {
+      "version": "v0.6.1",
+      "source": 31898,
+      "minified": 20788,
+      "drivesOnly": 17230,
+      "selectedColumns": 2101,
+      "brief": 114
+    },
+    {
+      "version": "v0.6.2",
+      "source": 17093,
+      "minified": 11277,
+      "drivesOnly": 8724,
+      "selectedColumns": 1722,
+      "brief": 68
+    },
+    {
+      "version": "v0.6.3",
+      "source": 21080,
+      "minified": 13766,
+      "drivesOnly": 11262,
+      "selectedColumns": 1898,
+      "brief": 70
+    },
+    {
+      "version": "v0.7.0",
+      "source": 4243,
+      "minified": 2745,
+      "drivesOnly": 2232,
+      "selectedColumns": 474,
+      "brief": 70
+    },
+    {
+      "version": "v0.8.0",
+      "source": 33426,
+      "minified": 22192,
+      "drivesOnly": 12256,
+      "selectedColumns": 1693,
+      "brief": 71
+    },
+    {
+      "version": "v0.9.0",
+      "source": 84447,
+      "minified": 60113,
+      "drivesOnly": 6950,
+      "selectedColumns": 1009,
+      "brief": 67
+    }
+  ]
+}

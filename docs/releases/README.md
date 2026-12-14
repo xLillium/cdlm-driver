@@ -6,6 +6,7 @@ Each row links the change you can see or feel to the evidence behind it. The gam
 
 | Version | What changed for the driver | Try it | Evidence |
 |:---|:---|:---|:---|
+| [**0.9.1**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.1) | Testing tools only. Short drive reports and one-command WebGPU comparisons | [Run a comparison](../iteration.md) · [Last game change](v0.9.0) | [16-release replay](v0.9.1) |
 | [**0.9.0**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.0) | Shadowed stone and shopfronts reflected in the RIVE’s paint and glass | [Compare the car](https://cdlm-driver.vercel.app/releases/v0.9.0/compare.html) · [See the captured light](https://cdlm-driver.vercel.app/releases/v0.9.0/light.jpg) | [Light, motion and timing evidence](v0.9.0) |
 | [**0.8.0**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.8.0) | Shadows through the bridge railings, light from the opposite frontage, longer wet-road reflections | [Compare the light](https://cdlm-driver.vercel.app/releases/v0.8.0/compare.html) · [Drive Gambetta](https://cdlm-driver.vercel.app/?place=gambetta) | [Matched captures and GPU timings](v0.8.0) |
 | [**0.7.0**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.7.0) | Faster steering release, a chase camera that follows braking and cornering, continuous paving on Gambetta | [Drive the bridge](https://cdlm-driver.vercel.app/?place=bridge) | [Film and timings](v0.7.0) |
