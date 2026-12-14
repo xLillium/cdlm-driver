@@ -54,7 +54,7 @@ export class SurfaceIndex {
       }
     }
   }
-  lookup(x,z,height){
+  lookup(x,z,height,out=null){
     const {cells,pool,tiles,nx,nz,west,north}=this
     const cell=Math.min(nx-1,Math.max(0,Math.floor((x-west)*SCALE)))+nx*Math.min(nz-1,Math.max(0,Math.floor((z-north)*SCALE)))
     let best=Infinity,top=-10000,code=0
@@ -75,6 +75,9 @@ export class SurfaceIndex {
       const cost=height==null?-y:Math.max(0,Math.abs(y-height)-.29)
       if(cost<best||cost===best&&y>top){top=y;best=cost;code=tile.code}
     }
-    return code?{y:top,code}:null
+    if(!code)return null
+    if(!out)return {y:top,code}
+    out.y=top;out.code=code
+    return out
   }
 }

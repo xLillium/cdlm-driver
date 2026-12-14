@@ -1,11 +1,15 @@
 import {Grid, bearing, clamp, dist, lineSegment, mix, project, track} from './math.js'
 import {indexControls} from './priority.js'
 
+const bridgeCurb=deck=>Math.abs(deck.off)>3.005
+const bridgeSurface=deck=>deck.y+(bridgeCurb(deck)?.141:0)
+
 // All navigation, collision queries, vehicle spawns and traffic use the same ways.
 // Three.js axes are (Lambert easting, NGF elevation, negative Lambert northing).
 export class RoadNetwork {
   constructor(map,ground){
     this.map=map
+    this.elevationHit={y:0,code:0}
     this.nodes=new Map()
     this.roads=new Grid(12)
     this.walls=new Grid(12)
@@ -211,8 +215,8 @@ export class RoadNetwork {
       const hit=this.contact.lookup(x,z,height)
       const idx=this.index(x,z)
       if(deck){
-        const curb=Math.abs(deck.off)>3.005
-        return {y:deck.y+(curb?.141:0),curb,road:n,asphalt:!curb,wet:false,gravel:false,bridge:true}
+        const curb=bridgeCurb(deck)
+        return {y:bridgeSurface(deck),curb,road:n,asphalt:!curb,wet:false,gravel:false,bridge:true}
       }
       if(hit){
         const {code}=hit,curb=code===4
@@ -242,7 +246,18 @@ export class RoadNetwork {
   hasWalk(w,x,z){
     return w.kind!=='primary' && w.kind!=='service' && w.kind!=='track' && z<380 && z>-900 && x>-880 && x<1220
   }
-  height(x,z,height=null) {return this.sample(x,z,height).y}
+  // Wheel tread, pedestrian feet and camera clearance only need a height.
+  // A triangle already resolves the level under the bridge or railway.
+  // Keep the full road fallback for holes and maps without a surface index.
+  height(x,z,height=null) {
+    if(this.contact){
+      const deck=this.deckAt(x,z,height)
+      if(deck)return bridgeSurface(deck)
+      const hit=this.contact.lookup(x,z,height,this.elevationHit)
+      if(hit)return this.floorAt(x,z,hit.y)
+    }
+    return this.sample(x,z,height).y
+  }
   closestNode(x,z,filter=null) {
     let best=Infinity,ret=null
     for(const n of this.junctions){
