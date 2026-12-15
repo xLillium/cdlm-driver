@@ -167,9 +167,11 @@ function clearance(net,index){
     for(const [x,z] of pts){x0=min(x0,x);x1=max(x1,x);z0=min(z0,z);z1=max(z1,z)}
     return districts.some(([a,b,c,d])=>x1>=a&&z1>=b&&x0<=c&&z0<=d)
   })
-  // Include adjoining lots' projecting entrance steps, even when the
-  // recessed leaf itself belongs to another GLB across the lot boundary.
-  const steps=(net.map.quarters??[]).flatMap(q=>q.solids.filter(o=>/Perron|Seuil|Accès/.test(o.name)))
+  // Include ALL surveyed landmark solids (guardrails, bollards, posts, steps,
+  // bike racks, urns), reserving extra entry clearance for doors/steps.
+  const quarterSolids=(net.map.quarters??[]).flatMap(q=>q.solids??[])
+  const steps=quarterSolids.filter(o=>/Perron|Seuil|Accès/.test(o.name))
+  const props=quarterSolids.filter(o=>!/Perron|Seuil|Accès/.test(o.name))
   const terraces=net.map.terraces?.solids??[]
   const parked=net.map.parked??[]
   return (x,z,r,bed=false)=>{
@@ -184,6 +186,7 @@ function clearance(net,index){
       if(hypot(s.x+t*s.dx-x,s.z+t*s.dz-z)<s.way.width*.5+r+.4)return false
     }
     for(const {ring} of steps)if(inside(x,z,ring)||nearEdge(x,z,ring,r+doorMargin))return false
+    for(const {ring} of props)if(inside(x,z,ring)||nearEdge(x,z,ring,margin))return false
     for(const [a,b] of entrances)if(edge2(x,z,...a,...b)<(r+doorMargin)**2)return false
     // Circumscribe the parked body (including mirrors), plus its buffer.
     for(const p of parked)if((x-p.x)**2+(z-p.z)**2<(r+2.9+.55)**2)return false
@@ -564,8 +567,7 @@ function furniture(batch,garden,net,clear,rng){
     place(p,.24,rng()*tau,'Corbeille',bin)
   for(const [i,us,v,color,tree] of [
     [6,[6.42],1.04,0xc57850,true],
-    [7,[6.29],1.11,0x555458,false],
-    [3,[1.91,2.95,0.85],1.04,0xb76f48,false]
+    [7,[6.29],1.11,0x555458,false]
   ]){
     let m=null
     for(const u of us){
@@ -714,14 +716,6 @@ function suspensions(batch,garden,stage,rng,wall){
   const a=-Math.atan2(.9,2.8)
   const [x,z]=offset(43.9,-49.205,a,1.98,0)
   hang(x,47.41,z,a)
-  // Separate wrought console between the shopfronts, verifying wide lateral
-  // facade clearance (>= 0.24 m) so the bracket never overlaps a downpipe or shutter.
-  let pier=null
-  for(const u of [16.134,15.68,16.56,13.35]){
-    pier=wall(thiers[7],u,45.449,.24,.30)
-    if(pier)break
-  }
-  if(pier)hang(pier.elements[12],45.632,pier.elements[14],thiers[7].a)
 }
 
 function trough(rail){
