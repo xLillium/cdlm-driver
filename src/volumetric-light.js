@@ -1,0 +1,146 @@
+import {HalfFloatType,NearestFilter} from 'three/webgpu'
+import {Fn,If,Loop,abs,cos,dot,exp,float,interleavedGradientNoise,mix,reference,rtt,
+  screenCoordinate,sin,smoothstep,texture,texture3DLevel,textureSize,uniform,uv,vec2,vec3,vec4} from 'three/tsl'
+import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
+
+const steps=28,reach=155,ratio=1.084
+
+// Henyey-Greenstein phase density per steradian. Use the actual 3D angle
+// to the light, including for beams entering from behind the camera.
+function phase(mu,g){
+  const d=mu.mul(-2*g).add(1+g*g)
+  return float((1-g*g)/(4*Math.PI)).div(d.mul(d.sqrt()))
+}
+
+// The orthographic transforms are affine. Project the origin and vector
+// once per ray, using the matrix paired with the last *rendered* depth.
+function project(light,eye,dir){
+  const transform=uniform(light.shadow.matrix)
+  const start=transform.mul(vec4(eye,1)).xyz.toVar()
+  const slope=transform.mul(vec4(dir,0)).xyz.toVar()
+  return distance=>start.add(slope.mul(distance))
+}
+
+function visible(light,p,shift=vec2(0)){
+  const at=vec2(p.x,p.y.oneMinus())
+  return texture(light.shadow.map.depthTexture,at.add(shift)).compare(p.z)
+}
+
+export function volumetricLight(stage,noise,depthAt){
+  const {sun,splits,camera,optics}=stage
+  const inverse=uniform(camera.projectionMatrixInverse),world=uniform(camera.matrixWorld)
+  const {sunDir,atmosphere,dusk,rain}=optics
+  const {offset,weight,paths}=atmosphere.clouds
+  const beam=reference('color','color',sun).mul(reference('intensity','float',sun))
+  const march=Fn(()=>{
+    const at=uv()
+    const view=inverse.mul(vec4(at.sub(.5).mul(vec2(2,-2)),0,1)).xyz
+    const eye=world.element(3).xyz
+    const ray=world.mul(vec4(view,0)).xyz
+    const dir=ray.normalize().toVar()
+    const z=depthAt(at).min(reach).toVar()
+    const end=z.mul(view.length()).min(reach)
+    const detail=project(sun,eye,dir),valley=project(splits.far,eye,dir)
+    const wind=vec3(-.72,.035,.28).mul(atmosphere.elapsed)
+    // Keep the distribution fixed across frames. Use independent dimensions
+    // for the longitudinal offset and the orientation of the light-space disk.
+    const jitter=interleavedGradientNoise(screenCoordinate.xy).toVar()
+    const phi=interleavedGradientNoise(screenCoordinate.yx).mul(Math.PI)
+    const axis=vec2(cos(phi),sin(phi)).toVar()
+    const extinction=dusk.mul(.003).add(rain.mul(.0038)).add(.0068)
+    const distance=float(0).toVar()
+    const ds=end.mul((ratio-1)/(ratio**steps-1)).toVar()
+    const through=float(1).toVar(),scatter=float(0).toVar(),surround=float(0).toVar()
+    Loop(steps,({i})=>{
+      const t=distance.add(ds.mul(jitter)).toVar()
+      const p=eye.add(dir.mul(t)).toVar()
+      const delta=p.sub(splits.focus)
+      const r2=dot(delta,delta).toVar()
+      const far=valley(t).toVar()
+      const lit=float(0).toVar()
+      If(r2.lessThan(17*17),()=>{
+        lit.assign(visible(sun,detail(t)))
+      }).ElseIf(r2.lessThan(22*22),()=>{
+        lit.assign(mix(visible(sun,detail(t)),visible(splits.far,far),smoothstep(17*17,22*22,r2)))
+      }).Else(()=>{
+        lit.assign(visible(splits.far,far))
+      })
+      const cloudUV=p.xz.div(paths.width).add(offset.xy).add(offset.zw.mul(p.y))
+      const cloud=texture3DLevel(paths.map,vec3(cloudUV,weight.x),0).r.mul(weight.y)
+      const eddy=texture3DLevel(noise,p.add(wind).mul(vec3(.019,.032,.019)),0).r
+      const height=p.y.sub(p.x.mul(RIVER_SLOPE)).sub(RIVER_LEVEL).max(0)
+      // Hand the long, low-frequency column back to the aerial perspective
+      // already on the terrain. No additive ambient term in blocked air.
+      const sky=stage.skylight.at(p)
+      const shelter=sky.r.oneMinus().mul(1.6).add(sky.a.mul(5.4))
+      // When looking into the sun the light camera's near plane can
+      // precede the end of the ray. Never extend its edge texels into sky.
+      const edge=abs(far.sub(.5))
+      const inside=smoothstep(.486,.5,edge.x.max(edge.y).max(edge.z)).oneMinus()
+      const column=exp(height.mul(-1/12).sub(t.mul(.028))).mul(eddy.mul(.8).add(.6))
+        .mul(shelter.add(.72)).mul(smoothstep(120,reach,t).oneMinus()).mul(inside)
+      const loss=exp(column.mul(extinction).mul(ds).negate()).oneMinus().mul(through).toVar()
+      const energy=loss.mul(cloud.oneMinus())
+      scatter.addAssign(energy.mul(lit))
+      // Estimate the low-frequency light field across the shaft in the
+      // orthographic sun plane. Stratify a pair of opposed samples along
+      // the march rather than convolving across screen-space silhouettes.
+      const radius=float(i).add(.5).div(steps).sqrt().mul(2.65/(2*splits.far.shadow.camera.right))
+      const spread=axis.mul(radius)
+      const wide=visible(splits.far,far,spread).add(visible(splits.far,far,spread.negate())).mul(.5)
+      surround.addAssign(energy.mul(wide))
+      axis.assign(axis.mul(-.737368879).add(vec2(axis.y.negate(),axis.x).mul(.675490294)))
+      through.subAssign(loss)
+      distance.addAssign(ds)
+      ds.mulAssign(ratio)
+    })
+    const mu=dot(dir,sunDir).clamp(-1,1)
+    const mie=mix(phase(mu,.24),phase(mu,.78),dusk.mul(.17).add(.25))
+    return vec4(scatter.mul(mie),through.oneMinus(),surround.mul(mie),z)
+  })()
+  const options={type:HalfFloatType,depthBuffer:false,resolutionScale:.5,
+    minFilter:NearestFilter,magFilter:NearestFilter}
+  const rays=rtt(march,null,null,options)
+  rays.value.name='Loire · sunlight'
+  const field=rtt(Fn(()=>{
+    const centre=rays.sample(uv()).level(0).toVar()
+    const sum=vec4(centre.xyz,1).toVar()
+    const texel=vec2(textureSize(rays)).reciprocal()
+    const threshold=centre.w.mul(.074).add(.03)
+    for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+      if(i===0&&j===0)continue
+      if(i*i+j*j>11)continue
+      const sample=rays.sample(uv().add(vec2(i,j).mul(texel))).level(0).toVar()
+      const match=smoothstep(threshold.mul(.22),threshold,abs(sample.w.sub(centre.w))).oneMinus()
+      sum.addAssign(vec4(sample.xyz,1).mul(match).mul(Math.exp(-.145*(i*i+j*j))))
+    }
+    return vec4(sum.xyz.div(sum.w),centre.w)
+  })(),null,null,options)
+  field.value.name='Loire · integration'
+
+  // Point reads only. A quadratic B-spline integrates adjacent IGN strata
+  // without interpolating depth or admitting the sky behind a cable.
+  return (surface,at,z)=>{
+    const size=vec2(textureSize(field))
+    const cell=at.mul(size).floor()
+    const sum=vec4(0).toVar()
+    const depth=z.min(reach)
+    const tolerance=depth.mul(depth.mul(.00088).add(.036)).add(.035)
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      const centre=cell.add(vec2(i+.5,j+.5))
+      const sample=field.sample(centre.div(size)).level(0).toVar()
+      const d=abs(centre.sub(at.mul(size)))
+      const kernel=d.mul(-1).add(1.5).pow2().mul(.5).sub(d.mul(-1).add(.5).max(0).pow2().mul(1.5))
+      const match=smoothstep(tolerance.mul(.35),tolerance,abs(sample.w.sub(depth))).oneMinus()
+      sum.addAssign(vec4(sample.xyz,1).mul(kernel.x.mul(kernel.y).mul(match)))
+    }
+    const light=sum.xyz.div(sum.w.max(.02))
+    // Compress the broad veil already represented in valleyFog, retaining
+    // contrast where a sunlit path cuts through a locally occluded column.
+    // Apply the shoulder after denoising so a single open tap cannot bloom.
+    const excess=light.x.sub(light.z.mul(1.018)).max(0)
+    const radiance=light.x.mul(.62).add(excess.mul(dusk.mul(-3).add(19))).mul(smoothstep(3,10,z))
+    const scattered=radiance.div(radiance.mul(26).add(1))
+    return surface.mul(light.y.mul(.54).oneMinus()).add(beam.mul(scattered))
+  }
+}
