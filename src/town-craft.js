@@ -164,28 +164,36 @@ function roof(source,parts,stage,clay){
   const joint=plane.y.add(.5).fract().sub(.5)
   const aa=width.y.mul(.5).clamp(.004,.25)
   const transition=smoothstep(aa.negate(),aa,joint)
-  const overlap=transition.mul(smoothstep(.014,aa.add(.178),joint).oneMinus()).mul(resolve)
-  const lip=transition.oneMinus().mul(smoothstep(aa.add(.145).negate(),0,joint)).mul(resolve)
+  // The butt is much narrower than a slate. Fade its shadow first and
+  // let the mip chain carry the full shingle contrast into the distance.
+  const course=resolve.mul(smoothstep(.075,.35,width.y).oneMinus()).mul(r.x.mul(.5).add(.5))
+  const overlap=transition.mul(smoothstep(.014,aa.add(.178),joint).oneMinus()).mul(course)
+  const lip=transition.oneMinus().mul(smoothstep(aa.add(.145).negate(),0,joint)).mul(course)
   const ageMap=stage.mats.render.map
   const area=p.xz.add(p.y.mul(vec2(.38,-.47)))
   const old=texture(ageMap,area.div(15.71)).g.sub(.81)
   const fleck=texture(ageMap,area.div(2.93)).g.sub(.81)
+  // Filter the slate grain at two larger physical scales, rotated off
+  // the courses. Each pitch has its own distribution of silvered stone.
+  const drift=area.add(vec2(area.y,area.x.negate()).mul(.63))
+  const cluster=texture(m.roughnessMap,drift.div(12.37).add(seed.mul(.017))).level(5).g.sub(.755)
+  const patch=texture(m.roughnessMap,area.yx.div(41.8).add(seed.mul(.031))).level(6).g.sub(.755)
+  const silver=cluster.mul(3.2).add(patch.mul(3.8)).add(old.mul(1.3)).clamp(-.36,.42)
   const distances=folds(parts)
-  const fold=smoothstep(.02,.42,distances.x.min(distances.y).min(distances.z)).oneMinus()
-  const exposure=n.z.negate().mul(.047).add(n.y.mul(.076)).add(fold.mul(.089))
-  const patina=old.mul(.89).add(fleck.mul(.74)).add(exposure).add(overlap.mul(.058))
+  const fold=smoothstep(.02,.58,distances.x.min(distances.y).min(distances.z)).oneMinus()
+  const exposure=n.z.negate().mul(.047).add(n.y.mul(.076)).add(fold.mul(.12))
+  const patina=old.mul(.89).add(fleck.mul(.74)).add(cluster.mul(.7)).add(exposure).add(overlap.mul(.058))
   const moss=smoothstep(.142,.269,patina).mul(clay?.43:.54)
   const stain=mix(vec3(.114,.112,.057),vec3(.267,.188,.087),fleck.mul(4).add(.45).clamp())
-  const mean=vec3(.102,.128,.166)
-  const hue=r.z.sub(.5).mul(resolve)
-  const base=mix(mean,tile,resolve.mul(.46).add(.19)).mul(vec3(1).add(vec3(.22,.15,.035).mul(hue)))
-  const tone=base.mul(vec3(m.color.r,m.color.g,m.color.b)).mul(old.mul(.82).add(1))
+  const hue=r.z.sub(.5).mul(smoothstep(.42,1.35,footprint).oneMinus())
+  const base=tile.mul(vec3(.28,.18,.09).mul(hue).add(1))
+  const tone=base.mul(vec3(m.color.r,m.color.g,m.color.b)).mul(vec3(1.21,1,.72).mul(silver).add(1))
   const edge=lip.mul(.101).sub(overlap.mul(.41)).sub(fold.mul(.13)).add(1)
   m.colorNode=mix(tone,stain,moss).mul(edge).mul(wetness.mul(-.26).add(1))
   m.aoNode=overlap.mul(-.49).sub(fold.mul(.21)).add(1)
   // Fold unresolved cleavage into the roughness lobe instead of
   // continuing to steer highlights with sub-pixel normals.
-  const tilt=r.yz.sub(.5).mul(clay?.042:.095).mul(resolve)
+  const tilt=r.yz.sub(.5).mul(clay?.042:.113).mul(resolve)
   const roll=clay?cell.x.fract().mul(Math.PI*2).sin().mul(.129).mul(resolve):float(0)
   const slope=face.mul(1.63).add(tilt).add(vec2(roll,lip.mul(.073)))
   const variance=dot(dFdx(slope),dFdx(slope)).add(dot(dFdy(slope),dFdy(slope))).min(.11)
@@ -194,8 +202,9 @@ function roof(source,parts,stage,clay){
   m.normalNode=normalMap(vec3(slope.mul(.5).add(.5),1))
   const eye=cameraPosition.sub(p).normalize()
   const grazing=dot(eye,n).abs().oneMinus().clamp().pow(3)
-  const sheen=grazing.mul(.27).add(clay?.018:.052).mul(clay?.39:1)
-  const shine=tilt.y.mul(3.6).sub(grit.mul(1.8)).add(1).mul(overlap.oneMinus()).mul(moss.oneMinus())
+  const sheen=grazing.mul(.34).add(clay?.018:.07).mul(clay?.39:1)
+  const shine=tilt.y.mul(5.1).sub(grit.mul(.5)).add(silver.mul(.92)).add(1)
+    .mul(overlap.oneMinus()).mul(moss.oneMinus())
   const vault=stage.skylight.sky.mul(stage.skylight.openness).mul(shine).mul(sheen)
   m.setupLightingModel=()=>new SlateLight(vault)
   return m
@@ -301,10 +310,10 @@ class Pavement {
 // All variation in the tide mark is multiplied by a finite contact
 // envelope. No world-space stain field reaches the middle of the stucco.
 function dampFoot(h,grain,wet){
-  const limit=grain.mul(.79).add(.55).add(wet.mul(.14)).clamp(.27,.85)
-  const damp=smoothstep(.04,limit,h).oneMinus()
-  const toe=smoothstep(0,.122,h).oneMinus()
-  const shade=damp.mul(wet.mul(.19).add(.25)).add(toe.mul(.36))
+  const limit=grain.mul(.79).add(.55).add(wet.mul(.14)).clamp(.27,.70)
+  const damp=smoothstep(.06,limit,h).oneMinus()
+  const toe=smoothstep(0,.18,h).oneMinus()
+  const shade=damp.mul(wet.mul(.115).add(.31)).add(toe.mul(.46))
   return {damp,toe,shade}
 }
 
@@ -332,7 +341,7 @@ function masonry(source,key,location,above,stage,frames){
   const plaster=!stone&&!rubble
   const active=location.z.greaterThan(.5).select(1,0)
   const h=above(location.xy)
-  const eave=smoothstep(0,.31,location.z.sub(1)).oneMinus().pow2().mul(active)
+  const eave=smoothstep(0,.52,location.z.sub(1)).oneMinus().pow2().mul(active)
   const base=texture(m.map).rgb
   const normal=texture(m.normalMap).rgb
   const micro=texture(stage.mats.render.normalMap,uv().mul(4.137)).rg.sub(.5)
@@ -358,10 +367,10 @@ function masonry(source,key,location,above,stage,frames){
   }
   const warmth=vec3(.97,.995,1.085).mul(shade).mul(active).oneMinus()
   const lip=key==='render'||stone?frames.mul(active):float(0)
-  const carved=joint.mul(damp.mul(.31).add(.18)).add(eave.mul(.44)).mul(active).add(lip.mul(.32))
+  const carved=joint.mul(damp.mul(.31).add(.18)).add(eave.mul(.55)).mul(active).add(lip.mul(.32))
   const tint=vec3(m.color.r,m.color.g,m.color.b)
   m.colorNode=mix(base,pigment,active).mul(tint).mul(warmth).mul(carved.oneMinus())
-  m.aoNode=toe.mul(.44).add(damp.mul(.12)).add(joint.mul(.28)).add(eave.mul(.44)).mul(active)
+  m.aoNode=toe.mul(.52).add(damp.mul(.12)).add(joint.mul(.28)).add(eave.mul(.54)).mul(active)
     .add(lip.mul(.46)).oneMinus().max(.18)
   m.roughnessNode=grain.mul(.27).sub(damp.mul(wet).mul(.32)).add(joint.mul(.081))
     .mul(active).add(m.roughness).clamp(.39,.98)
