@@ -1,0 +1,559 @@
+import * as T from 'three/webgpu'
+import {Fn,attribute,dot,mix,normalViewGeometry,positionGeometry,positionLocal,renderGroup,
+  sin,smoothstep,uniform,vec2,vec3} from 'three/tsl'
+import {GrassLight} from './foliage-shading.js'
+import {Grid,TAU,project,random,smooth} from './math.js'
+import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
+import {sward} from './terrain.js'
+
+// Geometry is in metres horizontally and fractions of culm height vertically.
+// The two edges of a ribbon have different normals to round its cross section.
+class Shoots {
+  positions=[]
+  normals=[]
+  petals=[]
+  indices=[]
+  point(x,y,z,nx,ny,nz,t,color){
+    const i=this.positions.length/3
+    this.positions.push(x,y,z)
+    const length=Math.hypot(nx,ny,nz)
+    this.normals.push(nx/length,ny/length,nz/length)
+    this.petals.push(...color,t)
+    return i
+  }
+  stalk(x,y,z,u,v,w,width,color){
+    const start=this.positions.length/3
+    for(let i=0;i<3;i++){
+      const a=i*TAU/3,dx=Math.cos(a),dz=Math.sin(a)
+      this.point(x+dx*width,y,z+dz*width,dx,.64,dz,y,color)
+      this.point(u+dx*width*.78,v,w+dz*width*.78,dx,.84,dz,v,color)
+      const j=start+i*2,k=start+((i+1)%3)*2
+      this.indices.push(j,k,j+1,j+1,k,k+1)
+    }
+  }
+  strip(x,y,z,u,v,w,width,angle,color){
+    const dx=Math.cos(angle),dz=Math.sin(angle)
+    const i=this.point(x-dx*width,y,z-dz*width,-dz,.76,dx,y,color)
+    this.point(x+dx*width,y,z+dz*width,dz,.76,-dx,y,color)
+    this.point(u+dx*width*.51,v,w+dz*width*.51,dz,.89,-dx,v,color)
+    this.point(u-dx*width*.51,v,w-dz*width*.51,-dz,.89,dx,v,color)
+    this.indices.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  blade(angle,height,spread,twist,width,steps){
+    const x=Math.cos(angle),z=Math.sin(angle)
+    for(let j=0;j<=steps;j++){
+      const t=j/steps,lean=.014+spread*(.16+.2*t+.64*t*t)
+      const y=height*t*(1+(1-t)*spread*5.25)
+      const a=angle+twist*(t-.35),u=-Math.sin(a),v=Math.cos(a)
+      const i=this.positions.length/3
+      if(j===steps){
+        this.point(x*lean,y,z*lean,x,1.9,z,1,leaf)
+        this.indices.push(i-2,i-1,i)
+      }else{
+        for(const sign of [-1,1]){
+          const offset=sign*width*(1-.91*t*t)
+          // Tighten the buried first ring so even the widest fans stay
+          // embedded where the surveyed shoulder falls away sharply.
+          const base=j===0?.34:1
+          this.point((x*lean+u*offset)*base,y,(z*lean+v*offset)*base,
+            x+sign*u*.81,.82+t*1.14,z+sign*v*.81,t,leaf)
+        }
+        if(j)this.indices.push(i-2,i-1,i,i,i-1,i+1)
+      }
+    }
+  }
+  geometry(){
+    const geo=new T.BufferGeometry()
+    geo.setIndex(this.indices)
+    geo.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
+    geo.setAttribute('normal',new T.Float32BufferAttribute(this.normals,3))
+    geo.setAttribute('floret',new T.Float32BufferAttribute(this.petals,4))
+    return geo
+  }
+}
+
+const leaf=[0,0,0],ivory=[.77,.712,.51],pollen=[.71,.395,.035],chicory=[.16,.33,.62]
+function tuft(near){
+  const g=new Shoots()
+  for(let i=0;i<(near?7:4);i++){
+    g.blade(i*2.39996,1-i*.077,.038+i*.018,(i%2?1:-1)*(.63+i*.23),
+      near?.0082+i*.00064:.025,near?3:2)
+  }
+  return g.geometry()
+}
+
+// Nodding panicles. The spikelets grow alternately along the upper culm.
+function fescue(){
+  const g=new Shoots(),straw=[.39,.264,.085],grain=[.568,.41,.135]
+  g.stalk(0,0,0,.014,.61,0,.0045,leaf)
+  g.stalk(.014,.61,0,.062,.99,.01,.0035,straw)
+  for(let k=0;k<8;k++){
+    const t=k/8,a=k*2.4,x=.014+.048*t,y=.61+.38*t,z=.01*t
+    const l=.044-.029*t
+    g.strip(x,y,z,x+Math.cos(a)*l,y+.094,z+Math.sin(a)*l,.006,a+1.57,k%3?grain:straw)
+  }
+  return g.geometry()
+}
+
+// A shallow radial crown on branching pedicels for wild carrot. Individual
+// ray florets for chicory, five-petalled gold stars and lawn daisies.
+function flowers(color,rays,radius,umbel=false){
+  const g=new Shoots()
+  g.stalk(0,0,0,.012,.58,0,.0045,leaf)
+  g.stalk(.012,.58,0,.036,.91,.016,.0035,leaf)
+  g.blade(3.14,.55,.084,1.1,.011,3)
+  for(let k=0;k<(umbel?8:1);k++){
+    const a=k*TAU/7,r=k?.037:0
+    const x=.036+r*Math.cos(a),y=umbel?(k?.985+.014*Math.sin(a):1):.91,z=.016+r*Math.sin(a)
+    if(umbel)g.strip(.036,.91,.016,x,y,z,.0027,a+1.57,leaf)
+    const center=g.point(x,y,z,0,1,0,1,umbel?ivory:pollen)
+    for(let i=0;i<rays;i++){
+      const angle=i*TAU/rays+a
+      for(const sign of [-1,1]){
+        const b=angle+sign*2.46/rays,u=Math.cos(b),v=Math.sin(b)
+        g.point(x+radius*u,y+.013+u*.012,z+radius*v,u,1.75,v,1,color)
+      }
+      const j=center+1+i*2
+      g.indices.push(center,j,j+1)
+    }
+  }
+  return g.geometry()
+}
+
+function material(stage,focus,car,elevation){
+  const mat=new T.MeshStandardNodeMaterial({name:'Touraine · graminées et fleurs',side:T.DoubleSide})
+  const root=attribute('collar','vec4'),form=attribute('growth','vec4')
+  const floret=attribute('floret','vec4'),tip=floret.w
+  const {speed:t,force}=stage.wind
+  const fields={...stage.mats.ground.sward,wet:stage.optics.wetness}
+  mat.positionNode=Fn(()=>{
+    const p=root.xz,h=positionGeometry.y
+    const distance=p.sub(focus).length()
+    // Dither LOD distances per root in world space so the handoff does
+    // not shimmer with the camera. Taper both width and height in-band.
+    // Once a cell leaves the cache all its silhouettes have collapsed.
+    const fade=smoothstep(form.z,form.z.add(7),distance)
+      .mul(smoothstep(form.w.sub(form.w.mul(.35).min(9)),form.w,distance).oneMinus())
+    const wave=sin(dot(p,vec2(.73,-.34)).sub(t.mul(2.51)))
+    const ripple=sin(dot(p,vec2(1.43,.76)).sub(t.mul(4.19)))
+    const flutter=sin(dot(positionLocal.xz,vec2(7.46,5.08)).sub(t.mul(11.9)))
+    const gust=wave.mul(.53).add(ripple.mul(.32)).add(flutter.mul(.15)).add(.34)
+    const wind=vec2(gust,ripple.mul(.29).sub(gust.mul(.33))).mul(force).mul(.267)
+    const reach=h.mul(root.w)
+    const bend=wind.mul(reach).mul(h)
+    const delta=p.sub(car.xy),forward=car.zw,right=vec2(forward.y.negate(),forward.x)
+    const along=dot(delta,forward),across=dot(delta,right)
+    // RIVE 37 GT in its local frame. Give the four tyre contacts a
+    // slightly wider sweep than the sill between the axles.
+    const body=vec2(across,along).abs()
+    const tyre=body.sub(vec2(.795,1.3065)).length()
+    const outside=body.sub(vec2(.986,2.236))
+    const contact=outside.x.max(outside.y)
+    const press=smoothstep(.12,.62,contact).min(smoothstep(.42,.91,tyre)).oneMinus()
+      .mul(smoothstep(.55,1.12,root.y.sub(elevation).abs()).oneMinus())
+    const side=right.mul(across.mul(2).clamp(-1,1))
+    const push=side.add(forward.mul(along.mul(.36))).mul(press).mul(reach).mul(.61)
+    const offset=positionLocal.xz.sub(p).add(bend).add(push)
+    // Keep even storm gusts and compressed stems inside the diamond tested
+    // by the four survey probes, including diagonals along a kerb.
+    const span=offset.abs()
+    const scale=fade.mul(span.x.add(span.y).max(.228).reciprocal()).mul(.228)
+    const xz=p.add(offset.mul(scale))
+    const y=reach.mul(press.mul(-.94).add(1)).mul(fade).sub(mix(.032,.004,smoothstep(0,.27,h)))
+    return vec3(xz.x,root.y.add(y),xz.y)
+  })()
+  mat.normalNode=normalViewGeometry
+  mat.roughnessNode=tip.mul(-.15).add(.71).sub(stage.optics.wetness.mul(.09))
+  // Root attenuation is split between albedo and indirect visibility.
+  // Their product at the collar is .47, with full skylight at the tip.
+  mat.aoNode=tip.mul(.31).add(.69)
+  mat.colorNode=Fn(()=>{
+    const {base,detail,green,shade}=sward(fields,root.xz)
+    const fresh=green.mul(.61).add(form.x.mul(.25)).add(form.y.mul(.31)).clamp()
+    const blade=mix(vec3(.246,.197,.047),vec3(.057,.147,.033),fresh)
+    const straw=smoothstep(.62,1,tip).mul(smoothstep(.63,1,form.y)).mul(form.x.mul(-.81).add(1))
+    const top=mix(blade,vec3(.435,.326,.091),straw.mul(.72))
+    const stem=mix(base.mul(detail).mul(.68),top.mul(form.y.mul(.66).add(.79)),smoothstep(0,.91,tip))
+    return mix(stem,floret.rgb,floret.r.greaterThan(0)).mul(shade)
+  })()
+  mat.setupLightingModel=()=>new GrassLight(stage,tip)
+  return mat
+}
+
+// Read small neighbourhoods from the same decoded, metre-resolution texture
+// used by the soil. ImageBitmapLoader pre-flips its sources, TextureLoader
+// leaves the flip for the upload. The CPU grid always runs north to south.
+class CoverMap {
+  tiles=new Map()
+  constructor(texture){
+    this.texture=texture
+    this.ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+    this.ctx.canvas.width=this.ctx.canvas.height=130
+  }
+  at(x,z){
+    const u=Math.floor(x/128)*128,v=Math.floor(z/128)*128,key=u+v*8192
+    let tile=this.tiles.get(key)
+    if(tile)return tile
+    const {texture,ctx,tiles}=this
+    const a=3500+u-1,b=texture.image.height-1700+v-1
+    ctx.clearRect(0,0,130,130)
+    const flip=!texture.flipY
+    if(flip)ctx.setTransform(1,0,0,-1,0,130)
+    ctx.drawImage(texture.image,a,flip?texture.image.height-b-130:b,130,130,0,0,130,130)
+    if(flip)ctx.resetTransform()
+    tile={u,v,data:ctx.getImageData(0,0,130,130).data}
+    if(tiles.size>=16)tiles.delete(tiles.keys().next().value)
+    tiles.set(key,tile)
+    return tile
+  }
+}
+
+function sample(data,i,u,v){
+  const a=data[i]+u*(data[i+4]-data[i]),b=data[i+520]+u*(data[i+524]-data[i+520])
+  return (a+v*(b-a))/255
+}
+
+// The segment index knows about thin walls and fences. Also test closed
+// solids, since the centre of a large building can be many cells from a wall.
+function footprints(map){
+  const grid=new Grid(12),quarters=map.quarters??[]
+  const replaced=new Set(quarters.flatMap(q=>q.buildings).map(id=>'batiment.'+id))
+  function add(ring){
+    const x=ring.map(p=>p[0]),z=ring.map(p=>p[1])
+    grid.rect(Math.min(...x),Math.min(...z),Math.max(...x),Math.max(...z),ring)
+  }
+  for(const b of map.buildings)if(!replaced.has(b.id))add(b.pts)
+  for(const obj of [...(map.grounds?.solids??[]),...(map.terraces?.solids??[]),...quarters.flatMap(q=>q.solids)])add(obj.ring)
+  return grid
+}
+function inside(ring,x,z){
+  let hit=false
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const a=ring[i],b=ring[j]
+    if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])hit=!hit
+  }
+  return hit
+}
+
+const edgeOptions={byEdge:true}
+const probes=[[.24,0],[-.24,0],[0,.24],[0,-.24]]
+// Keep a similar number of probes in each work unit. The denser skirt
+// only needs to fill the first few metres below the driver's eye.
+const bands=[
+  {size:3,grid:21,radius:13},
+  {size:6,grid:20,radius:32},
+  {size:10,grid:15,radius:72}
+]
+// Bound even a completely planted disk viewed from above. Selection adds
+// two metres for travel and a half-diagonal for cell centres. The other
+// half-diagonal encloses the outside corners of all selected cells.
+function capacity({size,grid,radius}){
+  return Math.ceil(Math.PI*((radius+2+Math.SQRT2*size)*grid/size)**2)
+}
+
+function soilAt(net,buildings,x,z,hit){
+  if(net.water[net.index(x,z)]>0||net.deckAt(x,z))return
+  const {contact}=net
+  if(contact.lookup(x,z,null,hit)?.code!==1)return
+  const y=hit.y
+  if(y<RIVER_LEVEL+x*RIVER_SLOPE+.65||net.floorAt(x,z,y)>y+.02)return
+  let garden=false
+  for(const wall of net.walls.at(x,z)){
+    const t=project(wall,x,z)
+    const d=(wall.x+wall.dx*t-x)**2+(wall.z+wall.dz*t-z)**2
+    if(d<(.28+(wall.feature.radius??0))**2)return
+    if(d<16)garden=true
+  }
+  for(const ring of buildings.at(x,z))if(inside(ring,x,z))return
+  for(const [dx,dz] of probes){
+    const a=x+dx,b=z+dz
+    if(contact.lookup(a,b,null,hit)?.code!==1||Math.abs(hit.y-y)>.21||hit.y<RIVER_LEVEL+a*RIVER_SLOPE+.65||
+        net.water[net.index(a,b)]||net.deckAt(a,b)||net.floorAt(a,b,hit.y)>hit.y+.02)return
+  }
+  const road=net.nearest(x,z,edgeOptions,y)
+  const edge=road?.edge??100
+  if(edge<.18||road?.way.deck&&edge<road.way.deck.walk+.3)return
+  // A car-park aisle or a short service drive can be the nearest way
+  // around a square. Keep the adjacent street's maintenance regime there.
+  let town=road&&(net.hasWalk(road.way,road.x,road.z)||road.way.kind==='residential')
+  let plaza=false
+  for(const s of net.roads.at(x,z)){
+    const square=s.way.name?.startsWith('Place ')
+    if(!square&&(town||!net.hasWalk(s.way,s.x,s.z)))continue
+    const t=project(s,x,z)
+    if((s.x+t*s.dx-x)**2+(s.z+t*s.dz-z)**2>13**2)continue
+    town=true
+    if(square){plaza=true;break}
+  }
+  hit.y=y
+  hit.plaza=plaza
+  hit.lawn=town||garden&&(!road||road.way.kind==='service'&&edge>3)
+  hit.edge=edge
+  return true
+}
+
+// Reuse a single work buffer per species. Only the occupied prefix of
+// each cell goes into the cache. Nothing is allocated per blade.
+function workBuffer(){
+  const n=Math.max(...bands.map(b=>b.grid**2))
+  return {count:0,matrices:new Float32Array(n*16),collar:new Float32Array(n*4),growth:new Float32Array(n*4)}
+}
+const turn=new T.Matrix4(),scale=new T.Vector3()
+function sow(rows,x,y,z,height,width,yaw,lawn,tone,start,end){
+  const i=rows.count++,o=i*4
+  turn.makeRotationY(yaw).scale(scale.setScalar(width)).setPosition(x,y,z)
+  turn.toArray(rows.matrices,i*16)
+  const {collar,growth}=rows
+  collar[o]=x;collar[o+1]=y;collar[o+2]=z;collar[o+3]=height
+  growth[o]=lawn?1:0;growth[o+1]=tone;growth[o+2]=start;growth[o+3]=end
+}
+
+function scatter({net,buildings,cover,bars,scratch},cell){
+  const {x:x0,z:z0,level}=cell
+  const {grid,radius,size}=bands[level],step=size/grid
+  const rand=random(Math.imul(x0,73856093)^Math.imul(z0,19349663)^Math.imul(level+1,83492791))
+  const hit={}
+  const turf=scratch[level===2?1:0]
+  let min=Infinity,max=-Infinity
+  for(let j=0;j<grid;j++)for(let k=0;k<grid;k++){
+    // Survey the same single-precision XZ that will reach the GPU.
+    const x=Math.fround(x0+(k+.04+.92*rand())*step),z=Math.fround(z0+(j+.04+.92*rand())*step)
+    const {u,v,data}=cover.at(x,z)
+    const a=x-u+.5,b=z-v+.5,i=4*(Math.floor(a)+130*Math.floor(b))
+    const dx=a%1,dz=b%1
+    const vegetation=sample(data,i,dx,dz)
+    let density=smooth(.061,.34,vegetation)
+    if(density<.1||rand()>.36+.64*density||!soilAt(net,buildings,x,z,hit))continue
+    const {y,lawn,edge}=hit
+    if(hit.plaza){
+      density=smooth(.38,.66,vegetation)
+      if(density<.2)continue
+    }
+    const fall=y-RIVER_LEVEL-x*RIVER_SLOPE
+    if(fall<3.55&&z>=-100&&z<=1700){
+      const sediment=sample(bars.at(x,z).data,i+1,dx,dz)
+      density*=1-smooth(.11,.62,sediment)*(1-smooth(2.42,3.55,fall))
+      if(density<.1)continue
+    }
+    min=Math.min(min,y);max=Math.max(max,y)
+    const shade=sample(data,i+1,dx,dz)
+    const clump=.5+.24*Math.sin(x*1.95+z*.83)+.19*Math.sin(z*3.1-x*.46)
+    const wild=lawn?0:smooth(1.25,1.94,edge+.31*(clump-.5))
+    const growth=.62*rand()+.38*clump
+    const cut=lawn?.105+.085*growth:.125+.13*growth
+    const height=(cut+wild*(.26+growth*.38-cut))*smooth(0,.9,density)
+    const width=(.7+rand()*.49)*(lawn?.8:1)*(.78+.22*density)
+    const yaw=TAU*rand(),tone=.72*rand()+.28*clump
+    const start=level===2?16+rand()*6:-8
+    const end=radius-rand()*(level===2?13:level===1?5:3)
+    // Keep fine mown turf legible once individual blades become subpixel.
+    // Wider fans in the persistent layer fill the spaces between fine
+    // tufts, especially across a lawn seen over a footpath.
+    const span=level===1?width*(lawn?1.87:1.41):width
+    sow(turf,x,y,z,height,span,yaw,lawn,tone,start,end)
+    if(level!==1||density<.68)continue
+    // Open, unmown banks carry little colonies of flowers above the
+    // grass. In the shade the seed stalks persist far longer than blooms.
+    const chance=rand(),sun=1-smooth(.26,.83,shade)
+    if(lawn){
+      if(chance<.006)sow(scratch[6],x,y,z,height*1.25,.84,yaw,true,tone,-8,end)
+    }else if(wild>.6){
+      const heads=.07+.24*clump
+      const flowers=clump*clump*sun*.173
+      if(chance<heads)sow(scratch[2],x,y,z,height*(1.16+.42*rand()),width,yaw,false,tone,-8,end)
+      else if(chance<heads+flowers){
+        const mix=rand(),type=mix<.57?3:mix<.9?4:5
+        sow(scratch[type],x,y,z,height*(1.07+.38*rand()),width,yaw,false,tone,-8,end)
+      }
+    }
+  }
+  cell.blocks=[]
+  for(let i=0;i<scratch.length;i++){
+    const {count,matrices,collar,growth}=scratch[i]
+    if(!count)continue
+    cell.blocks[i]={matrices:matrices.slice(0,count*16),collar:collar.slice(0,count*4),growth:growth.slice(0,count*4)}
+    scratch[i].count=0
+  }
+  const margin=(radius+10)*.044+.25
+  if(min!==Infinity)cell.box=new T.Box3(
+    new T.Vector3(x0-margin,min-margin,z0-margin),new T.Vector3(x0+size+margin,max+1.1+margin,z0+size+margin))
+}
+
+// InstancedMesh keeps the standard matrix path and version stamp used by
+// SiteState. Each upload pairs the same prefix of all three attributes.
+// The streaming pass already culls entire cells against the driver's view,
+// so leave frustumCulled enabled with a conservative aggregate sphere.
+// InstanceView would otherwise allocate a box for every single tuft.
+function patch(stage,mat,geometry,count,name){
+  for(const key of ['collar','growth']){
+    geometry.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(count*4),4))
+  }
+  const mesh=new T.InstancedMesh(geometry,mat,count)
+  mesh.name=name
+  mesh.count=0
+  mesh.visible=false
+  mesh.matrixAutoUpdate=false
+  mesh.receiveShadow=true
+  mesh.boundingSphere=new T.Sphere(new T.Vector3(),110)
+  mesh.occupied=new Uint8Array(count)
+  mesh.layout=0
+  stage.scene.add(mesh)
+  return mesh
+}
+
+// Keep surviving roots in their GPU slots. A camera turn usually exchanges
+// just a few cells. Repacking the whole disk on each turn stalls the WebGPU
+// transfer queue, especially when two LOD boundaries cross on adjacent frames.
+function submit(mesh,blocks,focus){
+  mesh.boundingSphere.center.copy(focus)
+  const previous=mesh.blocks
+  if(previous?.length===blocks.length&&blocks.every((b,i)=>b===previous[i]))return
+  mesh.blocks=blocks
+  const {collar,growth}=mesh.geometry.attributes
+  const {instanceMatrix:matrices,occupied,layout}=mesh
+  let count=0
+  for(let i=0;i<blocks.length;i++){
+    const n=blocks[i].collar.length/4
+    if(count+n>matrices.count){blocks.length=i;break}
+    count+=n
+  }
+  occupied.fill(0,0,count)
+  for(const block of blocks){
+    if(block.layout!==layout)continue
+    for(const slot of block.slots)if(slot<count)occupied[slot]=1
+  }
+  // Fill the holes left by departed cells, moving only survivors beyond
+  // the new draw count. Slot ownership is local to one species and cell.
+  let free=0
+  for(const block of blocks){
+    const slots=block.slots??=new Uint32Array(block.collar.length/4)
+    for(let i=0;i<slots.length;i++){
+      if(block.layout===layout&&slots[i]<count)continue
+      while(occupied[free])free++
+      slots[i]=free
+      for(let j=0;j<16;j++)matrices.array[free*16+j]=block.matrices[i*16+j]
+      for(let j=0;j<4;j++){
+        collar.array[free*4+j]=block.collar[i*4+j]
+        growth.array[free*4+j]=block.growth[i*4+j]
+      }
+      free++
+    }
+    block.layout=layout+1
+  }
+  mesh.layout++
+  mesh.count=count
+  mesh.visible=count>0
+  if(!free)return
+  // Coalesce nearby dirty spans. Leave pending ranges intact when an
+  // auxiliary view skipped this mesh before the next driver submission.
+  const attributes=[matrices,collar,growth]
+  for(let i=0;i<free;){
+    if(occupied[i]){i++;continue}
+    const start=i
+    let end=++i
+    while(i<free&&i-end<48){
+      if(!occupied[i])end=i+1
+      i++
+    }
+    for(const a of attributes)a.addUpdateRange(start*a.itemSize,(end-start)*a.itemSize)
+  }
+  for(const a of attributes)a.needsUpdate=true
+}
+
+export class Grass {
+  focus=uniform(new T.Vector2()).setGroup(renderGroup)
+  car=uniform(new T.Vector4()).setGroup(renderGroup)
+  elevation=uniform(0).setGroup(renderGroup)
+  last=new T.Vector3(Infinity,Infinity,Infinity)
+  eye=new T.Vector3()
+  direction=new T.Quaternion()
+  frustum=new T.Frustum()
+  matrix=new T.Matrix4()
+  cache=new Map()
+  queue=[]
+  cells=[]
+  constructor(stage,net){
+    this.stage=stage
+    this.net=net
+    this.buildings=footprints(net.map)
+    const {cover,bars}=stage.mats.ground.sward
+    this.cover=new CoverMap(cover)
+    this.bars=new CoverMap(bars)
+    const mat=material(stage,this.focus,this.car,this.elevation)
+    const add=(...args)=>patch(stage,mat,...args)
+    this.parts=[
+      add(tuft(true),capacity(bands[0])+capacity(bands[1]),'Talus · brins'),
+      add(tuft(false),capacity(bands[2]),'Prairie · graminées'),
+      add(fescue(),14000,'Fétuque'),
+      add(flowers(ivory,6,.019,true),1600,'Carotte sauvage'),
+      add(flowers(pollen,5,.029),1200,'Millepertuis'),
+      add(flowers(chicory,11,.033),600,'Chicorée sauvage'),
+      add(flowers(ivory,9,.021),600,'Pâquerette')
+    ]
+    this.scratch=this.parts.map(workBuffer)
+  }
+  region(focus){
+    const {cache,queue,cells}=this
+    queue.length=cells.length=0
+    for(let level=0;level<bands.length;level++){
+      const {size:SIZE}=bands[level]
+      const radius=bands[level].radius+Math.SQRT2*SIZE/2,reach=radius+8
+      for(let z=Math.floor((focus.z-reach)/SIZE)*SIZE;z<focus.z+reach;z+=SIZE){
+        for(let x=Math.floor((focus.x-reach)/SIZE)*SIZE;x<focus.x+reach;x+=SIZE){
+          const d=Math.hypot(x+SIZE/2-focus.x,z+SIZE/2-focus.z)-radius
+          if(d>8)continue
+          const key=(x+z*8192)*4+level
+          let cell=cache.get(key)
+          if(cell)cache.delete(key)
+          else cell={x,z,level}
+          cache.set(key,cell)
+          cell.d=d
+          if(d<=2)cells.push(cell)
+          if(!cell.blocks)queue.push(cell)
+        }
+      }
+    }
+    while(cache.size>960)cache.delete(cache.keys().next().value)
+    queue.sort((a,b)=>b.d-a.d)
+    // Immediate placement at a new bookmark. During a drive the prefetch
+    // ring normally finishes these well before they enter the visible set.
+    while(queue.length&&queue.at(-1).d<=2)scatter(this,queue.pop())
+    this.last.copy(focus)
+  }
+  update(focus){
+    if(!this.net.contact)return
+    const {camera,player}=this.stage
+    this.focus.value.set(focus.x,focus.z)
+    if(player){
+      const yaw=player.rotation.y
+      this.car.value.set(player.position.x,player.position.z,-Math.sin(yaw),-Math.cos(yaw))
+      this.elevation.value=player.position.y
+    }
+    const moved=this.last.distanceToSquared(focus)>3.24
+    if(moved)this.region(focus)
+    else if(this.queue.length){
+      const stop=performance.now()+1.35
+      do scatter(this,this.queue.pop())
+      while(this.queue.length&&performance.now()<stop)
+    }
+    // Speed changes the chase camera FOV continuously. Absorb small
+    // changes within the padded selection rather than repacking every frame.
+    if(!moved&&camera.position.distanceToSquared(this.eye)<1.44&&
+      Math.abs(camera.quaternion.dot(this.direction))>.9999&&
+      Math.abs(this.fov-camera.fov)<.7&&this.aspect===camera.aspect)return
+    this.eye.copy(camera.position)
+    this.direction.copy(camera.quaternion)
+    this.fov=camera.fov
+    this.aspect=camera.aspect
+    camera.updateMatrixWorld()
+    this.matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    const frustum=this.frustum.setFromProjectionMatrix(this.matrix,camera.coordinateSystem,camera.reversedDepth)
+    for(const plane of frustum.planes)plane.constant+=1.55
+    const lists=this.parts.map(()=>[])
+    for(const cell of this.cells){
+      if(!cell.box||!frustum.intersectsBox(cell.box))continue
+      cell.blocks.forEach((block,i)=>lists[i].push(block))
+    }
+    this.parts.forEach((mesh,i)=>submit(mesh,lists[i],focus))
+  }
+}

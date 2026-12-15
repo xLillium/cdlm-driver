@@ -45,6 +45,26 @@ function transmission(optics,n,v,l){
   return leaf.mul(path).mul(rim.mul(.74).add(.39)).mul(clear)
 }
 
+// Short grass sees very little sky at the crown of the root. Keep the
+// standard probe and GGX response, adding transmission only to the actual
+// shadowed, cloud-attenuated solar beam.
+export class GrassLight extends T.PhysicalLightingModel {
+  constructor(stage,tip){
+    super()
+    this.stage=stage
+    this.tip=tip
+  }
+  direct(data,builder){
+    super.direct(data,builder)
+    if(data.lightNode.light!==this.stage.sun)return
+    const l=data.lightDirection,n=normalView
+    const through=transmission(this.stage.optics,n,positionViewDirection,l)
+    const wrap=dot(n,l).add(.28).div(1.28).clamp().sub(dot(n,l).clamp())
+    const light=through.mul(.76).add(wrap).mul(this.tip).mul(data.lightColor)
+    data.reflectedLight.directDiffuse.addAssign(diffuseColor.rgb.mul(light).div(Math.PI))
+  }
+}
+
 // Preserve the renderer's shadow map, cloud attenuation, probe GI, lamps
 // and GGX. Add only the difference from ordinary clamped Lambert diffuse.
 const thinLeaf=Base=>class extends Base {
