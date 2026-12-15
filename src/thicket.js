@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {SurveySurface,STREET_LAYER,CAPTURE_LAYER} from './survey.js'
 import {Fn,attribute,cameraPosition,positionGeometry,uniform,vec2,vec3,smoothstep,dot,
-  positionLocal,screenCoordinate,interleavedGradientNoise,output,vec4,renderGroup} from 'three/tsl'
+  positionLocal,screenCoordinate,interleavedGradientNoise,renderGroup} from 'three/tsl'
 import {canopyImpostor} from './foliage-shading.js'
 
 // Only the horizontal axis turns toward the current camera, including
@@ -11,22 +11,28 @@ function across(root){
   return vec2(basis.y,basis.x.negate()).div(dot(basis,basis).max(.001).sqrt())
 }
 
-// Quantize the fractional sample, not the whole pixel. One MSAA step of
-// interleaved noise avoids a screen-door pattern on overlapping tree lines.
-function fadeSamples(mat,coverage){
-  const noise=interleavedGradientNoise(screenCoordinate.xy)
-  const amount=coverage.toVarying()
-  const samples=amount.mul(4).add(noise).floor().mul(.25)
-  mat.alphaToCoverage=true
-  mat.maskNode=samples.greaterThan(0)
-  mat.maskShadowNode=noise.lessThan(amount)
-  mat.outputNode=vec4(output.rgb,output.a.mul(samples))
+// Coverage of the LOD is independent of the target's sample count. Shift
+// the sequence per root so overlapping crowns never punch matching holes.
+// Only the actual leaf cutout uses alpha-to-coverage on multisampled views.
+function fadeSamples(mat,coverage,root,branches=false){
+  const phase=dot(root,vec2(.7548777,.5698403)).fract().toVarying()
+  const pixel=screenCoordinate.xy
+  const jitter=interleavedGradientNoise(pixel.yx.mul(.5).floor()).mul(.46)
+  const noise=interleavedGradientNoise(pixel).add(jitter).add(phase).fract()
+  let amount=coverage.toVarying()
+  if(branches){
+    // Break up a handoff by branch depth. Most of the overlap then has
+    // solid leaves, with stochastic coverage only along the moving fringe.
+    const offset=dot(positionGeometry,vec3(.317,.241,.439)).fract().toVarying().mul(.79)
+    amount=smoothstep(offset,offset.add(.21),amount)
+  }
+  mat.maskNode=mat.maskShadowNode=noise.lessThan(amount)
 }
 
 // Pack the geographic root and incoming/outgoing distances in one instance
-// attribute. Samples from two alpha-to-coverage draws are nested, so fill
-// the incoming representation before releasing the outgoing representation.
-export const FADE=7, MARGIN=4
+// attribute. Fill the next silhouette completely before thinning the old
+// one. Keep the last four metres for the district refresh.
+export const FADE=6, MARGIN=4
 const plant=attribute('plantRange','vec4')
 export function brushImpostor(stage,map){
   const root=plant.xy,right=across(root)
@@ -62,7 +68,7 @@ export function crownTiles(stage,trees,map,palette){
   // Finish the handoff before the next 3.96 m instance refresh. With
   // start=0 the river and mirror always see the complete near silhouette.
   const coverage=smoothstep(start.sub(MARGIN+FADE*2),start.sub(MARGIN+FADE),dist).mul(horizon)
-  if(lit)fadeSamples(mat,coverage)
+  if(lit)fadeSamples(mat,coverage,positionGeometry.xz)
   mat.positionNode=Fn(()=>{
     const p=positionGeometry
     // Cull wholly inactive quads in the vertex stage without squeezing
@@ -94,8 +100,8 @@ export function crownTiles(stage,trees,map,palette){
       coords?.set([-127,-127,127,-127,127,127,-127,127],8*i)
       const u0=u+.0018,u1=u+.2482,v0=v+.0018,v1=v+.4982
       uv.set((id&1)?[u1,v0,u0,v0,u0,v1,u1,v1]:[u0,v0,u1,v0,u1,v1,u0,v1],8*i)
-      const amt=lit?184+53*tone:(.68+.255*tone)*238
-      const d=(lit ? .82 : .391)*amt
+      const amt=lit?255*(.771+.16*tone):(.68+.255*tone)*238
+      const d=(lit ? .68 : .391)*amt
       colors.set([d*a,d*b,d*c,255,d*a,d*b,d*c,255,amt*a,amt*b,amt*c,255,amt*a,amt*b,amt*c,255],16*i)
       box.expandByPoint(point.set(x-span,base,z-span))
       box.expandByPoint(point.set(x+span,top,z+span))
@@ -133,7 +139,7 @@ export function crownTiles(stage,trees,map,palette){
     const distance=plant.xy.sub(viewer).length()
     const enter=smoothstep(plant.z,plant.z.add(FADE),distance)
     const exit=smoothstep(plant.w.sub(FADE),plant.w,distance)
-    update.fadeDetail=mat=>fadeSamples(mat,enter.mul(exit.oneMinus()))
+    update.fadeDetail=(mat,branches)=>fadeSamples(mat,enter.mul(exit.oneMinus()),plant.xy,branches)
   }
   return update
 }

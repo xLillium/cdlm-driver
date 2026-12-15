@@ -1,9 +1,10 @@
 import * as T from 'three/webgpu'
-import {Fn,attribute,bool,float,materialColor,mix,texture,uv,vec2,vec4} from 'three/tsl'
+import {Fn,attribute,bool,float,materialColor,mix,smoothstep,texture,uv,vec2,vec3,vec4} from 'three/tsl'
 import {loadModel,compressed} from './assets.js'
 import {District} from './instances.js'
 import {random} from './math.js'
 import {canopyNormals,shadeLeaves} from './foliage-shading.js'
+import {nursery,shadeInterior} from './foliage-craft.js'
 
 function leafMaterial(source){
   const mat=new T.MeshStandardNodeMaterial()
@@ -16,17 +17,24 @@ function leafMaterial(source){
 // On metre-wide cards the laurel leaves read as fins. Use the nursery's
 // finer silhouette while retaining the local pigment and the original
 // flower and grass tiles. Both atlases use padded half-width tiles.
-function fineShoots(stage,mat,cedar=float(0)){
+function fineShoots(stage,mat,cedar=null){
   // The shadow pass multiplies map alpha by colorNode alpha. Own the
   // cutout here so that it sees exactly the same silhouette as the street.
-  const original=texture(mat.map).mul(vec4(materialColor,1))
+  const original=texture(mat.map).bias(-.32).mul(vec4(materialColor,1))
   mat.map=null
   mat.colorNode=Fn(()=>{
+    // Keep the veined, broad leaf tile on short terminal shoots.
+    const fine=cedar?float(1):attribute('leafTraits','vec2').x.oneMinus()
+    const conifer=cedar??float(0)
     const tile=uv().x.greaterThan(.5).select(.005,.505)
-    const origin=mix(vec2(tile,.005),vec2(.505,.505),cedar)
-    const tuft=texture(stage.woodland.foliage.map,uv().mul(2).fract().mul(.49).add(origin))
-    const tint=mix(original.rgb,tuft.rgb,cedar.mul(.68).add(.32))
-    return mix(original,vec4(tint,tuft.a),uv().y.greaterThan(.5).select(1,cedar))
+    const origin=mix(vec2(tile,.005),vec2(.505,.505),conifer)
+    const tuft=texture(stage.woodland.sprays,uv().mul(2).fract().mul(.49).add(origin)).bias(-.42)
+    const tint=mix(original.rgb,tuft.rgb,conifer.mul(.68).add(.32))
+    // Soften the red petals only in the nursery's Abelia tile. Preserve
+    // all authored flower colours in the landmark planters.
+    const blush=cedar?original:vec4(mix(original.rgb,vec3(.91,.57,.53),
+      smoothstep(.18,.56,original.r.sub(original.g)).mul(.65)),original.a)
+    return mix(blush,vec4(tint,tuft.a),uv().y.greaterThan(.5).select(fine,conifer))
   })()
 }
 
@@ -53,6 +61,11 @@ function stationBoughs(stage,mesh,core){
   for(const tile of mesh.tiles){
     if(tile.obj!==parvis?.high)continue
     for(const i of tile.indices){
+      // The station's copper-leaved shrub has a strong red vertex dye.
+      // Retain warm growth without turning the shaded leaf mass brown.
+      const red=color.getX(i)
+      if(!core&&red>color.getY(i)*2&&mesh.geometry.attributes.uv.getY(i)>.5)
+        color.setXYZ(i,red*.81,red*.72,red*.54)
       if(branch[i]||color.getZ(i)<color.getY(i)*1.04||color.getY(i)<color.getX(i)*1.01)continue
       // Architecture is packed in world coordinates. Detail positions
       // still use the site's local frame, but their normals are world space.
@@ -83,17 +96,20 @@ export function shadeLandmarkPlanting(stage){
         // silhouette comes from the twelve drooping sprays on each limb.
         mat.maskNode=cedar.lessThan(.5)
         mat.maskShadowNode=bool(true)
+        stage.woodland.topiary.seed(mesh,branch)
+        shadeInterior(stage,mat)
       }else{
         fineShoots(stage,mat,cedar)
         mat.alphaToCoverage=true
       }
       mat.normalScale.setScalar(.22)
-      materials.set(source,{material:shadeLeaves(stage,mat,float(core ? .72 : .93)),branch})
+      materials.set(source,{material:shadeLeaves(stage,mat,float(core ? .53 : .93)),branch})
     }
     const {material,branch}=materials.get(source)
     mesh.material=material
     mesh.geometry.setAttribute('bough',branch)
   }
+  stage.woodland.topiary.pack()
 }
 
 // Root transforms are exported from the same survey as the colliders. One
@@ -109,25 +125,41 @@ export class Planting extends District {
       alphaTest:.386,alphaToCoverage:true,vertexColors:true,side:T.DoubleSide,
       roughness:.824,...(lit?{}:{emissive:0x101905,emissiveIntensity:.529})
     })
-    leaves.positionNode=this.stage.wind.sway(1.775,.071,.321)
+    leaves.positionNode=this.stage.wind.sway(1.775,.071,.321,0,lit?attribute('leafShell','float'):null)
     const source=library.getObjectByName('TroeneCore').material
     const core=lit?leafMaterial(source):source
+    const distant=lit?leafMaterial(source):source
     core.roughness=.91
     if(lit){
+      this.whorls=leafMaterial(material)
+      this.whorls.name='Buis · pousses'
+      this.whorls.side=T.DoubleSide
+      this.whorls.vertexColors=true
+      this.whorls.alphaTest=.39
+      this.whorls.alphaToCoverage=true
+      this.whorls.positionNode=this.stage.wind.sway(0,.024,.39,0,attribute('leafShell','float'))
+      fineShoots(this.stage,this.whorls)
+      const wax=attribute('leafTraits','vec2').y
+      shadeLeaves(this.stage,this.whorls,undefined,wax)
       leaves.normalScale.setScalar(.29)
       fineShoots(this.stage,leaves)
-      shadeLeaves(this.stage,leaves)
-      shadeLeaves(this.stage,core)
+      shadeLeaves(this.stage,leaves,undefined,wax)
+      shadeInterior(this.stage,core)
+      shadeLeaves(this.stage,core,float(.47))
+      shadeLeaves(this.stage,distant)
     }else core.normalScale.set(.66,.66)
     for(const name of ['Troene','Charmille','Laurier','Abelia']){
-      const use=(suffix,mat,n,cast)=>{
-        const geo=library.getObjectByName(name+suffix).geometry
-        if(lit)canopyNormals(geo,name==='Troene'||name==='Charmille')
-        return this.batch(geo,mat,n,cast)
+      const get=suffix=>library.getObjectByName(name+suffix).geometry
+      const inner=get('Core'),outer=get('Distant'),foliage=get('Foliage')
+      let tips=foliage
+      if(lit){
+        const clipped=name==='Troene'||name==='Charmille'
+        tips=nursery(name,inner,foliage,clipped)
+        for(const geo of [inner,outer,tips])canopyNormals(geo,clipped)
       }
-      const block=use('Core',core,317,true)
-      const shoots=use('Foliage',leaves,317,true)
-      const field=use('Distant',core,2416,false)
+      const block=this.batch(inner,core,317,true)
+      const shoots=this.batch(tips,leaves,317,true)
+      const field=this.batch(outer,distant,2416,false)
       this.define([[51,block,shoots],[267,field]])
     }
     const raw=new Float32Array(bin)

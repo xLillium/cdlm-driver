@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,attribute,cameraPosition,diffuseColor,dot,faceDirection,float,materialNormal,mix,
+import {Fn,attribute,cameraPosition,diffuseColor,dot,faceDirection,float,fwidth,materialNormal,mix,
   normalView,normalViewGeometry,positionViewDirection,positionWorld,
   renderGroup,smoothstep,texture,uniform,vec3,vec4} from 'three/tsl'
 
@@ -65,21 +65,32 @@ export class GrassLight extends T.PhysicalLightingModel {
   }
 }
 
-// Preserve the renderer's shadow map, cloud attenuation, probe GI, lamps
-// and GGX. Add only the difference from ordinary clamped Lambert diffuse.
-const thinLeaf=Base=>class extends Base {
+// Preserve the shadow map, cloud attenuation, probe GI, lamps and GGX.
+class LeafLight extends T.PhysicalLightingModel {
   direct(data,builder){
     const {lightNode,lightDirection:l,lightColor,reflectedLight}=data
     const {stage,shell}=this
     if(lightNode.light!==stage.sun)return super.direct(data,builder)
     // CloudLight.getShadow already multiplies lightColor by clouds.light.
-    const beam=lightColor.mul(shell.mul(.58).add(.42))
+    const n=normalView,v=positionViewDirection,nl=dot(n,l)
+    const penetration=smoothstep(.15,.95,shell).mul(.78).add(.22)
+    const rake=smoothstep(-.31,.61,nl).mul(.41).add(.59)
+    const beam=lightColor.mul(penetration).mul(rake)
     super.direct({...data,lightColor:beam},builder)
-    const nl=dot(normalView,l)
-    const wrap=nl.add(.44).div(1.44).clamp().sub(nl.clamp())
-    const scatter=transmission(stage.optics,normalView,positionViewDirection,l)
-    const extra=scatter.mul(shell).add(wrap)
-    reflectedLight.directDiffuse.addAssign(diffuseColor.rgb.mul(beam).mul(extra).div(Math.PI))
+    const wrap=nl.add(.31).div(1.31).clamp().sub(nl.clamp())
+    const path=transmission(stage.optics,n,v,l)
+    const thin=shell.pow2().mul(smoothstep(-.38,.66,nl).mul(-.61).add(1))
+    const scatter=diffuseColor.rgb.max(0).sqrt().mul(vec3(.43,.51,.21))
+      .mul(path).mul(thin).mul(stage.optics.dusk.mul(.32).add(.77))
+    reflectedLight.directDiffuse.addAssign(diffuseColor.rgb.mul(wrap).mul(beam)
+      .add(scatter.mul(lightColor)).div(Math.PI))
+
+    // Broad grazing reflection from the wax layer. Suppress unresolved
+    // changes of normal before they can turn into isolated hot pixels.
+    const grazing=dot(n,v).abs().clamp().oneMinus().pow2().pow2()
+    const resolved=fwidth(n).length().mul(2.4).add(1).reciprocal()
+    const sheen=grazing.mul(resolved).mul(nl.clamp()).mul(stage.optics.wetness.mul(.021).add(.012))
+    reflectedLight.directSpecular.addAssign(beam.mul(sheen))
   }
   indirect(builder){
     const sky=this.stage.skylight.sky
@@ -87,27 +98,38 @@ const thinLeaf=Base=>class extends Base {
     // A single trip through a leaf absorbs less than a reflected path.
     // Use the square root of the reflectance as its single-pass tint.
     const tint=diffuseColor.rgb.max(0).sqrt().mul(vec3(1.38,1.06,.68))
-    const light=sky.mul(tint).mul(this.shell.mul(.108).add(.044))
+    const light=sky.mul(tint).mul(this.shell.mul(.105).add(.029))
     const {reflectedLight,ambientOcclusion}=builder.context
     reflectedLight.indirectDiffuse.addAssign(light.mul(ambientOcclusion))
   }
+  finish(builder){
+    super.finish(builder)
+    const light=builder.context.outgoingLight
+    // Hue-preserving shoulder below the optics bloom threshold (1.10).
+    const peak=light.r.max(light.g).max(light.b)
+    light.mulAssign(peak.sub(.82).max(0).mul(.94).add(1).reciprocal())
+  }
 }
-const LeafLight=thinLeaf(T.PhysicalLightingModel),BladeLight=thinLeaf(T.PhongLightingModel)
 
-export function shadeLeaves(stage,mat,shell=attribute('leafShell','float')){
+export function shadeLeaves(stage,mat,shell=attribute('leafShell','float'),wax=0){
   // DoubleSide normally flips the shading normal. The envelope instead
   // points out of the volume on *both* faces, including normal-mapped shoots.
   mat.normalNode=mat.normalMap?materialNormal.mul(faceDirection):normalViewGeometry
-  mat.aoNode=shell.mul(.48).add(.52)
-  if(mat.isMeshStandardNodeMaterial){
-    const fleck=diffuseColor.g.mul(2.8).clamp()
-    mat.roughnessNode=float(.95).sub(fleck.mul(.16)).sub(stage.optics.wetness.mul(.14))
-  }
+  mat.aoNode=smoothstep(.13,1,shell).mul(.61).add(.39)
+  const fleck=diffuseColor.g.mul(3.1).clamp()
+  const aa=fwidth(normalViewGeometry).length().mul(.36).min(.2)
+  mat.roughnessNode=float(.94).sub(fleck.mul(.13)).sub(shell.mul(.115))
+    .sub(wax).sub(stage.optics.wetness.mul(.17)).add(aa).clamp(.48,.98)
   mat.setupLightingModel=()=>{
-    const model=mat.isMeshStandardNodeMaterial?new LeafLight():new BladeLight(false)
+    const model=new LeafLight()
     model.stage=stage;model.shell=shell
     return model
   }
+  const color=mat.colorNode??texture(mat.map).bias(-.46).mul(vec4(mat.color,1))
+  // The shadow override multiplies map.a and colorNode.a together. Keep
+  // the biased sample as the sole source of alpha for both passes.
+  mat.map=null
+  mat.colorNode=vec4(color.rgb.mul(stage.optics.wetness.mul(-.19).add(1)),color.a)
   return mat
 }
 
@@ -129,21 +151,32 @@ export function canopyImpostor(stage,map,right,brush=false){
     const facing=vec3(axis.y.negate(),0,axis.x)
     const y=brush?q.y:q.y.sub(.16).mul(1.23)
     const z=float(1).sub(q.x.pow2().add(y.pow2())).max(.025).sqrt()
-    const n=vec3(axis.x.mul(q.x),y,axis.y.mul(q.x)).add(facing.mul(z)).normalize()
+    const atlas=texture(map).bias(-.72)
+    const pigment=dot(atlas.rgb,vec3(.24,.68,.08))
+    const pocket=smoothstep(.058,.326,pigment)
+    // Interlock smaller tufts with the large ellipsoid in billboard space.
+    // The local atlas pattern follows the crown through camera rotations.
+    const a=q.x.mul(12).add(y.mul(5)).add(pigment.mul(9))
+    const b=y.mul(16).sub(q.x.mul(7)).add(a.sin())
+    const relief=fwidth(q).length().mul(-3).add(1).clamp()
+    const dx=a.sin().add(b.mul(1.72).cos().mul(.47)).mul(relief).mul(.42).add(q.x)
+    const dy=b.sin().mul(.43).add(pocket.sub(.5).mul(.61)).mul(relief).add(y)
+    const n=vec3(axis.x.mul(dx),dy,axis.y.mul(dx)).add(facing.mul(z)).normalize()
     const sky=n.y.mul(.5).add(.5)
-    const exposure=smoothstep(-.96,.79,q.y).mul(.44).add(.56).mul(z.mul(-.2).add(1))
+    const exposure=smoothstep(-.96,.79,q.y).mul(.51).add(.49)
+      .mul(z.mul(-.18).add(1)).mul(pocket.mul(.55).add(.45))
     // The survey probes include neighbouring crowns, buildings and slope.
     // Interpolate across the quad so this costs two lookups per corner.
     const field=stage.skylight.at(positionWorld)
     const open=field.r.add(dot(field.gb.sub(128/255),l.xz).mul(1.42)).clamp().toVarying()
-    const bounce=mix(ground.mul(.88),stage.skylight.sky.mul(1.21),sky)
-    const direct=dot(n,l).add(.31).div(1.31).clamp()
+    const bounce=mix(ground.mul(.73),stage.skylight.sky.mul(1.06),sky)
+    const direct=dot(n,l).add(.16).div(1.16).clamp()
     const scattering=transmission(stage.optics,n,view,l)
     const beam=stage.skylight.sun.mul(atmosphere.clouds.light).mul(smoothstep(.22,.91,open).mul(.69).add(.31))
     const light=bounce.add(beam.mul(scattering.mul(.8).add(direct))).mul(exposure).div(Math.PI)
-    const atlas=texture(map).bias(-.63)
-    const base=atlas.rgb.mul(1.09).div(atlas.g.mul(.65).add(.89))
-    const through=stage.skylight.sky.mul(base.sqrt()).mul(vec3(1.38,1.06,.68)).mul(brush ? .17 : .061)
+    const base=atlas.rgb.mul(vec3(.78,.9,.86)).div(atlas.g.mul(.68).add(.89))
+      .mul(stage.optics.wetness.mul(-.19).add(1))
+    const through=stage.skylight.sky.mul(base.sqrt()).mul(vec3(1.28,1.06,.68)).mul(brush ? .18 : .051)
     return vec4(base.mul(light).add(through.mul(exposure)),atlas.a)
   })()
   return mat
