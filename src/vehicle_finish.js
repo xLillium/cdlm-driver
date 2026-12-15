@@ -5,7 +5,7 @@ import { depthMesh } from './shadows.js'
 // The original body and wheels are split by Blender finish. Each island is
 // independent, so per-vertex PBR values interpolate only within one finish.
 // Keep the original groups and their pivots for steering, travel and rolling.
-export function bakeFinish(group, material, resources) {
+export function bakeFinish(group, material, resources, spans) {
   const parts = group.children.filter(p => {
     const m = p.material
     return p.isMesh && p.geometry.index && m.isMeshPhysicalMaterial && !m.map &&
@@ -33,6 +33,9 @@ export function bakeFinish(group, material, resources) {
     transform.getNormalMatrix(part.matrix)
     const m = part.material
     const {attributes: a, index} = part.geometry
+    // Keep the glTF finish number across the merge. The renderer is only
+    // known later, when the stage can request the extra WebGPU streams.
+    spans?.push({ start, count: a.position.count, id: parseInt(m.name, 10) })
     // The pinstripe finish is also used on the rims. Only the body carries
     // the continuous field across the ivory, gold and ink of the livery.
     if (group.name === 'RIVE_37_GT_Surface' && /^(02|04|25) /.test(m.name)) {
@@ -86,9 +89,14 @@ export function batchRive(native, resources) {
   mat.clearcoatNode = finish.z
   mat.clearcoatRoughnessNode = finish.w
   resources.push(mat)
+  const batches = []
   for (const key of ['RIVE_37_GT_Surface', 'Wheel_FL_Surface', 'Wheel_FR_Surface',
     'Wheel_RL_Surface', 'Wheel_RR_Surface', 'Handwheel']) {
     const group = native.getObjectByName(key)
-    if (group) bakeFinish(group, mat, resources)
+    if (!group) continue
+    const spans = []
+    const mesh = bakeFinish(group, mat, resources, spans)
+    if (mesh) batches.push({ mesh, spans })
   }
+  return batches
 }

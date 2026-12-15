@@ -1,0 +1,621 @@
+import * as T from 'three/webgpu'
+import {
+  attribute, dot, frontFacing, fwidth, highpModelViewMatrix, mat3, materialColor,
+  materialReference, negateOnBackSide, normalGeometry, normalViewGeometry, output, reference,
+  positionGeometry, positionViewDirection, sampler, smoothstep, tangentView, texture,
+  transpose, uv, vec2, vec3, vec4, wgslFn,
+} from 'three/tsl'
+
+// The compact finish number is the original Blender prefix. A separate
+// domain disambiguates reused finishes (notably 04 on the rim, 10 on the
+// handwheel). RGBA8 keeps the stream aligned without expanding it to floats.
+const BODY = 0, WHEEL = 1, GRIP = 2, CABIN = 3, GLOVE = 4, SUIT = 5, HARDWARE = 6
+const PROJECTOR = 7, FOG = 8
+const cabinFinish = { VertexHide: 16, CabinMetal: 7, CabinGold: 3, CabinBright: 6, Brass: 3 }
+
+function cabinSpans(parts) {
+  let start = 0
+  return parts.map(part => {
+    const { name, metalness } = part.material
+    const count = part.geometry.attributes.position.count
+    const domain = part.name.startsWith('Grip') ? GLOVE : name === 'VertexTextile' ? SUIT :
+      name in cabinFinish ? CABIN : HARDWARE
+    const id = cabinFinish[name] ?? (domain === GLOVE ? 10 : metalness > .5 ? 6 : 0)
+    const span = { start, count, id, domain }
+    start += count
+    return span
+  })
+}
+
+function finishFrame({ geometry, parent }, spans) {
+  const { position, normal } = geometry.attributes
+  const domain = parent.name === 'Handwheel' ? GRIP : parent.name.startsWith('Wheel_') ? WHEEL : BODY
+  const detail = new Uint8Array(position.count * 4)
+  const tangent = new T.Int8BufferAttribute(position.count * 4, 4, true)
+  const n = new T.Vector3(), t = new T.Vector3()
+  for (const { start, count, id, domain: frame = domain } of spans) {
+    for (let i = start; i < start + count; i++) {
+      const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
+      n.fromBufferAttribute(normal, i)
+      detail[4*i] = id
+      detail[4*i+1] = frame
+      // The central projector dome and the amber fog glass share finishes
+      // with the black trim and the pinstripe, respectively.
+      const side = Math.abs(z)
+      if (frame === BODY && x < -2 && side > .53 && y > .389 && id === 8)
+        detail[4*i+1] = PROJECTOR
+      if (frame === BODY && x < -2.22 && side > .31 && side < .47 && id === 4)
+        detail[4*i+1] = FOG
+      // The four turned shells are canted outward and staggered by 27.2 mm.
+      // Encode axial distance to the rolled lip and inward-facing metal.
+      if (frame === BODY && id === 5 && x > 1.94 && y < .315 && side > .47 && side < .73) {
+        const outer = side > .6
+        const dz = side - (outer ? .662 : .537)
+        const dy = y - .251
+        const depth = (outer ? 2.1712 : 2.1984) - x - dz*.054 - dy*.032
+        const facing = (n.y*dy + n.z*Math.sign(z)*dz) / .046
+        detail[4*i+2] = 255 * T.MathUtils.clamp(1 - depth/.22, 0, 1)
+        detail[4*i+3] = 255 * T.MathUtils.smoothstep(-facing, .3, .95)
+      }
+      // A real tangent stream avoids the derivative fallback on UV-less
+      // parts. Align scratches with the axis of rotation on turned stock.
+      if (frame === WHEEL) t.set(-y, x, 0)
+      else if (frame === BODY && id === 5 && x > 1.94 && y < .315) t.set(1, .032, Math.sign(z)*.054)
+      else if (frame === BODY || frame === GRIP) t.set(0, 0, 1)
+      else t.set(1, 0, 0)
+      t.addScaledVector(n, -n.dot(t))
+      if (t.lengthSq() < 1e-5) {
+        if (Math.abs(n.y) < .9) t.set(0, 1, 0)
+        else t.set(1, 0, 0)
+        t.addScaledVector(n, -n.dot(t))
+      }
+      t.normalize()
+      tangent.setXYZW(i, t.x, t.y, t.z, 1)
+    }
+  }
+  geometry.setAttribute('craft', new T.Uint8BufferAttribute(detail, 4, true))
+  geometry.setAttribute('tangent', tangent)
+}
+
+// Periodic, jittered grain cells. Store signed slopes in RG, valley depth
+// in B and independent microfacets in A. Linear mip filtering integrates
+// the slopes toward zero without a hash evaluated at grazing incidence.
+function grainMap() {
+  const size = 256, cells = 32
+  let seed = 37
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
+  const offsets = Float32Array.from({ length: cells*cells*2 }, random)
+  const height = new Float32Array(size*size)
+  const data = new Uint8Array(size*size*4)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = x*cells/size, v = y*cells/size
+    let a = 9, b = 9
+    for (let j = Math.floor(v)-1; j <= Math.floor(v)+1; j++) {
+      for (let i = Math.floor(u)-1; i <= Math.floor(u)+1; i++) {
+        const k = 2*((i & 31) + cells*(j & 31))
+        const dx = i + .1 + .8*offsets[k] - u, dy = j + .1 + .8*offsets[k+1] - v
+        const d = dx*dx + dy*dy
+        if (d < a) { b = a; a = d }
+        else b = Math.min(d, b)
+      }
+    }
+    height[x+y*size] = .83*(1 - Math.exp(-5*(b-a))) + .17*random()
+  }
+  const h = (x, y) => height[(x & 255) + size*(y & 255)]
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = 4*(x+y*size)
+    data[i] = 128 + 126*(h(x-1,y) - h(x+1,y))
+    data[i+1] = 128 + 126*(h(x,y-1) - h(x,y+1))
+    data[i+2] = 255*h(x,y)
+    data[i+3] = 256*random()
+  }
+  const map = new T.DataTexture(data, size, size)
+  map.name = 'RIVE · grain de peau'
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.generateMipmaps = true
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  map.needsUpdate = true
+  return map
+}
+
+// First interference order at three representative wavelengths. Snell's
+// law contracts the optical path toward the silhouette. Use a tinted film
+// with low modulation, keeping the substrate's original hue in the face.
+const film = wgslFn(`
+fn riveFilm(mu: f32, nm: f32, ior: f32) -> vec3f {
+  let path = 12.56637 * nm * sqrt(ior*ior - 1.0 + mu*mu);
+  return 0.5 + 0.5*cos(path / vec3f(640., 540., 455.));
+}`)
+
+// Shared finish payload, by column: base colour + roughness, tangent
+// slopes + metalness + anisotropy, reflected fill + clearcoat, varnish
+// slopes + coat roughness + local visibility. All lengths are in metres.
+const lacquer = wgslFn(`
+fn riveLacquer(p: vec3f, n: vec3f, mu: f32, pixel: f32, paint: vec3f, primary: bool, outside: bool,
+               grain: texture_2d<f32>, smp: sampler) -> mat4x4f {
+  // The roof is a single double-sided sheet. Its reverse faces the driver.
+  if (!outside && p.y > 1.15 && n.y > .85) {
+    let nap = textureSampleLevel(grain,smp,p.xz*19.,max(0.,log2(pixel*4864.)));
+    let fibre = .75+.37*nap.b;
+    let liner = vec3f(.014,.017,.021)*fibre;
+    let hem = 1.-smoothstep(.001,.006,abs(p.x+.012-.19*p.z*p.z));
+    return mat4x4f(vec4f(liner,.85),vec4f((nap.rg-.502)*.096,0.,0.),
+      vec4f(liner*(.86-.48*hem),0.), vec4f(0.,0.,.5,1.));
+  }
+  let w2 = n*n;
+  let w4 = w2*w2;
+  let w = w4 / max(dot(w4, vec3f(1)), 0.0001);
+  var g = vec4f(.502,.502,.62,.5);
+  if (pixel < .0032) {
+    let q = p / .096;
+    let mip = max(0., log2(pixel*2667.));
+    g = textureSampleLevel(grain,smp,q.zy,mip)*w.x +
+        textureSampleLevel(grain,smp,q.xz,mip)*w.y +
+        textureSampleLevel(grain,smp,q.xy,mip)*w.z;
+  }
+  let flakes = 1. - smoothstep(.00035, .00165, pixel);
+  let peel = (g.rg - vec2f(.502)) * (1.-smoothstep(.0008,.0032,pixel));
+  let tilt = (vec2f(g.a,g.b*.4+g.r*.6) - vec2f(.5,.55)) * flakes;
+  let face = 1. - mu;
+  let layer = riveFilm(mu, 192., 1.46);
+  let flop = mix(vec3f(.84,.9,1.05), vec3f(.67,1.26,.84), face);
+  let tint = select(vec3f(1), flop + (layer-.5)*vec3f(.04,.12,.1)*face, primary);
+  let glint = flakes * smoothstep(.71,.99,g.a);
+  let pigment = paint*tint*(1. + glint*.09);
+  // The Kamm tail terminates in an almost vertical panel. Roll the
+  // reflection into the lip and recess the return above the louvres.
+  let rear = smoothstep(1.87,2.01,p.x)*smoothstep(.74,.96,n.x);
+  let crown = p.y + .018*cos(7.7*p.z);
+  let roll = rear*smoothstep(.71,.868,crown);
+  let bend = vec2f(0.,-.142*roll);
+  let lip = smoothstep(.747,.837,crown)*rear*(1.-smoothstep(.837,.87,crown));
+  let recess = rear*(1.-smoothstep(.685,.778,p.y))*smoothstep(.565,.68,p.y);
+  let foot = smoothstep(.13,.5,p.y);
+  let shade = mix(.46,1.,foot)*(1.-.41*recess);
+  let broad = smoothstep(.3,.88,p.y)*(.08+.27*face);
+  let fill = pigment*(glint*.04 + .54*lip + broad)*shade;
+  let base = select(.238,.208,primary) - glint*.018 + (1.-flakes)*.014;
+  let metal = select(.36,.73,primary);
+  return mat4x4f(vec4f(pigment,base), vec4f(tilt*.081+bend,metal,0.),
+    vec4f(fill, .83), vec4f(peel*.012+bend,.112,shade));
+}`, [film])
+
+// Separate the grain scale from the much larger upholstery patterns. The
+// needle holes and stitches fade to their area average before Nyquist.
+const hide = wgslFn(`
+fn riveHide(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, id: i32, frame: i32,
+            grain: texture_2d<f32>, smp: sampler) -> mat4x4f {
+  let rim = frame == 2 && id == 10;
+  let glove = frame == 4;
+  let dash = frame == 3;
+  let seat = frame == 0 && id == 17 && p.x > .25;
+  let across = abs(abs(p.z)-.337);
+  let shoulder = abs(p.y-.78);
+  let insert = id == 18 || (seat && across < .147 && shoulder < .22 && n.x < -.45);
+  let an = abs(n);
+  var st = select(p.zy,p.xy,an.z > an.x);
+  if (an.y > max(an.x,an.z)) { st = p.xz; }
+  let wheel = vec2f(p.z, dot(p.xy,vec2f(-.347,.938)));
+  let radius = length(wheel);
+  if (rim) {
+    // Integer repeats around the handwheel close the seam at +/- pi.
+    st = vec2f(atan2(wheel.y,wheel.x)*.15852,radius-.159);
+  }
+  let brow = dash && p.z < -.148 && p.z > -.478 && p.y > .758 && abs(p.x) < .55;
+  let dark = rgb.r < .06;
+  let suede = (id == 16 && !brow && dark && frame != 2) || frame == 5;
+  let nap = textureSampleLevel(grain,smp,st*vec2f(17.,21.),max(0.,log2(pixel*4900.)));
+  let relief = (nap.b-.62)*.42 + (nap.a-.5)*.24;
+  var slope = (nap.rg-vec2f(.502))*select(.26,.13,suede);
+  var rough = select(.475,.824,suede) - relief*.31;
+  var base = rgb*select(1.13,1.35,dark);
+  var ao = 1.;
+  var thread = 0.;
+  if (brow && dark) {
+    let hem = smoothstep(-.265,-.181,p.z)*smoothstep(.76,.799,p.y);
+    base = mix(base,vec3f(.096,.037,.021),hem*.76);
+  }
+  if (insert || (glove && dark) || rim) {
+    let grid = st/.004;
+    let hole = fract(grid + vec2f(.5*f32(i32(floor(grid.y)) & 1),0.))-.5;
+    let d = length(hole);
+    let resolve = 1.-smoothstep(.0008,.0023,pixel);
+    let punch = 1.-smoothstep(.09,.215,d);
+    let bevel = 1.-smoothstep(.025,.105,abs(d-.205));
+    ao *= mix(.95,1.-.68*punch,resolve);
+    slope -= hole*(1.15*bevel*resolve);
+    rough += .064*punch*resolve;
+    base *= vec3f(1.14,1.03,.96);
+  }
+  if (seat || id == 18) {
+    // Welt and a narrow blind seam follow the backrest and headrest.
+    let width = select(.156,.109,p.y > .99);
+    let seam = abs(across-width+max(0.,shoulder-.112)*.14);
+    let crease = 1.-smoothstep(.001,.012,seam);
+    let edge = 1.-smoothstep(.003,.032,abs(across-.18));
+    ao *= 1.-.36*crease-.17*edge;
+    thread = (1.-smoothstep(.0006,.0025,abs(seam-.005))) * (.54+.4*cos(p.y*860.));
+    thread *= 1.-smoothstep(.001,.004,pixel);
+    if (p.y < .98 && n.x > .65) {
+      let channel = cos((across+.24*shoulder*shoulder)*115.);
+      ao *= .89+.105*channel;
+      slope.x += .048*sin((across+.24*shoulder*shoulder)*115.);
+    }
+  }
+  if (rim || brow) {
+    let u = select(p.x,st.x,rim);
+    let path = select(p.z+.201+.016*pow(saturate(abs(p.x-select(.074,-.335,p.x<-.09))/
+                   select(.131,.212,p.x<-.09)),3.),abs(st.y)-.0107,rim);
+    let d = abs(path);
+    let welt = 1.-smoothstep(.0004,.0036,d);
+    let aa = clamp(pixel*.45,.00012,.001);
+    let stitch = 1.-smoothstep(.00053-aa,.00073+aa,d);
+    let pitch = abs(fract(u/.006-.12)-.5);
+    thread = stitch*(1.-smoothstep(.228,.4,pitch))*(1.-smoothstep(.0016,.0032,pixel));
+    ao *= 1.-.4*welt;
+    slope.y += sign(path)*welt*.18;
+  }
+  let contrast = vec3f(.55,.226,.069);
+  base = mix(base,contrast,thread*.79)*(1.+relief)*ao;
+  let edge = pow(1.-mu,3.);
+  let sky = .24+.76*saturate(.52+.48*n.y);
+  let fibre = select(.027,.039,suede)*edge + .004;
+  let bounce = (base*select(.49,.72,dark) + vec3f(.9,.96,1.)*fibre*ao)*sky;
+  return mat4x4f(vec4f(base,rough),vec4f(slope,0.,0.),
+    vec4f(bounce*(1.+relief),select(.055,0.,suede)),vec4f(0.,0.,.42,ao));
+}`)
+
+// 2 over, 2 under. Alternating tows catch the sky in orthogonal
+// directions; the resin above them carries an uninterrupted reflection.
+const carbon = wgslFn(`
+fn riveTwill(st: vec2f, pixel: f32, mu: f32) -> mat4x4f {
+  let grid = st/.0034;
+  let diag = fract(dot(floor(grid),vec2f(.25)));
+  let warp = diag < .5;
+  let coord = select(grid.y,grid.x,warp);
+  let arc = 6.283185*coord;
+  let resolved = 1.-smoothstep(.0006,.0025,pixel);
+  let tow = (.5-.5*cos(arc))*select(.63,1.,warp);
+  let band = cos(dot(grid,vec2f(1.570796)))*(1.-smoothstep(.002,.006,pixel));
+  let yarn = .45 + (tow-.4)*resolved + .22*band;
+  let slope = select(vec2f(0.,1.),vec2f(1.,0.),warp)*sin(arc)*resolved*.058;
+  let base = vec3f(.009,.013,.017)*(.62+1.4*yarn);
+  return mat4x4f(vec4f(base,.39-.09*yarn),vec4f(slope,.39,.2),
+    vec4f(base*(1.-mu)*.34,.43),vec4f(0.,0.,.205,.83));
+}`)
+
+// The front housings are part of the fittings draw. Match the canted
+// LED frame used below, without adding a separate mesh or depth pass.
+const projector = wgslFn(`
+fn riveProjector(p: vec3f, eye: vec3f, pixel: f32, fog: bool, drive: f32) -> mat4x4f {
+  let axis = normalize(select(vec3f(-1.,.26,.347),vec3f(-1.,0.,.092),fog));
+  let u = normalize(vec3f(-axis.z,0.,axis.x));
+  let v = cross(u,axis);
+  let origin = select(vec3f(-2.15,.5237,.6862),vec3f(-2.2515,.305,.3922),fog);
+  let offset = vec3f(p.xy,abs(p.z))-origin;
+  let q = vec2f(dot(offset,u),dot(offset,v));
+  let r = length(q);
+  let ray = vec3f(eye.xy,eye.z*sign(p.z));
+  let cup = q - vec2f(dot(ray,u),dot(ray,v))*.011;
+  let d = length(cup);
+  let visibility = 1.-smoothstep(.0015,.0048,pixel);
+  let ridges = cos(select(d*956.,q.x*698.,fog))*visibility;
+  let arc = q.y-.016+q.x*q.x*7.;
+  let sky = exp2(-11700.*arc*arc-900.*q.x*q.x);
+  let mask = 1.-smoothstep(.003,.012,abs(r-.049));
+  let bezel = 1.-smoothstep(.113,.122,r);
+  let core = 1.-smoothstep(.011,.044,d);
+  let light = drive/(drive+2.);
+  var fill = vec3f(.115,.19,.27)*(.3+.23*ridges+1.4*sky+core*light);
+  fill += vec3f(.63,.77,.9)*(.28*sky+.14*core);
+  fill *= (.42+.58*bezel)*(1.-.84*mask);
+  if (fog) {
+    fill = vec3f(.56,.164,.012)*(.59+.22*ridges+.41*sky+.22*core);
+  }
+  return mat4x4f(vec4f(.018,.031,.046,.2), vec4f(.032*ridges,0.,.45,0.),
+    vec4f(fill,.81), vec4f(0.,0.,.119,1.));
+}`)
+
+const fittings = wgslFn(`
+fn riveFittings(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, f: vec4f,
+                tag: vec4f, eye: vec3f, drive: f32, grain: texture_2d<f32>, smp: sampler) -> mat4x4f {
+  let id = i32(round(tag.x*255.));
+  let frame = i32(round(tag.y*255.));
+  let body = frame == 0;
+  let wheel = frame == 1;
+  let side = abs(p.z);
+  if (body && (id == 2 || id == 4 || id == 25)) {
+    var layers = riveLacquer(p,n,mu,pixel,rgb,false,true,grain,smp);
+    layers[1].z = f.x;
+    return layers;
+  }
+  if (frame == 7 || frame == 8) {
+    return riveProjector(p,eye,pixel,frame == 8,drive);
+  }
+  if ((id >= 16 && id <= 19) || frame == 4 || frame == 5 || (frame == 2 && id == 10)) {
+    return riveHide(p,n,mu,pixel,rgb,id,frame,grain,smp);
+  }
+  if (body && id == 8 && (p.y < .22 || (p.y < .48 && side > .84))) {
+    let vertical = select(p.xy,p.zy,abs(n.x)>abs(n.z));
+    return riveTwill(select(vertical,p.xz,abs(n.y)>.52),pixel,mu);
+  }
+  var base = rgb;
+  var metal = f.x;
+  var rough = f.y;
+  var coat = f.z;
+  var slope = vec2f(0.);
+  var brush = 0.;
+  var fill = vec3f(0.);
+  var ao = 1.;
+  if (wheel && (id == 11 || id == 12 || id == 10)) {
+    let radius = length(p.xy);
+    let tread = smoothstep(.312,.339,radius);
+    let radial = radius*3350.;
+    let visible = 1.-smoothstep(.00045,.0013,pixel);
+    let grit = textureSampleLevel(grain,smp,p.xy*12.,max(0.,log2(pixel*3072.)));
+    let dust = tread*smoothstep(.058,.103,side);
+    slope = (grit.rg-.502)*.13 + vec2f(0.,.047*sin(radial)*visible);
+    base = rgb*(.76+visible*.105*cos(radial)+.17*grit.b) + vec3f(.019,.014,.009)*dust;
+    rough = .88-.043*tread+(grit.a-.5)*.035;
+    metal = 0.;
+  } else if (id == 9 || id == 10) {
+    ao = select(.73,.41,id == 9);
+    base *= ao;
+    rough = select(.68,.9,id == 9);
+    metal = 0.;
+  } else if (id == 3 || id == 5 || id == 6 || id == 7 || id == 8 || (wheel && id == 4)) {
+    let gold = id == 3 || (wheel && id == 4);
+    let bright = id == 5;
+    let cut = select(p.zy,p.xy,abs(n.z)>.65);
+    let tool = select(cut,vec2f(length(p.xy),p.z),wheel);
+    let scratches = textureSampleLevel(grain,smp,tool*vec2f(2.,11.),max(0.,log2(pixel*2816.)));
+    let grainDepth = (scratches.a-.5)*(1.-smoothstep(.0004,.0016,pixel));
+    slope.y = grainDepth*.056;
+    brush = select(.42,.285,bright);
+    rough = select(.273,.187,bright)+grainDepth*.103;
+    metal = max(.79,metal);
+    if (gold) { rough += .026; brush = .49; }
+    let rim = saturate(1.-(1.-tag.z)*(.22/.036));
+    let soot = tag.w*(1.-smoothstep(.69,.975,rim));
+    if (rim > 0. || soot > 0.) {
+      let heat = smoothstep(.12,1.,rim);
+      let oxide = riveFilm(mu,mix(42.,79.,heat),2.16);
+      let stain = mix(vec3f(1.,.73,.37),vec3f(.54,.51,.86),smoothstep(.52,.97,heat));
+      base *= mix(vec3f(1.),stain*(.84+.23*oxide),heat*.62);
+      base *= 1.-.955*soot;
+      rough += .43*soot;
+      metal *= 1.-.91*soot;
+      ao *= 1.-.84*soot;
+      coat *= 1.-soot;
+    }
+    if (body && id == 7 && (p.x > 2. || p.x < -2.)) {
+      let grille = p.zy*vec2f(81.,83.);
+      let d = length(fract(grille + vec2f(.5*f32(i32(floor(grille.y))&1),0.))-.5);
+      let vent = mix(.36,1.-smoothstep(.19,.42,d),1.-smoothstep(.002,.007,pixel));
+      let lip = smoothstep(-.55,.8,n.y);
+      ao = (.75+.25*lip)*(1.-.67*vent);
+      rough += .17*vent;
+      base *= ao;
+      slope.y += .09*(lip-.5);
+    }
+    // Broad reflection from the window opening on shadowed bezels and
+    // lettering. Keep the angular lobe in the physical lighting model.
+    let hardware = frame >= 2 || (abs(p.x+.15)<.08 && p.y>.68);
+    let badge = body && bright && p.x>2.12 && side<.33 && abs(p.y-.56)<.05;
+    let stripe = smoothstep(-.38,.83,n.y);
+    fill = base*(.018+.056*stripe)*ao;
+    if (body && id == 7) { fill += base*(.04+.19*stripe); }
+    if (hardware || badge) {
+      // Wide and narrow window reflections on the turned bezels. The
+      // convex section passes through both, with a dark line between.
+      let y = n.y*mu*2. - .31;
+      let window = smoothstep(.24,.57,y)*(1.-smoothstep(.67,1.12,y));
+      let edge = 1.-smoothstep(.017,.19,abs(y+.12));
+      let brushed = .064 + .052*stripe + .43*window + .091*edge;
+      fill += base*brushed*(1.+grainDepth*.42);
+    }
+    if (badge) {
+      let horizon = .55+.019*p.z;
+      fill += base*mix(.041,.47,smoothstep(horizon-.003,horizon+.018,p.y));
+    }
+  }
+  return mat4x4f(vec4f(base,rough),vec4f(slope,metal,brush),
+    vec4f(fill,coat),vec4f(0.,0.,f.w,ao));
+}`, [lacquer, hide, carbon, projector])
+
+const baseNormal = negateOnBackSide(normalViewGeometry)
+const facing = dot(baseNormal, positionViewDirection).abs().saturate()
+const localEye = transpose(mat3(highpModelViewMatrix)).mul(positionViewDirection)
+const footprint = fwidth(positionGeometry).length().mul(.58).max(.00001)
+const variance = smoothstep(.015, .35, fwidth(baseNormal).length())
+
+function finishMaterial(material, stage, map, headlamp) {
+  const p = positionGeometry, n = normalGeometry
+  const tile = texture(map)
+  let layers
+  if (headlamp) {
+    layers = fittings(p, n, facing, footprint, attribute('color', 'vec3'), attribute('finish', 'vec4'),
+      attribute('craft', 'vec4'), localEye, headlamp, tile, sampler(tile)).toVar()
+  } else if (material.name.startsWith('16 ')) {
+    // The relocatable parcel shelf shares geometry with the original dash.
+    layers = hide(p, n, facing, footprint, materialColor.rgb, 16, BODY, tile, sampler(tile)).toVar()
+  } else {
+    layers = lacquer(p, n, facing, footprint, materialColor.rgb, true, frontFacing, tile, sampler(tile)).toVar()
+  }
+  const pigment = layers[0], micro = layers[1], sky = layers[2], coat = layers[3]
+  const axis = headlamp ? tangentView : highpModelViewMatrix.mul(vec4(.59, 0, 1, 0)).xyz
+  const across = baseNormal.cross(axis)
+  const along = across.cross(baseNormal)
+  const tilt = slope => baseNormal.add(along.mul(slope.x)).add(across.mul(slope.y)).normalize()
+  material.vertexColors = false
+  material.colorNode = pigment.rgb
+  material.metalnessNode = micro.z
+  material.normalNode = tilt(micro.xy)
+  material.clearcoatNormalNode = tilt(coat.xy)
+  material.clearcoatNode = sky.a
+  material.aoNode = coat.w
+  // Broaden both lobes with the normal cone within a screen pixel. Three's
+  // physical GGX model handles DFG multi-scatter compensation for direct
+  // and environment light, also for the anisotropic tangent/bitangent pair.
+  material.roughnessNode = pigment.a.add(variance.mul(.084)).min(1)
+  material.clearcoatRoughnessNode = coat.z.max(.093).add(variance.mul(.122)).min(1)
+  if (headlamp) material.anisotropyNode = vec2(micro.w, 0)
+  material.outputNode = vec4(output.rgb.add(sky.rgb.mul(stage.ambientGain)), output.a)
+}
+
+// The inner carmine and amber optics are on a different axis from the
+// outer pair. Project into their actual tangent planes, including toe-out.
+// Move only the virtual reflector, leaving the moulded prisms on the dome.
+const reflector = wgslFn(`
+fn riveOptic(p: vec3f, eye: vec3f, id: i32, drive: f32, daylight: f32) -> mat3x3f {
+  let rear = p.x > 0.;
+  let outer = abs(p.z) > .596;
+  let fog = !rear && abs(p.z) < .51;
+  let side = sign(p.z);
+  let origin = select(
+    select(vec3f(-2.15,.5237,.6862),vec3f(-2.256,.305,.3926),fog),
+    select(vec3f(2.1721,.5522,.4875),vec3f(2.1251,.5521,.7083),outer), rear);
+  let axis = normalize(select(select(vec3f(-1.,.26,.347),vec3f(-1.,0.,0.),fog),
+    vec3f(1.,.03,select(.117,.244,outer)),rear));
+  let u = normalize(vec3f(-axis.z,0.,axis.x));
+  let v = cross(u,axis);
+  let basis = mat3x3f(u,v,axis);
+  let mirror = vec3f(1.,1.,side);
+  let ray = transpose(basis)*(eye*mirror);
+  let radius = select(select(.125,.067,fog),.09,rear);
+  var q = (transpose(basis)*(p*mirror-origin)).xy/radius;
+  if (!rear && id == 22 && !fog) {
+    q = (abs(p.zy)-vec2f(.688,.356))/vec2f(.096,.012);
+  }
+  let r = length(q);
+  let px = max(.0001,length(fwidth(q)));
+  let width = min(.085,px*.52);
+  let cup = q - ray.xy/max(.54,ray.z)*(.22*saturate(1.-r*r));
+  let d = length(cup);
+  let theta = atan2(cup.y,cup.x+1e-6);
+  let facets = 1.-smoothstep(.07,.2,px/max(d,.01));
+  let spokes = cos(18.*theta)*facets;
+  let rings = 1.-smoothstep(.04,.135,px);
+  let fresnel = cos(39.27*r)*rings;
+  let flute = cos(34.*d + .85*spokes)*rings;
+  let cut = smoothstep(.44-width,.48+width,r)*(1.-smoothstep(.49-width,.53+width,r));
+  let well = smoothstep(.045,.35,d)*(1.-smoothstep(.32,.54,d));
+  let corona = 1.-smoothstep(.022,.114+width,abs(r-.815));
+  let gasket = 1.-smoothstep(.89-width,.976+width,r);
+  let bevel = 1.-smoothstep(.006,.026+width,abs(r-.906));
+  let dome = q*.39 + ray.xy*.34;
+  let arc = dome.y-.319+.64*dome.x*dome.x;
+  let glint = exp2(-570.*arc*arc-8.*dome.x*dome.x);
+  let core = .405-.135*q.y+.17*flute+.26*spokes+.225*fresnel+.62*well;
+  let pattern = max(.038,core+.96*corona-.66*cut);
+  let amber = id == 22;
+  let red = id == 23 || id == 24;
+  let tint = select(select(vec3f(1.,.85,.61),vec3f(1.,.184,.006),amber),
+                    vec3f(1.,.006,.009),red);
+  let power = drive / (drive + select(2.7,3.8,id==23));
+  let base = tint*select(.47,.245,red)*pattern*gasket;
+  let idle = select(.092,.16,amber);
+  let light = tint*(idle*pattern + power*(.12+pattern*.74) + .177*corona)*gasket;
+  let sky = vec3f(.76,.87,1.)*daylight*(.21*glint+.088*bevel)*gasket;
+  let bend = (basis*vec3f(q*(.21+.047*fresnel),0.))*mirror;
+  return mat3x3f(base,light+sky,bend);
+}`)
+
+function lensMaterial(m, stage) {
+  const id = parseInt(m.name, 10)
+  const optic = reflector(positionGeometry, localEye, id,
+    materialReference('emissiveIntensity', 'float'), stage.ambientGain).toVar()
+  const dome = highpModelViewMatrix.mul(vec4(optic[2], 0)).xyz
+  m.colorNode = optic[0]
+  m.emissiveNode = optic[1]
+  m.metalness = .085
+  m.roughnessNode = variance.mul(.12).add(.24)
+  m.clearcoat = .84
+  m.clearcoatNormalNode = baseNormal.add(dome).normalize()
+  m.clearcoatRoughnessNode = variance.mul(.14).add(.108)
+  m.userData.opticalLens = true
+}
+
+// Curved sapphire is evaluated over the existing five discs. Its reflection
+// is deliberately weak over the scale; no alpha sorting or extra glass draw.
+export function sapphireDials(map, stage) {
+  const m = new T.MeshBasicNodeMaterial({ map, toneMapped: false })
+  const q = vec2(uv().x.mul(5).fract(), uv().y).mul(2).sub(1)
+  const r = q.length().min(1)
+  const ray = localEye
+  const dome = q.mul(.245).add(vec2(ray.x, ray.y.sub(ray.z.mul(.37))).mul(.41))
+  const mu = facing.sub(r.pow2().mul(.14)).saturate()
+  const ar = film(mu, 112, 1.38).mul(vec3(.006, .022, .038))
+  const roll = smoothstep(.4, 1, r).mul(.4).add(mu.oneMinus()).saturate()
+  const line = dome.y.add(dome.x.pow2().mul(.52)).sub(.173).abs()
+  const glint = smoothstep(.015, .13, line).oneMinus().mul(vec3(.018, .031, .039))
+  const face = texture(map, uv()).rgb
+  const reflection = ar.mul(roll).add(glint).mul(stage.ambientGain)
+  m.colorNode = face.add(reflection.mul(face.r.max(face.g).max(face.b).oneMinus().saturate()))
+  return m
+}
+
+// WetStreet adds the local paint return after the material output. Apply a
+// hue-preserving shoulder there, before the transport MRT takes its copy.
+// Leave extra headroom for the separate additive running-light sprites.
+function limitReturns(stage, finishes) {
+  const pipeline = stage.renderer.contextNode.value
+  const previous = pipeline.getOutput
+  pipeline.getOutput = (color, builder) => {
+    const shaded = previous(color, builder)
+    const m = builder.material
+    if (!finishes.has(m)) return shaded
+    const peak = shaded.r.max(shaded.g).max(shaded.b).max(.76)
+    const excess = peak.sub(.76)
+    const room = m.userData.opticalLens ? .185 : .329
+    const gain = excess.mul(room).div(excess.add(room)).add(.76).div(peak)
+    return vec4(shaded.rgb.mul(gain), shaded.a)
+  }
+}
+
+export function dressRive(stage, batches, cabin, mats, resources) {
+  const map = grainMap()
+  resources.push(map)
+  const finishes = new WeakSet()
+  const batched = new Set()
+  for (const { mesh, spans } of batches) {
+    finishFrame(mesh, spans)
+    batched.add(mesh.material)
+  }
+  for (const batch of [cabin.inside, cabin.hardware]) {
+    if (!batch) continue
+    batch.craft()
+    finishFrame(batch.mesh, cabinSpans(batch.parts))
+    batched.add(batch.mesh.material)
+  }
+  // Coachwork may have already promoted the enamel and installed its
+  // parallax-corrected environment. Retain the same node and colour object.
+  const lamps = { 20: 'Headlamp', 22: 'Amber', 23: 'Lens', 24: 'Brake' }
+  stage.player.traverse(mesh => {
+    if (!mesh.isMesh) return
+    const original = mesh.material
+    // Clip-space Z sorting on a reversed-depth camera can shade the
+    // street behind the entire cabin. Seed depth with the opaque car in
+    // its existing draws. Leave windows, shadows and spray in their passes.
+    if (mesh.layers.isEnabled(0) && !original.transparent && mesh.renderOrder === 0)
+      mesh.renderOrder = -1
+    const id = parseInt(original.name, 10)
+    if (id !== 1 && !lamps[id] && mesh.name !== 'Fitted parcel shelf') return
+    const node = stage.renderer.library.fromMaterial(original)
+    if (!node) return
+    if (node !== original) resources.push(node)
+    if (lamps[id]) {
+      lensMaterial(node, stage)
+      mats[lamps[id]] = node
+    } else finishMaterial(node, stage, map)
+    mesh.material = node
+    finishes.add(node)
+  })
+  const drive = reference('emissiveIntensity', 'float', mats.Headlamp)
+  for (const m of batched) {
+    finishMaterial(m, stage, map, drive)
+    finishes.add(m)
+  }
+  limitReturns(stage, finishes)
+}

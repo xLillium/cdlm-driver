@@ -199,6 +199,7 @@ export class Stage {
     this.region=new SurveyRegion(this.surfaces,this.solar?.combined)
     if(this.resident&&proxies)this.coach=new Coachwork(this,proxies)
     if(this.coach&&this.reflections.dash)this.screenReflection=windscreenReflection(this)
+    if(this.backend==='WebGPU')this.player?.installRiveCraft?.(this)
     this.paintRain?.install(this)
     this.water.ready()
   }

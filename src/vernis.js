@@ -147,14 +147,14 @@ function varnish(material,paint){
   const base=negateOnBackSide(normalViewGeometry)
   const tilt=highpModelViewMatrix.mul(vec4(field.xyz,0)).xyz
   const tangent=tilt.sub(base.mul(dot(tilt,base)))
-  const deform=k=>wet.greaterThan(.0001).select(base.add(tangent.mul(k)).normalize(),base)
+  const deform=(k,dry=base)=>wet.greaterThan(.0001).select(dry.add(tangent.mul(k)).normalize(),dry)
   // Very small curved mirrors concentrate the sun into subpixel flashes.
   // Widen the lobe only where its slope changes within a screen pixel.
   const dx=dFdx(field.xyz),dy=dFdy(field.xyz)
   const variance=dot(dx,dx).add(dot(dy,dy))
   const spread=smoothstep(.002,.176,variance).mul(wet)
-  material.normalNode=deform(.49)
-  material.clearcoatNormalNode=deform(1.34)
+  material.normalNode=deform(.49,material.normalNode??base)
+  material.clearcoatNormalNode=deform(1.34,material.clearcoatNormalNode??base)
   const rough=material.roughnessNode??materialRoughness
   const coat=material.clearcoatNode??materialClearcoat
   const sheen=material.clearcoatRoughnessNode??materialClearcoatRoughness
