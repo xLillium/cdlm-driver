@@ -104,7 +104,14 @@ class Langeais {
     this.residents=new Residents(stage,net,walker)
     progress(18,'Setting the château and bridge in place')
     const downloadRoad=map.highwayScene?compressed('autoroute.json',true):null
-    const [,,express]=await Promise.all([stage.world(net,early,progress),this.rail.init(stage.scene),downloadRoad])
+    const [,,express,characters]=await Promise.all([stage.world(net,early,progress),this.rail.init(stage.scene),
+      downloadRoad,stage.backend==='WebGPU'&&import('./character-craft.js')])
+    if(characters){
+      const craft=characters.characterCraft(stage,net)
+      walker.installCraft(craft)
+      craft.cockpit(this.model.cabin?.inside)
+      this.residents.contacts=craft.contacts
+    }
     addAutoroute(net,express)
     stage.passing.attach(this.model)
     if(map.parked?.length){

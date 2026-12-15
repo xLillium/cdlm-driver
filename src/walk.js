@@ -259,6 +259,7 @@ export class Residents {
       stride.speed=v;stride.turn=turn*9
       actor.update(footHeights(this.net,actor,p,stride),dt)
     }
+    this.contacts?.(this.player,patrons,this.live)
   }
 }
 function smoothTurn(x){x=clamp(x,0,1);return x*x*(3-2*x)}
