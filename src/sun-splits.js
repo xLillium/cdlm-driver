@@ -1,5 +1,6 @@
 import {DirectionalLight,Vector3} from 'three'
-import {Fn,If,shadow,positionWorld,dot,uniform,renderGroup,vec3,smoothstep,mix} from 'three/tsl'
+import {Fn,If,shadow,positionWorld,dot,uniform,renderGroup,vec2,vec3,float,smoothstep,mix,
+  screenCoordinate,interleavedGradientNoise,cos,sin,texture,textureLoad,normalWorldGeometry,vec4,lightShadowMatrix} from 'three/tsl'
 import {alignSun,SUN_LAYER} from './shadows.js'
 
 function setMap(light,span,size,bias,slope,radius){
@@ -10,6 +11,54 @@ function setMap(light,span,size,bias,slope,radius){
   c.updateProjectionMatrix()
   s.bias=bias;s.normalBias=slope;s.radius=radius
 }
+
+// Rotate a constant Vogel disk with one sin/cos pair per fragment. The
+// search and filter have independent orientations but share the same IGN.
+function disk(axis,i,count,offset=0){
+  const a=i*2.39996323+offset,r=Math.sqrt((i+.5)/count)
+  return axis.mul(r*Math.cos(a)).add(vec2(axis.y.negate(),axis.x).mul(r*Math.sin(a)))
+}
+
+// Orthographic light space is linear. Measure the blocker gap in metres
+// before converting the angular penumbra back into each cascade's UVs.
+const penumbra=light=>Fn(({depthTexture,shadowCoord,shadow},builder)=>{
+  const {camera,mapSize}=shadow
+  const span=camera.right-camera.left,texel=span/mapSize.x
+  const range=(camera.far-camera.near)*(builder.renderer.reversedDepthBuffer?1:-1)
+  const angle=interleavedGradientNoise(screenCoordinate.xy).mul(2*Math.PI)
+  const axis=vec2(cos(angle),sin(angle)).toVar()
+  const q=shadowCoord.xy.toVar(),z=shadowCoord.z.toVar()
+  const sum=float(0).toVar(),count=float(0).toVar()
+  const cutout=builder.material.alphaTest>0
+  // Use the densest disk for nearby solid surfaces. Subpixel leaf cards
+  // already break up the penumbra and account for most of the overdraw.
+  const detail=span<100
+  const probes=cutout?3:detail?7:5,taps=cutout?4:detail?16:10
+  const search=Math.max(.122,texel*1.8)
+  // Follow the receiver plane as the disk grows. Bound the slope near
+  // grazing incidence, and keep the original bias for folded leaf cards.
+  const n=lightShadowMatrix(light).mul(vec4(normalWorldGeometry,0)).xyz.mul(vec3(span,span,range))
+  const gradient=vec2(n.x.negate(),n.y).mul(n.z.sign().div(n.z.abs().max(.24))).mul(span/range)
+  for(let i=0;i<probes;i++){
+    const at=i===0?q:q.add(disk(axis,i-1,probes-1).mul(search/span))
+    const depth=textureLoad(depthTexture,at.mul(mapSize.x)).r
+    const receiver=cutout||i===0?z:z.add(dot(gradient,at.sub(q)))
+    const gap=depth.sub(receiver).mul(range).toVar()
+    // Exclude the receiver itself, especially on shallow, grazing faces.
+    const hit=gap.greaterThan(i===0?texel*.5:search*1.15)
+    sum.addAssign(hit.select(gap,0))
+    count.addAssign(hit.select(1,0))
+  }
+  const gap=sum.div(count.max(1))
+  const radius=gap.mul(.011).add(texel*(detail?.85:1.15)).min(Math.max(.118,texel*2.5)).div(span)
+  const total=float(0).toVar()
+  for(let i=0;i<taps;i++){
+    const shift=disk(axis,i,taps,1.57).mul(radius)
+    const receiver=cutout?z:z.add(dot(gradient,shift))
+    total.addAssign(texture(depthTexture,q.add(shift)).compare(receiver))
+  }
+  return total.mul(1/taps)
+})
 
 // A second depth camera, not a second diffuse light. Snap each cascade to
 // its own light-space texels. Render the overlap only on receivers in the
@@ -22,6 +71,10 @@ export function sunSplits(stage){
   far.name='Valley';far.castShadow=true
   setMap(sun,23,stage.quality==='ultra'?3072:2048,-.000075,.011,1.7)
   setMap(far,157,2048,-.00045,.055,1.4)
+  if(stage.backend==='WebGPU'){
+    sun.shadow.filterNode=penumbra(sun)
+    far.shadow.filterNode=penumbra(far)
+  }
   // The planar river and mirror deliberately reuse the main camera's maps.
   let refresh=true,last=-Infinity
   const centre=new Vector3(),source=new Vector3()
@@ -40,7 +93,7 @@ export function sunSplits(stage){
     })
     return result
   })()
-  return {far,update(dir,point,capture=false){
+  return {far,focus,update(dir,point,capture=false){
     focus.value.copy(point)
     // Only the distant map may be reused. Keep its matrix and depth together.
     // Invalidate on a cut, weather scrub or an animation reset even at rest.

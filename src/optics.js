@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {renderOutput,If,pass,uniform,renderGroup,vec2,vec3,vec4,dot,mix,smoothstep,uv,screenSize,float,Fn,exp,abs,logarithmicDepthToViewZ,perspectiveDepthToViewZ,reference,clamp} from 'three/tsl'
 import {solarContact} from './sun-contact.js'
+import {volumetricLight} from './volumetric-light.js'
 import {WetDepth} from './wet-depth.js'
 import {ScreenBounce} from './screen-bounce.js'
 import {transportBuffers,bounceAt} from './transport.js'
@@ -24,6 +25,7 @@ export class Optics {
     this.key=light(stage.colour.key)
     this.look=light(new T.Vector2())
     this.atmosphere=new Atmosphere(stage,volume,this)
+    this.noise=volume.noise
     stage.scene.backgroundIntensity=1
     this.renderPipeline=null
     this.lens=new PhotoLens()
@@ -53,10 +55,12 @@ export class Optics {
     glow.setResolutionScale(.34)
     const pipeline=this.renderPipeline=new T.RenderPipeline(renderer)
     const near=reference('near','float',camera),far=reference('far','float',camera)
+    const toViewZ=renderer.logarithmicDepthBuffer?logarithmicDepthToViewZ:perspectiveDepthToViewZ
+    const depthAt=q=>toViewZ(depth.sample(q).level(0).r,near,far).negate()
+    const sunlight=stage.backend==='WebGPU'&&stage.splits?volumetricLight(stage,this.noise,depthAt):null
     if(stage.backend==='WebGPU')this.shutter=new RoadShutter()
     const grade=Fn(()=>{
       const at=uv()
-      const toViewZ=renderer.logarithmicDepthBuffer?logarithmicDepthToViewZ:perspectiveDepthToViewZ
       const worldZ=q=>toViewZ(depth.sample(q).r,near,far)
       const z=worldZ(at).negate().toVar()
       const ambient=obscurance.sample(at).r.toVar()
@@ -70,15 +74,16 @@ export class Optics {
         total.addAssign(tap)
       }
       const visibility=mix(float(1),clamp(ambient.div(total),.29,1.0),smoothstep(.15,1.1,z).mul(.77))
-      const depthAt=q=>toViewZ(depth.sample(q).level(0).r,near,far).negate()
       const irradiance=bounce?bounceAt(bounce,at):null
       const occluded=stage.transport.none?null:bounce?irradiance.mul(visibility.oneMinus()):null
       const lost=screenBounce?occluded.sub(screenBounce.incident(at,z,irradiance)):occluded
-      const contact=direct?solarContact(stage,direct,at,z,depthAt):null
+      const contact=stage.backend==='WebGPU'&&(direct||bounce)?
+        solarContact(stage,direct,color,bounce,irradiance,at,z,depthAt):null
       const attenuation=lost&&contact?lost.add(contact):lost??contact
       const wet=stage.wetStreet.compose(color,at,z,depthAt,attenuation)
       const surface=this.shutter?this.shutter.resolve(wet,at,z,color,depthAt,stage.wetStreet):wet
-      const raw=stage.mist.compose(stage.transport.none||bounce?surface:surface.mul(visibility),at).add(glow.rgb)
+      const street=stage.mist.compose(stage.transport.none||bounce?surface:surface.mul(visibility),at)
+      const raw=(sunlight?sunlight(street,at,z):street).add(glow.rgb)
       if(stage.transport.show){
         if(bounce)return vec4(bounceAt(bounce,at),z)
         if(attributes)return vec4(attributes.sample(at).rgb,z)
