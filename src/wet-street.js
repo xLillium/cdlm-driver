@@ -143,14 +143,17 @@ export class WetStreet {
     const wide=texture(chop,xy.div(19.3)).level(level).rg.sub(.5)
     const fine=texture(chop,xy.div(3.78)).level(level.add(1.38)).rg.sub(.5)
     const small=texture3DLevel(rings,vec3(xy.mul(.53),t.mul(1.11)),0).rg.sub(128/255)
-    const hit=impacts(xy,t,footprint,this.eye.sub(point).normalize())
-    const active=pool.mul(rain).mul(smoothstep(6,23,z).oneMinus())
+    // Break the wavefront by a few millimetres using the same filtered
+    // surface slopes. A thin film cannot sustain the expanding waves.
+    const hit=impacts(xy.add(fine.mul(.012)),t,footprint,this.eye.sub(point).normalize())
+    const active=smoothstep(.56,.86,pool).mul(rain).mul(smoothstep(6,23,z).oneMinus())
     const resolved=smoothstep(.008,.025,footprint).oneMinus()
-    const ripple=small.mul(.098).mul(resolved).add(hit.normal.mul(.047)).mul(active)
+    const ripple=small.mul(.079).mul(resolved).add(hit.normal.mul(.035)).mul(active)
     const wave=wide.mul(.014).add(fine.mul(pool.mul(-.071).add(.095))).add(ripple)
     const slope=transpose(this.viewToWorld).mul(vec3(wave.x,0,wave.y))
     const normal=mix(local,this.up,pool.mul(.72)).add(slope).normalize().toVar()
-    const glint=hit.crest.mul(.215).add(hit.crown.mul(.64)).add(dot(small,small).mul(.19).mul(resolved)).mul(active)
+    // The rings redirect reflected light. Only the initial splash scatters it.
+    const glint=hit.crown.mul(.54).mul(active)
     return {normal,pool,film,glint}
   }
 

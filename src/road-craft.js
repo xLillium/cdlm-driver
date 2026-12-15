@@ -228,17 +228,28 @@ function drainage(m,stage,{field,large,detail,grit},deck,up,joint=null){
   // Profile B is depth below the parallax-corrected crown, not albedo.
   // Joints fill before the lip overtops. The narrow transition is also
   // a darker band of saturated pores around the free water.
-  const level=joint?head.add(smoothstep(.022,.52,joint).mul(.32)).sub(.067):head.sub(.076)
+  // Daylight exposes the broad satin margin of porous asphalt. Keep the
+  // mortar lips and the narrower night-time light streaks intact.
+  const day=stage.optics.night.oneMinus()
+  const aggregate=grit.r.sub(.5).mul(.058).add(grit.a.sub(.5).mul(.016))
+  const level=joint?head.add(smoothstep(.022,.52,joint).mul(.32)).sub(.067):
+    head.sub(.076).add(aggregate.mul(day))
   // Integrate the waterline over the pixel, especially a mortar groove
   // foreshortened to less than one pixel at the far end of a street.
-  const width=fwidth(level).mul(.43).clamp(.042,.146)
+  const width=fwidth(level).mul(.43).clamp(joint?.042:day.mul(.042).add(.042),.146)
   const pool=smoothstep(width.negate(),width,level).mul(open).mul(up).toVar()
-  const rim=smoothstep(-.092,.006,level).mul(pool.oneMinus()).mul(open)
+  const rim=smoothstep(joint?-.092:day.mul(-.043).sub(.092),.006,level).mul(pool.oneMinus()).mul(open)
   const damp=exposure.mul(wet)
   const absorb=pool.mul(.31).add(rim.mul(.36)).add(basin.mul(.14)).add(joint?.47:.17)
   const dry=m.colorNode,rough=m.roughnessNode
   const active=wet.greaterThan(.0005)
-  m.colorNode=active.select(dry.mul(absorb.mul(damp).oneMinus()),dry)
+  let absorption=absorb.mul(damp)
+  if(joint&&m.map.name==='setts'){
+    // Ease absorption only where little lamp light reaches the stone face.
+    const shade=smoothstep(.08,.46,stage.lamps.diffuse.r).oneMinus().mul(stage.optics.night)
+    absorption=absorption.mul(shade.mul(.13).oneMinus())
+  }
+  m.colorNode=active.select(dry.mul(absorption.oneMinus()),dry)
   // Keep the GGX base broad even underneath the separate water interface.
   const satin=pool.mul(-.17).sub(rim.mul(.09)).add(joint?.54:.49).add(open.oneMinus().mul(.23))
   m.roughnessNode=active.select(mix(rough,satin,wet.mul(up)).clamp(.27,1),rough)

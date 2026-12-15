@@ -18,16 +18,16 @@ function dropTrain(xz,time,footprint,eye,frequency,rate){
   const phase=time.mul(rate).add(seed.z).fract().toVar()
   const d=p.fract().sub(.5).sub(seed.xy.sub(.5).mul(.39)).div(frequency)
   const r=dot(d,d).max(.000001).sqrt().toVar()
-  const width=footprint.mul(.49).add(.0036)
-  const radius=phase.mul(.255/frequency).add(.009)
+  const width=footprint.mul(.61).add(.0047)
+  const radius=phase.mul(.255/frequency).mul(seed.y.mul(.18).add(.87)).add(.009)
   const band=r.sub(radius).div(width)
   const pulse=x=>smoothstep(0,1.22,abs(x)).oneMinus()
   const fade=smoothstep(.34,1,phase).oneMinus().mul(smoothstep(.011,.031,footprint).oneMinus())
-    .mul(seed.x.mul(.49).add(.73))
-  const slope=pulse(band).sub(pulse(band.add(1.42)).mul(.86))
-    .add(pulse(band.add(2.94)).mul(.49)).mul(fade).mul(smoothstep(.002,.021,r))
-  const normal=d.div(r).mul(slope),crest=slope.max(0)
-  if(!eye)return {normal,crest}
+    .mul(seed.x.mul(.61).add(.59))
+  const slope=pulse(band).sub(pulse(band.add(1.42)).mul(.72))
+    .add(pulse(band.add(2.94)).mul(.34)).mul(fade).mul(smoothstep(.002,.021,r))
+  const normal=d.div(r).mul(slope)
+  if(!eye)return {normal}
   // Project a short ballistic splash onto the receiving plane, toward
   // the eye's far side. Split the rising circular rim into little jets.
   const age=phase.mul(6.6).clamp()
@@ -38,16 +38,13 @@ function dropTrain(xz,time,footprint,eye,frequency,rate){
   const petals=axis.x.mul(axis.y).mul(2).pow2()
   const crown=pulse(length.sub(age.mul(.024).add(.006)).div(width))
     .mul(petals.mul(.8).add(.2)).mul(age.oneMinus()).mul(fade)
-  return {normal,crest,crown}
+  return {normal,crown}
 }
 
 export function impacts(xz,time,footprint,eye){
   const a=dropTrain(xz,time,footprint,eye,1.71,1.32)
   const b=dropTrain(xz.add(vec2(7.23,-3.19)),time,footprint,null,2.78,1.85)
-  const normal=a.normal.add(b.normal.mul(.72))
-  // Only the leading flank facing the vault catches its full brightness.
-  const catchSky=dot(normal,eye.xz).mul(.56).add(.69).clamp()
-  return {normal,crest:a.crest.add(b.crest.mul(.74)).mul(catchSky),crown:a.crown}
+  return {normal:a.normal.add(b.normal.mul(.72)),crown:a.crown}
 }
 
 function rainGeometry(){
