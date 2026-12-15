@@ -264,8 +264,12 @@ function slates(stage,base,cavity,rough,clay,st){
   const slate=base.mul(vec3(1.21,1,.76).mul(silver).add(1))
   const pigment=mix(slate,vec3(.191,.153,.063),lichen.mul(.52))
     .mul(shade).mul(stage.optics.wetness.mul(-.24).add(1))
+  // Shallow pitches reflect a broad solar highlight. Keep the steep
+  // mansard apron and the cleaved colour of each slate independent of it.
+  const alignment=dot(reflect(stage.optics.sunDir.negate(),n),eye)
+  const glare=smoothstep(.35,.76,n.y.abs()).mul(smoothstep(.78,.985,alignment))
   const gloss=rough.sub(mix(.147,.073,clay)).add(tilt.y.mul(.18)).add(lichen.mul(.24))
-    .sub(stage.optics.wetness.mul(.115)).clamp(.24,.91)
+    .sub(stage.optics.wetness.mul(.115)).clamp(mix(.24,.59,glare),.91)
   const sheen=stage.skylight.sky.mul(stage.skylight.openness).mul(rim.pow(3).mul(.27).add(.078))
     .mul(tilt.x.mul(.54).add(silver).add(1)).mul(cavity.oneMinus()).mul(lichen.oneMinus()).mul(clay.mul(-.73).add(1))
   return {pigment,gloss,sheen,tilt:tilt.mul(.112)}
@@ -382,7 +386,10 @@ function finishPanels(parts,streams){
         if(f[i+3]!==a||f[i+4]!==c||count[a]!==2||count[c]!==2||count[b]!==1||count[d]!==1)continue
         data[4*(start+b)+1]=data[4*(start+c)+1]=255
         data[4*(start+c)+2]=data[4*(start+d)+2]=255
-        data[4*(start+a)+3]=data[4*(start+b)+3]=data[4*(start+c)+3]=data[4*(start+d)+3]=255
+        // Zero marks an unmatched face. Each civic light has one fixed
+        // lean across both triangles, leaving crown distortion to Plomb.
+        const pane=key==='Glass'?1+Math.floor((a*.618034%1)*255):255
+        data[4*(start+a)+3]=data[4*(start+b)+3]=data[4*(start+c)+3]=data[4*(start+d)+3]=pane
         i+=3
       }
     }
@@ -404,7 +411,8 @@ function hardware(stage,m,panel){
   const curvature=dot(dx,dx).add(dot(dy,dy)).sqrt()
   const edge=panel.yz.min(panel.yz.oneMinus()).max(0)
   const pixels=edge.div(fwidth(panel.yz).max(.00001))
-  const border=smoothstep(0,1.36,pixels.x.min(pixels.y)).oneMinus().mul(panel.w)
+  const valid=panel.w.greaterThan(0).select(1,0)
+  const border=smoothstep(0,1.36,pixels.x.min(pixels.y)).oneMinus().mul(valid)
     .mul(smoothstep(4,26,distance).oneMinus())
   const bevel=smoothstep(.017,.26,curvature).mul(.66).add(rim.pow(4).mul(.54)).add(border.mul(.59)).clamp()
   const forging=grain(stage,vec3(.69,.31,.69))
@@ -414,11 +422,11 @@ function hardware(stage,m,panel){
   const wear=bevel.mul(zinc.mul(.62).add(.68)).mul(metal)
   const weave=plane.mul(vec2(274,312))
   const thread=weave.mul(6.283185).sin().mul(smoothstep(vec2(.12),vec2(.52),fwidth(weave)).oneMinus())
-  const wave=crown().add(panel.yz.sub(.5).mul(panel.w).mul(.037)).mul(glass)
+  const wave=vec2(panel.w,panel.w.mul(7.31).fract()).sub(.5).mul(.009).mul(glass).mul(valid)
   const fibre=thread.mul(.095).mul(cloth)
   const yarnSlope=vec3(fibre,fibre.x.mul(.69).add(fibre.y.mul(.81)))
   const ripple=vec3(n.z.mul(wave.x),wave.y,n.x.negate().mul(wave.x)).add(yarnSlope)
-  const slope=forging.mul(metal.mul(1.39).add(cloth.mul(.58)).add(.16))
+  const slope=forging.mul(metal.mul(1.39).add(cloth.mul(.58)).add(.16)).mul(glass.oneMinus())
     .add(ripple.sub(n.mul(dot(ripple,n))))
   m.normalNode=normalViewGeometry.mul(faceDirection).add(toView(slope)).normalize()
   const pigment=vec3(m.color.r,m.color.g,m.color.b)
@@ -430,8 +438,11 @@ function hardware(stage,m,panel){
     .mul(linen).mul(yarn.add(1))
   const rough=m.roughnessNode??float(m.roughness)
   const alloy=m.metalnessNode??float(m.metalness)
+  // The Kiosque's pitched zinc sheets share Iron with the uprights.
+  // A planar sheet has zero normal variance even in a direct sun glint.
+  const sheet=is('Iron').mul(smoothstep(.7,.9,n.y.abs())).mul(smoothstep(.08,.22,n.xz.length()))
   const satin=rough.sub(metal.mul(.158)).sub(wear.mul(.074)).add(facets.mul(.78).mul(metal))
-    .sub(stage.optics.wetness.mul(metal).mul(.105)).clamp(.19,.97)
+    .sub(stage.optics.wetness.mul(metal).mul(.105)).clamp(mix(.19,.62,sheet),.97)
   m.roughnessNode=filtered(mix(satin,.117,glass),slope)
   m.metalnessNode=alloy.add(wear.mul(.16)).mul(glass.oneMinus()).clamp()
   const {sky,openness}=stage.skylight
@@ -439,7 +450,7 @@ function hardware(stage,m,panel){
   const fuzz=vec3(1,.69,.36).mul(cloth).mul(rim.pow(3).mul(.31).add(.061))
   const sheen=sky.mul(openness.mul(.57).add(.43)).mul(fuzz.add(glint))
   m.aoNode=border.mul(glass).mul(-.49).add(1)
-  const coat=metal.mul(.24).add(wear.mul(.39)).mul(smoothstep(12,46,distance).oneMinus())
+  const coat=metal.mul(.24).add(wear.mul(.39)).mul(smoothstep(12,46,distance).oneMinus()).mul(sheet.oneMinus())
   m.setupLightingModel=()=>new HeritageLight(stage,{sheen,cloth,glass,coat})
   m.emissiveNode=glazing(stage,glass)
   return m
