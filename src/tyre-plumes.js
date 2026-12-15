@@ -4,18 +4,25 @@ export const SPRAY=0,SMOKE=1,DUST=2
 const ownLimit=336,otherLimit=96
 export const maxPuffs=ownLimit+otherLimit
 const emitters=4
-function puff(){
-  return {x:0,y:0,z:0,u:0,v:0,w:0,life:0,radius:0,spin:0,theta:0,amount:0,kind:0,side:0,yaw:0,speed:0}
+class Puff {
+  constructor(ages,slot){
+    this.ages=ages
+    this.slot=slot
+    this.x=this.y=this.z=this.u=this.v=this.w=this.life=0
+    this.radius=this.spin=this.theta=this.amount=this.kind=this.side=this.yaw=this.speed=0
+    this.outX=this.outZ=this.wake=0
+  }
+  get age(){return this.ages[this.slot]}
 }
 
 // Fixed-capacity particles in world coordinates. Reconstruct the wheel's
 // path between presented frames, so the plume follows each side through a
 // slide instead of snapping to the latest orientation of the car.
 export class TyrePlumes {
-  particles=Array.from({length:maxPuffs},puff)
   // Only ages change on every tick. Use doubles so expiry, motion and
   // opacity agree exactly with the original simulation at any frame rate.
   ages=new Float64Array(maxPuffs)
+  particles=Array.from({length:maxPuffs},(_,i)=>new Puff(this.ages,i))
   emit=Array.from({length:emitters},()=>({x:0,y:0,z:0,over:0,ready:false}))
   count=0
   own=0
@@ -27,12 +34,13 @@ export class TyrePlumes {
     return this.seed/4294967296
   }
   reset(){
+    this.ages.fill(0)
     for(const p of this.particles)p.life=0
     for(const w of this.emit){w.ready=false;w.over=0}
     this.count=this.own=this.distant=this.elapsed=0
     this.seed=37130
   }
-  create(kind,x,y,z,yaw,speed,side,amount,age,distant=false){
+  create(kind,x,y,z,yaw,speed,side,amount,age,distant=false,rear=true){
     const slot=distant?ownLimit+this.distant++%otherLimit:this.own++%ownLimit
     const p=this.particles[slot]
     const sn=Math.sin(yaw),cs=Math.cos(yaw)
@@ -49,6 +57,8 @@ export class TyrePlumes {
     p.w=-sn*kick-cs*ahead
     p.kind=kind;this.ages[slot]=age
     p.yaw=yaw;p.speed=speed;p.side=side
+    p.outX=cs*side;p.outZ=-sn*side
+    p.wake=side*(rear?1:.42)*(.37+.63*force)
     p.life=wet?.30+this.random()*.28+force*.16:kind===SMOKE?1.12+this.random()*.69:.66+this.random()*.47
     p.radius=(wet?.66+.45*force:kind===SMOKE?1.84:1.27)*(.72+this.random()*.67)
     p.spin=(this.random()-.5)*2.34
@@ -83,7 +93,7 @@ export class TyrePlumes {
         for(let j=1;j<=n;j++){
           const age=(n-j)/rate,f=1-age/dt
           this.create(kind,mix(previous.x,a.x,f),mix(previous.y,a.y,f),mix(previous.z,a.z,f),
-            driver.yaw,driver.speed,i%2?1:-1,alpha,age)
+            driver.yaw,driver.speed,i%2?1:-1,alpha,age,false,rear)
         }
         previous.over=n%1
       }
@@ -114,7 +124,7 @@ export class TyrePlumes {
 
   // Closed-form linear drag with fallout for water and a gentler updraft
   // for dust and rubber. Pack only live puffs, in birth order within a pool.
-  pack(points,props,windX,windZ){
+  pack(points,props,windX,windZ,wakes){
     let n=0
     if(!this.count)return n
     for(let i=0;i<maxPuffs;i++){
@@ -137,6 +147,10 @@ export class TyrePlumes {
       props[k+1]=p.amount*smooth(0,.09,x)*(1-smooth(.123,1,x))
       props[k+2]=p.kind
       props[k+3]=x
+      if(wakes){
+        wakes[k]=p.outX;wakes[k+1]=p.outZ
+        wakes[k+2]=t;wakes[k+3]=p.wake
+      }
     }
     return n
   }

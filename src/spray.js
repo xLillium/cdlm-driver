@@ -1,17 +1,18 @@
 import * as T from 'three/webgpu'
 import {Fn,varying,vec3,vec4,dot,cross,attribute,cameraPosition,
-  uv,positionGeometry,mix,smoothstep,abs,sin,cos} from 'three/tsl'
+  uv,positionGeometry,positionWorld,dFdx,dFdy,mix,smoothstep,abs,sin,cos} from 'three/tsl'
 import {random} from './math.js'
 import {STREET_LAYER} from './survey.js'
-import {maxPuffs,SPRAY} from './tyre-plumes.js'
+import {tailFlux} from './vfx-craft.js'
+import {maxPuffs,SPRAY,DUST} from './tyre-plumes.js'
 
 // A whole fan shares a single emission point, time and speed. Only these
 // eight floats travel across the bus, irrespective of how many droplets
 // are resolved in a fan. Each quad has its own seeded ballistic path.
-const strands=44
-function fans(){
+function fans(gpu){
+  const strands=gpu?68:44
   const g=new T.InstancedBufferGeometry()
-  const positions=[],indices=[],tex=[],seeds=[]
+  const positions=[],indices=[],tex=[],seeds=[],tiers=[]
   const rnd=random(3737)
   for(let i=0;i<strands;i++){
     const seed=[rnd(),rnd(),rnd(),rnd()]
@@ -20,6 +21,7 @@ function fans(){
       positions.push(x-.5,y-.5,0)
       seeds.push(...seed)
       tex.push(x,y)
+      if(gpu)tiers.push(i<9?0:i<29?1:2)
     }
     indices.push(j,j+1,j+2,j,j+2,j+3)
   }
@@ -27,8 +29,8 @@ function fans(){
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(tex,2))
   g.setAttribute('scatter',new T.Float32BufferAttribute(seeds,4))
-  for(const key of ['originTime','nozzle'])g.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(maxPuffs*4),4))
-  g.instanceCount=1
+  if(gpu)g.setAttribute('tier',new T.Float32BufferAttribute(tiers,1))
+  emitterAttributes(g)
   return g
 }
 
@@ -43,6 +45,7 @@ function droplets(stage){
   const speed=jet.y,side=jet.z.sign()
   const forward=vec3(sn.negate(),0,cs.negate()),out=vec3(cs,0,sn.negate()).mul(side)
   const force=abs(speed).mul(.0375).min(1.34)
+  if(stage.backend==='WebGPU')return curtain(stage,mat,base,jet,roll,forward,out,force)
   const delay=roll.w.mul(.021),t=base.w.sub(delay).max(0)
   const vy=roll.x.mul(force.mul(2.07).add(.53)).add(.44)
   const vz=roll.z.mul(.69).sub(.36).mul(speed)
@@ -81,40 +84,190 @@ function droplets(stage){
   return mat
 }
 
+// Three water scales share a draw. The broad torn ribbons leave the
+// tread first, then break into heavy beads and slower entrained mist.
+function curtain(stage,mat,base,jet,roll,forward,out,force){
+  const tier=attribute('tier','float')
+  const film=tier.lessThan(.5),fine=tier.greaterThan(1.5)
+  const speed=jet.y
+  const delay=roll.w.mul(.017),t=base.w.sub(delay).max(0)
+  const drag=fine.select(3.2,film.select(.63,1.31))
+  const decay=t.mul(drag).negate().exp()
+  const travel=decay.oneMinus().div(drag)
+  const vy=roll.x.mul(force.mul(2.84).add(.66)).add(.55).mul(fine.select(1.42,1))
+  const vx=roll.y.mul(force.mul(3.84).add(.46)).add(.29)
+  const vz=roll.z.mul(.62).sub(.39).mul(speed)
+  const launch=forward.mul(vz).add(out.mul(vx)).add(vec3(0,vy,0))
+  const gravity=vec3(0,9.81,0)
+  // Rotate the fine fraction around the trailing core. Use the analytic
+  // derivative for camera-relative exposure, including the falling arc.
+  const rollRate=roll.y.mul(6).add(13),phase=t.mul(rollRate)
+  const radius=fine.select(.13,.027).mul(force)
+  const eddy=out.mul(sin(phase)).add(vec3(0,cos(phase).oneMinus(),0)).mul(radius)
+  const spin=out.mul(cos(phase)).add(vec3(0,sin(phase),0)).mul(radius.mul(rollRate))
+  const shift=launch.mul(travel).sub(gravity.mul(t.sub(travel).div(drag))).add(eddy)
+  const p=base.xyz.add(forward.mul(speed.mul(delay))).add(shift)
+  const eye=cameraPosition.sub(p),distance=dot(eye,eye).max(.001).sqrt()
+  const motion=launch.mul(decay).sub(gravity.mul(travel)).add(spin).sub(stage.shower.velocity)
+  const axis=cross(motion,eye)
+  const width=distance.mul(.00085).add(fine.select(.0016,film.select(.033,.0068)))
+    .mul(roll.y.mul(.81).add(.71))
+  const exposure=film.select(.016,fine.select(.0028,.006)).mul(roll.z.mul(.71).add(.71))
+  mat.positionNode=Fn(()=>{
+    const right=axis.mul(dot(axis,axis).max(.00001).inverseSqrt())
+    const across=positionGeometry.x.mul(width).mul(film.select(uv().y.mul(.82).add(.59),1))
+    return p.add(right.mul(across)).add(motion.mul(positionGeometry.y.mul(exposure)))
+  })()
+  const shade=varying(Fn(()=>{
+    const {night,sunDir}=stage.optics
+    const back=dot(eye,sunDir).negate().div(distance).clamp()
+    const pulse=sin(roll.w.mul(38).add(t.mul(27))).max(0).pow2().pow2()
+    const glint=pulse.mul(back.mul(.89).add(.58))
+    const sky=mix(vec3(.59,.72,.87),vec3(.041,.077,.139),night)
+      .mul(glint.mul(.52).add(.99))
+    const amber=vec3(.94,.508,.182).mul(stage.lamps.at(p).w.min(2.1))
+    const red=vec3(1,.018,.006).mul(tailFlux(stage.wetStreet,p)).mul(night.mul(.79).add(.24))
+    const tint=sky.add(amber.add(red).add(stage.passing.scattering(p)).mul(pulse.mul(.56).add(1)))
+    const cap=night.mul(.88).add(1.09)
+    const rgb=tint.mul(cap.div(tint.r.max(tint.g).max(tint.b).max(cap)))
+    const fade=smoothstep(.001,.028,t).mul(smoothstep(film.select(.068,.27),film.select(.17,.45),t).oneMinus())
+      .mul(smoothstep(-.046,.043,shift.y)).mul(smoothstep(1.72,3.2,distance))
+      .mul(smoothstep(13,36,distance).oneMinus())
+    const opacity=abs(jet.z).mul(film.select(1.98,fine.select(5.2,4.27))).mul(glint.mul(.65).add(.91))
+    return vec4(rgb,fade.mul(opacity).min(.86))
+  })())
+  mat.fragmentNode=Fn(()=>{
+    const q=uv().mul(2).sub(1)
+    const a=dot(q,q).oneMinus().max(0)
+    const tear=sin(q.x.mul(12).add(q.y.mul(3)).add(roll.x.mul(42))).mul(.4).add(.6)
+    return vec4(shade.rgb,shade.a.mul(a).mul(film.select(tear,1)))
+  })()
+  return mat
+}
+
+// Uneven octahedra catch light on discrete faces as they tumble.
+// Keep gravel in its own draw so it never submits a water fan.
+function chips(stage){
+  const g=new T.InstancedBufferGeometry()
+  const positions=[],indices=[],seeds=[]
+  const rnd=random(479)
+  for(let i=0;i<6;i++){
+    const seed=[rnd(),rnd(),rnd(),rnd()],j=i*6
+    for(const [x,y,z] of [[1,0,0],[0,0,-1],[-1,0,0],[0,0,1],[.12,.68,.2],[-.16,-.51,0]]){
+      positions.push(x*(.73+rnd()*.52),y,z*(.5+rnd()*.42))
+      seeds.push(...seed)
+    }
+    for(let k=0;k<4;k++){
+      const a=j+k,b=j+(k+1)%4
+      indices.push(a,b,j+4,b,a,j+5)
+    }
+  }
+  g.setIndex(indices)
+  g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  g.setAttribute('scatter',new T.Float32BufferAttribute(seeds,4))
+  emitterAttributes(g)
+  const mat=new T.MeshBasicNodeMaterial({name:'RIVE · grave calcaire',transparent:true,
+    depthWrite:false,fog:false,blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,
+    blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
+  const base=attribute('originTime','vec4'),jet=attribute('nozzle','vec4')
+  const roll=attribute('scatter','vec4').add(jet.w.mul(vec4(.91,2.1,3.8,1.31))).fract()
+  const t=base.w,force=abs(jet.y).mul(.052).min(1.19)
+  const sn=sin(jet.x),cs=cos(jet.x)
+  const out=jet.z.sign().mul(roll.y.mul(2.47).add(.52)).mul(force)
+  const along=jet.y.mul(roll.x.mul(.47).sub(.21))
+  const vy=roll.z.mul(2.15).add(.68).mul(force)
+  const h=t.mul(vy.sub(t.mul(4.905)))
+  const p=base.xyz.add(vec3(cs.mul(out).add(sn.mul(along)).mul(t),h,
+    cs.mul(along).sub(sn.mul(out)).mul(t)))
+  mat.positionNode=Fn(()=>{
+    const a=roll.y.mul(6).add(t.mul(roll.x.mul(41).add(9)))
+    const b=a.mul(.71)
+    const v=positionGeometry.mul(roll.w.pow2().mul(.016).add(.005))
+    const x=v.x.mul(cos(a)).sub(v.y.mul(sin(a)))
+    const y=v.x.mul(sin(a)).add(v.y.mul(cos(a)))
+    return p.add(vec3(x.mul(cos(b)).sub(v.z.mul(sin(b))),y,x.mul(sin(b)).add(v.z.mul(cos(b)))))
+  })()
+  const light=varying(Fn(()=>{
+    const eye=cameraPosition.sub(p)
+    const alpha=smoothstep(-.05,.014,h).mul(smoothstep(3,10,dot(eye,eye)))
+      .mul(smoothstep(.42,.56,t).oneMinus()).mul(abs(jet.z).mul(8).min(.98))
+    const stone=mix(vec3(.21,.152,.091),vec3(.85,.73,.53),roll.w)
+    const sun=stage.optics.night.mul(-.91).add(1)
+    return vec4(stone.mul(sun.add(stage.lamps.at(p).w.min(1))),alpha)
+  })())
+  mat.fragmentNode=Fn(()=>{
+    const face=cross(dFdx(positionWorld),dFdy(positionWorld))
+    const n=face.mul(dot(face,face).max(1e-14).inverseSqrt())
+    const key=dot(n,stage.optics.sunDir).max(0).mul(.92).add(.29)
+    return vec4(light.rgb.mul(key).min(1.08),light.a)
+  })()
+  return new T.Mesh(g,mat)
+}
+
+function emitterAttributes(g){
+  for(const key of ['originTime','nozzle']){
+    g.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(maxPuffs*4),4))
+  }
+  g.instanceCount=0
+}
+
+function prepare(stage,mesh){
+  mesh.name=mesh.material.name
+  mesh.frustumCulled=mesh.matrixAutoUpdate=mesh.visible=false
+  mesh.layers.set(STREET_LAYER)
+  mesh.renderOrder=4
+  stage.scene.add(mesh)
+  return mesh
+}
+
+function emit(mesh,p){
+  const {geometry}=mesh,{originTime,nozzle}=geometry.attributes
+  const i=geometry.instanceCount++
+  originTime.setXYZW(i,p.x,p.y,p.z,p.age)
+  nozzle.setXYZW(i,p.yaw,p.speed,p.amount*p.side,p.theta)
+}
+
 export class Spray {
   constructor(stage){
     this.stage=stage
-    const mesh=this.mesh=new T.Mesh(fans(),droplets(stage))
-    mesh.name='RIVE · fines gouttes'
-    mesh.frustumCulled=mesh.matrixAutoUpdate=mesh.visible=false
-    mesh.layers.set(STREET_LAYER)
-    mesh.renderOrder=4
-    stage.scene.add(mesh)
+    const gpu=stage.backend==='WebGPU'
+    this.mesh=prepare(stage,new T.Mesh(fans(gpu),droplets(stage)))
+    this.meshes=[this.mesh]
+    if(gpu){
+      this.debris=prepare(stage,chips(stage))
+      this.meshes.push(this.debris)
+    }
+  }
+  reset(){
+    for(const mesh of this.meshes){
+      mesh.visible=false
+      mesh.geometry.instanceCount=0
+    }
   }
   update(pool){
-    const {mesh}=this
-    if(!pool.count||this.stage.quality==='performance'){mesh.visible=false;return}
-    const {geometry}=mesh,{originTime,nozzle}=geometry.attributes
-    let j=0
+    this.reset()
+    if(!pool.count||this.stage.quality==='performance')return
     for(const p of pool.particles){
-      if(p.kind!==SPRAY||p.age>=p.life||p.age>=.46)continue
-      originTime.setXYZW(j,p.x,p.y,p.z,p.age)
-      nozzle.setXYZW(j,p.yaw,p.speed,p.amount*p.side,p.theta)
-      j++
+      if(p.age>=p.life)continue
+      if(p.kind===SPRAY&&p.age<.46)emit(this.mesh,p)
+      if(this.debris&&p.kind===DUST&&p.age<.56)emit(this.debris,p)
     }
-    mesh.visible=j>0
-    if(j){
-      geometry.instanceCount=j
-      for(const a of [originTime,nozzle]){
+    for(const mesh of this.meshes){
+      const {instanceCount,attributes}=mesh.geometry
+      if(!instanceCount)continue
+      mesh.visible=true
+      for(const a of [attributes.originTime,attributes.nozzle]){
         a.clearUpdateRanges()
-        a.addUpdateRange(0,j*4)
+        a.addUpdateRange(0,instanceCount*4)
         a.needsUpdate=true
       }
     }
   }
   dispose(){
-    this.mesh.removeFromParent()
-    this.mesh.geometry.dispose()
-    this.mesh.material.dispose()
+    for(const mesh of this.meshes){
+      mesh.removeFromParent()
+      mesh.geometry.dispose()
+      mesh.material.dispose()
+    }
   }
 }
