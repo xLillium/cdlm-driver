@@ -6,6 +6,47 @@ import {STREET_LAYER} from './survey.js'
 
 const capacity=28672
 
+// Keep the centre far enough inside the cell for the whole wave train.
+// The two grids use different periods and impact times. Their normals
+// overlap freely, without requiring a nine-cell neighbour search.
+function dropTrain(xz,time,footprint,eye,frequency,rate){
+  const p=xz.mul(frequency)
+  const cell=p.floor()
+  const h=vec3(cell.xyx).mul(vec3(.1031,.103,.0973)).fract().toVar()
+  h.addAssign(dot(h,h.yzx.add(33.33)))
+  const seed=h.xxy.add(h.yzz).mul(h.zyx).fract().toVar()
+  const phase=time.mul(rate).add(seed.z).fract().toVar()
+  const d=p.fract().sub(.5).sub(seed.xy.sub(.5).mul(.39)).div(frequency)
+  const r=dot(d,d).max(.000001).sqrt().toVar()
+  const width=footprint.mul(.61).add(.0047)
+  const radius=phase.mul(.255/frequency).mul(seed.y.mul(.18).add(.87)).add(.009)
+  const band=r.sub(radius).div(width)
+  const pulse=x=>smoothstep(0,1.22,abs(x)).oneMinus()
+  const fade=smoothstep(.34,1,phase).oneMinus().mul(smoothstep(.011,.031,footprint).oneMinus())
+    .mul(seed.x.mul(.61).add(.59))
+  const slope=pulse(band).sub(pulse(band.add(1.42)).mul(.72))
+    .add(pulse(band.add(2.94)).mul(.34)).mul(fade).mul(smoothstep(.002,.021,r))
+  const normal=d.div(r).mul(slope)
+  if(!eye)return {normal}
+  // Project a short ballistic splash onto the receiving plane, toward
+  // the eye's far side. Split the rising circular rim into little jets.
+  const age=phase.mul(6.6).clamp()
+  const rise=age.mul(age.oneMinus()).mul(.112)
+  const q=d.add(eye.xz.mul(rise.div(eye.y.max(.24))))
+  const length=dot(q,q).max(.000001).sqrt()
+  const axis=q.div(length)
+  const petals=axis.x.mul(axis.y).mul(2).pow2()
+  const crown=pulse(length.sub(age.mul(.024).add(.006)).div(width))
+    .mul(petals.mul(.8).add(.2)).mul(age.oneMinus()).mul(fade)
+  return {normal,crown}
+}
+
+export function impacts(xz,time,footprint,eye){
+  const a=dropTrain(xz,time,footprint,eye,1.71,1.32)
+  const b=dropTrain(xz.add(vec2(7.23,-3.19)),time,footprint,null,2.78,1.85)
+  return {normal:a.normal.add(b.normal.mul(.72)),crown:a.crown}
+}
+
 function rainGeometry(){
   const g=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1))
   const data=new Uint16Array(capacity*4),rnd=random(3713037)
@@ -29,9 +70,10 @@ export function catchment({ring,ceiling}){
 }
 
 function showerMaterial(shower){
-  const {stage,fall,drift,velocity,wind,fade,edges,level}=shower
+  const {stage,fall,drift,velocity,wind,fade}=shower
   const {night,rain,dusk}=stage.optics
   const wet=stage.wetStreet
+  const gpu=stage.backend==='WebGPU'
   // Keep the road mask intact in the HDR target. Colour uses ordinary
   // coverage blending. A drop in front of paving never erases a puddle.
   const mat=new T.MeshBasicNodeMaterial({name:'Loire · averse',transparent:true,
@@ -39,7 +81,8 @@ function showerMaterial(shower){
     blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
     blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
   const seed=attribute('drop','vec4')
-  const box=vec3(54,26,54)
+  const sheet=gpu?seed.x.mul(139).fract().lessThan(.29):null
+  const box=gpu?sheet.select(vec3(78,26,78),vec3(47,26,47)):vec3(54,26,54)
   const speed=seed.w.mul(113).floor().add(134).mul(26/512)
   // Wrapping relative to the camera keeps the density constant. The
   // trajectories stay fixed to Lambert coordinates as the camera moves.
@@ -52,23 +95,22 @@ function showerMaterial(shower){
   const perDrop=seed.y.mul(431).fract()
   const slant=perDrop.mul(.29).add(.86)
   const travel=vec3(wind.x.mul(slant),speed.negate(),wind.y.mul(slant)).sub(velocity)
-  const exposure=seed.w.mul(.009).add(.008)
+  const exposure=gpu?seed.w.mul(.012).add(.008).mul(sheet.select(1.68,1)):seed.w.mul(.009).add(.008)
   const axis=cross(local,travel)
   const right=axis.div(dot(axis,axis).max(.001).sqrt())
   mat.positionNode=Fn(()=>{
-    const width=distance.mul(.00125).add(.006).mul(perDrop.mul(.73).add(.66))
+    let width=distance.mul(.00125).add(.006).mul(perDrop.mul(.73).add(.66))
+    if(gpu)width=width.mul(sheet.select(1.34,.88))
     return centre.add(travel.mul(exposure).mul(positionGeometry.y))
       .add(right.mul(positionGeometry.x.mul(width)))
   })()
   const shade=varying(Fn(()=>{
     const air=mix(vec3(.48,.603,.725),vec3(.039,.063,.096),night)
       .add(vec3(.181,.032,-.057).mul(dusk))
-    const y=vec3(centre.x,1,centre.z)
-    let side=centre.y.sub(level)
-    for(const edge of edges)side=side.max(dot(edge,y))
-    const inside=smoothstep(-.12,.16,side)
-    const near=smoothstep(.86,2.4,distance)
-    const far=smoothstep(14,26,distance).oneMinus().mul(smoothstep(10,12.95,abs(local.y)).oneMinus())
+    const inside=smoothstep(-.12,.16,shower.clearance(centre))
+    const near=gpu?smoothstep(1.75,3.8,distance):smoothstep(.86,2.4,distance)
+    const range=gpu?sheet.select(smoothstep(23,38,distance),smoothstep(14,23,distance)):smoothstep(14,26,distance)
+    const far=range.oneMinus().mul(smoothstep(10,12.95,abs(local.y)).oneMinus())
     // Sample the same sparse irradiance as the street and RIVE. The
     // headlamp term narrows close to the car and fades before the far box.
     const energy=stage.lamps.at(centre).w.min(3)
@@ -83,8 +125,14 @@ function showerMaterial(shower){
     const tint=air.add(vec3(.74,.414,.198).mul(energy))
       .add(stage.passing.scattering(centre))
       .add(vec3(1,.795,.537).mul(cone.mul(wet.gain.x).mul(1.63)))
-    const alpha=inside.mul(near).mul(far).mul(rain).mul(fade)
+    let alpha=inside.mul(near).mul(far).mul(rain).mul(fade)
       .mul(perDrop.mul(.138).add(.099)).mul(seed.w.mul(.48).add(.67))
+    if(gpu){
+      const gust=dot(centre.xz.sub(drift),vec2(.31,.17)).sin().mul(.23).add(1)
+      const scatter=cone.mul(wet.gain.x).add(energy.mul(.22)).min(1)
+      alpha=alpha.mul(sheet.select(.64,1.08)).mul(gust).mul(scatter.mul(.42).add(1))
+      return vec4(tint.min(1.09),alpha)
+    }
     return vec4(tint,alpha)
   })())
   mat.fragmentNode=Fn(()=>{
@@ -118,6 +166,12 @@ export class Shower {
     mesh.layers.set(STREET_LAYER)
     stage.scene.add(mesh)
   }
+  clearance(p){
+    const y=vec3(p.x,1,p.z)
+    let side=p.y.sub(this.level)
+    for(const edge of this.edges)side=side.max(dot(edge,y))
+    return side
+  }
   update(dt){
     const {mesh,stage,velocity,previous,cameraStep}=this
     const eye=stage.camera.position
@@ -130,26 +184,24 @@ export class Shower {
     const vz=-.92+Math.cos(t*1.16)*.28
     this.wind.value.set(vx,vz)
     this.shelter=0
-    if(stage.rain<.012){
-      mesh.visible=false
-      return
-    }
-    this.drift.value.set((t*2.58-.44/.81*Math.cos(t*.81)-.14/1.63*Math.cos(t*1.63))%54,
-      (-t*.92+.28/1.16*Math.sin(t*1.16))%54)
+    mesh.visible=stage.rain>=.012
+    if(!mesh.visible&&(stage.backend!=='WebGPU'||stage.wetness<=.0005))return
+    const period=stage.backend==='WebGPU'?47*78:54
+    this.drift.value.set((t*2.58-.44/.81*Math.cos(t*.81)-.14/1.63*Math.cos(t*1.63))%period,
+      (-t*.92+.28/1.16*Math.sin(t*1.16))%period)
     this.fall.value=t%512
-    mesh.visible=true
     const low=stage.quality==='performance',high=stage.quality==='ultra'
     mesh.geometry.instanceCount=low?7184:high?capacity:18432
-    this.fade.value=(low?1.55:high?.86:1)*Math.min(1,(stage.rain-.012)*7)
+    this.fade.value=(low?1.55:high?.86:1)*Math.min(1,Math.max(0,(stage.rain-.012)*7))
     // Use the nearest portal. The approach remains exposed to rain.
-    let roof=null,best=27
+    let roof=null,best=stage.backend==='WebGPU'?39:27
     for(const r of this.roofs){
       let side=-Infinity
       for(const p of r.planes)side=Math.max(side,p.x*eye.x+p.z*eye.z+p.y)
       if(side<best){best=side;roof=r}
     }
     this.level.value=roof?.ceiling??-3000
-    if(roof&&eye.y<roof.ceiling)this.shelter=Math.min(1,Math.max(0,.82-best*.37))
+    if(mesh.visible&&roof&&eye.y<roof.ceiling)this.shelter=Math.min(1,Math.max(0,.82-best*.37))
     if(roof)for(let i=0;i<4;i++)this.edges[i].value.copy(roof.planes[i])
   }
   dispose(){
