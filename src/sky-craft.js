@@ -104,7 +104,10 @@ export function cloudQuad(atmosphere,{cloud,noise,width,height},steps){
         // A drier inversion separates low, ragged scud from the high
         // anvil. Only the wettest columns bridge both layers.
         const inversion=smoothstep(360,606,z).mul(smoothstep(606,834,z).oneMinus())
-        const deck=macro.a.add(curl.mul(.65)).sub(inversion.mul(.24).add(.178)).max(0)
+        // Saturated air fills the fine gaps between billows. Keep the
+        // long rolls in both extinction and the first sun-march sample.
+        const rolls=base.r.mul(.51).add(base.g.mul(.24)).add(fine.r.mul(.22)).add(fine.g.mul(.13))
+        const deck=macro.a.add(rolls.mul(.61)).sub(inversion.mul(.21).add(.151)).max(0)
         const water=vec2(density,deck).mul(path).mul(vec2(1.85,.58))
         const loss=exp(water.negate()).oneMinus().mul(vec2(clear,squall)).toVar()
         If(loss.x.greaterThan(.0002).or(loss.y.greaterThan(.0002)),()=>{
@@ -114,7 +117,7 @@ export function cloudQuad(atmosphere,{cloud,noise,width,height},steps){
           const mid=texture3DLevel(cloud,shaped.add(toward.mul(97)),0).ra
           const far=texture3DLevel(cloud,shaped.add(toward.mul(235)),0).ra
           const bias=vec2(.052,.15)
-          const depth=near.add(curl.mul(.78)).sub(bias).max(0).mul(2.93)
+          const depth=near.add(vec2(curl,rolls).mul(.78)).sub(bias).max(0).mul(2.93)
             .add(mid.sub(bias).max(0).mul(3.27)).add(far.sub(bias).max(0).mul(4.43))
           const bounce=scatteringOrders(depth.add(water.mul(.69)))
           solar.addAssign(loss.x.mul(bounce.x))
@@ -172,12 +175,12 @@ export function physicalSky(atmosphere,d,st,columns,visibility,radiance,sunColor
   const upper=smoothstep(.036,.443,d.y)
   // The diffusion LUT already integrates molecular Rayleigh, aerosol
   // Mie and ground return. Keep the low horizon joined to valley air.
-  const vault=mix(vec3(.49,.77,.977),vec3(.192,.332,.683),dusk)
-  const sunset=mix(vec3(1),vec3(1,.79,.64),dusk.mul(forward).mul(upper.oneMinus()))
+  const vault=mix(vec3(.49,.77,.977),vec3(.193,.527,.544),dusk)
+  const sunset=mix(vec3(1),vec3(1,.95,.56),dusk.mul(forward).mul(upper.oneMinus()))
   const clear=radiance.mul(mix(sunset,vault,upper))
   const beam=smoothstep(-.052,.105,sun.y)
   const ice=local.a.mul(visibility).mul(.46).mul(smoothstep(-.089,.115,sun.y))
-  const iceColor=mix(vec3(.95,1,1.08),vec3(1.16,.49,.31),dusk)
+  const iceColor=mix(vec3(.95,1,1.08),vec3(1.14,.753,.369),dusk)
   const aureole=forward.mul(.145).add(cosine.pow(140).mul(.32)).add(cosine.pow(1209).mul(1.1))
   const sky=mix(clear,iceColor,ice).add(sunColor.mul(aureole).mul(light.x))
   const a=columns.r,base=a.sub(local.g).max(0)
@@ -186,23 +189,27 @@ export function physicalSky(atmosphere,d,st,columns,visibility,radiance,sunColor
   // march picks out the rolls facing the current sun within those masses.
   const energy=local.r.mul(.82).add(baked.mul(.18))
   const scatter=energy.pow(1.48).mul(1.37).mul(forward.mul(1.26).add(.89))
-  const ambient=mix(vec3(.083,.154,.294),vec3(.113,.079,.195),dusk)
-  const ground=mix(vec3(.076,.056,.031),vec3(.175,.051,.021),dusk)
+  const ambient=mix(vec3(.137,.217,.353),vec3(.135,.139,.196),dusk)
+  const ground=mix(vec3(.113,.088,.061),vec3(.123,.081,.052),dusk)
   const fill=ambient.mul(a.mul(.56).add(local.g.mul(.95))).add(ground.mul(base))
-  const amber=mix(vec3(1.23,1.19,1.078),vec3(1.54,.512,.129),dusk)
+  const amber=mix(vec3(1.23,1.19,1.078),vec3(1.52,.793,.226),dusk)
     .mul(mix(vec3(1),vec3(1,.51,.38),light.z))
   const rim=a.mul(a.oneMinus()).mul(forward).mul(1.67)
   const silver=mix(amber,vec3(1.36,1.18,.859),forward.mul(.72))
   const lit=fill.mul(air.y).add(amber.mul(scatter).add(silver.mul(rim)).mul(beam))
-  const sunny=sky.mul(a.mul(visibility).oneMinus()).add(lit.mul(visibility))
+  // Longer sightlines return progressively more skylight. Keep the
+  // distance fade local to the sky so it cannot wash over the rooftops.
+  const fairView=visibility.mul(mix(smoothstep(.04,.31,d.y).mul(.34).add(.66),1,dusk))
+  const sunny=sky.mul(a.mul(fairView).oneMinus()).add(lit.mul(fairView))
 
   // The high deck transmits cold skylight through fissures. Light inside
   // the lower scud is integrated independently, including opaque columns.
   const gaps=columns.a
-  const scud=vec3(.034,.051,.081).mul(gaps.oneMinus())
-    .add(vec3(.398,.486,.591).mul(local.b.pow(1.38)))
-    .add(vec3(.817,.966,1.145).mul(gaps))
-  const storm=mix(vec3(.324,.38,.454),scud,visibility)
+  const scud=vec3(.089,.112,.148).mul(gaps.oneMinus())
+    .add(vec3(.324,.38,.45).mul(local.b.pow(1.19)))
+    .add(vec3(.545,.626,.721).mul(gaps))
+  const stormView=visibility.mul(smoothstep(.065,.38,d.y).mul(.58).add(.42))
+  const storm=mix(vec3(.324,.38,.454),scud,stormView)
     .mul(mix(vec3(1),vec3(.87,.64,.59),dusk)).mul(air.y)
   const disc=celestial.disc(d).mul(28).mul(light.x).mul(a.mul(visibility).oneMinus())
   const weather=mix(sunny,storm,lighting.overcast).add(twilight)
