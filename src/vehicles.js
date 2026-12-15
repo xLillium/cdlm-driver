@@ -309,6 +309,7 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
       const lateral = (input.v || 0) + yawRate * forward
       const along = steer ? straight * cos + lateral * sin : straight
       const omega = input.wheelSpeeds?.[i] ?? along / radius * lock
+      wheels[i].omega = omega
       wheel.rotation.z = (wheel.rotation.z + dt * omega) % TAU
       wheels[i].poseY = link.position.y = radius + travel[i]
       if (steer) steer.rotation.y = state.steer

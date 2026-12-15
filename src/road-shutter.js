@@ -1,65 +1,130 @@
-import {Vector3,Vector4} from 'three'
-import {uniform,renderGroup,Fn,If,vec2,vec3,float,dot,abs,screenSize,smoothstep,mix} from 'three/tsl'
-import {clamp,smooth} from './math.js'
+import {Matrix4,Quaternion,Vector3,Vector4} from 'three'
+import {smooth} from './math.js'
 
-// A short virtual exposure referenced to the RIVE. The local velocity field
-// is independent of panel refresh rate and survives a missed presentation.
+const capacity=13 // RIVE, then the twelve closest circulating cars
+const rows=(n,Type)=>Array.from({length:n},()=>new Type())
+
+// Precompose the two camera-relative transforms in double precision. This
+// matters most at the dials, centimetres from the eye and kilometres from
+// the map origin. No subtraction of large world positions in the shader.
 export class RoadShutter {
-  constructor(){
-    const field=v=>uniform(v).setGroup(renderGroup)
-    this.travel=field(new Vector4())
-    this.origin=field(new Vector3())
-    this.axes=field(new Vector3())
+  // Signed metres per exposure (XYZ) and shutter time / frame time (W).
+  travel={value:new Vector4(0,0,0,0)}
+  previousVP=new Matrix4()
+  worldClip=new Matrix4()
+  viewToBody=rows(capacity,Matrix4)
+  previousClip=rows(capacity,Matrix4)
+  bounds=rows(capacity,Vector4)
+  hubs=rows(capacity*4,Vector4)
+  axles=rows(capacity*4,Vector4)
+  fleet=[]
+  history=new WeakMap()
+  position=new Vector3()
+  rotation=new Quaternion()
+  lastCentre=new Vector3()
+  centre=new Vector3()
+  previous=new Matrix4()
+  velocity=new Vector3()
+  offset=new Vector3()
+  count=0
+  frame=0
+
+  track(camera,pose,d,enabled,mode,dt=1/60,model,active){
+    const t=this.travel.value.set(0,0,0,0)
+    this.count=0
+    if(!enabled||!(dt>0&&dt<.25)){
+      this.valid=false
+      return
+    }
+    const turn=this.rotation.angleTo(camera.quaternion)
+    const cut=!this.valid||mode!==this.mode||turn>.54||this.aspect!==camera.aspect||
+      this.position.distanceToSquared(camera.position)>25||Math.abs(this.fov-camera.fov)>5
+    const speed=Math.abs(d.speed)
+    const angular=cut?0:turn/dt
+    // A held pose (also used for fixed exposures) has no two distinct
+    // positions. Reconstruct the translation from the signed body velocity.
+    const held=cut||this.centre.set(pose.x,pose.y,pose.z).equals(this.lastCentre)
+    const moving=smooth(held?4:1.5,13,speed)
+    // Let the chase spring settle after a cut without opening the shutter
+    // for subpixel pitch corrections. A deliberate look-around still pans.
+    const opening=Math.max(moving,smooth(.16,.6,angular))
+    // Fixed virtual shutter, near 180 degrees at 48 fps. Keep the same
+    // exposure in seconds across different display refresh rates.
+    const exposure=opening*(.0095+.002*smooth(12,32,speed))
+    if(exposure>0){
+      const s=Math.sin(pose.yaw),c=Math.cos(pose.yaw),u=d.speed,v=d.v||0
+      this.velocity.set(-s*u-c*v,u*(d.roadPitch||0),-c*u+s*v)
+      t.set(this.velocity.x*exposure,this.velocity.y*exposure,this.velocity.z*exposure,exposure/dt)
+      this.exposure=exposure
+      if(cut)this.previousVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      // Advance the virtual camera and player by identical amounts in a
+      // held exposure. They cancel for the car, but not for static scenery.
+      this.offset.copy(this.velocity).multiplyScalar(held?dt:0)
+      this.worldClip.makeTranslation(this.offset).multiply(camera.matrixWorld).premultiply(this.previousVP)
+      if(model){
+        this.record(camera,model,d,dt,cut,0)
+        const list=this.fleet
+        list.length=0
+        if(active)for(const entry of active){
+          const [agent,car]=entry
+          if(agent.active!==false&&Math.abs(agent.speed)>.01&&car.root.visible)list.push(entry)
+        }
+        const distance=entry=>entry[1].root.position.distanceToSquared(camera.position)
+        list.sort((a,b)=>distance(a)-distance(b))
+        this.count=Math.min(capacity-1,list.length)
+        for(let i=0;i<this.count;i++){
+          const [agent,car]=list[i]
+          this.record(camera,car,agent,dt,cut,i+1)
+        }
+      }
+    }
+    this.valid=true
+    this.mode=mode
+    this.aspect=camera.aspect
+    this.fov=camera.fov
+    this.position.copy(camera.position)
+    this.rotation.copy(camera.quaternion)
+    this.lastCentre.set(pose.x,pose.y,pose.z)
+    this.previousVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    this.frame++
   }
-  track(camera,pose,d,enabled,mode){
-    const t=this.travel.value
-    if(!enabled||Math.abs(d.speed)<5.5){t.set(0,0,0,0);return}
-    const s=Math.sin(pose.yaw),c=Math.cos(pose.yaw)
-    const exposure=smooth(5.5,17,Math.abs(d.speed))*(mode===2?.007:.011)
-    this.origin.value.set(pose.x,pose.y,pose.z)
-    this.axes.value.set(s,c,mode===2||mode===1?1:0)
-    const u=d.speed,v=d.v||0
-    // Rotation only. Applying the camera translation to velocity would
-    // make a distant part of town streak even when the car is stationary.
-    const m=camera.matrixWorld.elements
-    const x=-s*u-c*v,y=u*d.roadPitch,z=-c*u+s*v
-    t.set((x*m[0]+y*m[1]+z*m[2])*exposure,(x*m[4]+y*m[5]+z*m[6])*exposure,
-      (x*m[8]+y*m[9]+z*m[10])*exposure,clamp(d.omega,-1.25,1.25)*exposure)
-  }
-  resolve(base,at,z,color,depthAt,street){
-    const {travel:t,origin,axes:a}=this
-    const {focal,viewToWorld,eye}=street
-    return Fn(()=>{
-      const result=base.toVar()
-      If(t.z.abs().add(t.x.abs()).greaterThan(.0001),()=>{
-        const ray=at.sub(.5).mul(vec2(2,-2)).div(focal)
-        const point=viewToWorld.mul(vec3(ray,-1).mul(z)).add(eye).sub(origin)
-        const lateral=dot(point.xz,vec2(a.y,a.x.negate()))
-        const along=dot(point.xz,a.xy)
-        const body=abs(lateral).lessThan(1.13).and(abs(along).lessThan(2.62))
-          .and(point.y.greaterThan(-.16)).and(point.y.lessThan(1.73))
-        const nearCabin=a.z.greaterThan(0).and(z.lessThan(2.28))
-        // Perspective velocity of a stationary world point. The near
-        // verge travels faster than a tower on the horizon.
-        const yaw=vec2(ray.x.mul(ray.x).add(1),ray.x.mul(ray.y)).mul(t.w)
-        const motion=t.xy.add(ray.mul(t.z)).div(z.max(1.8)).sub(yaw)
-        const edge=smoothstep(.094,.455,at.sub(.5).length())
-        const delta=motion.mul(focal).mul(vec2(.5,-.5)).mul(edge).toVar()
-        const len=delta.mul(screenSize).length()
-        If(body.or(nearCabin).not().and(len.greaterThan(.85)).and(z.lessThan(116)),()=>{
-          const blur=delta.mul(float(22).div(len).min(1)).toVar()
-          const sum=result.mul(1.5).toVar(),weight=float(1.5).toVar()
-          for(const j of [-.5,-.25,.25,.5]){
-            const q=at.add(blur.mul(j)).clamp(0,1)
-            const diff=abs(depthAt(q).sub(z)).div(z.max(1))
-            const w=smoothstep(.044,.17,diff).oneMinus().mul(Math.abs(j)===.5?.71:1.04)
-            sum.addAssign(color.sample(q).level(0).rgb.mul(w))
-            weight.addAssign(w)
-          }
-          result.assign(mix(result,sum.div(weight),smoothstep(.85,3.55,len).mul(.93)))
-        })
-      })
-      return result
-    })()
+
+  record(camera,model,agent,dt,cut,index){
+    const {body,wheels,width,length}=model
+    body.updateWorldMatrix(true,false)
+    const current=body.matrixWorld
+    const local=this.viewToBody[index].copy(current).invert().multiply(camera.matrixWorld)
+    let last=this.history.get(agent)
+    if(!last){
+      last={matrix:new Matrix4()}
+      this.history.set(agent,last)
+    }
+    const previous=this.previous
+    const delta=this.centre.setFromMatrixPosition(current).sub(this.velocity.setFromMatrixPosition(last.matrix))
+    if(cut||last.frame!==this.frame||delta.lengthSq()>25||(index&&!delta.lengthSq())){
+      previous.copy(current)
+      if(index){
+        // New / held traffic still has a lane velocity. The root follows
+        // road pitch and vehicle yaw, with local -Z pointing forwards.
+        this.velocity.setFromMatrixColumn(current,2).multiplyScalar(agent.speed*dt)
+        previous.setPosition(this.centre.setFromMatrixPosition(current).add(this.velocity))
+      }
+    }else previous.copy(last.matrix)
+    if(index)previous.setPosition(this.centre.setFromMatrixPosition(previous).add(this.offset))
+    this.previousClip[index].multiplyMatrices(this.previousVP,previous).multiply(local)
+    this.bounds[index].set(width*.5+.09,model.spec.id==='van'?2.55:1.92,length*.5+.09,0)
+    last.matrix.copy(current)
+    last.frame=this.frame+1
+
+    for(let i=0;i<4;i++){
+      const {wheel,radius,omega}=wheels[i]
+      wheel.updateWorldMatrix(true,false)
+      const j=index*4+i
+      const hub=this.centre.setFromMatrixPosition(wheel.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+      this.hubs[j].set(hub.x,hub.y,hub.z,radius)
+      const axis=this.velocity.setFromMatrixColumn(wheel.matrixWorld,2).transformDirection(camera.matrixWorldInverse)
+      const sweep=omega*this.exposure*smooth(5,10,Math.abs(omega)*radius)
+      this.axles[j].set(axis.x,axis.y,axis.z,Math.max(-1.6,Math.min(1.6,sweep)))
+    }
   }
 }
