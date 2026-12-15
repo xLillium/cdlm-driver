@@ -36,6 +36,7 @@ import {WetStreet} from './wet-street.js'
 import {dressStreets} from './road-craft.js'
 import {dressPlazas} from './plaza-craft.js'
 import {dressTown} from './town-craft.js'
+import {dressResidential} from './residential-craft.js'
 import {heritageCraft} from './heritage-craft.js'
 import {Optics} from './optics.js'
 import {Practicals} from './night-craft.js'
@@ -171,6 +172,7 @@ export class Stage {
       const streets=dressStreets(this,net)
       this.plazas=dressPlazas(this,net,streets)
       await dressTown(this,net)
+      this.residential=dressResidential(this,net)
       this.woodland.groundCover()
     }
     await pause(34,'Mapping reflections')
@@ -292,6 +294,7 @@ export class Stage {
     if(this.backend==='WebGPU'){
       this.streetscape.update(this.camera.position)
       this.plazas.update(this.camera.position)
+      this.residential.update(this.camera.position)
     }
     this.shops.update(this)
     this.practicals?.update(this.camera.position)
