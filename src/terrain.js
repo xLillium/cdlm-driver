@@ -1,22 +1,21 @@
 import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
 import * as T from 'three/webgpu'
-import {Fn,attribute,materialRoughness,positionWorld,texture,vec2,vec3,mix,smoothstep,uniform} from 'three/tsl'
+import {Fn,attribute,dot,materialRoughness,positionWorld,texture,vec2,vec3,mix,smoothstep,uniform} from 'three/tsl'
 
 // Keep the quartz grain, UV origin and saturated albedo continuous through
 // the waterline. The underwater ray displaces the same bed, in metres.
 export const riverSand=(beds,p)=>texture(beds,p.div(5.5)).rgb
 export const riverUV=p=>p.sub(vec2(-3500,1700)).div(vec2(6300,-1800))
 
-// Sample at the collar of a tuft, never at its wind-displaced tip. Keep
-// the same two thatch frequencies, summer pigments and canopy attenuation
-// on either side of the transition from geometry to the terrain.
+// Original fallback palette. WebGPU installs the surveyed layers once
+// the road and meadow archives have both arrived.
 function thatch(turf,p){
   const fine=texture(turf,p.div(4.6)).rgb
   const landscape=texture(turf,vec2(p.x.add(p.y.mul(.54)),p.y.sub(p.x.mul(.54))).div(61)).rgb
   const breakup=landscape.b.sub(.49).mul(.39).add(fine.b.sub(.49).mul(.21))
   return {fine,landscape,breakup}
 }
-export function sward({cover,turf,wet},p,blades=true,grain=thatch(turf,p)){
+function fallback({cover,turf,wet},p,blades=true,grain=thatch(turf,p)){
   const {fine,landscape,breakup}=grain
   const site=texture(cover,p.sub(vec2(-3500,1700)).div(vec2(6300,-4400))).rgb
   // Pale aggregate should show through the thin, worn margin. Darken the
@@ -31,6 +30,66 @@ export function sward({cover,turf,wet},p,blades=true,grain=thatch(turf,p)){
   if(blades)detail=detail.mul(fine.r.sub(.77).mul(.57).mul(grass).add(1))
   const shade=site.g.mul(.59).oneMinus().mul(wet.mul(.31).oneMinus())
   return {base,detail,shade,green}
+}
+
+// Use the very same warped frames for roots, the mat below them and
+// the distant grass. Warp with the continuous binder fields, never with
+// individual straw texels (that would blow up the texture derivatives).
+export const rotateField=(p,c,s)=>vec2(dot(p,vec2(c,s)),dot(p,vec2(-s,c)))
+export function pasture(grain,p){
+  const valley=texture(grain,rotateField(p,.926,.378).div(213)).rg.sub(.5)
+  const flood=texture(grain,rotateField(p.add(valley.mul(9)),.582,-.813).div(53)).rg.sub(.5)
+  const clump=texture(grain,rotateField(p,.263,.965).div(8.7)).rg.sub(.5)
+  const wash=valley.x.mul(.58).add(flood.y.mul(.67)).add(clump.x.mul(.51))
+  const flow=flood.x.mul(.68).add(valley.y.mul(.49)).add(clump.y.mul(.54))
+  return {wash,flow,clump,flood}
+}
+
+export function sward({cover,turf,wet,grain},p,y){
+  const {wash,flow,clump,flood}=pasture(grain,p)
+  const site=texture(cover,p.sub(vec2(-3500,1700)).div(vec2(6300,-4400))).rgb
+  const bent=p.add(flood.mul(1.47)).add(clump.mul(.19))
+  const a=rotateField(bent,.893,.45).div(4.17),b=rotateField(bent,.783,-.622).div(6.91)
+  const blend=smoothstep(-.24,.24,flow).mul(.68).add(.16)
+  const first=texture(turf,a).depth(1),second=texture(turf,b).depth(1)
+  const pair=mix(first.rg,second.rg,blend)
+  const fine=vec3(pair.x,pair.x.mul(.64).add(.17),pair.y)
+  const fibres=mix(rotateField(first.ba.sub(.5),.893,-.45),rotateField(second.ba.sub(.5),.783,.622),blend)
+  const breakup=fine.b.sub(.49).mul(.47).add(clump.y.mul(.51)).add(flood.x.mul(.22))
+  const fall=y.sub(p.x.mul(RIVER_SLOPE).add(RIVER_LEVEL))
+  const hollow=smoothstep(2.9,6.6,fall.add(wash.mul(3.2))).oneMinus()
+  const grass=smoothstep(.063,.48,site.r.add(breakup.mul(.84)))
+  const green=smoothstep(.04,.88,site.b.mul(.76).add(.19).add(wash.mul(.98)).add(hollow.mul(.24)).add(breakup.mul(.38)))
+  const hay=mix(vec3(.296,.216,.075),vec3(.177,.19,.05),flow.add(.5).clamp())
+  const clover=mix(vec3(.10,.158,.037),vec3(.046,.108,.031),hollow.mul(.45).add(flow).add(.34).clamp())
+  const canopy=mix(hay,clover,green)
+  const soil=mix(vec3(.181,.145,.096),vec3(.301,.259,.188),flow.add(.5).clamp())
+  const base=mix(soil,canopy,grass)
+  const fibre=mix(fine.g,fine.r,grass)
+  const litter=texture(grain,rotateField(bent,.663,.749).div(129)).a.sub(.5)
+  const detail=fibre.sub(.49).mul(.98).add(1).mul(flow.mul(.52).add(clump.x.mul(.49)).add(.96))
+    .mul(litter.mul(.34).add(1))
+  const shade=site.g.mul(.59).oneMinus().mul(wet.mul(.31).oneMinus())
+  return {fibres,base,detail,green,shade,canopy,grass,fall,breakup,flow,wash,fine,hollow}
+}
+
+// Quartz and river silt stay continuous across the wet line, including
+// bars below the water plane. Neither roads nor scree replace these.
+export function riverMargin({bars,beds,wet},p,fall,breakup,fine,landscape){
+  const uv=riverUV(p)
+  const sediment=texture(bars,uv).g
+  const shore=smoothstep(.11,.82,sediment.add(breakup.mul(.48))).mul(smoothstep(2.42,3.55,fall).oneMinus())
+  // Outside the basin greves.r is also 1. Require nearby open water in
+  // the 16 m footprint, or classified sand, even at matching elevation.
+  const margin=smoothstep(.015,.19,texture(bars,uv).level(4).r.oneMinus()).max(shore)
+  const film=smoothstep(.045,.48,fall.add(breakup.mul(.74)).sub(wet.mul(.095))).oneMinus().mul(margin)
+  const sheen=fine.b.mul(.09).add(.145).sub(wet.mul(.038))
+  const alluvium=smoothstep(.295,.94,attribute('color','vec4').b.add(breakup.mul(.18)))
+  const silt=mix(vec3(.093,.108,.042),vec3(.066,.046,.023),alluvium)
+  const sand=riverSand(beds,p).mul(landscape.g.mul(.59).add(.68))
+  const damp=film.mul(shore.mul(.28).add(.36)).oneMinus()
+  return {film,sheen,shore,color:(base,detail,shade)=>
+    mix(mix(base,silt,alluvium).mul(detail).mul(shade),sand.mul(shade),shore).mul(damp)}
 }
 
 // Three scalar fields at one texel per Lambert-93 metre, with north at the
@@ -48,29 +107,15 @@ export async function meadowMaterial(tex){
     normalMap,normalScale:new T.Vector2(.69,.69)
   })
   const p=positionWorld.xz
-  const fields=soil.sward={cover,turf,wet,bars}
+  const fields=soil.sward={cover,turf,wet,bars,beds}
   const grain=thatch(turf,p)
   const {fine,landscape,breakup}=grain
   const fall=positionWorld.y.sub(p.x.mul(RIVER_SLOPE).add(RIVER_LEVEL))
-  const uv=riverUV(p)
-  const sediment=texture(bars,uv).g
-  const shore=smoothstep(.11,.82,sediment.add(breakup.mul(.48))).mul(smoothstep(2.42,3.55,fall).oneMinus())
-  // Outside the basin greves.r is also 1. Require nearby open water in
-  // the 16 m footprint, or classified sand, even at matching elevation.
-  const margin=smoothstep(.015,.19,texture(bars,uv).level(4).r.oneMinus()).max(shore)
-  const film=smoothstep(.045,.48,fall.add(breakup.mul(.74)).sub(wet.mul(.095))).oneMinus().mul(margin)
-  const sheen=fine.b.mul(.09).add(.145).sub(wet.mul(.038))
+  const {film,sheen,color}=riverMargin(fields,p,fall,breakup,fine,landscape)
   soil.roughnessNode=mix(materialRoughness,sheen,film)
   soil.colorNode=Fn(builder=>{
-    const {base,detail,shade}=sward(fields,p,builder.renderer.backend.isWebGPUBackend,grain)
-    // Soil vertex blue above the ordinary palette denotes an exposed,
-    // recently submerged bank. Keep the damp edge on the sloped TIN.
-    const alluvium=smoothstep(.295,.94,attribute('color','vec4').b.add(breakup.mul(.18)))
-    const silt=mix(vec3(.093,.108,.042),vec3(.066,.046,.023),alluvium)
-    const albedo=mix(base,silt,alluvium).mul(detail).mul(shade)
-    const sand=riverSand(beds,p).mul(landscape.g.mul(.59).add(.68))
-    const damp=film.mul(shore.mul(.28).add(.36)).oneMinus()
-    return mix(albedo,sand.mul(shade),shore).mul(damp)
+    const {base,detail,shade}=fallback(fields,p,builder.renderer.backend.isWebGPUBackend,grain)
+    return color(base,detail,shade)
   })()
   soil.userData.wet=wet
   return soil

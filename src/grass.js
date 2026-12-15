@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
-import {Fn,attribute,dot,mix,normalViewGeometry,positionGeometry,positionLocal,renderGroup,
-  sin,smoothstep,uniform,vec2,vec3} from 'three/tsl'
+import {Fn,attribute,cameraViewMatrix,dot,mix,normalViewGeometry,positionGeometry,positionLocal,renderGroup,
+  sin,smoothstep,uniform,vec2,vec3,vec4} from 'three/tsl'
 import {GrassLight} from './foliage-shading.js'
 import {Grid,TAU,project,random,smooth} from './math.js'
 import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
@@ -75,9 +75,21 @@ class Shoots {
 const leaf=[0,0,0],ivory=[.77,.712,.51],pollen=[.71,.395,.035],chicory=[.16,.33,.62]
 function tuft(near){
   const g=new Shoots()
-  for(let i=0;i<(near?7:4);i++){
-    g.blade(i*2.39996,1-i*.077,.038+i*.018,(i%2?1:-1)*(.63+i*.23),
-      near?.0082+i*.00064:.025,near?3:2)
+  if(near){
+    for(let i=0;i<7;i++)g.blade(i*2.39996,1-i*.077,.038+i*.018,(i%2?1:-1)*(.63+i*.23),
+      .0082+i*.00064,3)
+  }else{
+    // At 30–90 m a few widely splayed, staggered culms read better than
+    // a dark cone at each root. Keep the low skirt between taller stems.
+    for(let i=0;i<4;i++)g.blade(i*2.39996,1-i*.124,.069+i*.026,(i%2?1:-1)*1.12,.025,2)
+    for(let i=0;i<7;i++){
+      const a=i*2.39996+.57,u=Math.cos(a),v=Math.sin(a)
+      const h=.37+.23*Math.sin(a*1.7)
+      const j=g.point(.057*u-.036*v,0,.057*v+.036*u,u,1.56,v,0,leaf)
+      g.point(.057*u+.036*v,0,.057*v-.036*u,u,1.56,v,0,leaf)
+      g.point(.165*u,h,.165*v,u,1.96,v,1,leaf)
+      g.indices.push(j,j+1,j+2)
+    }
   }
   return g.geometry()
 }
@@ -133,7 +145,7 @@ function material(stage,focus,car,elevation){
     // not shimmer with the camera. Taper both width and height in-band.
     // Once a cell leaves the cache all its silhouettes have collapsed.
     const fade=smoothstep(form.z,form.z.add(7),distance)
-      .mul(smoothstep(form.w.sub(form.w.mul(.35).min(9)),form.w,distance).oneMinus())
+      .mul(smoothstep(form.w.sub(form.w.mul(.34)),form.w,distance).oneMinus())
     const wave=sin(dot(p,vec2(.73,-.34)).sub(t.mul(2.51)))
     const ripple=sin(dot(p,vec2(1.43,.76)).sub(t.mul(4.19)))
     const flutter=sin(dot(positionLocal.xz,vec2(7.46,5.08)).sub(t.mul(11.9)))
@@ -162,21 +174,23 @@ function material(stage,focus,car,elevation){
     const y=reach.mul(press.mul(-.94).add(1)).mul(fade).sub(mix(.032,.004,smoothstep(0,.27,h)))
     return vec3(xz.x,root.y.add(y),xz.y)
   })()
-  mat.normalNode=normalViewGeometry
-  mat.roughnessNode=tip.mul(-.15).add(.71).sub(stage.optics.wetness.mul(.09))
+  const far=smoothstep(24,78,root.xz.sub(focus).length()).toVarying()
+  const up=cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
+  mat.normalNode=mix(normalViewGeometry,up,far.mul(.85)).normalize()
+  mat.roughnessNode=tip.mul(-.15).add(.71).add(far.mul(.17)).sub(stage.optics.wetness.mul(.09))
   // Root attenuation is split between albedo and indirect visibility.
   // Their product at the collar is .47, with full skylight at the tip.
-  mat.aoNode=tip.mul(.31).add(.69)
+  mat.aoNode=mix(tip.mul(.31).add(.69),1,far)
   mat.colorNode=Fn(()=>{
-    const {base,detail,green,shade}=sward(fields,root.xz)
+    const {base,detail,green,shade,canopy}=sward(fields,root.xz,root.y)
     const fresh=green.mul(.61).add(form.x.mul(.25)).add(form.y.mul(.31)).clamp()
     const blade=mix(vec3(.246,.197,.047),vec3(.057,.147,.033),fresh)
     const straw=smoothstep(.62,1,tip).mul(smoothstep(.63,1,form.y)).mul(form.x.mul(-.81).add(1))
     const top=mix(blade,vec3(.435,.326,.091),straw.mul(.72))
     const stem=mix(base.mul(detail).mul(.68),top.mul(form.y.mul(.66).add(.79)),smoothstep(0,.91,tip))
-    return mix(stem,floret.rgb,floret.r.greaterThan(0)).mul(shade)
+    return mix(mix(stem,canopy.mul(detail),far.mul(.91)),floret.rgb,floret.r.greaterThan(0)).mul(shade)
   })()
-  mat.setupLightingModel=()=>new GrassLight(stage,tip)
+  mat.setupLightingModel=()=>new GrassLight(stage,tip.mul(far.oneMinus()))
   return mat
 }
 
@@ -215,7 +229,7 @@ function sample(data,i,u,v){
 
 // The segment index knows about thin walls and fences. Also test closed
 // solids, since the centre of a large building can be many cells from a wall.
-function footprints(map){
+export function footprints(map){
   const grid=new Grid(12),quarters=map.quarters??[]
   const replaced=new Set(quarters.flatMap(q=>q.buildings).map(id=>'batiment.'+id))
   function add(ring){
@@ -224,7 +238,10 @@ function footprints(map){
   }
   for(const b of map.buildings)if(!replaced.has(b.id))add(b.pts)
   for(const obj of [...(map.grounds?.solids??[]),...(map.terraces?.solids??[]),...quarters.flatMap(q=>q.solids)])add(obj.ring)
-  return grid
+  return (x,z)=>{
+    for(const ring of grid.at(x,z))if(inside(ring,x,z))return true
+    return false
+  }
 }
 function inside(ring,x,z){
   let hit=false
@@ -242,7 +259,7 @@ const probes=[[.24,0],[-.24,0],[0,.24],[0,-.24]]
 const bands=[
   {size:3,grid:21,radius:13},
   {size:6,grid:20,radius:32},
-  {size:10,grid:15,radius:72}
+  {size:12,grid:18,radius:94}
 ]
 // Bound even a completely planted disk viewed from above. Selection adds
 // two metres for travel and a half-diagonal for cell centres. The other
@@ -251,8 +268,8 @@ function capacity({size,grid,radius}){
   return Math.ceil(Math.PI*((radius+2+Math.SQRT2*size)*grid/size)**2)
 }
 
-function soilAt(net,buildings,x,z,hit){
-  if(net.water[net.index(x,z)]>0||net.deckAt(x,z))return
+function soilAt(net,blocked,x,z,hit){
+  if(net.water[net.index(x,z)]>0||net.deckAt(x,z)||blocked(x,z,.233))return
   const {contact}=net
   if(contact.lookup(x,z,null,hit)?.code!==1)return
   const y=hit.y
@@ -264,7 +281,6 @@ function soilAt(net,buildings,x,z,hit){
     if(d<(.28+(wall.feature.radius??0))**2)return
     if(d<16)garden=true
   }
-  for(const ring of buildings.at(x,z))if(inside(ring,x,z))return
   for(const [dx,dz] of probes){
     const a=x+dx,b=z+dz
     if(contact.lookup(a,b,null,hit)?.code!==1||Math.abs(hit.y-y)>.21||hit.y<RIVER_LEVEL+a*RIVER_SLOPE+.65||
@@ -308,7 +324,7 @@ function sow(rows,x,y,z,height,width,yaw,lawn,tone,start,end){
   growth[o]=lawn?1:0;growth[o+1]=tone;growth[o+2]=start;growth[o+3]=end
 }
 
-function scatter({net,buildings,cover,bars,scratch},cell){
+function scatter({net,blocked,cover,bars,scratch},cell){
   const {x:x0,z:z0,level}=cell
   const {grid,radius,size}=bands[level],step=size/grid
   const rand=random(Math.imul(x0,73856093)^Math.imul(z0,19349663)^Math.imul(level+1,83492791))
@@ -323,7 +339,7 @@ function scatter({net,buildings,cover,bars,scratch},cell){
     const dx=a%1,dz=b%1
     const vegetation=sample(data,i,dx,dz)
     let density=smooth(.061,.34,vegetation)
-    if(density<.1||rand()>.36+.64*density||!soilAt(net,buildings,x,z,hit))continue
+    if(density<.1||rand()>.36+.64*density||!soilAt(net,blocked,x,z,hit))continue
     const {y,lawn,edge}=hit
     if(hit.plaza){
       density=smooth(.38,.66,vegetation)
@@ -338,18 +354,19 @@ function scatter({net,buildings,cover,bars,scratch},cell){
     min=Math.min(min,y);max=Math.max(max,y)
     const shade=sample(data,i+1,dx,dz)
     const clump=.5+.24*Math.sin(x*1.95+z*.83)+.19*Math.sin(z*3.1-x*.46)
-    const wild=lawn?0:smooth(1.25,1.94,edge+.31*(clump-.5))
-    const growth=.62*rand()+.38*clump
+    const fringe=blocked(x,z,.62)
+    const wild=lawn||fringe?0:smooth(1.19,2.1,edge+.68*(clump-.5))
+    const growth=.49*rand()+.51*clump
     const cut=lawn?.105+.085*growth:.125+.13*growth
-    const height=(cut+wild*(.26+growth*.38-cut))*smooth(0,.9,density)
+    const height=(cut+wild*(.126+growth*.549-cut))*smooth(0,.9,density)*(fringe?.41+clump*.55:1)
     const width=(.7+rand()*.49)*(lawn?.8:1)*(.78+.22*density)
     const yaw=TAU*rand(),tone=.72*rand()+.28*clump
     const start=level===2?16+rand()*6:-8
-    const end=radius-rand()*(level===2?13:level===1?5:3)
+    const end=radius-rand()*(level===2?22:level===1?5:3)
     // Keep fine mown turf legible once individual blades become subpixel.
     // Wider fans in the persistent layer fill the spaces between fine
     // tufts, especially across a lawn seen over a footpath.
-    const span=level===1?width*(lawn?1.87:1.41):width
+    const span=level===1?width*(lawn?1.87:1.41):level===2?width*1.76:width
     sow(turf,x,y,z,height,span,yaw,lawn,tone,start,end)
     if(level!==1||density<.68)continue
     // Open, unmown banks carry little colonies of flowers above the
@@ -394,7 +411,7 @@ function patch(stage,mat,geometry,count,name){
   mesh.visible=false
   mesh.matrixAutoUpdate=false
   mesh.receiveShadow=true
-  mesh.boundingSphere=new T.Sphere(new T.Vector3(),110)
+  mesh.boundingSphere=new T.Sphere(new T.Vector3(),130)
   mesh.occupied=new Uint8Array(count)
   mesh.layout=0
   stage.scene.add(mesh)
@@ -462,8 +479,6 @@ function submit(mesh,blocks,focus){
 
 export class Grass {
   focus=uniform(new T.Vector2()).setGroup(renderGroup)
-  car=uniform(new T.Vector4()).setGroup(renderGroup)
-  elevation=uniform(0).setGroup(renderGroup)
   last=new T.Vector3(Infinity,Infinity,Infinity)
   eye=new T.Vector3()
   direction=new T.Quaternion()
@@ -475,11 +490,11 @@ export class Grass {
   constructor(stage,net){
     this.stage=stage
     this.net=net
-    this.buildings=footprints(net.map)
+    this.blocked=stage.landscape.blocked
     const {cover,bars}=stage.mats.ground.sward
     this.cover=new CoverMap(cover)
     this.bars=new CoverMap(bars)
-    const mat=material(stage,this.focus,this.car,this.elevation)
+    const mat=material(stage,this.focus,stage.landscape.car,stage.landscape.elevation)
     const add=(...args)=>patch(stage,mat,...args)
     this.parts=[
       add(tuft(true),capacity(bands[0])+capacity(bands[1]),'Talus · brins'),
@@ -513,7 +528,7 @@ export class Grass {
         }
       }
     }
-    while(cache.size>960)cache.delete(cache.keys().next().value)
+    while(cache.size>1200)cache.delete(cache.keys().next().value)
     queue.sort((a,b)=>b.d-a.d)
     // Immediate placement at a new bookmark. During a drive the prefetch
     // ring normally finishes these well before they enter the visible set.
@@ -522,13 +537,8 @@ export class Grass {
   }
   update(focus){
     if(!this.net.contact)return
-    const {camera,player}=this.stage
+    const {camera}=this.stage
     this.focus.value.set(focus.x,focus.z)
-    if(player){
-      const yaw=player.rotation.y
-      this.car.value.set(player.position.x,player.position.z,-Math.sin(yaw),-Math.cos(yaw))
-      this.elevation.value=player.position.y
-    }
     const moved=this.last.distanceToSquared(focus)>3.24
     if(moved)this.region(focus)
     else if(this.queue.length){

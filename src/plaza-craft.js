@@ -170,7 +170,7 @@ function contacts(net){
     slot.equal(0).select(vec2(...charts[0]),vec2(...charts[1]))))
   const q=p.sub(origin).div(128),offset=vec2(slot.mod(2),slot.div(2).floor())
   const fade=fall(.49,.5,centred(q.x).abs().max(centred(q.y).abs()))
-  return {site:texture(map,q.add(offset).mul(.5)).rgb.mul(fade),lake:read(lake,0).a}
+  return {site:texture(map,q.add(offset).mul(.5)).rgb.mul(fade),lake:read(lake,0).a,civic:fade}
 }
 
 function aggregate(map,grain){
@@ -335,7 +335,7 @@ function grave(m,stage,street,detail,site,lot){
 }
 
 function paving(stage,net,street,detail){
-  const {mats,batches}=stage,{site,lake:bank}=contacts(net)
+  const {mats,batches}=stage,{site,lake:bank,civic:plaza}=contacts(net)
   const {slope,chip,dust,fines}=detail
   const wet=stage.optics.wetness
   const replace=new Map()
@@ -398,17 +398,9 @@ function paving(stage,net,street,detail){
     if(m===paint)m.rainFilm=float(.24)
   }
 
-  // The light shoulders are bare *meadow* triangles. Preserve the turf,
-  // river sediment and waterline nodes everywhere outside this collar.
-  const soil=mats.ground
-  const cover=texture(soil.sward.cover,p.sub(vec2(-3500,1700)).div(vec2(6300,-4400))).r
-  const stone=texture(detail.map,p.div(2.48)),flake=centred(stone.b)
-  const grit=smoothstep(.035,.55,bank).mul(fall(.035,.49,cover.add(flake.mul(.46))))
-  const chalk=vec3(.407,.323,.217).mul(flake.mul(1.41).add(centred(stone.a).mul(.29)).add(1))
-  soil.colorNode=mix(soil.colorNode,chalk.mul(wet.mul(-.37).add(1)),grit.mul(.84))
-  soil.roughnessNode=mix(soil.roughnessNode,wet.mul(-.31).add(.92),grit)
-  soil.normalNode=normalMap(texture(soil.normalMap,uv().mul(5.8/4.6)),vec2(.69))
-    .add(worldSlope(centred(stone.rg).mul(grit))).normalize()
+  // The wider Allée du Lac apron joins the same mineral layer as the
+  // surveyed path edges. Keep the civic charts independent of that blend.
+  return {bank,plaza}
 }
 
 // Rectangles in ground coordinates. A candidate owns the horizontal
@@ -804,7 +796,7 @@ function fragments(stage){
 
 export function dressPlazas(stage,net,street){
   const detail=aggregate(limestone(street.tile),street.grain)
-  paving(stage,net,street,detail)
+  const {bank,plaza}=paving(stage,net,street,detail)
   const rows=proposals(stage,net)
   survey(stage,net,rows)
   const groups=new Map(),materials=new Map(),debris=fragments(stage),meshes=[]
@@ -825,7 +817,7 @@ export function dressPlazas(stage,net,street){
     const reach=small?32:type==='studs'?105:75
     meshes.push({mesh,centre:sphere.center,range:(sphere.radius+reach)**2})
   }
-  return {update(eye){
+  return {bank,plaza,detail,update(eye){
     for(const entry of meshes)entry.mesh.visible=entry.centre.distanceToSquared(eye)<entry.range
   }}
 }
