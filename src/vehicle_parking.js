@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { random } from './math.js'
+import { bakeFleet, fleetContact, fleetLOD, fleetMaterial } from './fleet-craft.js'
 
 const V = THREE.Vector3
 const M = THREE.Matrix4
@@ -67,21 +68,29 @@ function staticSurfaces(scene) {
 // and principal glass surfaces. Spatial clustering is done once per silhouette
 // in vehicle-local metres, and never merges a tyre, its hub or a window.
 function simplified(src) {
-  const { position, normal, color } = src.attributes
+  const { position, normal, color, fleetPart } = src.attributes
+  const representatives = fleetPart ? [] : null
   const cells = new Map(), index = new Int32Array(position.count).fill(-1)
   const points = [], normals = [], colors = [], tris = [], counts = []
   const c = new Color(), temp = new V()
   const keep = new Set([0x26373e, 0x181b20, 0xa8a9ae, 0x080d11, 0x9e0610, 0xf1ebdd, 0xb9c6c2])
+  const precise = new Set([0xf1ebdd, 0xe2b536, 0xb9c6c2, 0x9a1016, 0x9e0610, 0xb4c9ca, 0xfa973a])
+  if (fleetPart) for (const hex of [...precise, 0x161c23, 0x687078, 0xc7d0d6]) keep.add(hex)
   for (let i = 0; i < position.count; i++) {
     const dye = color ? c.fromBufferAttribute(color, i).getHex() : 0
     if (color && !keep.has(dye)) continue
     const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
-    const key = dye * 262144 + Math.round(32 + x / .182) * 4096
+    // The plates and the Mésange lenses are shorter than one cell. Keep
+    // their outlines and UV bounds through the distant transition.
+    const finish = fleetPart ? dye * 16 + fleetPart.getX(i) : dye
+    const key = fleetPart && precise.has(dye) ? -1 - i :
+      finish * 262144 + Math.round(32 + x / .182) * 4096
       + Math.round(y / .177) * 64 + Math.round(32 + z / .236)
     let k = cells.get(key)
     if (k === undefined) {
       k = counts.length
       cells.set(key, k)
+      representatives?.push(i)
       points.push(0, 0, 0)
       normals.push(0, 0, 0)
       if (color) c.toArray(colors, k * 3)
@@ -110,7 +119,8 @@ function simplified(src) {
     if (a < 0 || b < 0 || d < 0 || a === b || b === d || d === a) continue
     tris.push(a, b, d)
   }
-  return geometry(points, normals, tris, color ? colors : null)
+  const far = geometry(points, normals, tris, color ? colors : null)
+  return fleetPart ? fleetLOD(src, far, representatives) : far
 }
 
 // Each complete rack or ladder is a single mesh. These details stay off the
@@ -171,12 +181,14 @@ function loadGeometry(kind) {
   return geometry(points, null, tris, colors)
 }
 
-export function parkedVehicles(prototypes, specs, ground, rows, { distance = 195, detail = 62 } = {}) {
+export function parkedVehicles(prototypes, specs, ground, rows, { distance = 195, detail = 62, stage } = {}) {
   const root = new THREE.Group()
   root.name = 'Stationnement'
-  const paint = new THREE.MeshStandardMaterial({ metalness: .48, roughness: .263, side: THREE.DoubleSide })
-  const trim = new THREE.MeshStandardMaterial({ metalness: .21, roughness: .43, vertexColors: true, side: THREE.DoubleSide })
-  const shadow = new THREE.MeshBasicMaterial({ color: 0x07080b, map: ground, transparent: true,
+  const gpu = stage?.backend === 'WebGPU'
+  const paint = gpu ? fleetMaterial(stage, 'paint') : new THREE.MeshStandardMaterial({ metalness: .48, roughness: .263, side: THREE.DoubleSide })
+  const trim = gpu ? fleetMaterial(stage, 'trim') : new THREE.MeshStandardMaterial({ metalness: .21, roughness: .43, vertexColors: true, side: THREE.DoubleSide })
+  const load = gpu ? fleetMaterial(stage, 'rack') : trim
+  const shadow = gpu ? fleetContact(stage) : new THREE.MeshBasicMaterial({ color: 0x07080b, map: ground, transparent: true,
     opacity: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
   const bins = new Map()
   const typed = new Map()
@@ -190,6 +202,10 @@ export function parkedVehicles(prototypes, specs, ground, rows, { distance = 195
   const cellKey = (x,z) => (x + 32768) * 65536 + z + 32768
   const add = (name, geo, mat, count, shade) => {
     const m = new THREE.InstancedMesh(geo, mat, Math.max(1, count))
+    if (gpu) {
+      geo.setAttribute('fleetPose', new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3))
+      if (mat === shadow) geo.setAttribute('footprint', new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4))
+    }
     m.name = name
     m.count = 0
     m.visible = false
@@ -231,12 +247,21 @@ export function parkedVehicles(prototypes, specs, ground, rows, { distance = 195
       row.rack = accessories.get(rack)
       row.rack.count++
     }
+    if (gpu) row.pose = [Math.cos(r.yaw || 0), Math.sin(r.yaw || 0), rng()]
     const key = cellKey(Math.floor(r.x / grid), Math.floor(r.z / grid))
     if (!bins.has(key)) bins.set(key, [])
     bins.get(key).push(row)
   }
   for (const [id, group] of typed) {
-    const [panels, hardware] = staticSurfaces(prototypes[id + '_lod'])
+    const source = prototypes[id + '_lod']
+    const [panels, hardware] = staticSurfaces(source)
+    if (gpu) {
+      const hub = source.getObjectByName('Wheel_RL').position
+      const spec = { ...specs[id], radius: hub.y }
+      group.footprint = [spec.width, spec.length, Math.abs(hub.z), spec.wheelbase / 2]
+      bakeFleet(panels, spec)
+      bakeFleet(hardware, spec)
+    }
     group.near = [
       add(id + ' / Paint', panels, paint, group.count, true),
       add(id + ' / Trim', hardware, trim, group.count, true),
@@ -246,12 +271,20 @@ export function parkedVehicles(prototypes, specs, ground, rows, { distance = 195
       add(id + ' / Distant trim', simplified(hardware), trim, group.count),
     ]
   }
-  for (const [name, group] of accessories) group.mesh = add('Rack / ' + name, loadGeometry(name), trim, group.count)
+  for (const [name, group] of accessories) {
+    const geo = loadGeometry(name)
+    group.mesh = add('Rack / ' + name, gpu ? bakeFleet(geo) : geo, load, group.count)
+  }
   const pads = add('Contact patches', new THREE.PlaneGeometry(1,1).rotateX(-Math.PI * .5), shadow, rows.length)
   let lastX = Infinity, lastZ = Infinity, lastDistance = -1, lastDetail = -1
-  const write = (target, matrix, color) => {
+  const write = (target, row, matrix, color) => {
     target.setMatrixAt(target.count, matrix)
     if (color) target.setColorAt(target.count, color)
+    if (gpu) {
+      const { fleetPose, footprint } = target.geometry.attributes
+      fleetPose.setXYZ(target.count, ...row.pose)
+      if (footprint) footprint.setXYZW(target.count, ...row.parts.footprint)
+    }
     target.count++
   }
   function update(focus, limit = distance, near = detail) {
@@ -276,10 +309,10 @@ export function parkedVehicles(prototypes, specs, ground, rows, { distance = 195
         if (r2 > max2) continue
         const close = r2 < close2
         const pair = close ? row.parts.near : row.parts.far
-        write(pair[0], row.matrix, row.color)
-        write(pair[1], row.matrix, row.trim)
-        write(pads, row.pad)
-        if (row.rack && close) write(row.rack.mesh, row.roof, row.tint)
+        write(pair[0], row, row.matrix, row.color)
+        write(pair[1], row, row.matrix, row.trim)
+        write(pads, row, row.pad)
+        if (row.rack && close) write(row.rack.mesh, row, row.roof, row.tint)
         stats.active++
         if (close) stats.detailed++
       }
@@ -287,7 +320,8 @@ export function parkedVehicles(prototypes, specs, ground, rows, { distance = 195
     for (const m of layers) {
       if (!m.count) continue
       m.visible = true
-      for (const buffer of [m.instanceMatrix, m.instanceColor]) if (buffer) {
+      const { fleetPose, footprint } = m.geometry.attributes
+      for (const buffer of [m.instanceMatrix, m.instanceColor, fleetPose, footprint]) if (buffer) {
         buffer.clearUpdateRanges()
         buffer.addUpdateRange(0, m.count * buffer.itemSize)
         buffer.needsUpdate = true
@@ -301,6 +335,7 @@ export function parkedVehicles(prototypes, specs, ground, rows, { distance = 195
     root.removeFromParent()
     for (const m of layers) { m.geometry.dispose(); m.dispose() }
     paint.dispose()
+    if (load !== trim) load.dispose()
     trim.dispose()
     shadow.dispose()
     bins.clear()

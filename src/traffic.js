@@ -197,7 +197,7 @@ export class TrafficModels {
   }
   create(id){
     const model=this.factory(id,true)
-    model.finish=trafficFinish(model)
+    model.finish=trafficFinish(model,this.stage)
     if(this.batched===false)model.finish?.enable(false)
     return model
   }
@@ -230,6 +230,10 @@ export class TrafficModels {
       if(!model){
         model=this.pools[agent.id]?.pop()||this.create(agent.id)
         if(agent.paint)model.setPaint(agent.paint)
+        if(model.finish&&this.stage.backend==='WebGPU'){
+          agent.fleetSeed??=random(Math.imul(Math.round(agent.x*91),2713)^Math.imul(Math.round(agent.z*77),1721))()
+          model.finish.batch.material.userData.fleetSeed=agent.fleetSeed
+        }
         model.root.visible=true
         this.active.set(agent,model)
         if(model.root.parent!==world)world.add(model.root)

@@ -1,12 +1,14 @@
 import * as T from 'three/webgpu'
 import {Fn,attribute,materialReference,mix,normalLocal,normalGeometry,positionLocal,positionGeometry} from 'three/tsl'
 import {SUN_LAYER} from './shadows.js'
+import {bakeFleet,fleetMaterial} from './fleet-craft.js'
 
 // The four Blender traffic models share one chassis frame across paint,
 // lights and their five-bone wheel rig. Pool their immutable vertex streams.
 // Keep the original shadow silhouettes. In particular, lamp glass should
 // never cast an extra shadow or erase the bumper shadow at night.
 const streams=new WeakMap()
+const fleetStreams=new WeakMap()
 const input=attribute('coachFinish','vec4')
 const lamps=materialReference('userData.lamps','vec2')
 const paint=materialReference('color','color')
@@ -65,7 +67,7 @@ function join(parts){
   return g
 }
 
-export function trafficFinish(model){
+export function trafficFinish(model,stage){
   const {native,paint}=model
   const skin=native.getObjectByName('TrafficBatch')
   if(!skin?.isSkinnedMesh||skin.skeleton.bones[0]?.name!=='BodyAnchor')return
@@ -75,20 +77,25 @@ export function trafficFinish(model){
   const parts=[skin,part('Paint'),front,stop]
   if(parts.some(m=>!m?.geometry?.index||m.material.map||m.material.transparent||
     m.material.side!==T.DoubleSide||m.receiveShadow||!m.matrix.equals(skin.matrix)))return
-  let geometry=streams.get(skin.geometry)
+  const gpu=stage?.backend==='WebGPU'
+  const cache=gpu?fleetStreams:streams
+  let geometry=cache.get(skin.geometry)
   if(!geometry){
     geometry=join(parts)
-    streams.set(skin.geometry,geometry)
+    if(gpu)bakeFleet(geometry,{...model.spec,radius:model.wheels[0].radius},true)
+    cache.set(skin.geometry,geometry)
   }
-  const f=new T.MeshStandardNodeMaterial({side:T.DoubleSide})
+  const f=gpu?fleetMaterial(stage,'traffic',bodyColor,lightColor):new T.MeshStandardNodeMaterial({side:T.DoubleSide})
   f.name='Vallée · coachwork and running lights'
   f.color=paint.color
   f.userData.lamps=new T.Vector2()
   f.positionNode=local
-  f.metalnessNode=input.x
-  f.roughnessNode=input.y
-  f.colorNode=bodyColor
-  f.emissiveNode=lightColor
+  if(!gpu){
+    f.metalnessNode=input.x
+    f.roughnessNode=input.y
+    f.colorNode=bodyColor
+    f.emissiveNode=lightColor
+  }
   const batch=skin.clone(false)
   batch.name='Vallée · circulating traffic'
   batch.material=f
