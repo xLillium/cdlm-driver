@@ -1,10 +1,11 @@
 import * as T from 'three/webgpu'
-import {normalViewGeometry,positionGeometry} from 'three/tsl'
+import {normalViewGeometry} from 'three/tsl'
 import {loadModel,compressed,tex} from './assets.js'
 import {clamp} from './math.js'
 import {brushImpostor,crownTiles,FADE,GroundLayer,MARGIN,sprays} from './thicket.js'
 import {canopyNormals,shadeLeaves} from './foliage-shading.js'
 import {shadeLandmarkPlanting} from './planting.js'
+import {Grass} from './grass.js'
 
 const palette=[[.944,.98,.916],[.86,.94,.87],[.832,.894,.938],[.947,.965,.76],[.712,.813,.795]]
 // Estimated summer pigments for spreading oak, poplar, willow, ash and pine.
@@ -71,9 +72,10 @@ export class Woodland {
     return m
   }
   async init(){
+    const stage=this.stage,lit=stage.backend==='WebGPU'
     const [library,crown,blade,barkN,grasses,shrubs]=await Promise.all([
       loadModel('woodland'),tex('bocage',true,false),
-      tex('graminees',true,false),tex('bark-n',false),compressed('meadow.bin'),compressed('coppice.bin')
+      !lit&&tex('graminees',true,false),tex('bark-n',false),!lit&&compressed('meadow.bin'),compressed('coppice.bin')
     ])
     const alpha=map=>{
       map.colorSpace=T.SRGBColorSpace
@@ -82,7 +84,6 @@ export class Woodland {
     }
     const leaves=library.getObjectByName('Tree0Crown').material
     const bark=library.getObjectByName('Tree0Bole').material
-    const stage=this.stage,lit=stage.backend==='WebGPU'
     this.tones=lit?summer:palette
     this.far=crownTiles(stage,this.net.map.trees,crown,this.tones)
     const foliage=this.foliage=new T.MeshStandardNodeMaterial({...alpha(leaves.map),roughness:.89,
@@ -95,16 +96,16 @@ export class Woodland {
     const thorns=this.thorns=new T.MeshStandardNodeMaterial({...alpha(leaves.map),roughness:.889,
       ...(lit?{color:0xd9e8c3}:{emissive:0x111705,emissiveIntensity:.47,color:0xc9daa2})})
     thorns.positionNode=this.stage.wind.sway(1,.123,.22)
-    const grassMat=this.grassMat=new T.MeshLambertNodeMaterial({...alpha(blade),alphaTest:.273,
-      name:'Graminées · prairies',...(lit?{}:{emissive:0x121608,emissiveIntensity:.72})})
-    // Upward patch normals stay lit on both sides of the crossed blades.
-    grassMat.normalNode=normalViewGeometry
-    grassMat.positionNode=this.stage.wind.sway(1,.153,.211)
     if(lit){
       shadeLeaves(stage,foliage)
       shadeLeaves(stage,thorns)
-      shadeLeaves(stage,grassMat,positionGeometry.y.clamp().toVarying())
-      for(const m of [foliage,trunks,thorns,imp,grassMat])this.far.fadeDetail(m)
+      for(const m of [foliage,trunks,thorns,imp])this.far.fadeDetail(m)
+    }else{
+      const grassMat=this.grassMat=new T.MeshLambertNodeMaterial({...alpha(blade),alphaTest:.273,
+        name:'Graminées · prairies',emissive:0x121608,emissiveIntensity:.72})
+      grassMat.normalNode=normalViewGeometry
+      grassMat.positionNode=this.stage.wind.sway(1,.153,.211)
+      this.meadow=new GroundLayer(grasses,this.net.extent)
     }
     for(let i=0;i<5;i++){
       const branch=(prefix,suffix)=>library.getObjectByName(prefix+i+suffix).geometry
@@ -114,7 +115,7 @@ export class Woodland {
         return {stem:this.batch(bole,trunks,count,cast),leaves:this.batch(crown,foliage,count,cast),...bounds(crown)}
       }
       this.entries.push([tier('Tree',88,true),tier('Grove',875,false)])
-      if(i<4)this.grass.push(this.batch(sprays(i,true),grassMat,3750,false))
+      if(!lit&&i<4)this.grass.push(this.batch(sprays(i,true),this.grassMat,3750,false))
       if(i<3){
         const bush=branch('Brush','Foliage'),proxy=sprays(i,false,lit)
         if(lit)canopyNormals(bush)
@@ -130,13 +131,18 @@ export class Woodland {
       if(!ids)cells.set(key,ids=[])
       ids.push(i)
     }
-    this.meadow=new GroundLayer(grasses,this.net.extent)
     this.coppice=new GroundLayer(shrubs,this.net.extent)
+    this.district=this.parts.slice()
+  }
+  groundCover(){
+    this.cover=new Grass(this.stage,this.net)
+    this.parts.push(...this.cover.parts)
   }
   update(focus){
     const {x,z}=focus,{quality,hour,dusk,rain}=this.stage
     const lit=this.stage.backend==='WebGPU'
     if(lit){
+      this.cover?.update(focus)
       if(!this.landmarkPlanting){
         shadeLandmarkPlanting(this.stage)
         this.landmarkPlanting=true
@@ -154,7 +160,7 @@ export class Woodland {
     this.far(focus,mid,far)
     if((x-this.lastX)**2+(z-this.lastZ)**2<3.96**2&&quality===this.quality)return
     this.lastX=x;this.lastZ=z;this.quality=quality
-    for(const obj of this.parts)obj.count=0
+    for(const obj of this.district)obj.count=0
     const reach=Math.ceil(mid/48),trees=this.net.map.trees
     const u=Math.floor(x/48),v=Math.floor(z/48),lots=this.lots
     lots.length=0
@@ -193,10 +199,10 @@ export class Woodland {
       }
     })
     const grasses=low?36:ultra?79:55
-    this.meadow.visit(focus,grasses,(x,y,z,h,r,style,b,d,id)=>{
-      const fade=lit?1:clamp((grasses-Math.sqrt(d))*.092,.015,1)
+    this.meadow?.visit(focus,grasses,(x,y,z,h,r,style,b,d,id)=>{
+      const fade=clamp((grasses-Math.sqrt(d))*.092,.015,1)
       write(this.grass[style],x,y-.006,z,id*.41,r,h*fade,r,bladeTint[style],b,-FADE,grasses-MARGIN)
     })
-    for(const m of this.parts)finish(m)
+    for(const m of this.district)finish(m)
   }
 }

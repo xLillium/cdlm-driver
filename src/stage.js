@@ -156,6 +156,9 @@ export class Stage {
       }),
       load('land'),load('roadwork'),load('houses'),load('valley'),load('railway'),this.woodland.init()
     ])
+    // Both the ground material and the tree batches now exist. Register
+    // the grass before the river, mirrors and site bindings take their lists.
+    if(this.backend==='WebGPU')this.woodland.groundCover()
     await pause(34,'Mapping reflections')
     const proxies=this.resident&&this.player?reflectionGeometry(this):null
     await pause(38,'Joining streets and façades')
