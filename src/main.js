@@ -170,6 +170,8 @@ class Langeais {
       stage.optics.lens.active=true
       stage.draw()
       stage.optics.lens.active=false
+      // Compile without dispatching a shutter pass in the title scene.
+      await stage.optics.shutter?.prepare?.()
     }
     progress(95,'Preparing the south bank')
     // Entering free roam jumps from the bridge portrait to the approach.
@@ -509,8 +511,10 @@ class Langeais {
     stage.paintRain?.update(sim,stage,car.speed)
     stage.mist.update(sim,model,car,this.settings.traffic?traffic.near:null)
     stage.wetStreet.update(model,car)
-    stage.optics.shutter?.track(stage.camera,pose,car,live&&!title&&!walk.active&&!this.promenade.active&&cam.dynamic,cam.mode)
     this.civilians.update(sim,this.focus,traffic,this.through(this.playTime,focus,this.settings.traffic))
+    stage.optics.shutter?.track(stage.camera,pose,car,
+      live&&!title&&!walk.active&&!this.promenade.active&&cam.dynamic&&stage.quality!=='performance'&&stage.optics.fx,
+      cam.mode,sim,model,this.civilians.active)
     this.rail.draw(focus,stage,sim)
     this.residents.update(this.focus,this.playTime,sim,!title&&this.settings.traffic)
     observation.mirrors(dt)

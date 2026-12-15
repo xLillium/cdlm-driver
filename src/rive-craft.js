@@ -614,6 +614,9 @@ export function dressRive(stage, batches, cabin, mats, resources) {
   })
   const drive = reference('emissiveIntensity', 'float', mats.Headlamp)
   for (const m of batched) {
+    // The calipers and arches belong to the steering/body frame. Only
+    // surfaces parented to the actual wheel pivots get the rolling exposure.
+    m.rollingSurface = attribute('craft', 'vec4').y.mul(255).round().equal(WHEEL)
     finishMaterial(m, stage, map, drive)
     finishes.add(m)
   }

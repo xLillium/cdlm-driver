@@ -417,6 +417,7 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
     return moving ? light.add(lamps) : light
   })
   return {
+    rollingSurface: moving ? alloy.add(tyre).add(disc).greaterThan(.5) : null,
     colorNode: color, metalnessNode: metal, roughnessNode: rough.max(aa),
     clearcoatNode: coat, clearcoatRoughnessNode: clearRough.max(aa),
     normalNode: normal, clearcoatNormalNode: top, aoNode: visibility,

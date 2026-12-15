@@ -9,7 +9,6 @@ import {StreetGI} from './gi-craft.js'
 import {transportBuffers,bounceAt} from './transport.js'
 import {ContactNormal} from './contact-light.js'
 import {SceneViewport} from './scene-viewport.js'
-import {RoadShutter} from './road-shutter.js'
 import {PhotoLens} from './photo-lens.js'
 import {Atmosphere} from './atmosphere.js'
 import {ao} from 'three/addons/tsl/display/GTAONode.js'
@@ -36,11 +35,13 @@ export class Optics {
   }
   async prepare(){
     // Load the WebGPU camera kernels together, outside the WebGL bundle.
-    const [craft,glass]=await Promise.all([
+    const [craft,glass,motion]=await Promise.all([
       this.stage.transport.show?null:import('./camera-craft.js'),
-      import('./bokeh-craft.js')
+      import('./bokeh-craft.js'),
+      this.stage.transport.show?null:import('./motion-craft.js')
     ])
     this.CameraCraft=craft?.CameraCraft
+    if(motion)this.shutter=new motion.MotionCraft()
     this.lens.bokeh=glass.bokeh
   }
   setup(){
@@ -50,6 +51,7 @@ export class Optics {
     const view=this.viewport=new SceneViewport(image)
     const color=view.samples(image.getTextureNode('output'))
     const depth=view.samples(image.getTextureNode('depth'))
+    this.shutter?.tagSurfaces(stage,image)
     const {surface:attributes,bounce,motion,direct}=transportBuffers(stage,image,view)
     const screenBounce=stage.transport.gi?new ScreenBounce(stage,color,depth,attributes,motion):null
     stage.mist.connect(image,view)
@@ -74,7 +76,6 @@ export class Optics {
     const depthAt=q=>toViewZ(depth.sample(q).level(0).r,near,far).negate()
     const sunlight=stage.backend==='WebGPU'&&stage.splits?volumetricLight(stage,this.noise,depthAt):null
     if(stage.backend==='WebGPU')this.nightAir=new NightAir(stage,depthAt)
-    if(stage.backend==='WebGPU')this.shutter=new RoadShutter()
     const sceneLight=Fn(()=>{
       const at=uv()
       const worldZ=q=>toViewZ(depth.sample(q).r,near,far)
@@ -86,15 +87,13 @@ export class Optics {
       const contact=stage.backend==='WebGPU'&&(direct||bounce)?
         solarContact(stage,direct,color,coverage,irradiance,at,z,depthAt):null
       const attenuation=lost&&contact?lost.add(contact):lost??contact
-      // Reflections sit on top of diffusely lit paving. Elsewhere apply
-      // the low-frequency light after the driving shutter, whose taps
-      // read the unprocessed scene and would dilute it at speed.
+      // Reflections sit on top of diffusely lit paving. Complete the whole
+      // linear light path before exposing the camera's HDR resolve.
       const light=gi?gi.lighting(stage,at,z,color,bounce,irradiance):null
       const film=gi?color.sample(at).level(0).a.lessThan(-.035).and(this.wetness.greaterThan(.0005)):null
       const underFilm=gi?attenuation.sub(film.select(light,vec3(0))):attenuation
       const wet=stage.wetStreet.compose(color,at,z,depthAt,underFilm)
-      const exposed=this.shutter?this.shutter.resolve(wet,at,z,color,depthAt,stage.wetStreet):wet
-      const surface=gi?exposed.add(film.select(vec3(0),light)).max(0):exposed
+      const surface=gi?wet.add(film.select(vec3(0),light)).max(0):wet
       const street=stage.mist.compose(stage.transport.none||bounce?surface:surface.mul(visibility),at)
       const incident=sunlight?sunlight(street,at,z):street
       const lit=glow?incident.add(glow.rgb):incident

@@ -275,6 +275,10 @@ export class CameraCraft {
     // the MSAA street occupies a smaller viewport during a drive.
     const hdr=this.hdr=rtt(sceneLight,null,null,{depthBuffer:false})
     hdr.renderTarget.texture.name='Camera HDR resolve'
+    // Keep the RTT as the scheduling dependency. On a closed shutter both
+    // consumers bind it directly, with no copy or extra fullscreen sample.
+    const exposeFrame=optics.shutter.connect(stage,image,hdr)
+    const source=texture(hdr.value)
     const resources=[],passes=[]
     const allocate=(name,scale=4)=>{
       const t=new StorageTexture(1,1)
@@ -295,7 +299,7 @@ export class CameraCraft {
       const node=kernel(ivec2(globalId.xy),...args)
       passes.push(node.compute(grids[level],[8,8,1]).setName('Camera '+name))
     }
-    add('negative',0,negative,extent,optics.night,texture(hdr.value),write(fine))
+    add('negative',0,negative,extent,optics.night,source,write(fine))
     add('street',1,reduce,sizes[0],texture(fine),write(mid))
     add('block',2,reduce,sizes[1],texture(mid),write(far))
     passes.push(eye(mid,sizes[1],dt,optics,state))
@@ -315,6 +319,7 @@ export class CameraCraft {
     let time,fov
     hdr.updateBefore=frame=>{
       draw(frame)
+      source.value=exposeFrame()
       // Simulation time, never wall time. Replaying a frozen tick, entering
       // photo mode, teleporting or switching cameras discards history.
       const elapsed=stage.time-time
@@ -344,7 +349,10 @@ export class CameraCraft {
   }
   grade(optics){
     const {night,dusk,overcast,shade,key,look}=optics
-    const at=uv(),sample=this.hdr.toVar()
+    const at=uv(),sample=vec4(0).toVar()
+    If(optics.shutter.open.greaterThan(0),()=>{
+      sample.assign(texture(optics.shutter.result,at))
+    }).Else(()=>{sample.assign(this.hdr)})
     const size=this.extent.mul(.25)
     const q=at.mul(size).min(size.ceil().sub(.5)).div(this.grid)
     const field=this.result.sample(q).level(0)
