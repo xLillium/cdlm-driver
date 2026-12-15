@@ -133,7 +133,7 @@ function obstacleIndex(stage,net){
   // with the actual inner and outer shoot meshes, independent of camera LOD.
   if(stage.plants)for(const rows of stage.plants.cells.values())for(const row of rows)
     for(const tier of stage.plants.groups[row.group])for(const m of tier.meshes)mesh(m.geometry,row.matrix,'Hedge')
-  for(const {obj,part,box} of stage.batches)if(obj.name.startsWith('enclosures /'))
+  for(const {obj,part,box} of stage.batches)if(part?.pos&&box)
     visit(box,area=>survey(area,part.pos,part.index,obj.name))
   return {
     grass(x,z){
@@ -562,9 +562,16 @@ function furniture(batch,garden,net,clear,rng){
   place(juillet(-81,-23.1),1.02,2.24,'Banc',bench,0xeee7d8,true)
   for(const p of [juillet(-88.21,-23.6),juillet(-79.25,-22.87),thiers[2].point(8.16,.98)])
     place(p,.24,rng()*tau,'Corbeille',bin)
-  for(const [i,u,v,color,tree] of [[6,6.42,1.04,0xc57850,true],[7,6.29,1.11,0x555458,false],
-    [3,1.91,1.04,0xb76f48,false]]){
-    const m=place(thiers[i].point(u,v),.395,rng()*tau,'Poterie',pot,color,false,.89+rng()*.106)
+  for(const [i,us,v,color,tree] of [
+    [6,[6.42],1.04,0xc57850,true],
+    [7,[6.29],1.11,0x555458,false],
+    [3,[1.91,2.95,0.85],1.04,0xb76f48,false]
+  ]){
+    let m=null
+    for(const u of us){
+      m=place(thiers[i].point(u,v),.395,rng()*tau,'Poterie',pot,color,false,.89+rng()*.106)
+      if(m)break
+    }
     if(!m)continue
     const root=m.clone().multiply(pose(0,.447,0))
     if(tree){
@@ -707,9 +714,13 @@ function suspensions(batch,garden,stage,rng,wall){
   const a=-Math.atan2(.9,2.8)
   const [x,z]=offset(43.9,-49.205,a,1.98,0)
   hang(x,47.41,z,a)
-  // Separate wrought console between the shopfronts, between the
-  // downpipe and the folded shutter. Verify all four corners of its plate.
-  const pier=wall(thiers[7],16.134,45.449,.061,.282)
+  // Separate wrought console between the shopfronts, verifying wide lateral
+  // facade clearance (>= 0.24 m) so the bracket never overlaps a downpipe or shutter.
+  let pier=null
+  for(const u of [16.134,15.68,16.56,13.35]){
+    pier=wall(thiers[7],u,45.449,.24,.30)
+    if(pier)break
+  }
   if(pier)hang(pier.elements[12],45.632,pier.elements[14],thiers[7].a)
 }
 
@@ -862,7 +873,8 @@ function facadeSurvey(stage){
     let front=null
     ray.far=1.36
     ray.ray.direction.set(-sin(f.a),0,-cos(f.a))
-    for(const du of [0,-width,width])for(const dy of [0,-height,height]){
+    const cols=width>.12?[0,-width,-width*.5,width*.5,width]:[0,-width,width]
+    for(const du of cols)for(const dy of [0,-height,height]){
       const [x,z]=f.point(u+du,1.3)
       ray.ray.origin.set(x,y+dy,z)
       hits.length=0
