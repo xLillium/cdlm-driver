@@ -400,6 +400,7 @@ function tableContacts(tables){
 // stream, material split or per-building draw. G/B are face coordinates,
 // A is validity, a cap profile or a one-based atlas rectangle.
 const SIGN=6,WOOD=7,SHUTTER=8,CHAIR=9,TABLE=10,STEEL=11,CANVAS=12,FOLDED=13,TYPE=14,ZINC=15
+const OCHRE=16,SCRIPT=17
 const frontage=new Set(['fringale','gambetta','terrasses','thiers','parvis','office','gare','kiosque',
   'halles_boyer','boyer','juillet','pellet','chateau','avenue'])
 const vector=(p,i)=>new T.Vector3().fromBufferAttribute(p,i)
@@ -455,9 +456,9 @@ export function surveyCommerce(stage){
   return {parts,rectangles,atlas,contacts:tableContacts(tables),lettering,posters}
 }
 
-function faceRole(name,key,colour,vertical,width,height,count){
+function faceRole(name,key,colour,vertical,width,height,count,bottom){
   if(key==='Matte'){
-    if(name==='thiers'&&colour===0xb38a5d&&vertical)return SIGN
+    if(name==='thiers'&&colour===0xb38a5d&&vertical)return OCHRE
     if(name==='chateau'&&[0xf9eee2,0xb51426,0x4a3938].includes(colour))return TYPE
     if(name==='parvis'&&vertical&&[0x1c3455,0x6694ac,0xebece9].includes(colour))return SIGN
     return
@@ -477,7 +478,9 @@ function faceRole(name,key,colour,vertical,width,height,count){
   if(key!=='Paint')return
   if(name==='terrasses'||name==='fringale'){
     if(tops.has(colour))return TABLE
-    if(name==='fringale'&&colour===0xbf322b&&vertical&&count!==4&&count!==8)return TYPE
+    // The veranda script shares its paint with the chairs. Include the
+    // straight four-vertex strokes above the doors as well as the curves.
+    if(name==='fringale'&&colour===0xbf322b&&vertical&&bottom>2)return SCRIPT
     if([0xbf322b,0xb18653,0xd8c79e,0xb72d31,0xa83138].includes(colour)&&height<.92&&width<.55)return CHAIR
     if(name==='terrasses')return
   }
@@ -506,11 +509,11 @@ export function markCommerce(survey,mesh,key,data,start,finish){
       b=Math.min(b,v(i));t=Math.max(t,v(i))
     }
     const w=r-l,h=t-b
-    const tag=faceRole(site.name,key,hex(c,first),vertical,w,h,ids.length)
+    const tag=faceRole(site.name,key,hex(c,first),vertical,w,h,ids.length,b)
     if(!tag)return
     let stamp=0,label
     const valid=vertical&&(ids.length===4||ids.length===8)
-    if(tag===SIGN&&valid&&site.type.length){
+    if((tag===SIGN||tag===OCHRE)&&valid&&site.type.length){
       const at=vector(p,first),normal=vector(n,first)
       label=site.type.find(({centre,n})=>{
         if(Math.abs(normal.dot(n))<.9999)return false
@@ -525,6 +528,7 @@ export function markCommerce(survey,mesh,key,data,start,finish){
     for(const i of ids){
       const k=4*(start+i)
       data[k]=tag
+      if(tag===SCRIPT)finish.setY(start+i,T.MathUtils.smoothstep(p.getY(i),2.83,3.18))
       if(stamp){
         const q=label.project(vector(p,i).sub(label.origin))
         finish.setXY(start+i,q.x,q.y)
@@ -549,8 +553,9 @@ export function markCommerce(survey,mesh,key,data,start,finish){
 // reflected sky/coat, and cavity/cloth/rolling anisotropy.
 const shop=wgslFn(`
 fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
-            dye:vec3f,grain:vec3f,wet:f32,contact:f32,roundCap:f32)->mat4x4f {
-  let id=i32(round(panel.x*255.));
+            dye:vec3f,grain:vec3f,wet:f32,contact:f32,detail:f32,day:f32)->mat4x4f {
+  let tag=i32(round(panel.x*255.));
+  let id=select(select(tag,${SIGN},tag==${OCHRE}),${TYPE},tag==${SCRIPT});
   if(id<${SIGN}){return mat4x4f();}
   let rim=1.-clamp(abs(dot(n,eye)),0.,1.);
   let near=1.-smoothstep(.017,.068,pixel);
@@ -616,8 +621,21 @@ fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
       let satin=smoothstep(.22,.88,q.y)*(.105+.045*rim);
       fill+=sqrt(dye)*satin+vec3f(.13,.15,.17)*seam*(.76+brush);
       rough+=.048*seam;
+      if(tag==${OCHRE}){
+        // Concept Optique: keep the casing silver, let the sky skim the
+        // varnish at grazing angles and retain the warm pigment in shade.
+        let face=day*(1.-lip);
+        let skim=smoothstep(.35,.91,rim);
+        fill=mix(fill,dye*vec3f(1.47,.91,.32)*(light+satin),face*(1.-skim));
+        rgb*=mix(vec3f(1.),vec3f(1.32,1.03,.51),face);
+        coat*=1.-.72*face*(1.-skim);
+      }
     }
     if(letter){fill=sqrt(dye)*.13+dye*.19;}
+    if(tag==${SCRIPT}){
+      // Warm satin return strongest on the upper strokes under the sconces.
+      fill+=dye*vec3f(1.68,1.13,.77)*day*(.78+.38*detail);
+    }
     if(id==${CHAIR}){
       fill+=sqrt(dye)*(.055+.09*abs(2.*q.x-1.)*valid);
     }
@@ -661,7 +679,7 @@ fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
     cloth=1.;
     fill=vec3f(1.,.79,.54)*sqrt(dye)*(.07+.22*rim*rim*rim)*ao;
   }else if(id==${TABLE}){
-    let roundTop=roundCap>.5;
+    let roundTop=detail>.5;
     let d=q-.5;
     let arc=(1.-smoothstep(0.,1.62,(.5-length(d))/max(.0001,length(width))))*near;
     let roll=select(curve,arc*d*2.,roundTop)*select(0.,1.,panel.w>0.);
@@ -698,7 +716,7 @@ function contactInk({rectangles,atlas,contacts},panel){
       const q=coords.add(vec2(-.0015,.016))
       const st=at.xy.add(at.zw.mul(q))
       const dx=dFdx(st).toVar(),dy=dFdy(st).toVar()
-      const valid=tag.equal(SIGN).and(id.greaterThan(0)).and(id.lessThan(255))
+      const valid=tag.equal(SIGN).or(tag.equal(OCHRE)).and(id.greaterThan(0)).and(id.lessThan(255))
         .and(q.x.greaterThan(0)).and(q.x.lessThan(1)).and(q.y.greaterThan(0)).and(q.y.lessThan(1))
       If(valid,()=>{shade.assign(texture(atlas,st).grad(dx,dy).a.mul(.68))})
     }
@@ -712,7 +730,8 @@ function contactInk({rectangles,atlas,contacts},panel){
 export function commercialFinish(stage,survey,panel,rgb,grain){
   const n=normalWorldGeometry
   const layers=shop(world,n,eye,panel,fwidth(panel.yz),fwidth(world).length().mul(.58),
-    rgb,grain,stage.optics.wetness,contactInk(survey,panel),attribute('siteFinish','vec2').y).toVar()
+    rgb,grain,stage.optics.wetness,contactInk(survey,panel),attribute('siteFinish','vec2').y,
+    stage.optics.night.oneMinus()).toVar()
   const [base,micro,sky,light]=[layers[0],layers[1],layers[2],layers[3]]
   const blur=fwidth(micro.xyz).length().mul(.32).add(fwidth(n).length().mul(.24)).min(.29)
   return {active:light.w,colour:base.rgb,metal:base.a,tilt:micro.xyz,rough:micro.w.add(blur).clamp(.27,.96),
