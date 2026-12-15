@@ -11,7 +11,7 @@ import {laneOffset} from './network.js'
 // origin XZ, unit direction, length, elevation, grade, lane offset.
 // Offset -1 is a physical edge. Both ends are capped in the shader.
 const cellSize=6
-export function roadField(net,parts){
+export function roadField(net,parts,loose=false){
   const [west,north,east,south]=net.extent
   const nx=Math.ceil((east-west)/cellSize),nz=Math.ceil((south-north)/cellSize)
   const starts=new Uint32Array(nx*nz+1)
@@ -22,7 +22,7 @@ export function roadField(net,parts){
     lines.push(x,z,dx/len,dz/len,len,y,(h-y)/len,offset)
   }
   for(const way of net.map.ways){
-    if(!way.paved||!way.route)continue
+    if(!way.route||(loose?way.paved:!way.paved))continue
     // Use the same centre as traffic, including one-way shopping streets.
     const offset=laneOffset(way)
     const {pts}=way.route
@@ -31,10 +31,19 @@ export function roadField(net,parts){
       segment(a.x,a.z,a.y,b.x,b.z,b.y,offset)
     }
   }
+  // Use a separate lookup for unsealed routes so no path can wear a
+  // crossing road. Its second channel is the walking line instead of kerb.
+  if(loose)for(const {type,area,bridge,pts} of net.map.paths??[]){
+    if(area||bridge||!['path','footway','track'].includes(type))continue
+    for(let i=1;i<pts.length;i++){
+      const [x,z]=pts[i-1],[u,v]=pts[i]
+      segment(x,z,net.height(x,z),u,v,net.height(u,v),type==='track'?0:-1)
+    }
+  }
   // The sky probes are wider than an individual café canopy. Put the
   // surveyed mast centres in the same grid as the kerbs. A point has no
   // tangent or length and the last component carries its negative radius.
-  for(const {name,ring,base} of net.map.terraces?.solids??[]){
+  if(!loose)for(const {name,ring,base} of net.map.terraces?.solids??[]){
     if(name!=='Pied de parasol')continue
     const x=ring.reduce((s,p)=>s+p[0],0)/ring.length
     const z=ring.reduce((s,p)=>s+p[1],0)/ring.length
@@ -44,19 +53,10 @@ export function roadField(net,parts){
     const edge=(a,b)=>segment(p[3*a],p[3*a+2],p[3*a+1],p[3*b],p[3*b+2],p[3*b+1],-1)
     if(g.m==='kerb'){
       // Lower rim of the upstand (v=.03), excluding bevel and back lip.
-      for(let i=0;i<index.length;i+=3)for(let k=0;k<3;k++){
-        const a=index[i+k],b=index[i+(k+1)%3]
-        if(uv[2*a+1]<.04&&uv[2*b+1]<.04)edge(a,b)
-      }
+      kerbEdges({index,uv},edge)
     }else if(g.m==='cobbles'||g.m==='road'&&g.finish==='cobbles'){
       // Flush aprons have no upstand. Cancel shared triangle edges.
-      const rim=new Set()
-      for(let i=0;i<index.length;i+=3)for(let k=0;k<3;k++){
-        const a=index[i+k],b=index[i+(k+1)%3]
-        const id=Math.min(a,b)*g.v+Math.max(a,b)
-        if(!rim.delete(id))rim.add(id)
-      }
-      for(const id of rim)edge(Math.floor(id/g.v),id%g.v)
+      boundaryEdges({index,g},edge)
     }
   }
 
@@ -65,7 +65,8 @@ export function roadField(net,parts){
     for(let i=0;i<lines.length;i+=8){
       const x=lines[i]-west,z=lines[i+1]-north,len=lines[i+4]
       const u=x+lines[i+2]*len,v=z+lines[i+3]*len
-      const pad=len===0?2:lines[i+7]<0?.65:lines[i+7]+1.65
+      // Include the complete filter footprint across grid boundaries.
+      const pad=len===0?2:lines[i+7]<0?(loose?.85:.65):lines[i+7]+(loose?1.84:1.65)
       const a=Math.max(0,Math.floor((Math.min(x,u)-pad)/cellSize))
       const b=Math.min(nx-1,Math.floor((Math.max(x,u)+pad)/cellSize))
       const c=Math.max(0,Math.floor((Math.min(z,v)-pad)/cellSize))
@@ -83,6 +84,23 @@ export function roadField(net,parts){
     }
   }
   return {starts,data,nx,nz,west,north}
+}
+
+export function kerbEdges({index,uv},visit){
+  for(let i=0;i<index.length;i+=3)for(let k=0;k<3;k++){
+    const a=index[i+k],b=index[i+(k+1)%3]
+    if(uv[2*a+1]<.04&&uv[2*b+1]<.04)visit(a,b)
+  }
+}
+
+export function boundaryEdges({index,g},visit){
+  const rim=new Set()
+  for(let i=0;i<index.length;i+=3)for(let k=0;k<3;k++){
+    const a=index[i+k],b=index[i+(k+1)%3]
+    const id=Math.min(a,b)*g.v+Math.max(a,b)
+    if(!rim.delete(id))rim.add(id)
+  }
+  for(const id of rim)visit(Math.floor(id/g.v),id%g.v)
 }
 
 function fieldSample({starts,data,nx,nz,west,north}){
@@ -484,28 +502,28 @@ function relief(depthMap,metres,sun,n){
 }
 
 function stone(m,stage,height,surface,grain,deck){
-  const walk=m.map.name==='walkway',kerb=m.map.name==='kerb'
+  const kerb=m.map.name==='kerb'
   // The double-sided kerb ribbon has downward winding on its top lip.
   const n=negateOnBackSide(normalWorldGeometry)
-  const hit=relief(height,walk?.003:kerb?.006:.011,stage.optics.sunDir,n)
+  const hit=relief(height,kerb?.006:.011,stage.optics.sunDir,n)
   const dx=dFdx(uv()),dy=dFdy(uv())
   const sample=map=>texture(map,hit.xy).grad(dx,dy)
   const profile=sample(height)
   const up=smoothstep(.58,.93,n.y)
   const mottling=texture(grain,positionWorld.xz.div(7.21))
-  const cut=walk||kerb?float(0):smoothstep(.001,.01,surface.field.y.add(mottling.a.sub(.5).mul(.008)))
+  const cut=kerb?float(0):smoothstep(.001,.01,surface.field.y.add(mottling.a.sub(.5).mul(.008)))
     .oneMinus().mul(.65)
   const joint=profile.b.max(cut).mul(up)
   const sand=profile.a.mul(up)
   const base=sample(m.map).rgb
   const tint=materialReference('color','color')
-  const filled=mix(base,vec3(.39,.284,.161),sand.mul(walk?.13:.31))
+  const filled=mix(base,vec3(.39,.284,.161),sand.mul(.31))
   m.colorNode=filled.mul(tint).mul(joint.mul(-.55).add(1)).mul(mottling.r.sub(.5).mul(up).mul(.19).add(1))
   const rough=materialReference('roughness','float')
   const finish=m.roughnessMap?rough.mul(sample(m.roughnessMap).g):rough
-  m.roughnessNode=finish.mul(joint.mul(.54).add(up.mul(walk?-.02:-.125)).add(1)).clamp(.24,1)
+  m.roughnessNode=finish.mul(joint.mul(.54).add(up.mul(-.125)).add(1)).clamp(.24,1)
   const micro=sample(m.normalMap).rgb
-  const slope=profile.rg.sub(128/255).mul(up).mul(walk?.43:.88)
+  const slope=profile.rg.sub(128/255).mul(up).mul(.88)
   m.normalNode=normalMap(vec3(micro.xy.sub(.5).mul(.78).add(.5).add(slope),micro.z.max(.65)),vec2(m.normalScale.x))
   m.aoNode=joint.mul(-.65).add(1)
   m.emissiveNode=lanternSheen(stage,joint.oneMinus().mul(up).mul(mottling.r.add(.46)))
@@ -530,10 +548,12 @@ export function dressStreets(stage,net){
   for(const key of ['road','parking','ruban','stripe']){
     carriageway(upgrade(key),key,stage,surface,deck)
   }
-  for(const key of ['paving','cobbles','calade','island','oldPaving','sidewalk','kerb']){
+  for(const key of ['paving','cobbles','calade','island','oldPaving','kerb']){
     const m=upgrade(key)
     if(!charts.has(m.map))charts.set(m.map,heights(m.map))
     stone(m,stage,charts.get(m.map),surface,grain,deck)
   }
   for(const {obj} of batches)if(replacements.has(obj.material))obj.material=replacements.get(obj.material)
+  const paths=fieldSample(roadField(net,[],true))(surface.drift).toVar()
+  return {surface,grain,paths,lanternSheen,tile}
 }
