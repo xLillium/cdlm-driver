@@ -1,15 +1,16 @@
 import * as T from 'three/webgpu'
-import {normalViewGeometry} from 'three/tsl'
+import {attribute,float,normalViewGeometry} from 'three/tsl'
 import {loadModel,compressed,tex} from './assets.js'
 import {clamp} from './math.js'
 import {brushImpostor,crownTiles,FADE,GroundLayer,MARGIN,sprays} from './thicket.js'
 import {canopyNormals,shadeLeaves} from './foliage-shading.js'
 import {shadeLandmarkPlanting} from './planting.js'
+import {Topiary,shadeBark} from './foliage-craft.js'
 import {Grass} from './grass.js'
 
 const palette=[[.944,.98,.916],[.86,.94,.87],[.832,.894,.938],[.947,.965,.76],[.712,.813,.795]]
 // Estimated summer pigments for spreading oak, poplar, willow, ash and pine.
-const summer=[[.94,.97,.72],[.97,1,.76],[.72,.92,1],[.81,.94,.66],[.68,.82,.83]]
+const summer=[[.83,.91,.68],[1,.99,.69],[.76,.94,1.06],[.82,.95,.7],[.61,.78,.79]]
 const bladeTint=[[.93,.908,.749],[.882,.936,.914],[.997,1.006,.913],[.789,.947,.786]]
 const brushTint=[[.85,.888,.66],[.688,.781,.71],[1.036,.947,.608]]
 const mat4=new T.Matrix4(),dim=new T.Vector3(),color=new T.Color()
@@ -90,16 +91,19 @@ export class Woodland {
       ...(lit?{color:0xe5f2e3}:{emissive:0x10160c,emissiveIntensity:.57,color:0xdfebdb})})
     const trunks=new T.MeshStandardNodeMaterial({map:bark.map,normalMap:barkN,roughness:.97,
       normalScale:new T.Vector2(.47,.47),vertexColors:true})
-    foliage.positionNode=this.stage.wind.sway(10,.194,.081,1.08)
-    trunks.positionNode=this.stage.wind.sway(10,.194,.022,1.08)
+    const shell=lit?attribute('leafShell','float'):null
+    foliage.positionNode=stage.wind.sway(10,.194,.081,1.08,shell)
+    trunks.positionNode=stage.wind.sway(10,.194,.022,1.08,lit?float(0):null)
     const imp=this.imp=lit?brushImpostor(stage,crown):new T.MeshBasicNodeMaterial({...alpha(crown),alphaTest:.30})
     const thorns=this.thorns=new T.MeshStandardNodeMaterial({...alpha(leaves.map),roughness:.889,
       ...(lit?{color:0xd9e8c3}:{emissive:0x111705,emissiveIntensity:.47,color:0xc9daa2})})
-    thorns.positionNode=this.stage.wind.sway(1,.123,.22)
+    thorns.positionNode=stage.wind.sway(1,.123,.22,0,shell)
     if(lit){
+      this.sprays=leaves.map
+      shadeBark(stage,trunks)
       shadeLeaves(stage,foliage)
       shadeLeaves(stage,thorns)
-      for(const m of [foliage,trunks,thorns,imp])this.far.fadeDetail(m)
+      for(const m of [foliage,trunks,thorns,imp])this.far.fadeDetail(m,m===foliage||m===thorns)
     }else{
       const grassMat=this.grassMat=new T.MeshLambertNodeMaterial({...alpha(blade),alphaTest:.273,
         name:'Graminées · prairies',emissive:0x121608,emissiveIntensity:.72})
@@ -135,6 +139,13 @@ export class Woodland {
     this.district=this.parts.slice()
   }
   groundCover(){
+    // Both nurseries have finished loading before the reflection and
+    // instance-view lists are frozen. Reuse the boxwood atlas if present.
+    const shoots=this.stage.plants?.whorls??shadeLeaves(this.stage,new T.MeshStandardNodeMaterial({
+      map:this.sprays,vertexColors:true,side:T.DoubleSide,alphaTest:.39,alphaToCoverage:true
+    }))
+    this.topiary=new Topiary(this,shoots)
+    this.district.push(this.topiary.mesh)
     this.cover=new Grass(this.stage,this.net)
     this.parts.push(...this.cover.parts)
   }
@@ -143,6 +154,7 @@ export class Woodland {
     const lit=this.stage.backend==='WebGPU'
     if(lit){
       this.cover?.update(focus)
+      this.topiary.focus.value.set(x,z)
       if(!this.landmarkPlanting){
         shadeLandmarkPlanting(this.stage)
         this.landmarkPlanting=true
@@ -161,6 +173,7 @@ export class Woodland {
     if((x-this.lastX)**2+(z-this.lastZ)**2<3.96**2&&quality===this.quality)return
     this.lastX=x;this.lastZ=z;this.quality=quality
     for(const obj of this.district)obj.count=0
+    this.topiary?.update(focus)
     const reach=Math.ceil(mid/48),trees=this.net.map.trees
     const u=Math.floor(x/48),v=Math.floor(z/48),lots=this.lots
     lots.length=0
