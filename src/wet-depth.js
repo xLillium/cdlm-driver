@@ -1,4 +1,4 @@
-import {StorageTexture,FloatType,RedFormat,NearestFilter,Vector2} from 'three/webgpu'
+import {StorageTexture,FloatType,RGFormat,NearestFilter,Vector2} from 'three/webgpu'
 import {Fn,If,Loop,Break,uniform,step,texture,textureLoad,textureSize,textureStore,
   ivec2,vec2,vec4,min,max,globalId,int,float,abs,reference,
   perspectiveDepthToViewZ,logarithmicDepthToViewZ} from 'three/tsl'
@@ -8,18 +8,20 @@ import {Fn,If,Loop,Break,uniform,step,texture,textureLoad,textureSize,textureSto
 // Round the edge footprints up and clamp each texel before the reduction.
 function reduce4(source,reversed,name){
   const dst=new StorageTexture(1,1)
-  dst.name=name;dst.format=RedFormat;dst.type=FloatType
+  dst.name=name;dst.format=RGFormat;dst.type=FloatType
   dst.minFilter=dst.magFilter=NearestFilter
-  const near=reversed?max:min
+  const near=reversed?max:min,far=reversed?min:max
   const kernel=Fn(()=>{
     const cell=ivec2(globalId.xy),base=cell.mul(4)
     const limit=ivec2(textureSize(texture(source),0)).sub(1)
-    let depth
+    let front,back
     for(let i=0;i<16;i++){
-      const d=textureLoad(source,base.add(ivec2(i%4,i>>2)).min(limit)).r
-      depth=i?near(depth,d):d
+      const d=textureLoad(source,base.add(ivec2(i%4,i>>2)).min(limit))
+      const last=source.isDepthTexture?d.r:d.g
+      front=i?near(front,d.r):d.r
+      back=i?far(back,last):last
     }
-    textureStore(dst,cell,vec4(depth,0,0,1))
+    textureStore(dst,cell,vec4(front,back,0,1))
   })().computeKernel([8,8,1]).setName(name)
   const dispatch=[0,0,1]
   function update(renderer,w,h){
@@ -45,6 +47,8 @@ export class WetDepth{
     image.updateBefore=frame=>{
       draw(frame)
       if(stage.wetness<=.0005)return
+      // Keep allocations stable while adaptive resolution changes the
+      // viewport within this target. March only the live rectangle.
       const {width:w,height:h}=image.renderTarget
       this.size.value.set(view.width,view.height)
       a.update(renderer,w,h)
@@ -58,9 +62,13 @@ export class WetDepth{
     const eps=float(.025).div(speed)
     const forward=step(0,extent)
     const inv=forward.mul(2).sub(1).div(abs(extent).max(.0001))
-    const t=float(1.7).div(speed).toVar()
+    // Interleaved gradient noise is stable across stationary frames.
+    // Jitter only the first footprint. Later steps land at exact cell exits.
+    const pixel=at.mul(this.size).floor()
+    const jitter=pixel.x.mul(.06711056).add(pixel.y.mul(.00583715)).fract().mul(52.982).fract()
+    const t=jitter.mul(1.45).add(1.25).div(speed).toVar()
     const level=int(1).toVar()
-    Loop({start:int(0),end:int(54),condition:'<'},()=>{
+    Loop({start:int(0),end:int(64),condition:'<'},()=>{
       const q=at.add(delta.mul(t)).toVar()
       If(abs(q.x.sub(.5)).max(abs(q.y.sub(.5))).greaterThan(.5).or(t.greaterThan(1)),()=>{Break()})
       const pitch=level.equal(2).select(16,level.equal(1).select(4,1))
@@ -70,20 +78,24 @@ export class WetDepth{
       const next=t.add(exit.x.min(exit.y).max(0)).add(eps).min(1.00001).toVar()
       const refine=float(0).toVar()
       If(level.greaterThan(0),()=>{
-        const front=float(0).toVar()
-        If(level.equal(2),()=>{front.assign(textureLoad(this.b,ivec2(cell)).r)})
-          .Else(()=>{front.assign(textureLoad(this.a,ivec2(cell)).r)})
-        const closest=this.z(front,this.near,this.far).negate()
-        If(depthAt(next).greaterThan(closest),()=>{refine.assign(1)})
+        // Skip a tile entirely in front of the ray origin, too. Otherwise
+        // a foreground silhouette consumes the budget one pixel at a time.
+        const bounds=vec2(0).toVar()
+        If(level.equal(2),()=>{bounds.assign(textureLoad(this.b,ivec2(cell)).rg)})
+          .Else(()=>{bounds.assign(textureLoad(this.a,ivec2(cell)).rg)})
+        const closest=this.z(bounds.x,this.near,this.far).negate()
+        const farthest=this.z(bounds.y,this.near,this.far).negate()
+        If(depthAt(next).greaterThan(closest).and(farthest.greaterThan(z.add(.036))),()=>{refine.assign(1)})
       }).Else(()=>{
         const dist=sceneAt(q)
         If(depthAt(next).greaterThan(dist).and(dist.greaterThan(z.add(.036))),()=>{
-          high.assign(next.sub(eps))
+          low.assign(t.sub(eps).max(0))
+          high.assign(next.sub(eps).max(t))
           Break()
         })
       })
       If(refine.greaterThan(0),()=>{level.subAssign(1)}).Else(()=>{
-        low.assign(t);t.assign(next);level.assign(level.add(1).min(2))
+        t.assign(next);level.assign(level.add(1).min(2))
       })
     })
   }

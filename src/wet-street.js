@@ -1,8 +1,9 @@
 import * as T from 'three/webgpu'
 import {Fn,If,Loop,Break,uniform,renderGroup,materialReference,vec2,vec3,vec4,float,int,positionWorld,cameraPosition,
   normalWorldGeometry,texture,texture3DLevel,screenSize,dFdx,dFdy,reflect,cross,
-  mix,dot,smoothstep,pow,abs} from 'three/tsl'
+  mix,dot,smoothstep,pow,abs,transpose} from 'three/tsl'
 import {paintFill} from './vernis.js'
+import {impacts} from './shower.js'
 
 // Relative amount of standing water captured by each finish. Use the existing
 // half-float scene alpha to carry a negative return for wetted paving. All
@@ -24,6 +25,14 @@ function lampGlint(lamps){
   const along=dot(reflected,source).clamp(0,1)
   const gloss=pow(along,6).div(across.mul(across).mul(114).add(1))
   return lamps.color.mul(lamps.sample.w).mul(gloss).mul(.51)
+}
+
+// Compress by peak rather than by channel so very hot lamps keep their
+// colour. The shoulder stays below the scene's linear bloom threshold.
+function limitLight(rgb){
+  const peak=rgb.r.max(rgb.g).max(rgb.b).max(.78)
+  const excess=peak.sub(.78)
+  return rgb.mul(excess.mul(.31).div(excess.add(.31)).add(.78).div(peak))
 }
 
 export class WetStreet {
@@ -70,14 +79,26 @@ export class WetStreet {
         if(stage.reflections.bare)return vec4(lit,color.a)
         return vec4(lit.add(builder.material.userData.primaryPaint?body:livery),color.a)
       }
-      if(!builder.material.userData.surfaceFilm)return color
+      const street=builder.material.userData.surfaceFilm
+      const water=builder.material.rainFilm
+      if(!street&&!water)return color
       const polish=builder.material.roadPolish
       return Fn(()=>{
         const result=color.toVar()
         // Keep the rubber dark nearby. The tighter sky reflection only
         // emerges up the lane, then yields to the wet film.
-        result.rgb.addAssign(polish?dryRoad.mul(polish.mul(glancing.pow2()).mul(3.2).add(1)):dryRoad)
+        if(street)result.rgb.addAssign(polish?dryRoad.mul(polish.mul(glancing.pow2()).mul(3.2).add(1)):dryRoad)
         If(stage.optics.wetness.greaterThan(.0005),()=>{
+          if(stage.backend==='WebGPU'){
+            // Secondary finishes (utility covers, patch repairs) retain
+            // a damp lobe without claiming a full depth of standing water.
+            const film=water??factor.mul(stage.skylight.openness).mul(.30).add(.04)
+            const wet=stage.optics.wetness
+            const light=glint.mul(wet).mul(film.mul(1.14).add(.29))
+            result.rgb.assign(limitLight(result.rgb.add(light)))
+            result.a.assign(this.enabled.greaterThan(.5).select(film.negate(),1))
+            return
+          }
           result.rgb.addAssign(glint.mul(stage.optics.wetness).mul(factor))
           const film=polish?factor.mul(polish.mul(.13).add(1)):factor
           result.a.assign(this.enabled.greaterThan(.5).select(film.negate(),1))
@@ -109,10 +130,50 @@ export class WetStreet {
     this.gain.value.set(car.lights?.56:0,(car.lights?.34:.019)+braking*1.12)
   }
 
+  surface(point,z,alpha,local,footprint){
+    const {stage}=this
+    const {wetness,rain}=stage.optics
+    const {chop,rings}=stage.water.kit
+    const t=stage.water.time,xy=point.xz
+    const coverage=alpha.negate().sub(.04).max(0)
+    const damp=coverage.div(.30).clamp()
+    const pool=coverage.sub(.30).div(.65).clamp().toVar()
+    const film=damp.mul(.265).add(pool.mul(.735)).mul(wetness).mul(smoothstep(71,115,z).oneMinus())
+    const level=z.mul(.16).max(1).log2()
+    const wide=texture(chop,xy.div(19.3)).level(level).rg.sub(.5)
+    const fine=texture(chop,xy.div(3.78)).level(level.add(1.38)).rg.sub(.5)
+    const small=texture3DLevel(rings,vec3(xy.mul(.53),t.mul(1.11)),0).rg.sub(128/255)
+    const hit=impacts(xy,t,footprint,this.eye.sub(point).normalize())
+    const active=pool.mul(rain).mul(smoothstep(6,23,z).oneMinus())
+    const resolved=smoothstep(.008,.025,footprint).oneMinus()
+    const ripple=small.mul(.098).mul(resolved).add(hit.normal.mul(.047)).mul(active)
+    const wave=wide.mul(.014).add(fine.mul(pool.mul(-.071).add(.095))).add(ripple)
+    const slope=transpose(this.viewToWorld).mul(vec3(wave.x,0,wave.y))
+    const normal=mix(local,this.up,pool.mul(.72)).add(slope).normalize().toVar()
+    const glint=hit.crest.mul(.215).add(hit.crown.mul(.64)).add(dot(small,small).mul(.19).mul(resolved)).mul(active)
+    return {normal,pool,film,glint}
+  }
+
+  fallbackSurface(xy,z,alpha,local){
+    const {rain,wetness}=this.stage.optics
+    const {chop,rings}=this.stage.water.kit
+    const range=smoothstep(9,53,z).oneMinus(),t=this.stage.water.time
+    const level=z.mul(.11).max(1).log2()
+    const wide=texture(chop,xy.div(22.7)).level(level)
+    const fine=texture(chop,vec2(xy.x.add(xy.y.mul(.54)),xy.y.sub(xy.x.mul(.54))).div(4.44)).level(level.add(1.43))
+    const ripple=texture3DLevel(rings,vec3(xy.mul(.735),t.mul(1.24)),0).rg.sub(.502)
+    const pit=wide.b.mul(.68).add(fine.b.mul(.32))
+    const pool=smoothstep(.439,.595,pit.add(wetness.sub(1).mul(.25)))
+    const film=pool.mul(.645).add(.295).mul(alpha.negate()).mul(wetness).mul(smoothstep(71,115,z).oneMinus())
+    const wave=wide.rg.sub(.5).mul(.005).add(fine.rg.sub(.5).mul(.055))
+      .add(ripple.mul(.057).mul(range).mul(rain))
+    const normal=local.add(vec3(wave.mul(pool.mul(-.53).add(1.34)),0)).normalize().toVar()
+    return {normal,pool,film}
+  }
+
   compose(color,at,z,sceneAt,lost=null){
     const {focal,viewToWorld,eye,up,stage}=this
-    const {rain,wetness}=stage.optics
-    const {chop,rings}=stage.water.kit
+    const {wetness}=stage.optics
     const pixel=stage.optics.viewport.surface(color,at)
     if(lost)pixel.rgb.assign(pixel.rgb.sub(lost).max(0))
     // Screen UV starts at the top on both backends. Compute the local
@@ -121,32 +182,36 @@ export class WetStreet {
     const p=ray.mul(z).toVar()
     const face=cross(dFdx(p),dFdy(p))
     const n=face.div(dot(face,face).max(1e-20).sqrt()).toVar()
+    const gpu=stage.backend==='WebGPU'
+    const footprint=gpu?dFdx(p).length().max(dFdy(p).length()).toVar():null
     If(pixel.a.lessThan(-.035).and(z.lessThan(115)).and(wetness.greaterThan(.0005)),()=>{
       const point=viewToWorld.mul(p).add(eye).toVar()
-      const xy=point.xz
-      const range=smoothstep(9,53,z).oneMinus()
-      const t=stage.water.time
-      // Two skewed metres-based bands keep the hollows fixed to the world
-      // through corners. Small impacts move only the thin layer above them.
-      const level=z.mul(.11).max(1).log2()
-      const wide=texture(chop,xy.div(22.7)).level(level)
-      const fine=texture(chop,vec2(xy.x.add(xy.y.mul(.54)),xy.y.sub(xy.x.mul(.54))).div(4.44)).level(level.add(1.43))
-      const ripple=texture3DLevel(rings,vec3(xy.mul(.735),t.mul(1.24)),0).rg.sub(.502)
-      const pit=wide.b.mul(.68).add(fine.b.mul(.32))
-      const pool=smoothstep(.439,.595,pit.add(wetness.sub(1).mul(.25)))
-      const film=pool.mul(.645).add(.295).mul(pixel.a.negate()).mul(wetness).mul(smoothstep(71,115,z).oneMinus())
-      const wave=wide.rg.sub(.5).mul(.005).add(fine.rg.sub(.5).mul(.055))
-        .add(ripple.mul(.057).mul(range).mul(rain))
       const alignment=dot(up,n)
       const local=mix(up,n.mul(alignment.sign()),smoothstep(.927,.995,abs(alignment))).normalize()
-      const normal=local.add(vec3(wave.mul(pool.mul(-.53).add(1.34)),0)).normalize().toVar()
+      const {normal,pool,film,glint}=gpu?this.surface(point,z,pixel.a,local,footprint):
+        this.fallbackSurface(point.xz,z,pixel.a,local)
       const incoming=ray.normalize()
       const bounce=reflect(incoming,normal).toVar()
       const facing=dot(incoming.negate(),normal).clamp(0,1)
       const fresnel=pow(facing.oneMinus(),4.3).mul(.74).add(.157)
-      const reflected=this.trace(at,z,p,bounce,color,sceneAt,pool)
-      const weight=reflected.a.mul(film).mul(fresnel)
-      pixel.rgb.assign(mix(pixel.rgb,reflected.rgb,weight))
+      const reflected=this.trace(at,z,p,bounce,color,sceneAt,pool,point)
+      if(gpu){
+        const sky=stage.skylight.sky.mul(mix(float(.31),float(.104),stage.optics.night))
+        // Continue a miss into the visible sky when available, falling
+        // back to diffuse vault irradiance at silhouettes and off screen.
+        const q=bounce.xy.mul(focal).mul(vec2(.5,-.5)).div(bounce.z.negate().max(.1)).add(.5)
+        const edge=smoothstep(.41,.5,abs(q.x.sub(.5)).max(abs(q.y.sub(.5)))).oneMinus()
+        const distant=smoothstep(160,610,sceneAt(q)).mul(edge).mul(pool)
+        const ambient=mix(mix(pixel.rgb,sky,.58),color.sample(q).level(0).rgb.min(.83),distant.mul(.68))
+        const reflection=mix(ambient,reflected.rgb,reflected.a.mul(.95))
+        const weight=film.mul(fresnel.add(pool.mul(.135))).min(.89)
+        pixel.rgb.assign(mix(pixel.rgb,reflection,weight))
+        const catchLight=sky.mul(stage.optics.night.mul(3.2).add(1)).add(reflection.mul(.69)).add(pixel.rgb.mul(.31))
+        pixel.rgb.addAssign(catchLight.mul(glint).mul(wetness))
+      }else{
+        const weight=reflected.a.mul(film).mul(fresnel)
+        pixel.rgb.assign(mix(pixel.rgb,reflected.rgb,weight))
+      }
       // Analytic light lobes avoid holes when the low tail lights are
       // hidden by the boot in chase view. Mounts follow the sprung body.
       const toTail=this.tails.xyz.sub(point)
@@ -166,13 +231,15 @@ export class WetStreet {
           const lobe=pow(align,7).div(off.mul(off).mul(86).add(1))
           streak.addAssign(lobe.div(dot(d,d).mul(.56).add(.52)))
         }
-        pixel.rgb.addAssign(tint.mul(streak).mul(film).mul(smoothstep(.015,.39,out)))
+        const lobe=gpu?film.mul(.88).add(wetness.mul(.24)).mul(glint.mul(2.2).add(1)):film
+        pixel.rgb.addAssign(tint.mul(streak).mul(lobe).mul(smoothstep(.015,.39,out)))
       })
+      if(gpu)pixel.rgb.assign(limitLight(pixel.rgb))
     })
     return pixel.rgb
   }
 
-  trace(at,z,p,ray,color,sceneAt,pool){
+  trace(at,z,p,ray,color,sceneAt,pool,point){
     // Step along the projected segment. Reciprocal depth is linear here.
     // Decode camera depth before comparison. Reject foreground occluders,
     // discontinuities and hits on the road itself.
@@ -198,10 +265,11 @@ export class WetStreet {
       low.assign(t)
     })
     If(high.greaterThan(0),()=>{
-      Loop(this.stage.transport.dense?6:4,()=>{
+      Loop(this.hierarchy?5:this.stage.transport.dense?6:4,()=>{
         const mid=low.add(high).mul(.5).toVar()
         const dist=sceneAt(at.add(delta.mul(mid)))
-        If(depthAt(mid).greaterThan(dist),()=>{high.assign(mid)}).Else(()=>{low.assign(mid)})
+        const behind=depthAt(mid).greaterThan(dist)
+        If(this.hierarchy?behind.and(dist.greaterThan(z.add(.036))):behind,()=>{high.assign(mid)}).Else(()=>{low.assign(mid)})
       })
       const hit=at.add(delta.mul(high)).toVar()
       const dist=sceneAt(hit)
@@ -210,6 +278,25 @@ export class WetStreet {
       const weight=smoothstep(tolerance,tolerance.mul(4),abs(error)).oneMinus()
       const edge=smoothstep(.46,.5,abs(hit.x.sub(.5)).max(abs(hit.y.sub(.5)))).oneMinus()
       const sample=color.sample(hit).level(0).toVar()
+      if(this.hierarchy){
+        // Grow an anisotropic cone with projected ray travel. Very short
+        // paths below the car still see a disturbed film, not a second
+        // perfectly legible number plate.
+        const nearBody=smoothstep(.94,2.88,this.tails.xyz.sub(point).length()).oneMinus()
+        const travel=delta.mul(high).mul(screenSize).length()
+        const rough=pool.oneMinus().pow2()
+        const radius=travel.mul(.049).add(2).min(16).mul(rough).add(nearBody.mul(6.4)).add(.89)
+        const cone=vec2(.55,1).mul(radius).div(screenSize)
+        const sum=sample.rgb.min(1.09).mul(2).toVar()
+        for(const [x,y] of [[.28,.94],[.88,-.32],[.43,.31]]){
+          const offset=cone.mul(vec2(x,y))
+          sum.addAssign(color.sample(hit.add(offset)).level(0).rgb.min(1.09))
+          sum.addAssign(color.sample(hit.sub(offset)).level(0).rgb.min(1.09))
+        }
+        const confidence=weight.mul(edge).mul(smoothstep(-.04,.46,sample.a))
+        result.assign(vec4(sum.mul(.125),confidence))
+        return
+      }
       const aperture=vec2(1.54,4.27).div(screenSize).mul(pool.mul(-.69).add(1))
       const a=color.sample(hit.add(aperture)).level(0)
       const b=color.sample(hit.sub(aperture)).level(0)

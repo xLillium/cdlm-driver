@@ -42,7 +42,7 @@ export class Optics {
     const {surface:attributes,bounce,motion,direct}=transportBuffers(stage,image,view)
     const screenBounce=stage.transport.gi?new ScreenBounce(stage,color,depth,attributes,motion):null
     stage.mist.connect(image,view)
-    if(stage.transport.hiz)stage.wetStreet.hierarchy=new WetDepth(stage,image,view)
+    if(stage.backend==='WebGPU')stage.wetStreet.hierarchy=new WetDepth(stage,image,view)
     const gtao=this.gtao=ao(depth,new ContactNormal(depth,camera,renderer.reversedDepthBuffer,view,attributes),camera)
     gtao.resolutionScale=this.ambientScale()
     gtao.radius.value=1.48

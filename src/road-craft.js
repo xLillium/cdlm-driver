@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {Fn,If,Loop,Break,storage,positionWorld,cameraPosition,normalWorldGeometry,negateOnBackSide,uv,
   materialReference,materialColor,materialRoughness,normalMap,texture,vec2,vec3,
-  int,float,mix,dot,cross,dFdx,dFdy,fwidth,smoothstep} from 'three/tsl'
+  int,float,vec4,mix,dot,cross,dFdx,dFdy,fwidth,smoothstep} from 'three/tsl'
 import {clamp,random,smooth} from './math.js'
 import {laneOffset} from './network.js'
 
@@ -9,7 +9,7 @@ import {laneOffset} from './network.js'
 // Keep a small read-only list per 6 m square instead of interpolating
 // distances from its vertices. Each segment occupies two vec4s:
 // origin XZ, unit direction, length, elevation, grade, lane offset.
-// Offset < 0 is a physical edge. Both ends are capped in the shader.
+// Offset -1 is a physical edge. Both ends are capped in the shader.
 const cellSize=6
 export function roadField(net,parts){
   const [west,north,east,south]=net.extent
@@ -30,6 +30,15 @@ export function roadField(net,parts){
       const a=pts[i-1],b=pts[i]
       segment(a.x,a.z,a.y,b.x,b.z,b.y,offset)
     }
+  }
+  // The sky probes are wider than an individual café canopy. Put the
+  // surveyed mast centres in the same grid as the kerbs. A point has no
+  // tangent or length and the last component carries its negative radius.
+  for(const {name,ring,base} of net.map.terraces?.solids??[]){
+    if(name!=='Pied de parasol')continue
+    const x=ring.reduce((s,p)=>s+p[0],0)/ring.length
+    const z=ring.reduce((s,p)=>s+p[1],0)/ring.length
+    lines.push(x,z,0,0,0,base,0,-1.47)
   }
   for(const {g,pos:p,uv,index} of parts){
     const edge=(a,b)=>segment(p[3*a],p[3*a+2],p[3*a+1],p[3*b],p[3*b+2],p[3*b+1],-1)
@@ -56,7 +65,7 @@ export function roadField(net,parts){
     for(let i=0;i<lines.length;i+=8){
       const x=lines[i]-west,z=lines[i+1]-north,len=lines[i+4]
       const u=x+lines[i+2]*len,v=z+lines[i+3]*len
-      const pad=lines[i+7]<0?.65:lines[i+7]+1.65
+      const pad=len===0?2:lines[i+7]<0?.65:lines[i+7]+1.65
       const a=Math.max(0,Math.floor((Math.min(x,u)-pad)/cellSize))
       const b=Math.min(nx-1,Math.floor((Math.max(x,u)+pad)/cellSize))
       const c=Math.max(0,Math.floor((Math.min(z,v)-pad)/cellSize))
@@ -83,7 +92,7 @@ function fieldSample({starts,data,nx,nz,west,north}){
     const p=positionWorld
     const cell=p.xz.sub(vec2(west,north)).div(cellSize).floor().clamp(vec2(0),vec2(nx-1,nz-1))
     const key=int(cell.x.add(cell.y.mul(nx)))
-    const wander=drift.toVar(),distances=vec3(1).toVar()
+    const wander=drift.toVar(),distances=vec4(1).toVar()
     Loop({start:int(cells.element(key)),end:int(cells.element(key.add(1))),type:'int',condition:'<'},({i})=>{
       const s=lines.element(i.mul(2)).toVar()
       const meta=lines.element(i.mul(2).add(1)).toVar()
@@ -93,7 +102,10 @@ function fieldSample({starts,data,nx,nz,west,north}){
       const dy=p.y.sub(meta.y.add(t.mul(meta.z))).abs().sub(.65).max(0)
       const end=along.sub(t).pow2().add(dy.pow2())
       If(meta.w.lessThan(0),()=>{
-        distances.y.assign(distances.y.min(off.pow2().add(end)))
+        If(meta.x.equal(0),()=>{
+          const r=dot(q,q).add(dy.pow2()).div(meta.w.pow2())
+          distances.w.assign(distances.w.min(smoothstep(.43,1.34,r)))
+        }).Else(()=>{distances.y.assign(distances.y.min(off.pow2().add(end)))})
       }).Else(()=>{
         const lane=off.sub(meta.w).abs()
         const wheel=lane.sub(.762).add(wander)
@@ -101,7 +113,7 @@ function fieldSample({starts,data,nx,nz,west,north}){
         distances.z.assign(distances.z.min(off.pow2().add(end)))
       })
     })
-    return distances.sqrt()
+    return vec4(distances.xyz.sqrt(),distances.w)
   })
 }
 
@@ -174,14 +186,65 @@ function suspensionDeck({x,z,dx,dz,len}){
   const y=u.mul(u.mul(-2.6387).add(2.6722)).add(46.2101)
   const deck=positionWorld.y.sub(y).abs().lessThan(.09).and(t.lessThan(3.01))
     .and(s.greaterThan(-.05)).and(s.lessThan(len+.05))
-  let station=s.sub(.015).abs().min(s.sub(len-.015).abs())
-  for(const a of [44.893,134.958,224.978,315.068])station=station.min(s.sub(a).abs())
+  let arch=s.sub(44.893).abs()
+  for(const a of [134.958,224.978,315.068])arch=arch.min(s.sub(a).abs())
+  const station=s.sub(.015).abs().min(s.sub(len-.015).abs()).min(arch)
   const pixel=fwidth(s).mul(.5).max(.002)
   const fade=smoothstep(.042,.18,pixel).oneMinus()
   const band=(d,r)=>smoothstep(pixel.negate(),pixel,d.sub(r)).oneMinus().mul(fade)
   const bed=deck.select(band(station,.166),0)
   const steel=deck.select(band(station.sub(.058).abs(),.018),0)
-  return {bed,steel,gutter:deck.select(t.sub(3.005).abs(),1)}
+  const underArch=positionWorld.y.sub(y).abs().lessThan(.32).and(t.lessThan(4.5))
+  const opening=underArch.select(smoothstep(.68,2.52,arch).mul(.69).add(.31),1)
+  return {bed,steel,gutter:deck.select(t.sub(3.005).abs(),1),opening}
+}
+
+// One metre frame through asphalt, painted lines, flush aprons and stone.
+function streetGrain(grain,sample){
+  const p=positionWorld.xz
+  const alternate=vec2(p.x.mul(.81).add(p.y.mul(.586)),p.y.mul(.81).sub(p.x.mul(.586)))
+  const large=texture(grain,p.div(31.37))
+  const detail=texture(grain,alternate.div(13.71))
+  const grit=texture(grain,p.div(8.43))
+  const drift=large.g.sub(.5).mul(.19).add(detail.r.sub(.5).mul(.058))
+  const field=sample(drift).toVar()
+  return {alternate,large,detail,grit,drift,field}
+}
+
+// Height of the water table relative to the substrate. Three spatial
+// bands describe settling, shallow hollows and a broken capillary lip.
+function drainage(m,stage,{field,large,detail,grit},deck,up,joint=null){
+  const wet=stage.optics.wetness
+  const portal=smoothstep(-.65,.96,stage.shower.clearance(positionWorld))
+  const open=smoothstep(.065,.345,stage.skylight.openness).mul(field.w).mul(deck.opening).mul(portal)
+  const exposure=open.mul(.79).add(.21).mul(up)
+  const channel=smoothstep(.04,.44,field.y.min(deck.gutter)).oneMinus()
+  const track=smoothstep(.024,.44,field.x).oneMinus()
+  const crown=smoothstep(.03,.78,field.z).oneMinus()
+  const basin=large.g.sub(.5).mul(.39).add(detail.r.sub(.5).mul(.44))
+    .add(grit.g.sub(.5).mul(.37)).add(grit.a.sub(.5).mul(.034))
+  const head=basin.add(channel.mul(.145)).add(track.mul(.138)).sub(crown.mul(.095))
+    .sub(wet.oneMinus().mul(.39)).sub(open.oneMinus().mul(.31))
+  // Profile B is depth below the parallax-corrected crown, not albedo.
+  // Joints fill before the lip overtops. The narrow transition is also
+  // a darker band of saturated pores around the free water.
+  const level=joint?head.add(smoothstep(.022,.52,joint).mul(.32)).sub(.067):head.sub(.076)
+  // Integrate the waterline over the pixel, especially a mortar groove
+  // foreshortened to less than one pixel at the far end of a street.
+  const width=fwidth(level).mul(.43).clamp(.042,.146)
+  const pool=smoothstep(width.negate(),width,level).mul(open).mul(up).toVar()
+  const rim=smoothstep(-.092,.006,level).mul(pool.oneMinus()).mul(open)
+  const damp=exposure.mul(wet)
+  const absorb=pool.mul(.31).add(rim.mul(.36)).add(basin.mul(.14)).add(joint?.47:.17)
+  const dry=m.colorNode,rough=m.roughnessNode
+  const active=wet.greaterThan(.0005)
+  m.colorNode=active.select(dry.mul(absorb.mul(damp).oneMinus()),dry)
+  // Keep the GGX base broad even underneath the separate water interface.
+  const satin=pool.mul(-.17).sub(rim.mul(.09)).add(joint?.54:.49).add(open.oneMinus().mul(.23))
+  m.roughnessNode=active.select(mix(rough,satin,wet.mul(up)).clamp(.27,1),rough)
+  // A monotone coverage code survives MSAA resolves and bilinear sampling.
+  // The first interval is damp substrate, the second is standing water.
+  m.rainFilm=exposure.mul(.30).add(pool.mul(.65)).add(up.mul(.04))
 }
 
 // Keep the ordinary shadowed directional beam, GGX, probes, street lights
@@ -205,14 +268,8 @@ class StreetLight extends T.PhysicalLightingModel {
   }
 }
 
-function carriageway(m,key,stage,sample,grain,deck){
-  const p=positionWorld.xz
-  const alternate=vec2(p.x.mul(.81).add(p.y.mul(.586)),p.y.mul(.81).sub(p.x.mul(.586)))
-  const large=texture(grain,p.div(31.37))
-  const detail=texture(grain,alternate.div(13.71))
-  const grit=texture(grain,p.div(8.43))
-  const drift=large.g.sub(.5).mul(.19).add(detail.r.sub(.5).mul(.058))
-  const field=sample(drift).toVar()
+function carriageway(m,key,stage,surface,deck){
+  const {alternate,large,detail,grit,drift,field}=surface
   const edge=field.y.min(deck.gutter)
   const path=field.x
   const view=cameraPosition.sub(positionWorld)
@@ -232,6 +289,7 @@ function carriageway(m,key,stage,sample,grain,deck){
     m.maskNode=deck.bed.lessThan(.5)
     m.colorNode=mix(materialColor.rgb,resin,up)
     m.roughnessNode=materialRoughness.mul(rut.mul(-.16).add(1))
+    drainage(m,stage,surface,deck,up)
     return
   }
   // Alternate a second, rotated aggregate sample with the original. The
@@ -273,6 +331,7 @@ function carriageway(m,key,stage,sample,grain,deck){
     .mul(sun.y.max(0)).mul(inside).mul(wet.mul(-.68).add(1))
   const powder=polish.oneMinus().mul(.32).add(dust.mul(.59)).mul(wet.oneMinus()).mul(tar.oneMinus()).mul(inside)
   m.setupLightingModel=()=>new StreetLight(stage.sun,shadow.mul(.39).oneMinus(),sparkle,powder)
+  drainage(m,stage,surface,deck,up)
 }
 
 // The archive retains colour, normal and (sometimes) roughness, not
@@ -396,7 +455,7 @@ function relief(depthMap,metres,sun,n){
   })().toVar()
 }
 
-function stone(m,stage,height,field,grain){
+function stone(m,stage,height,surface,grain,deck){
   const walk=m.map.name==='walkway',kerb=m.map.name==='kerb'
   // The double-sided kerb ribbon has downward winding on its top lip.
   const n=negateOnBackSide(normalWorldGeometry)
@@ -406,7 +465,7 @@ function stone(m,stage,height,field,grain){
   const profile=sample(height)
   const up=smoothstep(.58,.93,n.y)
   const mottling=texture(grain,positionWorld.xz.div(7.21))
-  const cut=walk||kerb?float(0):smoothstep(.001,.01,field(float(0)).y.add(mottling.a.sub(.5).mul(.008)))
+  const cut=walk||kerb?float(0):smoothstep(.001,.01,surface.field.y.add(mottling.a.sub(.5).mul(.008)))
     .oneMinus().mul(.65)
   const joint=profile.b.max(cut).mul(up)
   const sand=profile.a.mul(up)
@@ -422,12 +481,14 @@ function stone(m,stage,height,field,grain){
   m.normalNode=normalMap(vec3(micro.xy.sub(.5).mul(.78).add(.5).add(slope),micro.z.max(.65)),vec2(m.normalScale.x))
   m.aoNode=joint.mul(-.65).add(1)
   m.setupLightingModel=()=>new StreetLight(stage.sun,hit.z.mul(-.74).add(1))
+  drainage(m,stage,surface,deck,up,joint)
 }
 
 export function dressStreets(stage,net){
   const {mats,batches}=stage
   const sample=fieldSample(roadField(net,batches.map(t=>t.part)))
   const grain=dressing(),deck=suspensionDeck(net.deck)
+  const surface=streetGrain(grain,sample)
   const replacements=new Map(),charts=new Map()
   function upgrade(key){
     const source=mats[key],m=new T.MeshStandardNodeMaterial()
@@ -437,12 +498,12 @@ export function dressStreets(stage,net){
     return m
   }
   for(const key of ['road','parking','ruban','stripe']){
-    carriageway(upgrade(key),key,stage,sample,grain,deck)
+    carriageway(upgrade(key),key,stage,surface,deck)
   }
   for(const key of ['paving','cobbles','calade','island','oldPaving','sidewalk','kerb']){
     const m=upgrade(key)
     if(!charts.has(m.map))charts.set(m.map,heights(m.map))
-    stone(m,stage,charts.get(m.map),sample,grain)
+    stone(m,stage,charts.get(m.map),surface,grain,deck)
   }
   for(const {obj} of batches)if(replacements.has(obj.material))obj.material=replacements.get(obj.material)
 }
