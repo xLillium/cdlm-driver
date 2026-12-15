@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {attribute,cameraPosition,cameraViewMatrix,dot,float,fwidth,materialColor,mix,normalMap,normalViewGeometry,
+import {attribute,cameraPosition,cameraViewMatrix,dFdx,dFdy,dot,float,fwidth,materialColor,mix,normalMap,normalViewGeometry,
   normalWorldGeometry,output,positionWorld,smoothstep,texture,uv,vec2,vec3,vec4} from 'three/tsl'
 import {Grid,clamp,random,smooth} from './math.js'
 import {copyPositions} from './landmark-streams.js'
@@ -201,16 +201,57 @@ function matte(m,stage,rough,slope,film){
   if(film)m.rainFilm=film.mul(stage.skylight.openness.mul(.78).add(.22))
 }
 
+// Unroll the north footway from the parking return to the crossing. These
+// are the NORD kerb vertices in the station's metre frame (martin.py).
+// Along the straight parking inset the setback is exactly four courses.
+function stationFootway(part){
+  const rim=[[4.729,-19.941],[6.988,-19.392],[10.286,-17.981],[14.648,-15.726],
+    [16.346,-15.089],[18.611,-14.667],[19.842,-14.649]]
+  const {pos,uv}=part
+  for(let i=0;i<pos.length/3;i++){
+    const x=pos[3*i]-gare.x,z=pos[3*i+2]-gare.z
+    const u=x*gare.c-z*gare.s,v=x*gare.s+z*gare.c
+    // Continue the straight run past the west end so triangles straddling
+    // the parking return interpolate within a single UV frame.
+    if(v> -14)continue
+    let along=u-rim[0][0],across=v-rim[0][1]
+    if(along>.02){
+      let start=0,best=Infinity
+      for(let j=1;j<rim.length;j++){
+        const [a,b]=rim[j-1],dx=rim[j][0]-a,dz=rim[j][1]-b,len=hypot(dx,dz)
+        const run=((u-a)*dx+(v-b)*dz)/len
+        const inset=((v-b)*dx-(u-a)*dz)/len
+        const distance=inset**2+(run-clamp(run,0,len))**2
+        if(distance<best){best=distance;along=start+run;across=inset}
+        start+=len
+      }
+    }
+    uv[2*i]=along
+    uv[2*i+1]=across
+  }
+}
+
 function dalles(m,stage,street,detail,site,axis,kind){
   const {chip,slope,brush,dust,px,fines}=detail
   const {surface,grain,lanternSheen}=street
   const wet=stage.optics.wetness,up=smoothstep(.83,.97,normalWorldGeometry.y)
-  const across=vec2(axis.y.negate(),axis.x)
+  let across=vec2(axis.y.negate(),axis.x)
   const origin=p.y.lessThan(-150).select(vec2(boyer.x,boyer.z),p.x.greaterThan(285)
     .select(vec2(gare.x,gare.z),vec2(mairie.x,mairie.z)))
   const local=kind==='parvis'?p.sub(origin):p
-  const st=vec2(dot(local,axis),dot(local,across))
-  const pitch=kind==='walk'?vec2(.91,.606):vec2(1.18,.786)
+  let st=vec2(dot(local,axis),dot(local,across))
+  let pitch=kind==='walk'?vec2(.91,.606):vec2(1.18,.786)
+  if(kind==='parvis'){
+    const north=p.x.greaterThan(285).and(st.y.lessThan(-14)).and(st.x.greaterThan(-33.08)).and(st.x.lessThan(21))
+    // Keep the bevel normals in the same frame as the unrolled joints.
+    const dx=dFdx(p),dy=dFdy(p),du=dFdx(uv().x),dv=dFdy(uv().x)
+    const tangent=dx.mul(dv).sub(dy.mul(du))
+    const direction=vec2(tangent.y.negate(),tangent.x).mul(dx.x.mul(dy.y).sub(dx.y.mul(dy.x)).sign())
+    axis=north.select(direction.div(direction.length().max(1e-10)),axis)
+    across=vec2(axis.y.negate(),axis.x)
+    st=north.select(uv(),st)
+    pitch=north.select(vec2(1.03,.608),pitch)
+  }
   const pos=st.div(pitch),row=pos.y.floor()
   const grid=vec2(pos.x.add(row.mul(.5)),pos.y)
   const dye=texture(grain,grid.floor().add(.5).div(1024)).level(0).a.sub(.5)
@@ -271,16 +312,19 @@ function grave(m,stage,street,detail,site,lot){
   const {chip,slope,dust,fines}=detail
   const {field,detail:coarse,large}=street.surface
   const wet=stage.optics.wetness
-  const track=(lot?field.x:street.paths.x).add(centred(fines.r).mul(.094))
-  const wheel=fall(.06,.44,track).max(lot?site.g:fall(.08,.84,street.paths.y).mul(.61))
+  const track=(lot?field.x:street.paths.x).add(centred(fines.r).mul(lot?.022:.094))
+  const wheel=fall(.06,.44,track).max(lot?site.g.mul(.59):fall(.08,.84,street.paths.y).mul(.61))
   const channel=fall(.21,.98,track).mul(.27).add(wheel.mul(.73))
   const edge=fall(.028,.35,field.y).max(site.r)
-  const pressure=channel.mul(coarse.g.mul(.51).add(.78)).mul(edge.oneMinus()).clamp()
+  const pressure=channel.mul(lot?1:coarse.g.mul(.51).add(.78)).mul(edge.oneMinus()).clamp()
   const loose=pressure.oneMinus()
   const grit=chip.mul(loose.mul(.79).add(.58)).add(dust.mul(.41))
   const rake=dot(slope,stage.optics.sunDir.xz).max(0).mul(loose).mul(.31)
-  const tone=centred(fines.r).mul(.31).add(centred(coarse.g).mul(.17)).add(centred(large.g).mul(.11))
-    .add(grit).add(rake).add(1).sub(pressure.mul(.39)).sub(edge.mul(.23))
+  // Keep the bright fines between Boyer's tyre tracks free of the broad
+  // binder variation used on the country paths. Preserve the chip relief.
+  const base=lot?centred(fines.r).mul(.048).add(1.033):
+    centred(fines.r).mul(.31).add(centred(coarse.g).mul(.17)).add(centred(large.g).mul(.11)).add(1)
+  const tone=base.add(grit).add(rake).sub(pressure.mul(lot?.177:.39)).sub(edge.mul(.23))
   const chalk=lot?vec3(.689,.694,.702):vec3(.458,.366,.249)
   const flint=vec3(.64,.68,.74).mul(fall(-.31,-.13,chip).mul(.4)).oneMinus()
   m.colorNode=chalk.mul(flint).mul(tone.max(.13)).mul(wet.mul(pressure.mul(-.11).sub(.32)).add(1))
@@ -316,11 +360,13 @@ function paving(stage,net,street,detail){
   grave(lot,stage,street,detail,site,true)
   for(const key of ['gravel','path'])grave(material(key,'Calcaire · '+key),stage,street,detail,site,false)
   const paint=material('paint','Marquage · résine')
-  for(const {part:{g},obj} of batches){
+  for(const {part,obj} of batches){
+    const {g}=part
     if(replace.has(obj.material))obj.material=replace.get(obj.material)
     // An override is a finish, not a change to the TIN contact class.
     // Roadwork repairs and the bus depot keep their bituminous material.
     if(g.finish==='repair'){
+      if(g.m==='sidewalk'&&g.c[0]>285)stationFootway(part)
       if(g.m==='road')obj.material=lot
       if(g.m==='sidewalk'||g.m==='paving')obj.material=parvis
     }
@@ -664,9 +710,17 @@ function decalMaterial(stage,detail,type){
   }else{
     m=new T.MeshStandardNodeMaterial(bias)
     const border=a.zw.sub(q.abs()),rim=border.x.min(border.y)
-    const edge=fall(.004,.016,rim)
     const studs=type==='studs'
-    const tint=studs?vec3(.69,.627,.496):vec3(.334,.307,.273)
+    // Survey holds half-extents. The two zebra landings are 1.81 and
+    // 3.04 m across, the existing station stair strip spans 9.96 m.
+    const crossing=studs?a.z.lessThan(2):null
+    let edge=fall(.004,.016,rim)
+    if(studs){
+      const pixel=fwidth(q).max(vec2(.012))
+      const coverage=vec2(.014).sub(border).div(pixel).add(.5).clamp().min(vec2(.014).div(pixel))
+      edge=crossing.select(coverage.x.max(coverage.y),edge)
+    }
+    const tint=studs?crossing.select(vec3(.922,.857,.69),vec3(.69,.627,.496)):vec3(.334,.307,.273)
     const mark=centred(q.x.add(.3).div(.6).fract()).abs().mul(.6)
     const seam=fall(.002,.006,mark).mul(fall(.01,.05,fwidth(q.x)))
     let height=float(0),shadow=float(0),gradient=slope.mul(.38)
@@ -681,13 +735,14 @@ function decalMaterial(stage,detail,type){
       const light=stage.optics.sunDir.xz
       const cast=delta.add(vec2(dot(light,vec2(a.x,a.y.negate())),dot(light,a.yx)).mul(.005))
       shadow=fall(.009,.017,cast.length()).mul(aa).mul(height.oneMinus())
-      const radial=delta.mul(height.mul(84))
+      const radial=delta.mul(height.mul(crossing.select(109,84)))
       gradient=gradient.add(vec2(radial.x.mul(a.x).add(radial.y.mul(a.y)),
         radial.y.mul(a.x).sub(radial.x.mul(a.y))))
     }
-    m.colorNode=tint.mul(chip.mul(.28).add(1).add(height.mul(.145)).sub(shadow.mul(.22))
-      .sub(edge.mul(.39)).sub(seam.mul(.29))).mul(wet.mul(-.29).add(1))
-    m.aoNode=shadow.mul(-.18).add(1)
+    const contrast=studs?crossing.select(1.52,1):float(1)
+    m.colorNode=tint.mul(chip.mul(.28).add(1).add(height.mul(.145)).sub(shadow.mul(.22).mul(contrast))
+      .sub(edge.mul(.39).mul(contrast)).sub(seam.mul(.29))).mul(wet.mul(-.29).add(1))
+    m.aoNode=shadow.mul(-.18).mul(contrast).add(1)
     matte(m,stage,float(.86),gradient,float(.23))
   }
   return m
@@ -766,7 +821,9 @@ export function dressPlazas(stage,net,street){
     const sphere=small?mesh.boundingSphere:mesh.geometry.boundingSphere
     mesh.matrixAutoUpdate=false
     stage.scene.add(mesh)
-    meshes.push({mesh,centre:sphere.center,range:(sphere.radius+(small?32:75))**2})
+    // The kiosk crossing is visible down the length of Place du 14 Juillet.
+    const reach=small?32:type==='studs'?105:75
+    meshes.push({mesh,centre:sphere.center,range:(sphere.radius+reach)**2})
   }
   return {update(eye){
     for(const entry of meshes)entry.mesh.visible=entry.centre.distanceToSquared(eye)<entry.range
