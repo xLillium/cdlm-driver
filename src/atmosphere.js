@@ -4,6 +4,7 @@ import {Fn,Loop,uniform,texture,texture3DLevel,equirectDirection,equirectUV,vec2
 import {cloudPaths,CloudLight} from './cloud-light.js'
 import {starMap,Celestial} from './night-sky.js'
 import {compressed} from './assets.js'
+import {cloudQuad,physicalSky} from './sky-craft.js'
 
 function field(data,w,h,d,format,name){
   const t=new T.Data3DTexture(data,w,h,d)
@@ -75,12 +76,18 @@ export class Atmosphere {
   constructor(stage,volume,lighting){
     this.stage=stage
     const low=stage.quality==='performance'
-    const size=this.size=low?1536:stage.quality==='ultra'?4608:2880
+    const gpu=stage.backend==='WebGPU'
+    const size=this.size=low?1536:stage.quality==='ultra'?4608:gpu?3456:2880
     this.stripes=96
     const target=()=>{
-      const t=new T.RenderTarget(size,size/4,{depthBuffer:false,stencilBuffer:false,
+      const t=new T.RenderTarget(size,size/4,{depthBuffer:false,stencilBuffer:false,count:gpu?2:1,
         minFilter:T.LinearFilter,magFilter:T.LinearFilter,wrapS:T.RepeatWrapping})
       t.texture.name='Volume · hémisphère'
+      if(gpu){
+        t.beam=stage.sunVector.clone()
+        t.texture.type=T.HalfFloatType
+        t.textures[1].name='Volume · lumière et glace'
+      }
       return t
     }
     this.maps=[target(),target(),target()]
@@ -90,7 +97,18 @@ export class Atmosphere {
     this.drift=uniform(new T.Vector2())
     this.phase=uniform(0)
     this.cover=uniform(1)
-    this.quad=volumeQuad(volume,this.stripe,this.eye,this.drift,low?47:stage.quality==='ultra'?88:69)
+    if(gpu){
+      this.beam=uniform(stage.sunVector.clone())
+      this.baseHeight=uniform(1240)
+      this.lastSun=stage.sunVector.clone()
+      this.lastEye=stage.camera.position.clone()
+      this.lastCover=stage.overcast
+      this.lastRain=stage.rain
+      this.detail=this.maps.slice(0,2).map(t=>texture(t.textures[1]))
+      this.quad=cloudQuad(this,volume,low?84:stage.quality==='ultra'?184:136)
+    }else{
+      this.quad=volumeQuad(volume,this.stripe,this.eye,this.drift,low?47:stage.quality==='ultra'?88:69)
+    }
     this.progress=-1
     this.focus=new T.Vector2(1e6,1e6)
     this.lighting=lighting
@@ -112,18 +130,12 @@ export class Atmosphere {
     const {older,newer,phase,elapsed}=this
     return Fn(([d])=>{
       const elev=d.y.max(.00001)
-      const sun=dot(d,sunDir).max(.000001)
       const projected=equirectUV(d)
       const st=vec2(projected.x,projected.y.oneMinus().mul(2).clamp(0,1))
       const columns=mix(older.sample(st),newer.sample(st),phase)
       const visibility=smoothstep(.032,.199,elev).mul(this.cover)
       const optical=columns.r.mul(visibility)
       const throughput=mix(columns.g,columns.b,dusk.mul(night.oneMinus())).mul(visibility)
-      // Thin, high-altitude ice filaments shear faster than the lower layer.
-      const wind=elapsed.mul(.00031)
-      const zen=d.xz.div(elev.add(.081))
-      const high=texture3DLevel(noise,vec3(zen.x.mul(.193).add(wind),zen.y.mul(.573).sub(wind),.716),0).r
-      const cirrus=smoothstep(.568,.979,high).mul(visibility).mul(.155)
       // Inverse of the angular parameterisation in scripts/scattering.py.
       // Angle about the local vertical is irrelevant straight overhead.
       const distance=d.xz.length().mul(sunDir.xz.length()).max(.00001)
@@ -138,6 +150,21 @@ export class Atmosphere {
       const radiance=spectrum.rgb.mul(white).mul(dome).mul(light.z.mul(.37).add(1)).mul(airlight.z)
       const sunColor=mix(vec3(1,.882,.719),vec3(1,.493,.214),dusk)
         .mul(mix(vec3(1),vec3(1,.54,.371),light.z))
+      const haze=exp(elev.mul(-8.355))
+      const dark=mix(vec3(.002,.006,.02),vec3(.035,.045,.080),haze)
+        .mul(optical.mul(.382).add(.732)).add(vec3(.01,.014,.025).mul(throughput))
+      const afterglow=mix(vec3(.009,.031,.087),vec3(.134,.118,.181),haze)
+        .mul(light.w).mul(optical.mul(.38).oneMinus())
+      const twilight=afterglow.add(dark.mul(night)).mul(rain.mul(-.39).add(1))
+      const stars=celestial.radiance(d,optical,rain)
+      if(this.detail)return physicalSky(this,d,st,columns,visibility,radiance,sunColor,twilight).add(stars)
+
+      // Single-target WebGL2 sky.
+      const sun=dot(d,sunDir).max(.000001)
+      const wind=elapsed.mul(.00031)
+      const zen=d.xz.div(elev.add(.081))
+      const high=texture3DLevel(noise,vec3(zen.x.mul(.193).add(wind),zen.y.mul(.573).sub(wind),.716),0).r
+      const cirrus=smoothstep(.568,.979,high).mul(visibility).mul(.155)
       const edge=pow(sun,9).mul(1.21).add(.92)
       const bounced=mix(vec3(.162,.272,.423),vec3(.233,.184,.259),dusk)
       const cloudBeam=smoothstep(-.044,.089,sunDir.y)
@@ -150,13 +177,7 @@ export class Atmosphere {
       const shower=columns.a.mul(.55).add(throughput.mul(.21)).add(.18)
       const storm=mix(vec3(.324,.38,.454),vec3(.578,.674,.813).mul(shower),visibility)
         .mul(mix(vec3(1),vec3(.87,.64,.59),dusk)).mul(airlight.y)
-      const haze=exp(elev.mul(-8.355))
-      const dark=mix(vec3(.002,.006,.02),vec3(.035,.045,.080),haze)
-        .mul(optical.mul(.382).add(.732)).add(vec3(.01,.014,.025).mul(throughput))
-      const afterglow=mix(vec3(.009,.031,.087),vec3(.134,.118,.181),haze)
-        .mul(light.w).mul(optical.mul(.38).oneMinus())
-      const sky=mix(sunny,storm,rain).add(afterglow.add(dark.mul(night)).mul(rain.mul(-.39).add(1)))
-      return sky.add(celestial.radiance(d,optical,rain))
+      return mix(sunny,storm,rain).add(twilight).add(stars)
     })
   }
   update(){
@@ -164,12 +185,30 @@ export class Atmosphere {
     const {renderer,time,camera}=stage
     this.celestial.update(stage.daylight)
     const eye=scratch.set(camera.position.x,camera.position.z)
-    const reset=this.progress<0||eye.distanceToSquared(this.focus)>265**2
+    // Freeze the ray direction for all 96 stripes. A cut invalidates both
+    // endpoints, including any partially written lighting attachment.
+    let reset=this.progress<0||eye.distanceToSquared(this.focus)>265**2
+    if(this.beam){
+      // Compare successive frames for cuts, not the accumulated change
+      // during a smooth preset transition. Refresh once when it settles.
+      const turn=this.lastSun.distanceToSquared(stage.sunVector)
+      const settled=turn===0&&maps[0].beam.distanceToSquared(stage.sunVector)>.035**2
+      reset||=turn>.064**2||settled||this.lastEye.distanceToSquared(camera.position)>32**2||
+        Math.abs(stage.overcast-this.lastCover)>.24||Math.abs(stage.rain-this.lastRain)>.24
+      this.lastEye.copy(camera.position)
+      this.lastSun.copy(stage.sunVector)
+      this.lastCover=stage.overcast;this.lastRain=stage.rain
+    }
     const width=size/stripes
     const job=reset?maps[0]:maps[2]
     this.elapsed.value=time
     if(reset||this.progress===0){
       this.focus.copy(eye)
+      if(this.beam){
+        job.beam.copy(stage.sunVector)
+        this.beam.value.copy(job.beam)
+        this.baseHeight.value=1240+45-camera.position.y
+      }
       job.flowTime=time
       this.eye.value.copy(this.clouds.origin).add(eye).addScaledVector(this.clouds.wind,time)
       this.drift.value.set(-time*.0037,time*.00139)
@@ -191,17 +230,22 @@ export class Atmosphere {
     }
     if(reset){
       this.progress=0;this.valid=false
-      this.older.value=maps[0].texture;this.newer.value=maps[1].texture
       this.phase.value=0
     }else{
       if(++this.progress>=stripes){
         this.progress=0
         if(this.valid)maps.push(maps.shift())
         else [maps[1],maps[2]]=[maps[2],maps[1]]
-        this.older.value=maps[0].texture;this.newer.value=maps[1].texture
         this.valid=true
       }
       this.phase.value=this.valid?this.progress/stripes:0
+    }
+    if(this.progress===0){
+      this.older.value=maps[0].texture;this.newer.value=maps[1].texture
+      if(this.detail){
+        this.detail[0].value=maps[0].textures[1]
+        this.detail[1].value=maps[1].textures[1]
+      }
     }
     const a=maps[0].flowTime,b=maps[1].flowTime??a
     this.clouds.update(stage,a+(b-a)*this.phase.value,this.cover.value)
