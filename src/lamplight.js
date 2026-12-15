@@ -15,9 +15,22 @@ export function lampIncident(sample,n){
   return {color,diffuse:color.mul(incident)}
 }
 
+// Relative candela vs cosine from nadir. The sparse bake already includes
+// inverse-square attenuation, a broad shade and an indirect component.
+// Model an IES Type V distribution on the direct moment, retaining the
+// architectural uplights and diffuse energy between opposing lanterns.
+function lanternProfile(direction){
+  const y=direction.y
+  const direct=smoothstep(.22,.91,dot(direction,direction))
+  const cap=smoothstep(-.88,-.25,y)
+  const skirt=smoothstep(.05,.81,y).mul(.47)
+  const pool=smoothstep(.66,.99,y).mul(.71)
+  return mix(1,skirt.add(pool).add(.31),direct.mul(cap))
+}
+
 // A page per occupied 12 m cube. The one-probe border around every page
 // keeps interpolation continuous across address changes. Page zero is dark.
-export async function streetLights(){
+export async function streetLights(night=null){
   const data=await compressed('lamplight.bin',false,'map/')
   const [signature,w,h,d,x,y,z,side]=new Uint32Array(data,0,8)
   const [ox,oy,oz,pitch,limit]=new Float32Array(data,32,5)
@@ -42,7 +55,8 @@ export async function streetLights(){
         const tap=texture3DLevel(lamps,coord,0)
         const energy=tap.x.mul(tap.x).mul(limit).mul(strength)
         const direction=tap.yzw.sub(128/255).mul(255/127)
-        result.assign(vec4(direction,energy))
+        const flux=night?energy.mul(mix(1,lanternProfile(direction),night)):energy
+        result.assign(vec4(direction,flux))
       })
     })
     return result
@@ -51,5 +65,13 @@ export async function streetLights(){
   const sample=at(positionWorld.add(normalWorldGeometry.mul(.68))).toVar()
   // First directional moment of incident flux. A soft isotropic term
   // represents the portion arriving from multiple opposing directions.
-  return {strength,at,sample,...lampIncident(sample,normalWorldGeometry)}
+  const incident=lampIncident(sample,normalWorldGeometry)
+  if(night){
+    // Warm mantle, cooler secondary bounce off limestone.
+    const tint=mix(vec3(1,.51,.22),vec3(1,.69,.41),smoothstep(.4,.96,sample.y).oneMinus())
+    const color=mix(incident.color,tint,night.mul(smoothstep(-.79,-.08,sample.y)))
+    incident.diffuse=color.mul(incident.diffuse.r)
+    incident.color=color
+  }
+  return {strength,at,sample,...incident}
 }

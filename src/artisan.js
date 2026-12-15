@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {tex} from './assets.js'
-import {Upstairs} from './interiors.js'
+import {Upstairs,roomTint} from './interiors.js'
 import {shellHit} from './vehicle-reflections.js'
 import {random} from './math.js'
 import {Fn,If,vec2,vec3,vec4,texture,normalMap,dFdx,dFdy,positionWorld,cameraPosition,normalWorldGeometry,
@@ -10,7 +10,7 @@ import {Fn,If,vec2,vec3,vec4,texture,normalMap,dFdx,dFdy,positionWorld,cameraPos
 // subset of the upstairs windows light up, leaving the shutters opaque.
 export class ShopLights {
   sources = []
-  upstairs=new Upstairs()
+  constructor(practicals){this.upstairs=new Upstairs(practicals?.night)}
   async wire(model) {
     const panes=[]
     model.traverse(o=>{
@@ -267,6 +267,8 @@ function throughGlass(stage,atlas,joinery,local,size,row,seed,style,eye){
   const day=night.oneMinus().mul(dusk.mul(-.40).add(1)).mul(rain.mul(-.32).add(1))
   const lit=seed.lessThan(.305).select(seed.mul(1.78).add(.63),0)
   const glow=stage.lamps.strength.mul(shop.select(1.24,lit))
+  const tint=mix(vec3(1),shop.select(mix(vec3(1,1.1,1.14),vec3(.93,1.29,1.62),seed),
+    roomTint(seed.mul(17.37).fract())),night)
   const room=shop.select(seed.mul(3).floor(),seed.mul(37.13).fract().mul(8).floor())
   const read=(index,xy,continuous)=>{
     const dx=dFdx(continuous),dy=dFdy(continuous)
@@ -274,7 +276,7 @@ function throughGlass(stage,atlas,joinery,local,size,row,seed,style,eye){
     const at=vec2(index,room.negate().add(7)).add(xy.clamp(0,1).mul(240/256).add(8/256)).div(vec2(16,8))
     const sun=texture(atlas,at).level(mip)
     const lamp=texture(atlas,at.add(vec2(.5,0))).level(mip)
-    return vec4(sun.rgb.mul(day.mul(.26).add(.006)).add(lamp.rgb.mul(glow)),sun.a)
+    return vec4(sun.rgb.mul(day.mul(.26).add(.006)).add(lamp.rgb.mul(glow).mul(tint)),sun.a)
   }
   const roomLight=read(page,hit,vec3(end,z)).rgb.toVar()
   function layer(index,d,xy,amount){
@@ -300,8 +302,12 @@ function throughGlass(stage,atlas,joinery,local,size,row,seed,style,eye){
     const inside=smoothstep(.486,.5,edge.x.max(edge.y)).oneMinus()
     const office=id.equal(16).or(id.equal(20)).or(id.equal(27))
     const mask=depth.greaterThan(.48).and(office.not()).select(inside.mul(card.a),0)
-    const warm=vec3(1,.74,.46).mul(glow.mul(.56).add(.24))
-    roomLight.assign(mix(roomLight.mul(.69),card.rgb.pow2().mul(warm),mask))
+    const warm=vec3(1,.74,.46).mul(glow.mul(.56).add(.24)).mul(tint)
+    const drop=q.y.sub(.317).max(0)
+    const axis=q.x.mul(6).fract().sub(.5).div(drop.mul(1.23).add(.21))
+    const wash=axis.pow2().add(1).reciprocal().mul(smoothstep(.03,.54,drop).oneMinus())
+    const display=warm.mul(mix(1,wash.mul(1.35).add(.58),night))
+    roomLight.assign(mix(roomLight.mul(.69),card.rgb.pow2().mul(display),mask))
     // Pendant lamps hang deeper than the counter, below the transom.
     const lamp=local.add(delta.mul(.89))
     const spot=vec2(lamp.x.mul(6).fract().sub(.5),lamp.y.sub(.317).mul(15))

@@ -37,6 +37,7 @@ import {dressStreets} from './road-craft.js'
 import {dressTown} from './town-craft.js'
 import {heritageCraft} from './heritage-craft.js'
 import {Optics} from './optics.js'
+import {Practicals} from './night-craft.js'
 
 const V=T.Vector3
 // All vertices of the surveyed layers are already in the map frame.
@@ -117,7 +118,7 @@ export class Stage {
   }
   async palette(net){
     const [palette,water,field,lamps,paint]=await Promise.all([
-      materials(!!net.map.enclosures),waterResources(),lightField(net),streetLights(),
+      materials(!!net.map.enclosures),waterResources(),lightField(net),streetLights(this.backend==='WebGPU'?this.optics.night:null),
       this.player&&compressed('vernis.bin',false,'textures/')
     ])
     this.mats=palette
@@ -147,7 +148,8 @@ export class Stage {
     this.wind=new Wind()
     this.woodland=new Woodland(this,net)
     if(net.map.enclosures)this.plants=new Planting(this)
-    this.shops=new ShopLights()
+    if(this.backend==='WebGPU')this.practicals=new Practicals(this)
+    this.shops=new ShopLights(this.practicals)
     const places=[...sites,...(net.map.quarters??[])].filter(q=>!q.requires||net.map[q.requires])
     let assembled=0
     await Promise.all([
@@ -162,6 +164,7 @@ export class Stage {
     // Both the ground material and the tree batches now exist. Register
     // the grass before the river, mirrors and site bindings take their lists.
     if(this.backend==='WebGPU'){
+      for(const site of this.landmarks)this.practicals.survey(site)
       dressStreets(this,net)
       await dressTown(this,net)
       this.woodland.groundCover()
@@ -174,6 +177,7 @@ export class Stage {
     const heritage=this.backend==='WebGPU'?heritageCraft(this,net):null
     this.architecture=assembleArchitecture(this.survey,this.landmarks,this.inspectDetails,heritage?.dress)
     this.details=assembleDetails(this.survey,this.landmarks,this.inspectDetails==='details')
+    this.practicals?.dress(this)
     heritage?.bake()
     releaseLandmarkCache()
     await pause(45,'Tracing sightlines')
@@ -282,6 +286,7 @@ export class Stage {
     this.parking?.update(focus,195,this.quality==='performance'?35:58)
     this.plants?.update(focus)
     this.shops.update(this)
+    this.practicals?.update(this.camera.position)
     for(const l of this.landmarks){
       const d=l.box.distanceToPoint(focus)
       const range=this.quality==='ultra'?l.distance:l.distance*(this.quality==='performance'?.48:.734)

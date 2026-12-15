@@ -50,7 +50,7 @@ export class Celestial {
     const r=this.size.x,aa=pixelRadius()
     return smoothstep(r.sub(aa),r.add(aa),delta).oneMinus().mul(r.div(aa).min(1).pow2())
   }
-  radiance(dir,opacity,rain){
+  radiance(dir,opacity,rain,night=null){
     const {size,stars,vault,moon,sun,radius}=this
     return Fn(()=>{
       const out=vec3(0).toVar()
@@ -59,9 +59,17 @@ export class Celestial {
         // Only the query direction rotates. Cloud cover and haze are local.
         const q=vault.mul(dir)
         const uv=q.xz.mul(.5/radius).div(q.y.add(1).max(.08).sqrt()).add(.5)
-        const field=stars.sample(uv).rg
+        // The two channels are premultiplied energies, not a temperature
+        // index. Bias by less than a mip so mirror views still integrate
+        // the PSF while native pixels retain the peak of a faint star.
+        const field=night?stars.sample(uv).bias(night.mul(-.61)).rg:stars.sample(uv).rg
         const hue=vec3(.671,.823,1).mul(field.x).add(vec3(.501,.008,-.566).mul(field.y))
-        const sparkle=hue.mul(.469).mul(size.z).mul(smoothstep(.04,.37,dir.y))
+        let sparkle=hue.mul(.469).mul(size.z).mul(smoothstep(.04,.37,dir.y))
+        if(night){
+          const spectral=vec3(.61,.79,1).mul(field.x).add(vec3(.69,.018,-.68).mul(field.y))
+          const extinction=smoothstep(.045,.29,dir.y).mul(size.z)
+          sparkle=sparkle.add(spectral.mul(extinction).mul(night).mul(1.86))
+        }
         const v=dir.sub(moon)
         const delta=v.length()
         const r=size.y,aa=pixelRadius()

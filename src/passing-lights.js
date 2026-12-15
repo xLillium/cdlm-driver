@@ -157,6 +157,13 @@ export class PassingLights {
     const lamps=sharedUniformGroup('passingLamps',-1,'render')
     this.table=uniformArray(this.data,'vec4').setGroup(lamps)
     this.airTable=uniformArray(this.data,'vec4').setGroup(renderGroup)
+    if(stage.backend==='WebGPU'){
+      // Row zero is the sprung player rig. The rest reference the live
+      // traffic records directly. Fan indices still use the original rows.
+      this.rig=Array.from({length:4},()=>new T.Vector4(0,0,0,0))
+      this.beams=uniformArray([...this.rig,...this.data],'vec4').setGroup(renderGroup)
+      this.rear=new T.Vector3()
+    }
     const depth=this.depth=new T.DataTexture(this.bytes,SAMPLES,ROWS,T.RGFormat)
     depth.name='Langeais · feux de croisement'
     depth.minFilter=depth.magFilter=T.LinearFilter
@@ -199,6 +206,15 @@ export class PassingLights {
         amount.assign(hidden.mul(-.974).add(1).mul(above.mul(-.57).add(1))
           .mul(hot.mul(-.51).add(1)))
       })
+      if(this.stage.backend==='WebGPU'){
+        // The inverse-square spot is already aperture limited. Add a
+        // longer shoulder on upright receivers, where both lamps return
+        // almost straight into the eye. Keep the road cutoff unchanged.
+        const upright=smoothstep(.18,.75,normalWorldGeometry.y.abs()).oneMinus()
+        const close=smoothstep(5,24,d).oneMinus()
+        const shoulder=close.mul(upright).mul(this.stage.optics.night)
+        amount.mulAssign(shoulder.mul(-.81).add(1))
+      }
       return project(uv).mul(amount)
     })
   }
@@ -216,6 +232,7 @@ export class PassingLights {
     const {car,direction,emitter,fan}=this
     if(!car)return false
     const axis=direction.value
+    if(this.rig)this.rig[2].w=this.rig[3].w=0
     if(!this.enabled||!car.headlights.intensity){axis.w=0;return false}
     car.body.updateWorldMatrix(true,false)
     const basis=car.body.matrixWorld
@@ -224,6 +241,17 @@ export class PassingLights {
     axis.set(-m[8]*scale,-m[10]*scale,-m[9]*scale,1)
     fan.begin(this.bytes,CAPACITY,false,origin,axis,this.zero,RIVE)
     this.block(cars,null)
+    if(this.rig&&this.stage.hour>0){
+      const {lamps,tails}=car.spec
+      const [base,forward,head,tail]=this.rig
+      base.set(m[12],m[13],m[14],1)
+      forward.copy(axis).w=.57
+      head.set(Math.hypot(origin.x-base.x,origin.z-base.z),origin.y-base.y,lamps[0],1)
+      const back=this.rear.set(0,tails[1],tails[2]).applyMatrix4(basis)
+      tail.set(Math.hypot(back.x-base.x,back.z-base.z),back.y-base.y,tails[0],.58)
+      fan.begin(this.bytes,CAPACITY,true,back,axis,this.zero)
+      this.block(cars,null)
+    }
     return true
   }
   scattering(point){

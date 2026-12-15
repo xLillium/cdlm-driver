@@ -9,6 +9,23 @@ const width=3.76,height=3.14,depth=3.12
 const half=vec2(width/2,height/2)
 const columns=16,rows=8,usable=240
 
+// Quadratic fit to the Planckian locus in linear sRGB, normalised
+// to red for 2400–5600 K. Exposure is controlled separately.
+export function kelvin(temperature){
+  const t=float(temperature).sub(2400).div(3200).clamp()
+  return vec3(1,t.mul(t.mul(-.216).add(.725)).add(.351),
+    t.mul(t.mul(.217).add(.508)).add(.054))
+}
+
+// Divide out the incandescent source in blender_src/logis.py, retaining
+// a little of its bounced warmth on the furnishings and curtains.
+export function roomTint(seed){
+  const study=smoothstep(.83,.96,seed)
+  const temperature=mix(mix(2500,3500,smoothstep(.08,.71,seed)),5200,study)
+  const balance=kelvin(temperature).div(vec3(1,.55,.29))
+  return mix(vec3(1),balance,.84).mul(mix(1.19,.87,study))
+}
+
 // Take derivatives of the continuous hit, before selecting an atlas page.
 // This avoids wide bands of blur at the junctions between walls. The
 // gutters insulate the first three mips, including the transparent cards.
@@ -38,7 +55,7 @@ function street(probes,id,from,ray,power,fresnel){
   return slate.add(sky).mul(power.z).add(lamps).mul(fresnel.mul(.52).add(.069))
 }
 
-function room(atlas,reflection,power,lit){
+function room(atlas,reflection,power,lit,night){
   // Fetch constant size and style in the vertex shader. Four metres of
   // signed U per style and four of V per probe survive the packed glTF.
   const a=attribute('uv','vec2')
@@ -79,7 +96,12 @@ function room(atlas,reflection,power,lit){
       // alpha, the shell is solid. All radiances here are linear.
       const light=sun.rgb.mul(power.x)
       if(!lit)return vec4(light,sun.a)
-      return vec4(light.add(sheet.sample(uv.add(vec2(.5,0))).level(mip).rgb.mul(power.y)),sun.a)
+      const artificial=sheet.sample(uv.add(vec2(.5,0))).level(mip).rgb.mul(power.y)
+      if(!night)return vec4(light.add(artificial),sun.a)
+      const seed=id.mul(.618034).add(frame.z.mul(.317)).fract()
+      const tint=roomTint(seed)
+      const shade=index===7?.84:index===6?1.09:1
+      return vec4(light.add(artificial.mul(mix(vec3(1),tint.mul(shade),night))),sun.a)
     }
     const result=read(page,hit,level(vec3(end,dz))).rgb.toVar()
     const place=(index,z,xy)=>{
@@ -100,6 +122,7 @@ function room(atlas,reflection,power,lit){
 }
 
 export class Upstairs {
+  constructor(night){this.night=night}
   power=uniform(new T.Vector4(.24,0,1,0)).setGroup(renderGroup)
   paint(mesh,atlas,reflection){
     const src=mesh.material
@@ -107,7 +130,7 @@ export class Upstairs {
       name:src.name,vertexColors:true,side:T.FrontSide,color:0x626568,
       roughness:.165,metalness:.09,envMapIntensity:.91
     })
-    m.emissiveNode=room(atlas,reflection,this.power,src.name.endsWith(' | Veille'))
+    m.emissiveNode=room(atlas,reflection,this.power,src.name.endsWith(' | Veille'),this.night)
     mesh.material=m
   }
   update(stage,lamps){
