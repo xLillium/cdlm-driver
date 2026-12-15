@@ -96,7 +96,8 @@ class Langeais {
     this.civilians=new TrafficModels(stage,factory)
     this.model=factory('rive')
     this.model.batchFinishes()
-    this.model.glass?.prepare()
+    this.model.glass?.prepare(stage.backend==='WebGPU')
+    if(stage.optics.RainGlass&&this.model.glass)stage.optics.rainGlass=new stage.optics.RainGlass(this.model)
     stage.player=this.model.root
     this.stage.scene.add(this.model.root)
     this.model.mountBeam(stage.scene)
@@ -172,6 +173,7 @@ class Langeais {
       stage.optics.lens.active=false
       // Compile without dispatching a shutter pass in the title scene.
       await stage.optics.shutter?.prepare?.()
+      await stage.optics.rainGlass?.prepare?.()
     }
     progress(95,'Preparing the south bank')
     // Entering free roam jumps from the bridge portrait to the approach.
@@ -509,6 +511,7 @@ class Langeais {
     if(title)this.sceneTime+=dt
     stage.update(state==='photo'?0:dt,focus,card?this.cardLight:weather)
     stage.paintRain?.update(sim,stage,car.speed)
+    stage.optics.rainGlass?.update(sim,stage,car,state==='photo')
     stage.mist.update(sim,model,car,this.settings.traffic?traffic.near:null)
     stage.wetStreet.update(model,car)
     this.civilians.update(sim,this.focus,traffic,this.through(this.playTime,focus,this.settings.traffic))
@@ -531,6 +534,7 @@ class Langeais {
     this.evening.end(weather)
     weather.rain=stage.rain=stage.wetness=name.includes('rain')?1:0
     stage.paintRain?.reset(stage.rain)
+    stage.optics.rainGlass?.reset(stage.rain&&name.includes('cockpit'))
     weather.night=name.includes('night');weather.dusk=name.includes('dusk')
     stage.resetTime(weather)
     this.playTime=14;this.acc=0

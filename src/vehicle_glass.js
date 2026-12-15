@@ -99,6 +99,12 @@ function screen(t, span, out) {
   return out.set(x + lerp(a[4], b[4], k) * u ** 2.32, lerp(center, edge, u ** 2.43), span)
 }
 
+export function screenStation(x, z, point) {
+  let t = .1
+  for (let j = 0; j < 5; j++) t += (x - screen(t, z, point).x) / .77
+  return t
+}
+
 function trajectory(z, angle, reach, t, out) {
   // Opposed blades sweep from each sill towards the centre. Project each
   // point back onto the bowed screen, leaving the two arm bases pinned.
@@ -125,8 +131,7 @@ function sweep(part, resources) {
   keys[0].set(pos.array)
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
-    let t = .1
-    for (let j = 0; j < 5; j++) t += (x - screen(t, z, p).x) / .77
+    const t = screenStation(x, z, p)
     const reach = arm ? clamp((Math.abs(z) - .16) / .176, 0, 1) : 1
     screen(t, z, p)
     for (let step = 1; step <= count; step++) {
@@ -149,7 +154,7 @@ function sweep(part, resources) {
   part.frustumCulled = false
   part.castShadow = false
   let last = 0
-  return value => {
+  const move = value => {
     if (value === last) return
     last = value
     const x = value * count, i = Math.min(count - 1, Math.floor(x))
@@ -162,6 +167,7 @@ function sweep(part, resources) {
     }
     pos.needsUpdate = normal.needsUpdate = true
   }
+  return { move, keys }
 }
 
 function dropletTexture(resources) {
@@ -266,25 +272,34 @@ function rainGlass(native, resources) {
 export function wetWindscreen(native, resources) {
   const group = native.getObjectByName('Wipers')
   if (!group || !group.children.length) return null
-  let blades = null, rain = null, phase = 0, value = 0
-  function prepare() {
+  let blades = null, rain = null, phase = 0, value = 0, frequency = 0
+  function prepare(optical = false) {
     blades ??= group.children.map(part => sweep(part, resources))
-    rain ??= rainGlass(native, resources)
+    if (!optical) rain ??= rainGlass(native, resources)
+  }
+  function pose(at) {
+    phase = at
+    value = .5 - .5 * Math.cos(phase * TAU)
+    for (const blade of blades) blade.move(value)
   }
   return {
-    group, prepare,
+    group, prepare, pose,
+    // The optical pass takes its footprint from the same 3D keyframes as
+    // the rubber, including its bow, contact width and opposed end caps.
+    get rubber() { return blades[group.children.findIndex(p => p.name === 'Blade_10')].keys },
+    get phase() { return phase },
+    get frequency() { return frequency },
     get swept() { return value },
     update(state, dt) {
       if (!blades && state.rain <= .025) return
       if (!blades) prepare()
       const active = state.rain > .025
-      if (active || phase > 0) {
-        phase += dt * (.654 + state.rain * .518)
-        if (phase >= 1) phase = active ? phase % 1 : 0
-        value = .5 - .5 * Math.cos(phase * TAU)
-        for (const move of blades) move(value)
+      frequency = active || phase > 0 ? .654 + state.rain * .518 : 0
+      if (frequency) {
+        const next = phase + dt * frequency
+        pose(next < 1 ? next : active ? next % 1 : 0)
       }
-      rain(state, dt, value)
+      rain?.(state, dt, value)
     },
   }
 }

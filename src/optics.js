@@ -35,12 +35,14 @@ export class Optics {
   }
   async prepare(){
     // Load the WebGPU camera kernels together, outside the WebGL bundle.
-    const [craft,glass,motion]=await Promise.all([
+    const [craft,glass,motion,rain]=await Promise.all([
       this.stage.transport.show?null:import('./camera-craft.js'),
       import('./bokeh-craft.js'),
-      this.stage.transport.show?null:import('./motion-craft.js')
+      this.stage.transport.show?null:import('./motion-craft.js'),
+      this.stage.transport.show?null:import('./rain-glass.js')
     ])
     this.CameraCraft=craft?.CameraCraft
+    this.RainGlass=rain?.RainGlass
     if(motion)this.shutter=new motion.MotionCraft()
     this.lens.bokeh=glass.bokeh
   }
@@ -177,7 +179,7 @@ export class Optics {
   }
   render(){
     const {stage}=this
-    if((stage.quality==='performance'&&!this.lens.active)||!this.fx){
+    if((stage.quality==='performance'&&!this.lens.active&&!this.rainGlass?.active)||!this.fx){
       stage.renderer.render(stage.scene,stage.camera)
       return
     }
