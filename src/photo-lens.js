@@ -1,27 +1,34 @@
 import * as T from 'three/webgpu'
 import {Fn,If,Loop,mix,smoothstep,uniform,uniformArray,rtt,uv,screenSize,float,vec2,vec4} from 'three/tsl'
 import {balance,infinityRadius,stops} from './photography.js'
-import {clamp} from './math.js'
+import {clamp,smooth} from './math.js'
 
 // The drive retains its original single output pass. Only the still camera
 // records graded HDR radiance plus linear scene distance for focus picking
 // and lens blur. No screen readback is needed to orbit or turn the dials.
-const count=48
-const disk=Array.from({length:count},(_,i)=>{
-  const radius=Math.sqrt((i+.5)/count)
-  const angle=i*2.39996323
-  return new T.Vector3(radius*Math.cos(angle),radius*Math.sin(angle),radius)
-})
-
 export class PhotoLens {
   radius=uniform(0)
   focus=uniform(7)
+  distortion=uniform(0)
+  pupil=uniform(0)
   tint=uniform(new T.Vector3(1,1,1))
   active=false
-  connect(renderer,frame){
+  connect(renderer,frame,image){
     const pre=this.pre=rtt(frame,null,null,{depthBuffer:false})
     pre.renderTarget.texture.name='Photo · irradiance and distance'
     const pipeline=this.pipeline=new T.RenderPipeline(renderer)
+    image.addEventListener('dispose',()=>pre.dispose())
+    if(this.bokeh){
+      pipeline.outputNode=this.bokeh(renderer,image,this)
+      return
+    }
+    // Original WebGL fallback.
+    const count=48
+    const disk=Array.from({length:count},(_,i)=>{
+      const radius=Math.sqrt((i+.5)/count)
+      const angle=i*2.39996323
+      return new T.Vector3(radius*Math.cos(angle),radius*Math.sin(angle),radius)
+    })
     const points=uniformArray(disk,'vec3')
     const {radius,focus,tint}=this
     const signed=z=>radius.mul(focus.div(z.max(.05)).oneMinus())
@@ -68,11 +75,23 @@ export class PhotoLens {
     const focus=shot.focus||Math.max(.4,distance)
     this.focus.value=focus
     this.radius.value=infinityRadius(canvas.height,camera.aspect,shot.mm,stops[shot.stop],focus)
+    // Inverse radial map. Quote k1 at the diagonal corner before cropping.
+    this.distortion.value=stage.backend==='WebGPU'?
+      .026*(1-smooth(9,32,shot.mm))-.008*smooth(85,180,shot.mm):0
+    this.pupil.value=1-smooth(1.2,4,stops[shot.stop])
     this.tint.value.fromArray(balance(shot.kelvin,shot.ev))
   }
   async measure(renderer,x,y){
     if(!this.active||!this.pre)return null
     const target=this.pre.renderTarget
+    const k=this.distortion.value
+    if(k){
+      const {width:w,height:h}=target
+      const r2=((2*x-1)**2*w*w+(2*y-1)**2*h*h)/(w*w+h*h)
+      const scale=(1+k*r2)/(1+Math.max(k,0))
+      x=.5+(x-.5)*scale
+      y=.5+(y-.5)*scale
+    }
     const px=clamp(Math.floor(x*target.width),0,target.width-1)
     const py=clamp(Math.floor(y*target.height),0,target.height-1)
     const row=renderer.backend.isWebGPUBackend?py:target.height-1-py

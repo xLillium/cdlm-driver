@@ -35,7 +35,13 @@ export class Optics {
     this.sceneScale=1
   }
   async prepare(){
-    if(!this.stage.transport.show)this.CameraCraft=(await import('./camera-craft.js')).CameraCraft
+    // Load the WebGPU camera kernels together, outside the WebGL bundle.
+    const [craft,glass]=await Promise.all([
+      this.stage.transport.show?null:import('./camera-craft.js'),
+      import('./bokeh-craft.js')
+    ])
+    this.CameraCraft=craft?.CameraCraft
+    this.lens.bokeh=glass.bokeh
   }
   setup(){
     const {stage,shade,key,look}=this
@@ -127,7 +133,7 @@ export class Optics {
     })()
     pipeline.outputColorTransform=false
     pipeline.outputNode=craft?craft.finish(combined):combined
-    this.lens.connect(renderer,combined)
+    this.lens.connect(renderer,combined,image)
     if(craft){
       // The still lens consumes graded HDR + distance. Apply display
       // sharpening only after defocus, manual exposure and white balance.
