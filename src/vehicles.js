@@ -8,6 +8,7 @@ import { separateWipers, wetWindscreen } from './vehicle_glass.js'
 import { parkedVehicles } from './vehicle_parking.js'
 import { cabinBatches } from './vehicle_cabin.js'
 import { batchRive } from './vehicle_finish.js'
+import { dressRive } from './rive-craft.js'
 import { tyreContact } from './vehicle_contact.js'
 
 const V = THREE.Vector3
@@ -213,9 +214,10 @@ function lampRig(body, spec, mats, halo, resources, low) {
       spot.visible = !!mount || state.lights
       spot.intensity = state.lights ? 497 + state.night * 1962 : 0
       fronts.group.visible = state.lights && !state.cockpit
-      fronts.material.opacity = state.lights ? .26 : 0
+      const soft = mats.Headlamp?.userData.opticalLens
+      fronts.material.opacity = state.lights ? (soft ? .105 : .26) : 0
       backs.group.visible = (state.lights || b > .05) && !state.cockpit
-      backs.material.opacity = (state.lights ? .135 : 0) + b * .27
+      backs.material.opacity = ((state.lights ? .135 : 0) + b * .27) * (soft ? .31 : 1)
     },
   }
 }
@@ -336,9 +338,14 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
   return {
     batchFinishes() {
       if (!batched && !low && spec.id === 'rive') {
-        batchRive(native, resources)
+        const batches = batchRive(native, resources)
         cabin = cabinBatches(body, rig, mirrors, resources)
         cabin.update(state)
+        root.installRiveCraft = stage => {
+          dressRive(stage, batches, cabin, mats, resources)
+          dash.craft(stage)
+          delete root.installRiveCraft
+        }
       }
       batched = true
     },

@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,attribute,uniformArray,positionLocal,normalLocal,vec4,mat3,vec3} from 'three/tsl'
+import {Fn,attribute,uniformArray,positionLocal,normalLocal,tangentLocal,vec4,mat3,vec3} from 'three/tsl'
 
 // Leave the IK hierarchy and moving rim intact. A vertex belongs to just one
 // rigid pivot, so it only needs one transform index, with no blend weights.
@@ -11,11 +11,12 @@ function surfaces(root){
   return found
 }
 
-function materialFor(transforms,inside){
+function materialFor(transforms,inside,crafted=false){
   const finish=attribute('finish','vec4')
   const joint=attribute('joint','float')
   const pose=uniformArray(transforms,'mat4')
-  const material=inside?new T.MeshPhysicalNodeMaterial({side:T.DoubleSide}):new T.MeshStandardNodeMaterial()
+  const material=inside?new T.MeshPhysicalNodeMaterial({side:T.DoubleSide}):
+    crafted?new T.MeshPhysicalNodeMaterial():new T.MeshStandardNodeMaterial()
   material.name=inside?'RIVE · upholstery and driver':'RIVE · steering and mirror hardware'
   material.vertexColors=true
   material.metalnessNode=finish.x
@@ -29,6 +30,7 @@ function materialFor(transforms,inside){
     // The IK solver scales an arm along its local Y axis. Divide out the
     // squared column lengths for the corresponding inverse transpose.
     const axes=mat3(m)
+    if(crafted)tangentLocal.assign(axes.mul(tangentLocal))
     const squared=vec3(axes[0].dot(axes[0]),axes[1].dot(axes[1]),axes[2].dot(axes[2]))
     normalLocal.assign(axes.mul(normalLocal.div(squared.max(.000001))))
     return m.mul(vec4(positionLocal,1)).xyz
@@ -108,7 +110,13 @@ function assemble(body,resources,parts,inside){
     for(let i=0;i<parts.length;i++)parts[i].layers.mask=enabled?0:masks[i]
   }
   enable(true)
-  return {mesh,matrices,parts,n,enable}
+  function craft(){
+    // Both batches need the physical anisotropic lobe. Transport its axis
+    // with the same joint as the normal, including the moving gloves.
+    mesh.material=materialFor(matrices,inside,true)
+    resources.push(mesh.material)
+  }
+  return {mesh,matrices,parts,n,enable,craft}
 }
 
 export function cabinBatches(body,rig,mirrors,resources){

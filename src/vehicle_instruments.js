@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { sapphireDials } from './rive-craft.js'
 
 const V = THREE.Vector3
 const PI = Math.PI
@@ -47,7 +48,35 @@ const dials = [
   ['ESSENCE', 1, 4, 1.1],
 ]
 
-function dialFace(c, index) {
+function engineTurning(c) {
+  // Static sunburst under the printed scale. Alternate faint radial cuts
+  // with fine circular tool marks and a turned brass chapter ring.
+  for (let i = 0; i < 540; i++) {
+    const a = i * 2 * PI / 540
+    const x = Math.cos(a), y = Math.sin(a)
+    const sheen = (.5 + .5*Math.cos(2*a + .94)) ** 4
+    c.globalAlpha = (.12 + .88*sheen) * (.057 + .048*Math.sin(i*137.5))
+    line(c, x*9, y*9, x*96, y*96, 1, '#9cc5d1')
+  }
+  c.globalAlpha = 1
+  const ring = (radius, width, colour) => {
+    c.beginPath()
+    c.arc(0, 0, radius, 0, 2 * PI)
+    c.lineWidth = width
+    c.strokeStyle = colour
+    c.stroke()
+  }
+  for (let r = 12; r < 94; r += 2) ring(r, .65, '#b7ccd015')
+  ring(73, .9, '#c6995766')
+  ring(95, 1.8, '#d3ac69')
+  const recess = c.createRadialGradient(0, 3, 83, 0, 2, 102)
+  recess.addColorStop(0, '#00000000')
+  recess.addColorStop(1, '#000205f5')
+  circle(c, 0, 0, 101, recess)
+  ring(100, 1, '#858b87')
+}
+
+function dialFace(c, index, crafted = false) {
   c.save()
   c.translate(index * 208 + 104, 104)
   const [label, max, count, warn] = dials[index]
@@ -57,6 +86,7 @@ function dialFace(c, index) {
   circle(c, 0, 0, 104, '#020304')
   circle(c, 0, 0, 99, '#575247')
   circle(c, 0, 0, 98, g)
+  if (crafted) engineTurning(c)
   if (max) {
     for (let i = 0; i <= count * 5; i++) {
       const t = i / (count * 5)
@@ -80,7 +110,7 @@ function dialFace(c, index) {
   c.restore()
 }
 
-function needles(c, state) {
+function needles(c, state, crafted) {
   const kph = Math.round(Math.abs(state.speed) * 3.6)
   const gear = state.gear < 0 ? 'R' : state.gear === 0 ? 'N' : String(state.gear)
   const vals = [
@@ -90,9 +120,18 @@ function needles(c, state) {
     c.save()
     c.translate(i * 208 + 104, 104)
     if (i !== 2) {
+      if (crafted) {
+        c.save()
+        c.translate(2.2, 3.6)
+        c.rotate(angle(clamp(vals[i], 0, 1)))
+        line(c, -14, 0, 87, 0, 7, '#01040966')
+        circle(c, 0, 0, 10, '#01040999')
+        c.restore()
+      }
       c.rotate(angle(clamp(vals[i], 0, 1)))
       line(c, -15, 2, 87, 2, 5, '#0008')
       line(c, -15, 0, 87, 0, 3.8, '#fe6b43')
+      if (crafted) line(c, 5, -1, 86, -1, 1, '#ffce91')
       circle(c, 0, 0, 9, '#191f25')
       circle(c, 0, 0, 5, gold)
     } else {
@@ -185,8 +224,19 @@ export function instruments(body, id, spec) {
   body.add(screen)
   let cooldown = 0
   let signature = ''
+  let crafted = false
   return {
     screen,
+    craft(stage) {
+      if (!classic || crafted) return
+      crafted = true
+      const bg = staticLayer.getContext('2d')
+      for (let i = 0; i < dials.length; i++) dialFace(bg, i, true)
+      screen.material.dispose()
+      screen.material = sapphireDials(texture, stage)
+      signature = ''
+      cooldown = 0
+    },
     update(state, dt) {
       cooldown -= dt
       if (cooldown > 0) return
@@ -197,7 +247,7 @@ export function instruments(body, id, spec) {
       signature = value
       if (classic) {
         c.drawImage(staticLayer, 0, 0)
-        needles(c, state)
+        needles(c, state, crafted)
       } else digital(c, state, id === 'hatch')
       texture.needsUpdate = true
     },
