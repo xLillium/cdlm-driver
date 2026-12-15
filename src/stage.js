@@ -113,6 +113,7 @@ export class Stage {
     this.scene.fogNode=valleyFog(this,this.air)
     sky.mapping=T.EquirectangularReflectionMapping
     this.optics=new Optics(this,volume,this.sunVector)
+    if(this.backend==='WebGPU')await this.optics.prepare()
     this.scene.backgroundRotation.y=2.27
     this.scene.environmentRotation.y=2.27
     this.scene.environment=sky
