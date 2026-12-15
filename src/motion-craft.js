@@ -1,5 +1,5 @@
 import {HalfFloatType,StorageTexture,Vector2,Vector4} from 'three/webgpu'
-import {Fn,If,Loop,Break,Return,uniform,uniformArray,renderGroup,texture,storageTexture,textureLoad,textureStore,
+import {Fn,If,Loop,Break,Return,uniform,uniformArray,uniformTexture,texture,storageTexture,textureLoad,textureStore,
   globalId,vec2,vec4,ivec2,float,int,wgslFn,sampler} from 'three/tsl'
 import {RoadShutter} from './road-shutter.js'
 
@@ -23,16 +23,12 @@ fn projectMotion(at: vec2f, size: vec2f, clip: vec4f, exposure: f32, layer: f32)
 // whether a street pixel belongs to a car. Layer -1 is the tracked subject,
 // 1..12 are circulating cars, 13 marks other protected silhouettes
 // (including pedestrians) and 16..67 index individual rolling hubs.
-function vectors(shutter,grid,hdr,scene,extent,intrinsics,scale,count,exposure,dst){
-  const world=uniform(shutter.worldClip)
+export function reprojection(shutter,count,temporal=false){
+  const world=uniform(temporal?shutter.temporalWorld:shutter.worldClip)
   const frames=uniformArray(shutter.viewToBody,'mat4')
-  const history=uniformArray(shutter.previousClip,'mat4')
+  const history=uniformArray(temporal?shutter.temporalClip:shutter.previousClip,'mat4')
   const boxes=uniformArray(shutter.bounds,'vec4')
-  return Fn(()=>{
-    const p=ivec2(globalId.xy),at=vec2(p).add(.5).div(extent)
-    If(vec2(p).greaterThanEqual(extent).any(),()=>{Return()})
-    const z=textureLoad(hdr,p).a.clamp(.01,65504).toVar()
-    const mask=textureLoad(scene,ivec2(vec2(p).add(.5).mul(scale.xy))).a.toVar()
+  return (at,z,mask,intrinsics)=>{
     const ray=at.sub(.5).mul(vec2(2,-2)).add(intrinsics.zw).div(intrinsics.xy)
     const point=vec4(ray.mul(z),z.negate(),1).toVar()
     const clip=world.mul(point).toVar(),layer=float(0).toVar()
@@ -54,13 +50,31 @@ function vectors(shutter,grid,hdr,scene,extent,intrinsics,scale,count,exposure,d
       If(player.or(slot.greaterThan(0)),()=>{
         clip.assign(history.element(slot).mul(point))
         layer.assign(player.select(-1,float(slot)))
-        If(mask.greaterThan(player.select(94,8)),()=>{
-          const local=frames.element(slot).mul(point)
-          const corner=local.z.greaterThan(0).select(2,0).add(local.x.greaterThan(0).select(1,0))
-          layer.assign(float(slot).mul(4).add(16).add(corner))
-        })
+        const rolling=mask.greaterThan(player.select(94,8))
+        if(temporal){
+          If(rolling.and(boxes.element(slot).w.lessThan(0)),()=>{layer.assign(16)})
+          If(boxes.element(slot).w.greaterThan(0),()=>{layer.assign(14)})
+        }else{
+          If(rolling,()=>{
+            const local=frames.element(slot).mul(point)
+            const corner=local.z.greaterThan(0).select(2,0).add(local.x.greaterThan(0).select(1,0))
+            layer.assign(float(slot).mul(4).add(16).add(corner))
+          })
+        }
       })
     })
+    return {clip,layer}
+  }
+}
+
+function vectors(shutter,grid,hdr,scene,extent,intrinsics,view,count,exposure,dst){
+  const previous=reprojection(shutter,count)
+  return Fn(()=>{
+    const p=ivec2(globalId.xy),at=vec2(p).add(.5).div(extent)
+    If(vec2(p).greaterThanEqual(extent).any(),()=>{Return()})
+    const z=textureLoad(hdr,p).a.clamp(.01,65504).toVar()
+    const mask=textureLoad(scene,ivec2(view.texel(vec2(p),extent))).a.toVar()
+    const {clip,layer}=previous(at,z,mask,intrinsics)
     textureStore(dst,p,project(at,extent,clip,exposure,layer)).toWriteOnly()
   })().compute(grid,[8,8,1])
 }
@@ -221,7 +235,7 @@ export class MotionCraft extends RoadShutter {
     // leaving road, glass, additive lights and contact decals untouched.
     const context=stage.renderer.contextNode.value
     const original=context.getOutput
-    const open=this.open=uniform(0).setGroup(renderGroup)
+    this.open=uniform(0)
     context.getOutput=(color,builder)=>{
       const shaded=original(color,builder)
       const m=builder.material
@@ -233,7 +247,7 @@ export class MotionCraft extends RoadShutter {
       if(!player&&!m.rollingSurface&&!pedestrian)return shaded
       const base=player?64:pedestrian?3:6
       const code=m.rollingSurface?m.rollingSurface.select(2*base,base):base
-      return vec4(shaded.rgb,open.greaterThan(0).select(code,shaded.a))
+      return vec4(shaded.rgb,code)
     }
   }
 
@@ -251,13 +265,13 @@ export class MotionCraft extends RoadShutter {
     this.result=field
     const grid=[1,1,1],coarse=[1,1,1]
     const extent=uniform(new Vector2()),lens=uniform(new Vector4()),count=uniform(0,'int')
-    const source=texture(hdr.value),motion=texture(field),linearTap=sampler(source)
+    const source=uniformTexture(hdr.value),motion=texture(field),linearTap=sampler(source)
     const hubs=uniformArray(this.hubs,'vec4'),axles=uniformArray(this.axles,'vec4')
     const write=t=>storageTexture(t).toWriteOnly()
     const resolve=Fn(()=>{
       const p=ivec2(globalId.xy)
       If(vec2(p).greaterThanEqual(extent).any(),()=>{Return()})
-      const v=textureLoad(field,p).toVar(),c=textureLoad(hdr.value,p).toVar()
+      const v=textureLoad(field,p).toVar(),c=textureLoad(source,p).toVar()
       const out=vec4(0).toVar()
       If(v.w.greaterThanEqual(16),()=>{
         const j=int(v.w).sub(16)
@@ -268,7 +282,7 @@ export class MotionCraft extends RoadShutter {
       textureStore(scratch,p,out).toWriteOnly()
     })().compute(grid,[8,8,1])
     const passes=[
-      vectors(this,grid,hdr.value,image.getTexture('output'),extent,lens,optics.viewport.bounds,count,this.open,field),
+      vectors(this,grid,source,image.getTexture('output'),extent,lens,optics.viewport,count,this.open,field),
       tileMax(ivec2(globalId.xy),motion,write(tiles)).compute(coarse,[8,8,1]),
       neighborMax(ivec2(globalId.xy),texture(tiles),write(neighbors)).compute(coarse,[8,8,1]),
       resolve,
@@ -280,13 +294,10 @@ export class MotionCraft extends RoadShutter {
       for(const node of passes)node.dispose()
       for(const t of resources)t.dispose()
     })
-    const draw=image.updateBefore.bind(image)
-    image.updateBefore=frame=>{
+    return (street=hdr.value)=>{
       this.open.value=optics.lens.active?0:this.travel.value.w
-      draw(frame)
-    }
-    return ()=>{
-      if(!this.open.value)return hdr.value
+      if(!this.open.value)return street
+      source.value=street
       const {width,height}=hdr.renderTarget
       const m=camera.projectionMatrix.elements
       lens.value.set(m[0],m[5],m[8],m[9])

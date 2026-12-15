@@ -257,6 +257,7 @@ export class Stage {
     this.camera.updateProjectionMatrix()
   }
   resetTime(weather){
+    this.optics?.taa?.reset()
     this.overcast=weather.overcast??weather.rain??0
     const sky=this.daylight.reset(weather)
     this.hour=sky.hour;this.dusk=sky.dusk

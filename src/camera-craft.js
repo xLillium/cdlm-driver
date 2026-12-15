@@ -1,5 +1,5 @@
-import {Data3DTexture,DataUtils,HalfFloatType,LinearFilter,StorageBufferAttribute,StorageTexture,
-  Quaternion,Vector2,Vector3} from 'three/webgpu'
+import {Data3DTexture,DataUtils,HalfFloatType,LinearFilter,StorageBufferAttribute,StorageTexture,Vector2} from 'three/webgpu'
+import {TemporalAA} from './taa-craft.js'
 import {Fn,If,uniform,wgslFn,workgroupArray,workgroupBarrier,invocationLocalIndex,storage,
   sampler,texture,storageTexture,texture3DLevel,globalId,ivec2,vec4,
   exp2,log2,rtt,uv,screenSize} from 'three/tsl'
@@ -248,7 +248,9 @@ fn cameraResolve(at: vec2f, size: vec2f, src: texture_2d<f32>, linearTap: sample
   let lo = dot(low,y);
   let hi = dot(high,y);
   let amp = sqrt(saturate(min(lo,1.-hi)/max(.001,hi)));
-  let weight = -.147*amp*(1.-smoothstep(.155,.47,hi-lo));
+  // Recover the low-contrast detail attenuated by temporal integration.
+  // Turn the lobe off earlier at bright sky and lettering boundaries.
+  let weight = -.174*amp*(1.-smoothstep(.143,.42,hi-lo));
   var result = clamp((c+(n+s+e+w)*weight)/(1.+4.*weight),low,high);
   let radius = at*2.-1.;
   let r2 = dot(radius,radius);
@@ -275,8 +277,9 @@ export class CameraCraft {
     // the MSAA street occupies a smaller viewport during a drive.
     const hdr=this.hdr=rtt(sceneLight,null,null,{depthBuffer:false})
     hdr.renderTarget.texture.name='Camera HDR resolve'
-    // Keep the RTT as the scheduling dependency. With neither motion nor
-    // wet glass both consumers bind it directly, without a fullscreen copy.
+    // Keep the RTT as the scheduling dependency. Only the linear street
+    // enters temporal history, never shutter blur, wet glass or glare.
+    const taa=optics.taa=new TemporalAA(stage,image,hdr)
     const exposeFrame=optics.shutter.connect(stage,image,hdr)
     const glazing=optics.rainGlass
     glazing?.connect(stage,image,hdr)
@@ -319,36 +322,34 @@ export class CameraCraft {
     this.outputs=[hdr]
 
     const draw=hdr.updateBefore.bind(hdr)
-    const position=new Vector3(),rotation=new Quaternion()
-    const projection=camera.projectionMatrix.clone()
-    let time,fov,stillFrame
+    let glass,exposure
     hdr.updateBefore=frame=>{
-      // Take one wet negative per locked scene and view. Refocusing or
-      // printing the same exposure must not rerasterize the street through
-      // a different nested render pass. A scene update advances stage.frame
-      // even at dt=0, so edits, new poses and camera cuts still refresh it.
-      const locked=glazing?.active&&glazing.locked
-      if(locked&&stillFrame===stage.frame&&time===stage.time&&
-        position.equals(camera.position)&&rotation.equals(camera.quaternion)&&
-        projection.equals(camera.projectionMatrix)&&hdr.renderTarget.width===stage.canvas.width&&
-        hdr.renderTarget.height===stage.canvas.height)return
-      draw(frame)
+      const elapsed=stage.time-taa.time
+      taa.begin(stage)
+      // Reuse the converged negative, including wet cockpit glass. The
+      // still lens, pupil, focus and white balance remain live downstream.
+      const shutter=optics.lens.active?0:optics.shutter.travel.value.w
+      if(taa.locked&&glass===glazing?.active&&exposure===shutter)return
+      if(!taa.locked){
+        try{
+          optics.nightAir?.update()
+          draw(frame)
+        }finally{
+          optics.viewport.restore(camera)
+        }
+        taa.render()
+      }
       // Refract the exposed world, never drag a stationary bead through
       // the street's motion vectors. Meter and grade the same wet negative.
-      const street=exposeFrame()
-      source.value=glazing?.active?glazing.render(street):street
+      glass=glazing?.active
+      exposure=shutter
+      const street=exposeFrame(taa.result)
+      source.value=glass?glazing.render(street):street
       resolved.value=source.value===hdr.value?0:1
       if(resolved.value)processed.value=source.value
       // Simulation time, never wall time. Replaying a frozen tick, entering
       // photo mode, teleporting or switching cameras discards history.
-      const elapsed=stage.time-time
-      const cut=!(elapsed>0&&elapsed<.25)||position.distanceToSquared(camera.position)>25||
-        Math.abs(rotation.dot(camera.quaternion))<.96||Math.abs(camera.fov-fov)>5
-      dt.value=cut?0:elapsed
-      time=stage.time;fov=camera.fov
-      position.copy(camera.position);rotation.copy(camera.quaternion)
-      stillFrame=locked?stage.frame:undefined
-      if(locked)projection.copy(camera.projectionMatrix)
+      dt.value=taa.sampleCount===1?0:elapsed
       const {width,height}=hdr.renderTarget
       extent.value.set(width,height)
       for(const [t,scale] of resources)t.setSize(Math.ceil(width/scale),Math.ceil(height/scale))

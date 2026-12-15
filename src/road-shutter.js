@@ -12,6 +12,10 @@ export class RoadShutter {
   travel={value:new Vector4(0,0,0,0)}
   previousVP=new Matrix4()
   worldClip=new Matrix4()
+  // The shutter can synthesize travel for a posed moving car. Temporal
+  // reconstruction must only ever see *observed* changes of pose.
+  temporalWorld=new Matrix4()
+  temporalClip=rows(capacity,Matrix4)
   viewToBody=rows(capacity,Matrix4)
   previousClip=rows(capacity,Matrix4)
   bounds=rows(capacity,Vector4)
@@ -32,15 +36,12 @@ export class RoadShutter {
   track(camera,pose,d,enabled,mode,dt=1/60,model,active){
     const t=this.travel.value.set(0,0,0,0)
     this.count=0
-    if(!enabled||!(dt>0&&dt<.25)){
-      this.valid=false
-      return
-    }
+    const expose=enabled&&dt>0&&dt<.25
     const turn=this.rotation.angleTo(camera.quaternion)
-    const cut=!this.valid||mode!==this.mode||turn>.54||this.aspect!==camera.aspect||
+    const cut=!this.valid||mode!==this.mode||turn>.54||dt>=.25||this.aspect!==camera.aspect||
       this.position.distanceToSquared(camera.position)>25||Math.abs(this.fov-camera.fov)>5
     const speed=Math.abs(d.speed)
-    const angular=cut?0:turn/dt
+    const angular=cut||!expose?0:turn/dt
     // A held pose (also used for fixed exposures) has no two distinct
     // positions. Reconstruct the translation from the signed body velocity.
     const held=cut||this.centre.set(pose.x,pose.y,pose.z).equals(this.lastCentre)
@@ -50,32 +51,33 @@ export class RoadShutter {
     const opening=Math.max(moving,smooth(.16,.6,angular))
     // Fixed virtual shutter, near 180 degrees at 48 fps. Keep the same
     // exposure in seconds across different display refresh rates.
-    const exposure=opening*(.0095+.002*smooth(12,32,speed))
+    const exposure=this.exposure=expose?opening*(.0095+.002*smooth(12,32,speed)):0
+    this.offset.setScalar(0)
+    if(cut)this.previousVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    this.temporalWorld.multiplyMatrices(this.previousVP,camera.matrixWorld)
     if(exposure>0){
       const s=Math.sin(pose.yaw),c=Math.cos(pose.yaw),u=d.speed,v=d.v||0
       this.velocity.set(-s*u-c*v,u*(d.roadPitch||0),-c*u+s*v)
       t.set(this.velocity.x*exposure,this.velocity.y*exposure,this.velocity.z*exposure,exposure/dt)
-      this.exposure=exposure
-      if(cut)this.previousVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
       // Advance the virtual camera and player by identical amounts in a
       // held exposure. They cancel for the car, but not for static scenery.
       this.offset.copy(this.velocity).multiplyScalar(held?dt:0)
       this.worldClip.makeTranslation(this.offset).multiply(camera.matrixWorld).premultiply(this.previousVP)
-      if(model){
-        this.record(camera,model,d,dt,cut,0)
-        const list=this.fleet
-        list.length=0
-        if(active)for(const entry of active){
-          const [agent,car]=entry
-          if(agent.active!==false&&Math.abs(agent.speed)>.01&&car.root.visible)list.push(entry)
-        }
-        const distance=entry=>entry[1].root.position.distanceToSquared(camera.position)
-        list.sort((a,b)=>distance(a)-distance(b))
-        this.count=Math.min(capacity-1,list.length)
-        for(let i=0;i<this.count;i++){
-          const [agent,car]=list[i]
-          this.record(camera,car,agent,dt,cut,i+1)
-        }
+    }else this.worldClip.copy(this.temporalWorld)
+    if(model){
+      this.record(camera,model,d,dt,cut,0)
+      const list=this.fleet
+      list.length=0
+      if(active)for(const entry of active){
+        const [agent,car]=entry
+        if(agent.active!==false&&Math.abs(agent.speed)>.01&&car.root.visible)list.push(entry)
+      }
+      const distance=entry=>entry[1].root.position.distanceToSquared(camera.position)
+      list.sort((a,b)=>distance(a)-distance(b))
+      this.count=Math.min(capacity-1,list.length)
+      for(let i=0;i<this.count;i++){
+        const [agent,car]=list[i]
+        this.record(camera,car,agent,dt,cut,i+1)
       }
     }
     this.valid=true
@@ -101,21 +103,25 @@ export class RoadShutter {
     }
     const previous=this.previous
     const delta=this.centre.setFromMatrixPosition(current).sub(this.velocity.setFromMatrixPosition(last.matrix))
-    if(cut||last.frame!==this.frame||delta.lengthSq()>25||(index&&!delta.lengthSq())){
-      previous.copy(current)
-      if(index){
-        // New / held traffic still has a lane velocity. The root follows
-        // road pitch and vehicle yaw, with local -Z pointing forwards.
+    const fresh=cut||last.frame!==this.frame||delta.lengthSq()>25
+    previous.copy(fresh?current:last.matrix)
+    const real=this.temporalClip[index].multiplyMatrices(this.previousVP,previous).multiply(local)
+    if(index&&this.exposure&&(fresh||!delta.lengthSq()||this.offset.lengthSq())){
+      if(fresh||!delta.lengthSq()){
+        // New / held traffic still has a lane velocity along local -Z.
         this.velocity.setFromMatrixColumn(current,2).multiplyScalar(agent.speed*dt)
         previous.setPosition(this.centre.setFromMatrixPosition(current).add(this.velocity))
       }
-    }else previous.copy(last.matrix)
-    if(index)previous.setPosition(this.centre.setFromMatrixPosition(previous).add(this.offset))
-    this.previousClip[index].multiplyMatrices(this.previousVP,previous).multiply(local)
-    this.bounds[index].set(width*.5+.09,model.spec.id==='van'?2.55:1.92,length*.5+.09,0)
+      previous.setPosition(this.centre.setFromMatrixPosition(previous).add(this.offset))
+      this.previousClip[index].multiplyMatrices(this.previousVP,previous).multiply(local)
+    }else this.previousClip[index].copy(real)
+    // W distinguishes an invalid history from a moving or stopped axle.
+    const rolling=wheels.some(w=>Math.abs(w.omega)*w.radius>.15)
+    this.bounds[index].set(width*.5+.09,model.spec.id==='van'?2.55:1.92,length*.5+.09,fresh?1:rolling?-1:0)
     last.matrix.copy(current)
     last.frame=this.frame+1
 
+    if(!this.exposure)return
     for(let i=0;i<4;i++){
       const {wheel,radius,omega}=wheels[i]
       wheel.updateWorldMatrix(true,false)
