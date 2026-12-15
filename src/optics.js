@@ -5,6 +5,7 @@ import {volumetricLight} from './volumetric-light.js'
 import {NightAir} from './night-air.js'
 import {WetDepth} from './wet-depth.js'
 import {ScreenBounce} from './screen-bounce.js'
+import {StreetGI} from './gi-craft.js'
 import {transportBuffers,bounceAt} from './transport.js'
 import {ContactNormal} from './contact-light.js'
 import {SceneViewport} from './scene-viewport.js'
@@ -44,14 +45,17 @@ export class Optics {
     const screenBounce=stage.transport.gi?new ScreenBounce(stage,color,depth,attributes,motion):null
     stage.mist.connect(image,view)
     if(stage.backend==='WebGPU')stage.wetStreet.hierarchy=new WetDepth(stage,image,view)
-    const gtao=this.gtao=ao(depth,new ContactNormal(depth,camera,renderer.reversedDepthBuffer,view,attributes),camera)
-    gtao.resolutionScale=this.ambientScale()
-    gtao.radius.value=1.48
-    gtao.thickness.value=1.35
-    gtao.scale.value=1.16
-    gtao.samples.value=15
-    const obscurance=gtao.getTextureNode()
-    const aoScale=reference('resolutionScale','float',gtao)
+    const gi=stage.backend==='WebGPU'&&bounce&&!screenBounce&&!stage.transport.none&&!stage.transport.show?
+      new StreetGI(stage,image,view):null
+    const coverage=gi?gi.coverage(bounce):bounce
+    if(!gi){
+      const gtao=this.gtao=ao(depth,new ContactNormal(depth,camera,renderer.reversedDepthBuffer,view,attributes),camera)
+      gtao.resolutionScale=this.ambientScale()
+      gtao.radius.value=1.48
+      gtao.thickness.value=1.35
+      gtao.scale.value=1.16
+      gtao.samples.value=15
+    }
     const glow=this.glow=bloom(color,.25,.28,1.10)
     glow.setResolutionScale(.34)
     const pipeline=this.renderPipeline=new T.RenderPipeline(renderer)
@@ -65,25 +69,22 @@ export class Optics {
       const at=uv()
       const worldZ=q=>toViewZ(depth.sample(q).r,near,far)
       const z=worldZ(at).negate().toVar()
-      const ambient=obscurance.sample(at).r.toVar()
-      const total=float(1).toVar()
-      // Preserve silhouettes and fine rails when reconstructing contact shadows.
-      const spacing=aoScale.max(.125).reciprocal().mul(.43).max(1).div(screenSize)
-      for(const [x,y] of [[-1.6,.6],[.6,1.6],[1.6,-.6],[-.6,-1.6]]){
-        const off=at.add(vec2(x,y).mul(spacing))
-        const tap=exp(abs(worldZ(off).add(z)).mul(-4.3)).mul(.65)
-        ambient.addAssign(obscurance.sample(off).r.mul(tap))
-        total.addAssign(tap)
-      }
-      const visibility=mix(float(1),clamp(ambient.div(total),.29,1.0),smoothstep(.15,1.1,z).mul(.77))
+      const visibility=gi?null:this.visibility(at,z,worldZ)
       const irradiance=bounce?bounceAt(bounce,at):null
-      const occluded=stage.transport.none?null:bounce?irradiance.mul(visibility.oneMinus()):null
+      const occluded=visibility&&bounce&&!stage.transport.none?irradiance.mul(visibility.oneMinus()):null
       const lost=screenBounce?occluded.sub(screenBounce.incident(at,z,irradiance)):occluded
       const contact=stage.backend==='WebGPU'&&(direct||bounce)?
-        solarContact(stage,direct,color,bounce,irradiance,at,z,depthAt):null
+        solarContact(stage,direct,color,coverage,irradiance,at,z,depthAt):null
       const attenuation=lost&&contact?lost.add(contact):lost??contact
-      const wet=stage.wetStreet.compose(color,at,z,depthAt,attenuation)
-      const surface=this.shutter?this.shutter.resolve(wet,at,z,color,depthAt,stage.wetStreet):wet
+      // Reflections sit on top of diffusely lit paving. Elsewhere apply
+      // the low-frequency light after the driving shutter, whose taps
+      // read the unprocessed scene and would dilute it at speed.
+      const light=gi?gi.lighting(stage,at,z,color,bounce,irradiance):null
+      const film=gi?color.sample(at).level(0).a.lessThan(-.035).and(this.wetness.greaterThan(.0005)):null
+      const underFilm=gi?attenuation.sub(film.select(light,vec3(0))):attenuation
+      const wet=stage.wetStreet.compose(color,at,z,depthAt,underFilm)
+      const exposed=this.shutter?this.shutter.resolve(wet,at,z,color,depthAt,stage.wetStreet):wet
+      const surface=gi?exposed.add(film.select(vec3(0),light)).max(0):exposed
       const street=stage.mist.compose(stage.transport.none||bounce?surface:surface.mul(visibility),at)
       const lit=(sunlight?sunlight(street,at,z):street).add(glow.rgb)
       const raw=this.nightAir?lit.add(this.nightAir.resolve(at,z)):lit
@@ -121,6 +122,21 @@ export class Optics {
     pipeline.outputNode=combined
     this.lens.connect(renderer,combined)
   }
+  visibility(at,z,worldZ){
+    const obscurance=this.gtao.getTextureNode()
+    const aoScale=reference('resolutionScale','float',this.gtao)
+    const ambient=obscurance.sample(at).r.toVar()
+    const total=float(1).toVar()
+    // Preserve silhouettes and fine rails when reconstructing contact shadows.
+    const spacing=aoScale.max(.125).reciprocal().mul(.43).max(1).div(screenSize)
+    for(const [x,y] of [[-1.6,.6],[.6,1.6],[1.6,-.6],[-.6,-1.6]]){
+      const off=at.add(vec2(x,y).mul(spacing))
+      const tap=exp(abs(worldZ(off).add(z)).mul(-4.3)).mul(.65)
+      ambient.addAssign(obscurance.sample(off).r.mul(tap))
+      total.addAssign(tap)
+    }
+    return mix(float(1),clamp(ambient.div(total),.29,1.0),smoothstep(.15,1.1,z).mul(.77))
+  }
   ambientScale(){
     // Keep five radial steps in each direction for the close shadow under
     // the car. Above 1080p the full-resolution depth-aware filter can
@@ -137,10 +153,8 @@ export class Optics {
     this.sunDir.value.copy(stage.sunVector)
     this.look.value.set(stage.colour.saturation,stage.colour.exposure)
     this.atmosphere.update()
-    if(this.gtao){
-      this.gtao.resolutionScale=this.ambientScale()
-      this.glow.strength.value=.25+stage.hour*.19
-    }
+    if(this.gtao)this.gtao.resolutionScale=this.ambientScale()
+    if(this.glow)this.glow.strength.value=.25+stage.hour*.19
   }
   render(){
     const {stage}=this
