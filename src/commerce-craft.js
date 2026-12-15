@@ -127,7 +127,7 @@ export function displayFinish(stage,m,emission){
 // Blender splits hard edges but preserves shared indices within a cap.
 // Reconnect triangles by index, never by proximity (lettering and panels
 // can be only two millimetres apart). Includes chamfered and round caps.
-function panels(mesh,visit){
+export function panels(mesh,visit){
   const {index,attributes:{position:p,normal:n,color}}=mesh.geometry
   const roots=new Int32Array(p.count).fill(-1)
   function find(i){
@@ -556,7 +556,7 @@ fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
             dye:vec3f,grain:vec3f,wet:f32,contact:f32,detail:f32,day:f32)->mat4x4f {
   let tag=i32(round(panel.x*255.));
   let id=select(select(tag,${SIGN},tag==${OCHRE}),${TYPE},tag==${SCRIPT});
-  if(id<${SIGN}){return mat4x4f();}
+  if(id<${SIGN} || id>${SCRIPT}){return mat4x4f();}
   let rim=1.-clamp(abs(dot(n,eye)),0.,1.);
   let near=1.-smoothstep(.017,.068,pixel);
   let u=vec3f(n.z,0.,-n.x);
@@ -727,14 +727,16 @@ function contactInk({rectangles,atlas,contacts},panel){
   })()
 }
 
-export function commercialFinish(stage,survey,panel,rgb,grain){
+export function commercialFinish(stage,survey,panel,rgb,grain,finish){
   const n=normalWorldGeometry
-  const layers=shop(world,n,eye,panel,fwidth(panel.yz),fwidth(world).length().mul(.58),
-    rgb,grain,stage.optics.wetness,contactInk(survey,panel),attribute('siteFinish','vec2').y,
-    stage.optics.night.oneMinus()).toVar()
+  const shopLayers=shop(world,n,eye,panel,fwidth(panel.yz),fwidth(world).length().mul(.58),
+    rgb,grain,stage.optics.wetness,finish?float(0):contactInk(survey,panel),attribute('siteFinish','vec2').y,
+    stage.optics.night.oneMinus())
+  const {layers,civic,optical}=finish?finish(stage,panel,rgb,shopLayers):
+    {layers:shopLayers.toVar(),civic:float(0),optical:float(0)}
   const [base,micro,sky,light]=[layers[0],layers[1],layers[2],layers[3]]
   const blur=fwidth(micro.xyz).length().mul(.32).add(fwidth(n).length().mul(.24)).min(.29)
-  return {active:light.w,colour:base.rgb,metal:base.a,tilt:micro.xyz,rough:micro.w.add(blur).clamp(.27,.96),
+  return {active:light.w,civic,optical,colour:base.rgb,metal:base.a,tilt:micro.xyz,rough:micro.w.add(blur).clamp(mix(.27,.115,civic),.96),
     fill:sky.rgb,coat:sky.a.mul(blur.mul(-2).add(1)),ao:light.x,cloth:light.y,rolling:light.z}
 }
 

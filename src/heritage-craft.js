@@ -5,6 +5,7 @@ import {Fn,If,Loop,Break,Return,attribute,globalId,storageTexture,texture,textur
   diffuseColor,reflect} from 'three/tsl'
 import {reflectedStreet} from './artisan.js'
 import {markCommerce,commercialFinish,satinLimit} from './commerce-craft.js'
+import {markCivic,civicFinish,masts} from './civic-craft.js'
 
 // Peak-to-trough relief in metres. The UV Jacobian supplies the actual
 // scale of the cut, including the stretched blocks around tapered piers.
@@ -413,13 +414,14 @@ function finishPanels(parts,streams,survey){
       }
     }
     markCommerce(survey,mesh,key,data,start,streams.siteFinish)
+    markCivic(survey.civic,mesh,key,data,start,streams)
     start=end
   }
   streams.sitePanel=new T.BufferAttribute(data,4,true)
   return attribute('sitePanel','vec4')
 }
 
-function hardware(stage,m,panel,survey){
+function hardware(stage,m,panel,survey,civic=false){
   const tag=panel.x.mul(255).round()
   const is=key=>mask(finishes,tag,key)
   const metal=is('Iron').add(is('Paint')).add(is('Bronze'))
@@ -473,7 +475,7 @@ function hardware(stage,m,panel,survey){
   let coat=metal.mul(.24).add(wear.mul(.39)).mul(smoothstep(12,46,distance).oneMinus()).mul(sheet.oneMinus())
   let commercial
   if(survey){
-    const f=commercialFinish(stage,survey,panel,rgb,forging)
+    const f=commercialFinish(stage,survey,panel,rgb,forging,civic?civicFinish:null)
     const choose=(base,value)=>mix(base,value,f.active)
     m.vertexColors=false
     m.colorNode=choose(m.colorNode.mul(rgb),f.colour)
@@ -481,14 +483,16 @@ function hardware(stage,m,panel,survey){
     m.roughnessNode=choose(m.roughnessNode,f.rough)
     m.metalnessNode=choose(m.metalnessNode,f.metal)
     m.aoNode=choose(m.aoNode,f.ao)
-    sheen=choose(sheen,sky.mul(openness.mul(.42).add(.58)).mul(f.fill))
+    sheen=choose(sheen,sky.mul(openness.mul(.42).add(.58)).mul(f.fill).mul(f.civic.oneMinus()))
     cloth=choose(cloth,f.cloth)
     coat=choose(coat,f.coat)
     commercial=f
     satinLimit(m,f.active)
   }
-  m.setupLightingModel=()=>new HeritageLight(stage,{sheen,cloth,glass,coat,commercial})
+  const optical=commercial?glass.add(commercial.optical):glass
+  m.setupLightingModel=()=>new HeritageLight(stage,{sheen,cloth,glass:optical,coat,commercial})
   m.emissiveNode=glazing(stage,glass)
+  if(commercial)m.emissiveNode=m.emissiveNode.add(commercial.fill.mul(commercial.civic))
   return m
 }
 
@@ -500,12 +504,16 @@ function standard(source){
 
 export function heritageCraft(stage,net,survey){
   const above=groundLevel(net),fields=new Map(),dressed=new Map()
+  masts(stage,above)
   function dress(source,kind,parts,streams){
     if(dressed.has(source))return dressed.get(source)
     if(source.transparent||source.alphaTest||source.alphaMap)return source
     const key=kindOf(source)
     let m
-    if(kind==='finishes')m=hardware(stage,source,finishPanels(parts,streams,survey),survey)
+    if(kind==='finishes'){
+      const civic=survey.civic.names.has(parts[0].mesh)
+      m=hardware(stage,source,finishPanels(parts,streams,survey),survey,civic)
+    }
     else if(finishes.includes(key)&&!source.map)m=hardware(stage,standard(source),vec4(finishes.indexOf(key)/255,0,0,0))
     else if(key==='Plomb')m=leaded(stage,standard(source))
     else{

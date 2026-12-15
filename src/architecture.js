@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {copyPositions,copyNormals,fillPairs} from './landmark-streams.js'
 import {architecturePages,mappedMaterial} from './architecture-maps.js'
+import {markOpal} from './civic-craft.js'
 import {attribute,uniformArray,cameraViewMatrix,positionGeometry,vec4} from 'three/tsl'
 import {SUN_LAYER,boundSurveyMesh} from './shadows.js'
 import {SurveySurface,STREET_LAYER,CAPTURE_LAYER} from './survey.js'
@@ -90,7 +91,7 @@ function untexturedMaterial(source){
   material.name='Val de Loire | Finitions'
   return material
 }
-export function assembleArchitecture(scene,landmarks,inspect=false,dress=null){
+export function assembleArchitecture(scene,landmarks,inspect=false,dress=null,civicMeshes=null){
   const groups=new Map()
   // Keep the order independent of the order in which downloads finish.
   const buildings=landmarks.slice().sort((a,b)=>a.name.localeCompare(b.name))
@@ -134,7 +135,16 @@ export function assembleArchitecture(scene,landmarks,inspect=false,dress=null){
     if(sets.length===1){add(sets[0]);continue}
     const verify=inspect===kind
     if(verify)for(const parts of sets)add(parts,null,reference)
-    add(sets.flat(),kind,verify?merged:null)
+    const parts=sets.flat()
+    // The local reflection pair trades places with the shop's two ink
+    // samplers. A single shared civic batch keeps both within WebGPU's
+    // 16-texture limit, with unchanged indices, culling and shadow hulls.
+    if(kind==='finishes'&&civicMeshes){
+      const civic=[],shops=[]
+      for(const part of parts)(civicMeshes.has(part.mesh)?civic:shops).push(part)
+      if(civic.length)add(civic,kind,verify?merged:null)
+      if(shops.length)add(shops,kind,verify?merged:null)
+    }else add(parts,kind,verify?merged:null)
   }
   // Single-site materials never entered a batch. Only decorate their
   // colour passes, leaving the independent solar hulls alone.
@@ -202,6 +212,7 @@ export function assembleDetails(scene,landmarks,inspect=false,commerce=null){
     const {streams,tiles}=collect(family,true)
     if(commerce&&material.name.endsWith(' | Type'))commerce.lettering(material)
     if(commerce&&material.name.endsWith(' | Piece'))commerce.posters(family,streams)
+    if(commerce&&material.name.endsWith(' | Lampes'))markOpal(family,streams)
     for(const layer of [STREET_LAYER,CAPTURE_LAYER]){
       const group=new SurveySurface('Vues / '+material.name.split(' | ').at(-1),material,tiles,streams,layer)
       // Keep the original day, dusk and rain schedule on every view.
