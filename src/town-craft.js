@@ -3,6 +3,7 @@ import {Fn,If,Loop,storage,int,attribute,bufferAttribute,positionWorld,normalWor
   uv,normalMap,texture,textureLoad,ivec2,vec2,vec3,float,dot,dFdx,dFdy,fwidth,mix,smoothstep} from 'three/tsl'
 import {tex} from './assets.js'
 import {townhouseWindows} from './artisan.js'
+import {random} from './math.js'
 
 // The survey concatenates parts of each material in batch order. Supply
 // additional attributes in that order, shared by every camera, without
@@ -220,8 +221,8 @@ class Pavement {
   rows=[]
   used=stride
   constructor(net){this.net=net}
-  line(p,i){
-    const x=p[i],z=p[i+2],dx=p[i+3]-x,dz=p[i+5]-z
+  line(p,i,end=i+3){
+    const x=p[i],z=p[i+2],dx=p[end]-x,dz=p[end+2]-z
     const pitch=Math.abs(x)<520&&z>-340&&z<400?.09:.72
     const steps=Math.min(stride-1,Math.max(1,Math.ceil(Math.hypot(dx,dz)/pitch)))
     if(this.used+steps>=stride){
@@ -251,24 +252,67 @@ class Pavement {
     return [start,start+steps,this.rows.length-1]
   }
   walls(parts){
-    const data=new Float32Array(count(parts)*3)
-    let k=0
-    for(const {pos:p,g,normal} of parts){
+    const data=new Float32Array(count(parts)*4),corners=new Float32Array(count(parts)*2)
+    let base=0
+    for(const {pos:p,g,normal,index:f} of parts){
       // Some unrelated land batches share the ashlar and gable materials.
       // Keep those and horizontal coping faces out of the moisture mask.
-      if(g.l!=='house'&&g.m!=='gardenWall'&&g.m!=='rubble'){k+=3*g.v;continue}
-      for(let i=0;i<p.length;i+=12,k+=12){
-        if(Math.abs(normal[4*i/3+1])>32)continue
-        const [l,r,row]=this.line(p,i)
-        const left=p[i+10]-p[i+1],right=p[i+7]-p[i+4]
-        // A metre offset reserves zero as the unmodified land sentinel.
-        // Interpolate the distance to the sloping roof line, never a
-        // repeated course V or a single height for an entire building.
-        const eaves=g.l==='house'&&left>.3&&right>.3
-        data.set([l,row,eaves?1+left:2,r,row,eaves?1+right:2,r,row,eaves?1:2,l,row,eaves?1:2],k)
+      const start=base
+      base+=g.v
+      if(g.l!=='house'&&g.m!=='gardenWall'&&g.m!=='rubble')continue
+      // Fitted roofs divide a single elevation at every change of pitch.
+      // Cancel the two bevels where the surface continues uninterrupted.
+      const joins=new Map()
+      function join(i,v,side){
+        const key=p[i]+','+p[i+2]+','+p[i+1]
+        const last=joins.get(key),k=2*(start+v)+side
+        if(last&&side!==last.side&&normal[v*4]*normal[last.v*4]+normal[v*4+2]*normal[last.v*4+2]>.99*127*127){
+          corners[k]=corners[last.k]=1
+        }else joins.set(key,{v,k,side})
+      }
+      for(let j=0;j<f.length;){
+        // MeshPack emits both windings of a quad fan, isolated triangles
+        // and roof steps with the *upper* pair first (or one collapsed end).
+        const id=f[j],quad=f[j+3]===id&&(f[j+4]===id+3||f[j+5]===id+3)
+        const i=id*3
+        j+=quad?6:3
+        if(Math.abs(normal[id*4+1])>32)continue
+        let a=i,b=i+3,c=i+6
+        const span=(u,v)=>Math.hypot(p[u]-p[v],p[u+2]-p[v+2])
+        if(!quad){
+          const ab=span(a,b),ac=span(a,c),bc=span(b,c)
+          if(ac>ab&&ac>=bc){b=i+6;c=i+3}
+          else if(bc>ab){a=i+6;c=i}
+        }
+        const width=span(a,b)
+        if(width<.001)continue
+        const [l,r,row]=this.line(p,a,b)
+        const write=(v,t,top,other=top)=>{
+          const k=start+v/3
+          data[4*k]=l+t*(r-l);data[4*k+1]=row
+          data[4*k+2]=1+Math.max(0,top-p[v+1])
+          data[4*k+3]=1+Math.max(0,other-p[v+1])
+          corners[2*k]=width*t;corners[2*k+1]=width*(1-t)
+        }
+        if(quad){
+          const left=Math.max(p[i+10],p[i+1]),right=Math.max(p[i+7],p[i+4])
+          write(i,0,left);write(i+3,1,right);write(i+6,1,right);write(i+9,0,left)
+          join(i,id,0);join(i+9,id+3,0)
+          join(i+3,id+1,1);join(i+6,id+2,1)
+        }else{
+          const t=Math.min(1,span(a,c)/width),y=p[c+1]
+          const left=Math.max(p[a+1],t<.0001?y:-Infinity)
+          const right=Math.max(p[b+1],t>.9999?y:-Infinity)
+          const rise=Math.max(0,y-left*(1-t)-right*t)
+          // Two affine distances. Their minimum follows both rakes of
+          // a triangular gable without casting a shadow on its base.
+          write(a,0,left,left+rise/Math.max(.0001,1-t))
+          write(b,1,right+rise/Math.max(.0001,t),right)
+          write(c,t,left*(1-t)+right*t+rise)
+        }
       }
     }
-    return bufferAttribute(data,'vec3')
+    return {location:bufferAttribute(data,'vec4'),corners:bufferAttribute(corners,'vec2')}
   }
   // The town kit also places a projecting plain plinth over many walls.
   // Its untextured quad has the default UVs. Reuse them only on these
@@ -335,20 +379,54 @@ function plinthMaterial(source,above,stage){
   return m
 }
 
-function masonry(source,key,location,above,stage,frames){
+// One square metre of lime float. The sand bed and the shallow arcs left
+// by the float are periodic. Store the central differences, not the height,
+// so the mip chain converges to a neutral normal and a warm, dry surface.
+function limeFloat(){
+  const n=512,rng=random(1871),bed=new Float32Array(n*n),data=new Uint8Array(n*n*4)
+  const at=(x,y)=>(x&(n-1))+n*(y&(n-1))
+  for(let i=0;i<bed.length;i++)bed[i]=(rng()-.5)*.8+(rng()>.94?1:0)
+  for(let i=0;i<4300;i++){
+    const x=rng()*n,y=rng()*n,r=45+rng()*83,t=rng()*Math.PI*2
+    for(let k=-13;k<=13;k++){
+      const a=t+k/r
+      bed[at(Math.floor(x+r*Math.cos(a)),Math.floor(y+r*Math.sin(a)))]+=(1-Math.abs(k)/14)*.37
+    }
+  }
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const i=at(x,y),u=bed[at(x-1,y)]-bed[at(x+1,y)],v=bed[at(x,y-1)]-bed[at(x,y+1)]
+    data[i*4]=128+Math.max(-125,Math.min(125,u*64))
+    data[i*4+1]=128+Math.max(-125,Math.min(125,v*64))
+    data[i*4+2]=Math.min(255,116+bed[i]*99)
+    data[i*4+3]=rng()*255
+  }
+  const map=new T.DataTexture(data,n,n)
+  map.name='Enduit à la chaux'
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
+  map.anisotropy=4;map.needsUpdate=true
+  return map
+}
+
+function masonry(source,key,{location,corners},above,stage,frames,lime){
   const m=standard(source),wet=stage.optics.wetness
   const stone=key==='stone',rubble=key==='rubble'
   const plaster=!stone&&!rubble
   const active=location.z.greaterThan(.5).select(1,0)
   const h=above(location.xy)
-  const eave=smoothstep(0,.52,location.z.sub(1)).oneMinus().pow2().mul(active)
+  const boundary=key==='gardenWall'||rubble
+  const top=location.z.min(location.w).sub(1)
+  const drip=smoothstep(0,.128,top).oneMinus().pow2()
+  const eave=boundary?drip.mul(.87):smoothstep(0,.47,top).oneMinus().pow2()
+  const arris=smoothstep(0,boundary?.027:.019,corners).oneMinus()
+  const edge=arris.y.sub(arris.x)
   const base=texture(m.map).rgb
   const normal=texture(m.normalMap).rgb
   const micro=texture(stage.mats.render.normalMap,uv().mul(4.137)).rg.sub(.5)
   const grain=plaster?base.g.sub(.81):texture(stage.mats.render.map,uv().mul(1.321)).g.sub(.81)
   const {damp,toe,shade}=dampFoot(h,grain.add(micro.x.mul(.47)),wet)
   const joint=stone?smoothstep(.23,.446,base.g).oneMinus():rubble?smoothstep(.095,.29,base.g).oneMinus():float(0)
-  let pigment=base,bevel=vec2(0)
+  let pigment=base,bevel=vec2(0),tooth=vec2(0),mineral=float(0)
   if(stone){
     const grid=uv().mul(vec2(6,-12))
     const cell=vec2(grid.x.add(grid.y.floor().mul(.5)),grid.y)
@@ -361,21 +439,25 @@ function masonry(source,key,location,above,stage,frames){
     pigment=base.mul(tint.mul(fade).add(1))
     bevel=edge.mul(cut.sign()).mul(vec2(.089,-.107)).mul(fade)
   }else if(plaster){
-    // Retain mineral grain but compress the coarse albedo variation of
-    // the original lime tile, particularly on the shaded side of a street.
-    pigment=mix(vec3(.856,.809,.706),base,.46)
+    const sand=texture(lime,uv().mul(boundary?3.2:3.56))
+    const grit=sand.b.sub(.49)
+    mineral=grit.mul(.31).add(sand.a.sub(.5).mul(.20))
+    tooth=sand.rg.sub(.5).mul(1.42)
+    // Neither the elevation tile nor the age wash modulates open render.
+    pigment=vec3(.867,.814,.707).mul(vec3(.24,.22,.17).mul(grit).add(1))
   }
+  bevel=bevel.add(vec2(edge.mul(boundary?-.34:.28),smoothstep(0,.018,top).oneMinus().mul(.27)))
   const warmth=vec3(.97,.995,1.085).mul(shade).mul(active).oneMinus()
-  const lip=key==='render'||stone?frames.mul(active):float(0)
-  const carved=joint.mul(damp.mul(.31).add(.18)).add(eave.mul(.55)).mul(active).add(lip.mul(.32))
+  const lip=!boundary?frames.mul(active):float(0)
+  const carved=joint.mul(damp.mul(.31).add(.18)).add(eave.mul(.57)).mul(active).add(lip.mul(.32)).min(.84)
   const tint=vec3(m.color.r,m.color.g,m.color.b)
   m.colorNode=mix(base,pigment,active).mul(tint).mul(warmth).mul(carved.oneMinus())
   m.aoNode=toe.mul(.52).add(damp.mul(.12)).add(joint.mul(.28)).add(eave.mul(.54)).mul(active)
     .add(lip.mul(.46)).oneMinus().max(.18)
-  m.roughnessNode=grain.mul(.27).sub(damp.mul(wet).mul(.32)).add(joint.mul(.081))
+  m.roughnessNode=(plaster?mineral.negate():grain.mul(.27)).sub(damp.mul(wet).mul(.32)).add(joint.mul(.081))
     .mul(active).add(m.roughness).clamp(.39,.98)
-  const strength=stone?.89:plaster?.56:.99
-  const slope=normal.rg.sub(.5).mul(2*strength).add(micro.mul(plaster?.56:.39)).add(bevel)
+  const strength=stone?.89:plaster?.24:.99
+  const slope=normal.rg.sub(.5).mul(2*strength).add(micro.mul(plaster?1.12:.39)).add(tooth).add(bevel)
   const original=normal.rg.sub(.5).mul(2*m.normalScale.x)
   m.normalNode=normalMap(vec3(mix(original,slope,active).mul(.5).add(.5),normal.b))
   return m
@@ -401,7 +483,7 @@ export async function dressTown(stage,net){
     if(parts.length)walls.set(key,pavement.walls(parts))
   }
   pavement.plinths(batches.filter(t=>t.obj.name==='houses / detail').map(t=>t.part))
-  const above=pavement.finish()
-  for(const [key,locations] of walls)replace(key,m=>masonry(m,key,locations,above,stage,frames))
+  const above=pavement.finish(),lime=limeFloat()
+  for(const [key,locations] of walls)replace(key,m=>masonry(m,key,locations,above,stage,frames,lime))
   replace('detail',m=>plinthMaterial(m,above,stage))
 }
