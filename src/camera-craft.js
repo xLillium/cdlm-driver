@@ -275,9 +275,13 @@ export class CameraCraft {
     // the MSAA street occupies a smaller viewport during a drive.
     const hdr=this.hdr=rtt(sceneLight,null,null,{depthBuffer:false})
     hdr.renderTarget.texture.name='Camera HDR resolve'
-    // Keep the RTT as the scheduling dependency. On a closed shutter both
-    // consumers bind it directly, with no copy or extra fullscreen sample.
+    // Keep the RTT as the scheduling dependency. With neither motion nor
+    // wet glass both consumers bind it directly, without a fullscreen copy.
     const exposeFrame=optics.shutter.connect(stage,image,hdr)
+    const glazing=optics.rainGlass
+    glazing?.connect(stage,image,hdr)
+    const processed=this.processed=texture(optics.shutter.result)
+    const resolved=this.resolved=uniform(0)
     const source=texture(hdr.value)
     const resources=[],passes=[]
     const allocate=(name,scale=4)=>{
@@ -316,10 +320,25 @@ export class CameraCraft {
 
     const draw=hdr.updateBefore.bind(hdr)
     const position=new Vector3(),rotation=new Quaternion()
-    let time,fov
+    const projection=camera.projectionMatrix.clone()
+    let time,fov,stillFrame
     hdr.updateBefore=frame=>{
+      // Take one wet negative per locked scene and view. Refocusing or
+      // printing the same exposure must not rerasterize the street through
+      // a different nested render pass. A scene update advances stage.frame
+      // even at dt=0, so edits, new poses and camera cuts still refresh it.
+      const locked=glazing?.active&&glazing.locked
+      if(locked&&stillFrame===stage.frame&&time===stage.time&&
+        position.equals(camera.position)&&rotation.equals(camera.quaternion)&&
+        projection.equals(camera.projectionMatrix)&&hdr.renderTarget.width===stage.canvas.width&&
+        hdr.renderTarget.height===stage.canvas.height)return
       draw(frame)
-      source.value=exposeFrame()
+      // Refract the exposed world, never drag a stationary bead through
+      // the street's motion vectors. Meter and grade the same wet negative.
+      const street=exposeFrame()
+      source.value=glazing?.active?glazing.render(street):street
+      resolved.value=source.value===hdr.value?0:1
+      if(resolved.value)processed.value=source.value
       // Simulation time, never wall time. Replaying a frozen tick, entering
       // photo mode, teleporting or switching cameras discards history.
       const elapsed=stage.time-time
@@ -328,6 +347,8 @@ export class CameraCraft {
       dt.value=cut?0:elapsed
       time=stage.time;fov=camera.fov
       position.copy(camera.position);rotation.copy(camera.quaternion)
+      stillFrame=locked?stage.frame:undefined
+      if(locked)projection.copy(camera.projectionMatrix)
       const {width,height}=hdr.renderTarget
       extent.value.set(width,height)
       for(const [t,scale] of resources)t.setSize(Math.ceil(width/scale),Math.ceil(height/scale))
@@ -350,8 +371,8 @@ export class CameraCraft {
   grade(optics){
     const {night,dusk,overcast,shade,key,look}=optics
     const at=uv(),sample=vec4(0).toVar()
-    If(optics.shutter.open.greaterThan(0),()=>{
-      sample.assign(texture(optics.shutter.result,at))
+    If(this.resolved.greaterThan(0),()=>{
+      sample.assign(this.processed.sample(at))
     }).Else(()=>{sample.assign(this.hdr)})
     const size=this.extent.mul(.25)
     const q=at.mul(size).min(size.ceil().sub(.5)).div(this.grid)
