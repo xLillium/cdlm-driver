@@ -15,8 +15,8 @@ import {Atmosphere} from './atmosphere.js'
 import {ao} from 'three/addons/tsl/display/GTAONode.js'
 import {bloom} from 'three/addons/tsl/display/BloomNode.js'
 
-// The sky and all optical passes are evaluated in linear, scene-referred colour.
-// The game uses one tone mapping transform (in RenderPipeline) on both backends.
+// Scene lighting and lens effects stay linear through the stills capture.
+// Both paths tone map once. WebGPU then sharpens and dithers display RGB.
 export class Optics {
   constructor(stage,volume,sun){
     this.stage=stage
@@ -33,6 +33,9 @@ export class Optics {
     this.lens=new PhotoLens()
     this.fx=true
     this.sceneScale=1
+  }
+  async prepare(){
+    if(!this.stage.transport.show)this.CameraCraft=(await import('./camera-craft.js')).CameraCraft
   }
   setup(){
     const {stage,shade,key,look}=this
@@ -56,8 +59,9 @@ export class Optics {
       gtao.scale.value=1.16
       gtao.samples.value=15
     }
-    const glow=this.glow=bloom(color,.25,.28,1.10)
-    glow.setResolutionScale(.34)
+    const {CameraCraft}=this
+    const glow=this.glow=CameraCraft?null:bloom(color,.25,.28,1.10)
+    glow?.setResolutionScale(.34)
     const pipeline=this.renderPipeline=new T.RenderPipeline(renderer)
     const near=reference('near','float',camera),far=reference('far','float',camera)
     const toViewZ=renderer.logarithmicDepthBuffer?logarithmicDepthToViewZ:perspectiveDepthToViewZ
@@ -65,7 +69,7 @@ export class Optics {
     const sunlight=stage.backend==='WebGPU'&&stage.splits?volumetricLight(stage,this.noise,depthAt):null
     if(stage.backend==='WebGPU')this.nightAir=new NightAir(stage,depthAt)
     if(stage.backend==='WebGPU')this.shutter=new RoadShutter()
-    const grade=Fn(()=>{
+    const sceneLight=Fn(()=>{
       const at=uv()
       const worldZ=q=>toViewZ(depth.sample(q).r,near,far)
       const z=worldZ(at).negate().toVar()
@@ -86,13 +90,15 @@ export class Optics {
       const exposed=this.shutter?this.shutter.resolve(wet,at,z,color,depthAt,stage.wetStreet):wet
       const surface=gi?exposed.add(film.select(vec3(0),light)).max(0):exposed
       const street=stage.mist.compose(stage.transport.none||bounce?surface:surface.mul(visibility),at)
-      const lit=(sunlight?sunlight(street,at,z):street).add(glow.rgb)
+      const incident=sunlight?sunlight(street,at,z):street
+      const lit=glow?incident.add(glow.rgb):incident
       const raw=this.nightAir?lit.add(this.nightAir.resolve(at,z)):lit
       if(stage.transport.show){
         if(bounce)return vec4(bounceAt(bounce,at),z)
         if(attributes)return vec4(attributes.sample(at).rgb,z)
         return vec4(vec3(visibility),z)
       }
+      if(CameraCraft)return vec4(raw,z)
       const luminance=dot(raw,vec3(.2126,.7152,.0722)).max(.00001)
       // Keep local colour and specular contrast near the car. Compress
       // saturation gradually on the far bank, without greying the sky.
@@ -105,22 +111,30 @@ export class Optics {
       const graded=chroma.mul(split).mul(vignette).mul(look.y)
       return vec4(graded.max(0).min(32),z)
     })
+    const craft=CameraCraft?new CameraCraft(stage,image,sceneLight()):null
     // Share an identical grade shader with the stills buffer. Separately
     // compiled tone-mapping variants can round depth derivatives differently
     // at a thin painted line on ANGLE. Keep HDR and eye depth for the lens,
-    // or apply the output transform here in the single driving pass.
+    // or apply the output transform here before display sharpening.
     const capture=this.capture=uniform(0)
     const {toneMapping,outputColorSpace}=renderer
     const combined=Fn(()=>{
-      const sample=grade().toVar()
+      const sample=(craft?craft.grade(this):sceneLight()).toVar()
       If(capture.lessThan(.5),()=>{
         sample.assign(renderOutput(vec4(sample.rgb,1),toneMapping,outputColorSpace))
       })
       return sample
     })()
     pipeline.outputColorTransform=false
-    pipeline.outputNode=combined
+    pipeline.outputNode=craft?craft.finish(combined):combined
     this.lens.connect(renderer,combined)
+    if(craft){
+      // The still lens consumes graded HDR + distance. Apply display
+      // sharpening only after defocus, manual exposure and white balance.
+      const photo=this.lens.pipeline
+      photo.outputColorTransform=false
+      photo.outputNode=craft.finish(renderOutput(photo.outputNode,toneMapping,outputColorSpace))
+    }
   }
   visibility(at,z,worldZ){
     const obscurance=this.gtao.getTextureNode()
