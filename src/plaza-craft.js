@@ -1,0 +1,774 @@
+import * as T from 'three/webgpu'
+import {attribute,cameraPosition,cameraViewMatrix,dot,float,fwidth,materialColor,mix,normalMap,normalViewGeometry,
+  normalWorldGeometry,output,positionWorld,smoothstep,texture,uv,vec2,vec3,vec4} from 'three/tsl'
+import {Grid,clamp,random,smooth} from './math.js'
+import {copyPositions} from './landmark-streams.js'
+import {boundaryEdges,kerbEdges} from './road-craft.js'
+import {SUN_LAYER} from './shadows.js'
+import {trafficSpecs} from './vehicles.js'
+
+const {cos,sin,abs,min,max,hypot,floor}=Math
+const p=positionWorld.xz
+const fall=(a,b,x)=>smoothstep(a,b,x).oneMinus()
+const centred=x=>x.sub(.5)
+const worldSlope=v=>cameraViewMatrix.mul(vec4(v.x,0,v.y,0)).xyz
+
+// Survey axes shared with martin_site, juillet_site and boyer_site. V points
+// to the platform at the station and towards the car park at the cinema.
+function frame(x,z,angle){
+  const c=cos(angle),s=sin(angle)
+  return {x,z,c,s,at:(u,v)=>[x+c*u+s*v,z-s*u+c*v]}
+}
+const gare=frame(354.5,62.3,Math.atan2(11.7,26.5))
+const mairie=frame(268.933,44.755,-53.28*Math.PI/180)
+const boyer=frame(189.5,-263.55,12.58*Math.PI/180)
+
+// Surveyed raised lawn outlines from place_juillet, including the two
+// long beds flanking the sculpture. Blender Y runs opposite to local V.
+const beds=[
+  [[-100.776,-27.539],[-98.6,-28.267],[-89.431,-20.96],[-91.168,-19.066]],
+  [[-86.665,-21.509],[-81.066,-20.879],[-81.061,-15.919],[-88.059,-17.953]],
+  [[-77.406,-20.41],[-76.548,-20.431],[-76.584,-16.248],[-77.854,-16.176]],
+  ...[[-73.297,-57.784,1.836],[-39.181,-19.493,2.185]].map(([a,b,y])=>
+    [[a,y-1.534],[b,y-1.534],[b,y+1.472],[a,y+1.472]])
+].map(loop=>loop.map(([u,v])=>mairie.at(u,-v)))
+
+// 2.4 mm texels. Fractured, differently oriented stones have a flat crown,
+// a narrow crushed rim and a bed of fines. Pack the two slopes, diffuse
+// reflectance and the brush comb separately so minification averages each.
+function limestone(tile){
+  const n=512,rand=random(371317),bytes=new Uint8ClampedArray(n*n*4)
+  const height=new Float32Array(n*n),at=(x,z)=>(z&511)*n+(x&511)
+  for(let z=0;z<n;z++){
+    let streak=rand()
+    for(let x=0;x<n;x++){
+      const i=at(x,z)
+      streak+=.095*(rand()-streak)
+      height[i]=rand()*.21
+      bytes[4*i+2]=73+rand()*74
+      bytes[4*i+3]=40+streak*136+rand()*41
+    }
+  }
+  for(let i=0;i<11600;i++){
+    const x=rand()*n,z=rand()*n,r=1.1+rand()**3*4.9,a=rand()*6.28
+    const c=cos(a)/r,s=sin(a)/r,k=1+rand()*.86
+    const light=rand()<.094?18+rand()*44:125+rand()*123
+    const top=.24+rand()*.54
+    for(let j=floor(z-r);j<=z+r;j++)for(let m=floor(x-r);m<=x+r;m++){
+      const u=(m-x)*c+(j-z)*s,v=((j-z)*c-(m-x)*s)*k
+      const d=max(abs(u),abs(v),abs(u*.72+v*.78),abs(u*.59-v*.84))
+      if(d>1)continue
+      const t=at(m,j),h=top*min(1,(1-d)*3.9)
+      if(height[t]>h+.07)continue
+      height[t]=h+.06*u
+      bytes[4*t+2]=light*(.67+.33*min(1,(1-d)*5))+rand()*16
+    }
+  }
+  for(let z=0;z<n;z++)for(let x=0;x<n;x++){
+    const i=at(x,z)*4
+    bytes[i]=128+139*(height[at(x-1,z)]-height[at(x+1,z)])
+    bytes[i+1]=128+139*(height[at(x,z-1)]-height[at(x,z+1)])
+  }
+  const map=tile(new Uint8Array(bytes.buffer),n,'Touraine · grave et silex')
+  map.anisotropy=4
+  return map
+}
+
+// Four local 128 m charts. Unlike the repeating grain these never wrap.
+// R: plinths / hedge feet, G: turning tyres, B: approaches to doorways.
+// A is independent: bare shoulders beside the surveyed Allée du Lac.
+const charts=[[158,-40],[285,-24],[143,-287],[-582,-388]]
+const lake=[810,-615]
+function contacts(net){
+  const size=2048,bytes=new Uint8Array(size*size*4)
+  function stroke(origin,slot,channel,x,z,u,v,r,strength=1){
+    const l=origin[0],t=origin[1]
+    if(min(x,u)>l+128+r||max(x,u)<l-r||min(z,v)>t+128+r||max(z,v)<t-r)return
+    const dx=u-x,dz=v-z,inv=1/(dx*dx+dz*dz||1)
+    const offset=(slot&1)*1024+(slot>>1)*1024*size
+    const end=min(1023,floor((max(z,v)+r-t)*8)),right=min(1023,floor((max(x,u)+r-l)*8))
+    for(let j=max(0,floor((min(z,v)-r-t)*8));j<=end;j++){
+      for(let i=max(0,floor((min(x,u)-r-l)*8));i<=right;i++){
+        const a=l+(i+.5)/8-x,b=t+(j+.5)/8-z,h=clamp((a*dx+b*dz)*inv,0,1)
+        const d=hypot(a-h*dx,b-h*dz)
+        if(d>r)continue
+        const k=4*(offset+i+j*size)+channel
+        bytes[k]=max(bytes[k],strength*255*(1-smooth(r*.11,r,d)))
+      }
+    }
+  }
+  for(const [slot,origin] of charts.entries()){
+    const [x,z]=origin,seen=new Set()
+    for(let a=x;a<=x+128;a+=4)for(let b=z;b<=z+128;b+=4){
+      for(const s of net.walls.at(a,b)){
+        if(seen.has(s))continue
+        seen.add(s)
+        if(s.feature.base>net.groundAt(s.x,s.z)+1)continue
+        stroke(origin,slot,0,s.x,s.z,s.x+s.dx,s.z+s.dz,.36)
+      }
+    }
+    for(const q of net.map.quarters??[])for(const {name,ring} of q.floors){
+      if(!/Escalier|Palier|Rampe/.test(name))continue
+      for(let i=0;i<ring.length;i++)stroke(origin,slot,0,...ring[i],...ring[(i+1)%ring.length],.32)
+    }
+  }
+  for(const ring of beds)for(let i=0;i<ring.length;i++)
+    stroke(charts[0],0,0,...ring[i],...ring[(i+1)%ring.length],.37)
+  // Passenger building step and paths from the platform doors and civic steps.
+  const approach=(i,a,b)=>stroke(charts[i],i,2,...a,...b,1.18)
+  stroke(charts[1],1,0,...gare.at(-5.22,-6.32),...gare.at(5.22,-6.32),.33)
+  for(const u of [-6.4,0,6.4])approach(1,gare.at(u,-6.32),gare.at(u+4,-10))
+  for(const q of net.map.quarters??[])if(q.asset==='pellet')for(const f of q.floors){
+    if(f.name!=='Escalier')continue
+    const [x,z]=f.ring[0]
+    approach(0,[x,z],[x-3.1,z+2.35])
+  }
+  // Two quarter-turn traces continuous with the one-way aisle centrelines.
+  for(const v of [34.69,50.15,65.57])for(const side of [-1,1])for(const tyre of [-.76,.76]){
+    const r=3.63+tyre
+    let a=boyer.at(1.94-3.63,v+side*(3.63-r))
+    for(let i=1;i<=16;i++){
+      const angle=Math.PI*i/32
+      const b=boyer.at(1.94-3.63+r*sin(angle),v+side*(3.63-r*cos(angle)))
+      stroke(charts[2],2,1,...a,...b,.55,.88)
+      a=b
+    }
+  }
+  // Cars wind out of their stalls before straightening in the aisle.
+  // Stop stamping when the trace reaches the compacted through tracks.
+  for(const car of net.map.parked??[]){
+    if(car.x<165||car.x>217||car.z< -245||car.z> -179)continue
+    const f=frame(car.x,car.z,car.yaw),rng=random(car.seed)
+    for(const dir of [-1,1]){
+      const [x,z]=f.at(0,dir*3)
+      if(net.contact.lookup(x,z)?.code!==2)continue
+      const turn=rng()<.5?-1:1,reach=1.6+rng()*1.04
+      const weight=.43+rng()*.39
+      for(const wheel of [-.745,.745]){
+        let a=f.at(wheel,dir*2.18)
+        for(let i=1;i<=9;i++){
+          const t=i/9,b=f.at(wheel+turn*.98*t*t,dir*(2.18+reach*t))
+          stroke(charts[2],2,1,...a,...b,.36+.17*t,weight*(1-t*t))
+          a=b
+        }
+      }
+    }
+  }
+  for(const w of net.map.ways)if(w.name==='Allée du Lac'&&w.route)
+    for(const e of w.route.edges)stroke(lake,0,3,e.x,e.z,e.x+e.dx,e.z+e.dz,w.width*.5+4)
+  const map=new T.DataTexture(bytes,size,size)
+  map.name='Langeais · seuils et circulation'
+  map.magFilter=map.minFilter=T.LinearFilter
+  map.needsUpdate=true
+  function read(origin,slot){
+    const q=p.sub(vec2(...origin)).div(128)
+    const fade=fall(.49,.5,centred(q.x).abs().max(centred(q.y).abs()))
+    return texture(map,q.add(vec2(slot&1,slot>>1)).mul(.5)).mul(fade)
+  }
+  const slot=p.x.lessThan(0).select(3,p.y.lessThan(-150).select(2,p.x.lessThan(285).select(0,1)))
+  const origin=slot.equal(3).select(vec2(...charts[3]),slot.equal(2).select(vec2(...charts[2]),
+    slot.equal(0).select(vec2(...charts[0]),vec2(...charts[1]))))
+  const q=p.sub(origin).div(128),offset=vec2(slot.mod(2),slot.div(2).floor())
+  const fade=fall(.49,.5,centred(q.x).abs().max(centred(q.y).abs()))
+  return {site:texture(map,q.add(offset).mul(.5)).rgb.mul(fade),lake:read(lake,0).a}
+}
+
+function aggregate(map,grain){
+  const a=texture(map,p.div(1.24))
+  const b=texture(map,vec2(dot(p,vec2(.8,.6)),dot(p,vec2(-.6,.8))).div(2.86))
+  const fines=texture(grain,p.div(5.37))
+  const px=fwidth(p).length()
+  const t=smoothstep(.22,.8,fines.g).mul(.4).add(.24)
+  const tilt=vec2(b.x.mul(.8).sub(b.y.mul(.6)),b.x.mul(.6).add(b.y.mul(.8))).sub(vec2(.1,.7))
+  const slope=mix(centred(a.rg),tilt,t).mul(fall(.016,.09,px))
+  const chip=centred(mix(a.b,b.b,t)),dust=centred(fines.a)
+  return {map,chip,slope,dust,brush:centred(a.a),px,fines}
+}
+
+// Only compress the shoulder of the already-lit colour. The street output
+// hook can still encode its negative rain film and add passing headlights.
+function limitMineral(m){
+  const peak=output.r.max(output.g).max(output.b).max(.84),d=peak.sub(.84)
+  m.outputNode=vec4(output.rgb.mul(d.mul(.25).div(d.add(.25)).add(.84).div(peak)),output.a)
+}
+
+function matte(m,stage,rough,slope,film){
+  const wet=stage.optics.wetness
+  limitMineral(m)
+  const variance=fwidth(slope).length().mul(.36).min(.18)
+  m.roughnessNode=mix(rough.add(variance).clamp(.72,.99),rough.mul(.56).add(variance),wet)
+  m.normalNode=normalViewGeometry.add(worldSlope(slope)).normalize()
+  if(film)m.rainFilm=film.mul(stage.skylight.openness.mul(.78).add(.22))
+}
+
+function dalles(m,stage,street,detail,site,axis,kind){
+  const {chip,slope,brush,dust,px,fines}=detail
+  const {surface,grain,lanternSheen}=street
+  const wet=stage.optics.wetness,up=smoothstep(.83,.97,normalWorldGeometry.y)
+  const across=vec2(axis.y.negate(),axis.x)
+  const origin=p.y.lessThan(-150).select(vec2(boyer.x,boyer.z),p.x.greaterThan(285)
+    .select(vec2(gare.x,gare.z),vec2(mairie.x,mairie.z)))
+  const local=kind==='parvis'?p.sub(origin):p
+  const st=vec2(dot(local,axis),dot(local,across))
+  const pitch=kind==='walk'?vec2(.91,.606):vec2(1.18,.786)
+  const pos=st.div(pitch),row=pos.y.floor()
+  const grid=vec2(pos.x.add(row.mul(.5)),pos.y)
+  const dye=texture(grain,grid.floor().add(.5).div(1024)).level(0).a.sub(.5)
+  // Integrate a 13 mm dark joint over its projected pixel. Differentiate
+  // *before* staggering rows, so a change of course cannot widen the saw cut.
+  const w=fwidth(st).max(vec2(.001))
+  const face=centred(grid.add(.5).fract()).mul(pitch)
+  const eye=cameraPosition.sub(positionWorld)
+  const ray=vec2(dot(eye.xz,axis),dot(eye.xz,across)).div(eye.y.max(.24)).clamp(-3,3)
+  // One short height-field step across the 3.5 mm recess. Stop displacing
+  // as soon as the bevel itself is smaller than the pixel.
+  const depth=fall(.003,.019,face.x.abs().min(face.y.abs())).mul(fall(.008,.04,px))
+  const q=face.sub(ray.mul(depth.mul(.0035)))
+  const cut=q.abs().sub(.0065).div(w).add(.5).clamp().oneMinus().min(vec2(.014).div(w))
+  const fade=fall(.24,.74,px),joint=cut.x.max(cut.y).mul(fade)
+  // Narrow cross courses of darker limestone demarcate the larger panels.
+  const band=centred(pos.y.div(5).add(.5).fract()).abs().mul(pitch.y).mul(5)
+  const width=w.y.mul(.54).max(.005)
+  let strip=fall(width.negate(),width,band.sub(.076)).mul(fall(.13,.5,w.y))
+  if(kind==='parvis'){
+    // Two darker limestone courses follow the long planter rims and front
+    // steps on Place du 14 Juillet. Filter their edges in metres too.
+    const civic=st.x.greaterThan(-82).and(st.x.lessThan(-12)).and(p.x.lessThan(285))
+      .and(p.y.greaterThan(-40))
+    const outline=st.y.add(3.93).abs().min(st.y.sub(.786).abs())
+    const band=fall(width.negate(),width,outline.sub(.172)).mul(fall(.32,.68,w.y))
+    strip=strip.max(civic.select(band.mul(1.34),0))
+  }
+  const bevel=fall(vec2(.005),vec2(.019),q.abs()).mul(q.sign()).mul(fall(vec2(.009),vec2(.041),w))
+  const lip=axis.mul(bevel.x).add(across.mul(bevel.y))
+  const rake=dot(lip,stage.optics.sunDir.xz).max(0).mul(.21)
+  const groove=joint.mul(dust.mul(.24).add(.53)).add(rake)
+  const brushMark=texture(grain,st.mul(vec2(.081,.92))).a.sub(.5)
+  const edge=fall(.02,.38,surface.field.y).max(site.r)
+  const contact=edge.mul(fines.g.mul(.41).add(.74)).clamp()
+  const tone=chip.mul(.49).add(brush.mul(.19)).add(brushMark.mul(.104)).add(dust.mul(.16))
+    .add(dye.mul(.195)).add(1).sub(strip.mul(.24)).sub(groove).sub(site.b.mul(.083))
+  const tint=kind==='parvis'?vec3(.595,.609,.636):kind==='cycle'?vec3(.49,.173,.155):
+    kind==='concrete'?vec3(.366,.349,.32):vec3(.406,.374,.321)
+  const slab=tint.mul(tone.max(.105)).mul(vec3(dye.mul(.06).add(1),1,dye.mul(-.073).add(1)))
+  const stone=slab.mul(mix(vec3(1),vec3(.68,.7,.54),contact))
+    .mul(wet.mul(contact.mul(-.12).sub(.29)).add(1))
+  m.colorNode=kind==='concrete'?mix(materialColor.rgb,stone,up):stone
+  m.aoNode=joint.mul(-.23).sub(contact.mul(.18)).add(1)
+  m.emissiveNode=lanternSheen(stage,joint.oneMinus().mul(.62)).add(stage.practicals.spill().mul(up))
+  const micro=slope.mul(.45).sub(lip.mul(.36)).mul(up)
+  matte(m,stage,dye.mul(.089).add(.849).sub(site.b.mul(.067)),micro,
+    joint.mul(.14).add(.235).add(contact.mul(.12)).mul(up))
+  if(kind==='concrete'){
+    const original=normalMap(texture(m.normalMap,uv()),vec2(m.normalScale.x))
+    m.normalNode=mix(original,m.normalNode,up).normalize()
+    m.aoNode=mix(1,m.aoNode,up)
+    m.emissiveNode=m.emissiveNode.mul(up)
+  }
+}
+
+function grave(m,stage,street,detail,site,lot){
+  const {chip,slope,dust,fines}=detail
+  const {field,detail:coarse,large}=street.surface
+  const wet=stage.optics.wetness
+  const track=(lot?field.x:street.paths.x).add(centred(fines.r).mul(.094))
+  const wheel=fall(.06,.44,track).max(lot?site.g:fall(.08,.84,street.paths.y).mul(.61))
+  const channel=fall(.21,.98,track).mul(.27).add(wheel.mul(.73))
+  const edge=fall(.028,.35,field.y).max(site.r)
+  const pressure=channel.mul(coarse.g.mul(.51).add(.78)).mul(edge.oneMinus()).clamp()
+  const loose=pressure.oneMinus()
+  const grit=chip.mul(loose.mul(.79).add(.58)).add(dust.mul(.41))
+  const rake=dot(slope,stage.optics.sunDir.xz).max(0).mul(loose).mul(.31)
+  const tone=centred(fines.r).mul(.31).add(centred(coarse.g).mul(.17)).add(centred(large.g).mul(.11))
+    .add(grit).add(rake).add(1).sub(pressure.mul(.39)).sub(edge.mul(.23))
+  const chalk=lot?vec3(.689,.694,.702):vec3(.458,.366,.249)
+  const flint=vec3(.64,.68,.74).mul(fall(-.31,-.13,chip).mul(.4)).oneMinus()
+  m.colorNode=chalk.mul(flint).mul(tone.max(.13)).mul(wet.mul(pressure.mul(-.11).sub(.32)).add(1))
+  m.aoNode=edge.mul(-.23).add(1)
+  m.emissiveNode=street.lanternSheen(stage,pressure.mul(.7).add(.21))
+  matte(m,stage,pressure.mul(-.157).add(.94),slope.mul(loose.mul(.84).add(.36)),
+    pressure.mul(.18).add(.142).add(edge.mul(.11)))
+}
+
+function paving(stage,net,street,detail){
+  const {mats,batches}=stage,{site,lake:bank}=contacts(net)
+  const {slope,chip,dust,fines}=detail
+  const wet=stage.optics.wetness
+  const replace=new Map()
+  function material(key,name,shared=false){
+    const src=mats[key],m=new T.MeshStandardNodeMaterial()
+    T.MeshStandardMaterial.prototype.copy.call(m,src)
+    m.name=name
+    if(!shared){replace.set(src,m);mats[key]=m}
+    return m
+  }
+  const along=f=>vec2(f.c,-f.s)
+  const civic=p.y.lessThan(-150).select(along(boyer),p.x.greaterThan(285).select(along(gare),along(mairie)))
+  const parvis=material('repair','Langeais · parvis',true)
+  dalles(parvis,stage,street,detail,site,civic,'parvis')
+  const town=p.x.lessThan(0).select(vec2(.647,.7625),
+    p.y.lessThan(-165).select(along(boyer),vec2(.5145,-.8575)))
+  for(const key of ['sidewalk','concrete','cycle']){
+    const m=material(key,'Dallage · '+key)
+    dalles(m,stage,street,detail,site,town,key==='sidewalk'?'walk':key)
+  }
+  const lot=material('repair','Place Léon Boyer · grave calcaire',true)
+  grave(lot,stage,street,detail,site,true)
+  for(const key of ['gravel','path'])grave(material(key,'Calcaire · '+key),stage,street,detail,site,false)
+  const paint=material('paint','Marquage · résine')
+  for(const {part:{g},obj} of batches){
+    if(replace.has(obj.material))obj.material=replace.get(obj.material)
+    // An override is a finish, not a change to the TIN contact class.
+    // Roadwork repairs and the bus depot keep their bituminous material.
+    if(g.finish==='repair'){
+      if(g.m==='road')obj.material=lot
+      if(g.m==='sidewalk'||g.m==='paving')obj.material=parvis
+    }
+    if(g.m==='parking'&&g.finish==='road')obj.material=mats.parking
+  }
+  const parking=mats.parking
+  parking.color.setRGB(.86,.855,.84)
+  parking.colorNode=parking.colorNode.mul(chip.mul(.48).add(.99))
+  parking.roughnessNode=parking.roughnessNode.max(wet.mul(-.43).add(.73))
+  parking.normalNode=parking.normalNode.add(worldSlope(slope.mul(.4))).normalize()
+
+  limitMineral(parking)
+  const kerb=mats.kerb
+  limitMineral(kerb)
+  const toe=fall(.036,.103,uv().y)
+  kerb.colorNode=kerb.colorNode.mul(chip.mul(.3).sub(toe.mul(.23)).add(1))
+  kerb.roughnessNode=kerb.roughnessNode.max(wet.mul(-.4).add(.75))
+
+  // Chalk showing through abraded resin, including the gold limestone
+  // dividers (stored as island in the marking projection).
+  for(const m of [mats.stripe,paint,mats.island]){
+    limitMineral(m)
+    const worn=smoothstep(.094,.315,chip.add(dust.mul(.47)).add(centred(fines.g).mul(.29)))
+    const pigment=m.colorNode??materialColor.rgb
+    m.colorNode=mix(pigment,vec3(.178,.143,.099),worn.mul(m===mats.island?.39:.67))
+      .mul(chip.mul(.35).add(.97))
+    m.roughnessNode=(m.roughnessNode??float(.83).sub(wet.mul(.33))).max(wet.mul(-.39).add(.74))
+    if(m===mats.stripe)m.maskNode=m.maskNode.and(worn.lessThan(.97))
+    if(m===paint)m.rainFilm=float(.24)
+  }
+
+  // The light shoulders are bare *meadow* triangles. Preserve the turf,
+  // river sediment and waterline nodes everywhere outside this collar.
+  const soil=mats.ground
+  const cover=texture(soil.sward.cover,p.sub(vec2(-3500,1700)).div(vec2(6300,-4400))).r
+  const stone=texture(detail.map,p.div(2.48)),flake=centred(stone.b)
+  const grit=smoothstep(.035,.55,bank).mul(fall(.035,.49,cover.add(flake.mul(.46))))
+  const chalk=vec3(.407,.323,.217).mul(flake.mul(1.41).add(centred(stone.a).mul(.29)).add(1))
+  soil.colorNode=mix(soil.colorNode,chalk.mul(wet.mul(-.37).add(1)),grit.mul(.84))
+  soil.roughnessNode=mix(soil.roughnessNode,wet.mul(-.31).add(.92),grit)
+  soil.normalNode=normalMap(texture(soil.normalMap,uv().mul(5.8/4.6)),vec2(.69))
+    .add(worldSlope(centred(stone.rg).mul(grit))).normalize()
+}
+
+// Rectangles in ground coordinates. A candidate owns the horizontal
+// footprint of the whole object, including its rotated corners.
+function footprint(x,z,y,c,s,w,d,type){
+  return {x,z,y,c,s,w,d,type,rx:abs(c)*w+abs(s)*d,rz:abs(c)*d+abs(s)*w}
+}
+function separate(a,b){
+  const u=b.x-a.x,v=b.z-a.z
+  const c=abs(a.c*b.c+a.s*b.s),s=abs(a.c*b.s-a.s*b.c)
+  return abs(u*a.c-v*a.s)>a.w+c*b.w+s*b.d||abs(u*a.s+v*a.c)>a.d+c*b.d+s*b.w
+}
+
+// Clip in the actual decal frame, carrying elevation through every cut.
+// Never bridge two TIN faces with a quad or project through a kerb.
+function clip(poly,k,bound,sign){
+  const out=[]
+  let a=poly.at(-1)
+  for(const b of poly){
+    const u=(a[k]-bound)*sign,v=(b[k]-bound)*sign
+    if((u>0)!==(v>0)){
+      const t=u/(u-v)
+      out.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]),a[2]+t*(b[2]-a[2])])
+    }
+    if(v<=0)out.push(b)
+    a=b
+  }
+  return out
+}
+function intersect(q,p,a,b,c,pad){
+  function local(i){
+    const dx=p[i]-q.x,dz=p[i+2]-q.z
+    return [dx*q.c-dz*q.s,dx*q.s+dz*q.c,p[i+1]]
+  }
+  let poly=[local(a),local(b),local(c)]
+  for(const sign of [-1,1]){
+    poly=clip(poly,0,sign*(q.w+pad),sign)
+    poly=clip(poly,1,sign*(q.d+pad),sign)
+  }
+  return poly
+}
+
+// Invert the usual spatial query: index just the proposed footprints, then
+// stream the scene once. This includes faces spanning a tile with no vertex
+// inside it. The temporary index and all source streams die after assembly.
+function survey(stage,net,requests){
+  const grid=new Grid(2),cars=new Grid(6)
+  for(const car of net.map.parked??[]){
+    const spec=trafficSpecs[car.id],{x,z,yaw}=car
+    const box=footprint(x,z,0,cos(yaw),sin(yaw),spec.width*.5+.09,spec.length*.5+.04)
+    box.car=car
+    cars.rect(x-3,z-3,x+3,z+3,box,3)
+  }
+  for(const q of requests){
+    const {x,z,rx,rz}=q
+    if(cars.at(x,z).some(b=>b.car!==q.car&&!separate(q,b)&&!separate(b,q)))q.blocked=true
+    else grid.rect(x-rx,z-rz,x+rx,z+rz,q,.015)
+  }
+  const bounds=new T.Box3()
+  function nearby(box){
+    const a=floor(box.min.x/2),b=floor(box.max.x/2),c=floor(box.min.z/2),d=floor(box.max.z/2)
+    if((b-a)*(d-c)>10000)return true
+    for(let i=c;i<=d;i++)for(let j=a;j<=b;j++)if(grid.buckets.has(j+i*65536))return true
+    return false
+  }
+  let stamp=0
+  function scan(p,idx,ground){
+    const n=idx?.length??p.length/3
+    for(let i=0;i<n;i+=3){
+      const a=3*(idx?idx[i]:i),b=3*(idx?idx[i+1]:i+1),c=3*(idx?idx[i+2]:i+2)
+      const x0=min(p[a],p[b],p[c]),x1=max(p[a],p[b],p[c])
+      const z0=min(p[a+2],p[b+2],p[c+2]),z1=max(p[a+2],p[b+2],p[c+2])
+      const y0=min(p[a+1],p[b+1],p[c+1]),y1=max(p[a+1],p[b+1],p[c+1])
+      stamp++
+      for(let j=floor(z0/2);j<=floor(z1/2);j++)for(let k=floor(x0/2);k<=floor(x1/2);k++){
+        const list=grid.buckets.get(k+j*65536)
+        if(!list)continue
+        for(const q of list){
+          if(q.blocked||q.last===stamp||y0>q.y+.35||y1<q.y-.35||
+            x0>q.x+q.rx+.015||x1<q.x-q.rx-.015||z0>q.z+q.rz+.015||z1<q.z-q.rz-.015)continue
+          q.last=stamp
+          if(ground&&q.type==='scatter')continue
+          const poly=intersect(q,p,a,b,c,ground?0:.014)
+          if(!poly.length)continue
+          if(!ground){
+            if(poly.some(v=>v[2]>=q.y-.025)&&poly.some(v=>v[2]<=q.y+.095))q.blocked=true
+            continue
+          }
+          if(ground!==q.code||poly.some(v=>abs(v[2]-q.y)>.28))continue
+          const [u,v]=poly[0]
+          for(let t=2;t<poly.length;t++){
+            let l=poly[t-1],r=poly[t]
+            const cross=(l[0]-u)*(r[1]-v)-(r[0]-u)*(l[1]-v)
+            if(abs(cross)<1e-8)continue
+            if(cross>0)[l,r]=[r,l]
+            q.vertices.push(poly[0],l,r)
+            q.area+=abs(cross)*.5
+          }
+        }
+      }
+    }
+  }
+  const classes=new Map(net.contact.tiles.map(t=>[t.pos,t.code]))
+  for(const {part,box} of stage.batches){
+    if(!part||!nearby(box))continue
+    const code=classes.get(part.pos)
+    // The valley and vista are distant duplicate LODs. Neither carries
+    // contact geometry. Painted lines remain blockers for surface details.
+    if(!code&&['vista','ground','skyline'].includes(part.g.m))continue
+    scan(part.pos,part.index,code)
+  }
+  function mesh(g,m){
+    if(!g.boundingBox)g.computeBoundingBox()
+    if(!nearby(bounds.copy(g.boundingBox).applyMatrix4(m)))return
+    const pos=g.attributes.position,p=new Float32Array(pos.count*3)
+    copyPositions(p,0,pos,m)
+    scan(p,g.index?.array)
+  }
+  for(const {high} of stage.landmarks)high.traverse(o=>{
+    if(o.isMesh&&o.layers.mask!==(1<<SUN_LAYER))mesh(o.geometry,o.matrixWorld)
+  })
+  // Dynamic LOD may hide the close hedge or a whole furniture group.
+  // Reserve its real installed geometry even before the first update.
+  if(stage.plants)for(const rows of stage.plants.cells.values())for(const row of rows)
+    for(const tier of stage.plants.groups[row.group])for(const m of tier.meshes)mesh(m.geometry,row.matrix)
+  const matrix=new T.Matrix4()
+  for(const o of stage.scene.children)if(o.isInstancedMesh&&o.name.startsWith('Ville fleurie / ')){
+    for(let i=0;i<o.count;i++){o.getMatrixAt(i,matrix);mesh(o.geometry,matrix)}
+  }
+}
+
+function proposals(stage,net){
+  const requests=[],rand=random(371317)
+  function patch(f,u,v,w,d,type,car){
+    const [x,z]=f.at(u,v),hit=net.contact.lookup(x,z)
+    if(!hit||hit.code!==(car?8:4))return
+    const q=footprint(x,z,hit.y,f.c,f.s,w*.5,d*.5,type)
+    Object.assign(q,{code:hit.code,vertices:[],area:0,car})
+    requests.push(q)
+  }
+  for(const car of net.map.parked??[]){
+    const {x,z,yaw,id}=car,{width,wheelbase}=trafficSpecs[id]
+    patch(frame(x,z,yaw),0,0,width+.176,wheelbase+1.04,'bay',car)
+  }
+  // Alignment from the ends of the zebra bars in martin.py and juillet.py.
+  // Fit each landing separately to the actual edge (the two kerbs at the
+  // station are not parallel). Sample just inside the crossing and walk
+  // towards the pavement until the contact mesh changes class.
+  function landing(f,u,v,sign,width){
+    function nose(a){
+      for(let d=0;d<6;d+=.01){
+        const b=v+d*sign
+        if(net.contact.lookup(...f.at(a,b))?.code===4)return f.at(a,b)
+      }
+    }
+    const a=nose(u-width/2),b=nose(u+width/2)
+    if(!a||!b)return
+    const angle=Math.atan2(a[1]-b[1],b[0]-a[0])
+    const edge=frame((a[0]+b[0])*.5,(a[1]+b[1])*.5,angle)
+    patch(edge,0,sign*.679,width,.518,'studs')
+  }
+  for(const sign of [-1,1]){
+    // The ticket kiosk and a bollard occupy opposite ends of the drops.
+    landing(gare,sign<0?16.8:15.74,-11.59,sign,1.81)
+    landing(mairie,-7.65,11.1,sign,3.04)
+  }
+  // Lower edge of the station stair at v=-6.358. Leave the ramp open.
+  patch(gare,0,-7.03,9.96,.518,'studs')
+  patch(gare,8.48,-9.41,3.1,.38,'apron')
+  patch(mairie,-75.32,-1.7,3.05,.37,'apron')
+  const reserved=requests.filter(q=>!q.car)
+  const used=new Grid(.24)
+  function scatter(x,z,mode){
+    const leaf=rand()<(mode==='bed'?.36:.105)
+    const length=leaf?.052+rand()*.063:.021+rand()**2*.058
+    const r=length*.52
+    const hit=net.contact.lookup(x,z)
+    if(!hit||![1,3,4,5,6,8].includes(hit.code))return
+    if(mode==='bay'&&hit.code!==8)return
+    if(mode==='lake'&&hit.code!==1&&hit.code!==6)return
+    if(mode!=='bed'&&hit.code===5)return
+    if(hit.code!==4){
+      const road=net.nearest(x,z,{byEdge:true})
+      if(road&&road.edge<r+.08)return
+    }
+    if(used.at(x,z).some(b=>(b.x-x)**2+(b.z-z)**2<(b.w+r)**2))return
+    const q=footprint(x,z,hit.y,1,0,r,r,'scatter')
+    if(reserved.some(b=>!separate(q,b)&&!separate(b,q)))return
+    // Reject even a tiny discontinuity or a face change at the corners.
+    const sample=(u,v)=>{
+      const h=net.contact.lookup(x+u,z+v)
+      return h?.code===hit.code?h.y:NaN
+    }
+    const dx=(sample(r,0)-sample(-r,0))/(2*r),dz=(sample(0,r)-sample(0,-r))/(2*r)
+    if(!(hypot(dx,dz)<.27))return
+    for(const i of [-r,r])for(const j of [-r,r])
+      if(!(abs(sample(i,j)-hit.y-i*dx-j*dz)<.0012))return
+    Object.assign(q,{dx,dz,leaf,length,angle:rand()*Math.PI*2,tone:rand(),scale:rand()})
+    requests.push(q)
+    used.rect(x,z,x,z,q,.14)
+  }
+  function windrow(x,z,u,v,mode,inside=0){
+    const dx=u-x,dz=v-z,len=hypot(dx,dz)
+    if(len<.01)return
+    const count=floor(rand()+len*(mode==='lake'?2.35:.87))
+    for(let i=0;i<count;i++){
+      const centre=rand(),side=inside||(rand()<.5?1:-1)
+      const n=2+floor(rand()*6)
+      const margin=mode==='lake'?.18+rand()**2*1.52:.116+rand()*.145
+      for(let k=0;k<n;k++){
+        const t=centre+(rand()-.5)*.51/len
+        const d=side*(margin+(rand()-.5)*.11)/len
+        scatter(x+t*dx-dz*d,z+t*dz+dx*d,mode)
+      }
+    }
+  }
+  const areas=[[166,-259,222,-178],[180,-41,284,64],[290,18,415,90],
+    [168,-151,230,-62],[-567,-364,-485,-290]]
+  for(const {part} of stage.batches)if(part.g.m==='kerb'){
+    const p=part.pos
+    kerbEdges(part,(a,b)=>{
+      const x=p[a*3],z=p[a*3+2]
+      if(areas.some(([l,t,r,b])=>x>l&&z>t&&x<r&&z<b))windrow(x,z,p[b*3],p[b*3+2],'kerb')
+    })
+  }
+  // Loose gravel collects just inside the parking outline. Only use
+  // exposed edges of the surveyed triangles, never interior diagonals.
+  for(const {g,pos:p,index} of net.contact.tiles)if(g.m==='parking'&&g.finish==='road'){
+    boundaryEdges({index,g},(i,j)=>{
+      const a=3*i,b=3*j,x=p[a],z=p[a+2]
+      if(x<164||x>217||z< -243||z> -180)return
+      for(const side of [-1,1])windrow(x,z,p[b],p[b+2],'bay',side)
+    })
+  }
+  // Grass pockets at the Ville Fleurie beds, and the station's Buis hedge.
+  const rims=beds.slice()
+  for(const q of net.map.quarters??[])if(q.asset==='parvis')
+    for(const {name,ring} of q.solids)if(name==='Haie')rims.push(ring)
+  for(const ring of rims)for(let i=0;i<ring.length;i++)
+    for(const side of [-1,1])windrow(...ring[i],...ring[(i+1)%ring.length],'bed',side)
+  for(const way of net.map.ways)if(way.name==='Allée du Lac'&&way.route){
+    for(const e of way.route.edges)for(const side of [-1,1]){
+      const k=side*way.width*.5/e.len,x=e.x-e.dz*k,z=e.z+e.dx*k
+      windrow(x,z,x+e.dx,z+e.dz,'lake',side)
+    }
+  }
+  return requests
+}
+
+function decals(stage,detail,type,rows,materials){
+  const xyz=[],coords=[],params=[]
+  for(const q of rows){
+    const {x,z,c,s,car}=q
+    const rand=random(car?.seed),spec=car&&trafficSpecs[car.id]
+    const data=spec?[spec.width*.433,spec.wheelbase*.5,rand(),rand()]:[c,s,q.w,q.d]
+    for(const [u,v,y] of q.vertices){
+      xyz.push(x+c*u+s*v,y+.0008,z-s*u+c*v)
+      coords.push(u,v)
+      params.push(...data)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(coords,2))
+  geo.setAttribute('survey',new T.Float32BufferAttribute(params,4))
+  geo.computeVertexNormals()
+  if(!materials.has(type))materials.set(type,decalMaterial(stage,detail,type))
+  const mesh=new T.Mesh(geo,materials.get(type))
+  mesh.name='Langeais / '+type
+  mesh.receiveShadow=type!=='bay'
+  return mesh
+}
+
+function decalMaterial(stage,detail,type){
+  const wet=stage.optics.wetness
+  const a=attribute('survey','vec4'),q=uv(),{chip,dust,slope}=detail
+  // The clipped faces already sit 0.8 mm proud. A fractional slope bias
+  // avoids a visible depth step in screen-space contact shadows at grazing.
+  const bias={polygonOffset:true,polygonOffsetFactor:-.12,polygonOffsetUnits:-1}
+  let m
+  if(type==='bay'){
+    // Multiply the lit substrate directly. Keep the existing alpha (negative
+    // wet-street return), even on pixels with strong chassis occlusion.
+    m=new T.MeshBasicNodeMaterial({...bias,transparent:true,depthWrite:false,fog:false,
+      blending:T.CustomBlending,blendSrc:T.ZeroFactor,blendDst:T.SrcColorFactor,
+      blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
+    const wheel=q.abs().sub(a.xy)
+    const tread=fall(.21,1,wheel.div(vec2(.184,.49)).length())
+    const body=fall(.34,1,q.div(vec2(.94,a.y.add(.5))).length())
+    const motor=q.add(vec2(centred(a.z).mul(.65),a.y.mul(.84)))
+    const spread=motor.div(vec2(a.w.mul(.29).add(.31),a.z.mul(.37).add(.34))).length()
+    const noise=chip.mul(.38).add(dust.mul(.45))
+    const oil=fall(.07,1,spread.add(noise)).mul(a.w.mul(.35).add(.13))
+    const drip=fall(.025,.107,motor.sub(vec2(.13,-.083)).length()).mul(a.z.mul(.34))
+    const feather=fall(.90,1,q.x.abs().div(a.x.div(.866).add(.088)))
+    const mark=oil.add(drip).add(body.mul(.13)).add(tread.mul(a.z.mul(.19).add(.23)))
+      .mul(feather).mul(noise.add(1)).mul(wet.mul(-.26).add(1)).min(.72)
+    m.colorNode=vec3(.92,.983,1).mul(mark).oneMinus()
+  }else{
+    m=new T.MeshStandardNodeMaterial(bias)
+    const border=a.zw.sub(q.abs()),rim=border.x.min(border.y)
+    const edge=fall(.004,.016,rim)
+    const studs=type==='studs'
+    const tint=studs?vec3(.69,.627,.496):vec3(.334,.307,.273)
+    const mark=centred(q.x.add(.3).div(.6).fract()).abs().mul(.6)
+    const seam=fall(.002,.006,mark).mul(fall(.01,.05,fwidth(q.x)))
+    let height=float(0),shadow=float(0),gradient=slope.mul(.38)
+    if(studs){
+      // Alternating rows, 25 mm domes. Filter the entire ring of each
+      // stud before subpixel highlights can collapse into a moiré band.
+      const row=q.y.div(.0375).add(.5).floor()
+      const delta=vec2(centred(q.x.div(.075).add(row.mul(.5)).add(.5).fract()).mul(.075),
+        q.y.sub(row.mul(.0375)))
+      const r=delta.length(),aa=fall(.008,.04,fwidth(q).length()).mul(smoothstep(.018,.04,rim))
+      height=fall(.004,.013,r).mul(aa)
+      const light=stage.optics.sunDir.xz
+      const cast=delta.add(vec2(dot(light,vec2(a.x,a.y.negate())),dot(light,a.yx)).mul(.005))
+      shadow=fall(.009,.017,cast.length()).mul(aa).mul(height.oneMinus())
+      const radial=delta.mul(height.mul(84))
+      gradient=gradient.add(vec2(radial.x.mul(a.x).add(radial.y.mul(a.y)),
+        radial.y.mul(a.x).sub(radial.x.mul(a.y))))
+    }
+    m.colorNode=tint.mul(chip.mul(.28).add(1).add(height.mul(.145)).sub(shadow.mul(.22))
+      .sub(edge.mul(.39)).sub(seam.mul(.29))).mul(wet.mul(-.29).add(1))
+    m.aoNode=shadow.mul(-.18).add(1)
+    matte(m,stage,float(.86),gradient,float(.23))
+  }
+  return m
+}
+
+function fragments(stage){
+  // Separate shallow fractured chips and curled leaves. Hard facets on
+  // the former, a raised central vein and bent tip on the latter.
+  function shape(leaf){
+    const p=[],t=[]
+    if(leaf){
+      for(const [x,w,y] of [[-.5,.005,.03],[-.21,.207,.01],[.148,.165,.027],[.48,.004,.12]]){
+        p.push(x,y,-w,x,y+.056,0,x,y+.016,w)
+      }
+      for(let i=0;i<9;i+=3)for(let k=i;k<i+2;k++)t.push(k,k+1,k+3,k+1,k+4,k+3)
+    }else{
+      const ring=[[-.48,-.01],[-.21,-.37],[.24,-.28],[.49,.02],[.23,.32],[-.22,.28]]
+      for(const [x,z] of ring)p.push(x,0,z)
+      for(const [x,z] of ring)p.push(.65*x+.04,.21+.162*x,.62*z)
+      for(let i=0;i<6;i++){
+        const j=(i+1)%6
+        t.push(i,i+6,j,j,i+6,j+6)
+        if(i>0&&i<5)t.push(6,j+6,i+6)
+      }
+    }
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+    g.setIndex(t)
+    const result=g.toNonIndexed()
+    result.computeVertexNormals()
+    return result
+  }
+  const rock=shape(false),leaf=shape(true)
+  const m=new T.MeshStandardNodeMaterial({side:T.DoubleSide})
+  m.colorNode=vec3(1).sub(stage.optics.wetness.mul(.34))
+  limitMineral(m)
+  m.roughnessNode=stage.optics.wetness.mul(-.31).add(.922)
+  const up=new T.Vector3(0,1,0),pose=new T.Object3D()
+  const stone=[0xaa9471,0x897254,0xe2c69a,0xc0ad8e,0x695b4d,0x514b44]
+  const dry=[0x926031,0x96632d,0xad752e,0xb48b42,0x725031]
+  return (rows,isLeaf)=>{
+    const mesh=new T.InstancedMesh(isLeaf?leaf:rock,m,rows.length)
+    mesh.name='Langeais / '+(isLeaf?'Feuilles':'Éclats')
+    mesh.receiveShadow=true
+    const palette=isLeaf?dry:stone
+    rows.forEach(({x,y,z,dx,dz,length,angle,scale,tone},i)=>{
+      pose.position.set(x,y+.00045,z)
+      pose.quaternion.setFromUnitVectors(up,new T.Vector3(-dx,1,-dz).normalize())
+      pose.rotateY(angle)
+      pose.scale.set(length,length*(.53+.44*scale),length*(.6+.38*scale))
+      pose.updateMatrix()
+      mesh.setMatrixAt(i,pose.matrix)
+      mesh.setColorAt(i,new T.Color(palette[floor(tone*palette.length)]))
+    })
+    mesh.computeBoundingSphere()
+    return mesh
+  }
+}
+
+export function dressPlazas(stage,net,street){
+  const detail=aggregate(limestone(street.tile),street.grain)
+  paving(stage,net,street,detail)
+  const rows=proposals(stage,net)
+  survey(stage,net,rows)
+  const groups=new Map(),materials=new Map(),debris=fragments(stage),meshes=[]
+  for(const q of rows){
+    if(q.blocked||q.vertices&&abs(q.area-4*q.w*q.d)>.001)continue
+    const key=q.type+':'+(q.leaf?1:0)+':'+floor(q.x/64)+':'+floor(q.z/64)
+    if(!groups.has(key))groups.set(key,[])
+    groups.get(key).push(q)
+  }
+  for(const batch of groups.values()){
+    const {type,leaf}=batch[0],small=type==='scatter'
+    const mesh=small?debris(batch,leaf):decals(stage,detail,type,batch,materials)
+    if(!small)mesh.geometry.computeBoundingSphere()
+    const sphere=small?mesh.boundingSphere:mesh.geometry.boundingSphere
+    mesh.matrixAutoUpdate=false
+    stage.scene.add(mesh)
+    meshes.push({mesh,centre:sphere.center,range:(sphere.radius+(small?32:75))**2})
+  }
+  return {update(eye){
+    for(const entry of meshes)entry.mesh.visible=entry.centre.distanceToSquared(eye)<entry.range
+  }}
+}
