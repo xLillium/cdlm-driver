@@ -33,6 +33,7 @@ import {reflectionGeometry} from './reflection-geometry.js'
 import {solarSurvey} from './solar-survey.js'
 import {installRuns} from './ranges.js'
 import {WetStreet} from './wet-street.js'
+import {dressStreets} from './road-craft.js'
 import {Optics} from './optics.js'
 
 const V=T.Vector3
@@ -158,7 +159,10 @@ export class Stage {
     ])
     // Both the ground material and the tree batches now exist. Register
     // the grass before the river, mirrors and site bindings take their lists.
-    if(this.backend==='WebGPU')this.woodland.groundCover()
+    if(this.backend==='WebGPU'){
+      dressStreets(this,net)
+      this.woodland.groundCover()
+    }
     await pause(34,'Mapping reflections')
     const proxies=this.resident&&this.player?reflectionGeometry(this):null
     await pause(38,'Joining streets and façades')

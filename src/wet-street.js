@@ -54,9 +54,9 @@ export class WetStreet {
     // calibrated surface weights to exclude stone, paint and pavements.
     // Fade back into the usual film as the road gets wet.
     const asphalt=uniform(stage.colour.asphalt).setGroup(renderGroup)
+    const view=cameraPosition.sub(positionWorld)
+    const glancing=dot(view.normalize(),normalWorldGeometry).abs().oneMinus().max(0)
     const dryRoad=Fn(()=>{
-      const view=cameraPosition.sub(positionWorld)
-      const glancing=dot(view.normalize(),normalWorldGeometry).abs().oneMinus().max(0)
       const open=stage.skylight.openness.mul(.86).add(.14)
       const dry=stage.optics.wetness.oneMinus()
       const width=smoothstep(.86,.99,factor).mul(dry).mul(open).mul(glancing.pow2())
@@ -71,12 +71,16 @@ export class WetStreet {
         return vec4(lit.add(builder.material.userData.primaryPaint?body:livery),color.a)
       }
       if(!builder.material.userData.surfaceFilm)return color
+      const polish=builder.material.roadPolish
       return Fn(()=>{
         const result=color.toVar()
-        result.rgb.addAssign(dryRoad)
+        // Keep the rubber dark nearby. The tighter sky reflection only
+        // emerges up the lane, then yields to the wet film.
+        result.rgb.addAssign(polish?dryRoad.mul(polish.mul(glancing.pow2()).mul(3.2).add(1)):dryRoad)
         If(stage.optics.wetness.greaterThan(.0005),()=>{
           result.rgb.addAssign(glint.mul(stage.optics.wetness).mul(factor))
-          result.a.assign(this.enabled.greaterThan(.5).select(factor.negate(),1))
+          const film=polish?factor.mul(polish.mul(.13).add(1)):factor
+          result.a.assign(this.enabled.greaterThan(.5).select(film.negate(),1))
         })
         return result
       })()
