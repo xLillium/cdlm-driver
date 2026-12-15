@@ -3,6 +3,7 @@ import {Fn,varying,uniform,vec2,vec3,vec4,dot,cross,attribute,cameraPosition,
   uv,positionGeometry,mix,smoothstep,abs} from 'three/tsl'
 import {random} from './math.js'
 import {STREET_LAYER} from './survey.js'
+import {RainImpacts} from './vfx-craft.js'
 
 const capacity=28672
 
@@ -165,6 +166,7 @@ export class Shower {
     mesh.visible=false
     mesh.layers.set(STREET_LAYER)
     stage.scene.add(mesh)
+    if(stage.backend==='WebGPU')this.impacts=new RainImpacts(this,net)
   }
   clearance(p){
     const y=vec3(p.x,1,p.z)
@@ -185,6 +187,7 @@ export class Shower {
     this.wind.value.set(vx,vz)
     this.shelter=0
     mesh.visible=stage.rain>=.012
+    this.impacts?.update(mesh.visible)
     if(!mesh.visible&&(stage.backend!=='WebGPU'||stage.wetness<=.0005))return
     const period=stage.backend==='WebGPU'?47*78:54
     this.drift.value.set((t*2.58-.44/.81*Math.cos(t*.81)-.14/1.63*Math.cos(t*1.63))%period,
@@ -205,6 +208,7 @@ export class Shower {
     if(roof)for(let i=0;i<4;i++)this.edges[i].value.copy(roof.planes[i])
   }
   dispose(){
+    this.impacts?.dispose()
     this.mesh.removeFromParent()
     this.mesh.geometry.dispose()
     this.mesh.material.dispose()

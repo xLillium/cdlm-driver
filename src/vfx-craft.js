@@ -1,0 +1,342 @@
+import * as T from 'three/webgpu'
+import {STREET_LAYER} from './survey.js'
+import {Fn,If,Loop,globalId,storageTexture,texture3DLevel,texture,textureSize,
+  cameraPosition,cameraViewMatrix,cameraWorldMatrix,cameraNear,cameraFar,
+  logarithmicDepthToViewZ,perspectiveDepthToViewZ,positionView,positionWorld,positionGeometry,
+  screenUV,uv,attribute,varying,reference,float,vec2,vec3,vec4,dot,abs,cos,sin,exp,
+  smoothstep,mix} from 'three/tsl'
+
+const frames=16,resolution=128
+const turn=(v,c,s)=>vec2(v.x.mul(c).sub(v.y.mul(s)),v.x.mul(s).add(v.y.mul(c)))
+
+// Backtrace a pair of finite-core vortices. Angular speed falls with
+// radius, so the outside of each eddy stretches into the neighbouring one.
+function curl(p,pivot,rate){
+  const v=p.sub(pivot)
+  const angle=rate.mul(exp(dot(v,v).mul(-5.3)))
+  return turn(v,cos(angle),sin(angle)).add(pivot)
+}
+
+// Integrate a short volume ray through the same turbulence as the cloud
+// layer. An array gives every frame an isolated filter footprint. Only
+// the RG normal, B erosion and A column density survive the startup bake.
+export function plumeAtlas({renderer,optics}){
+  const columns=new T.StorageArrayTexture(resolution,resolution,frames)
+  const atlas=new T.StorageArrayTexture(resolution,resolution,frames)
+  atlas.name='Roues · volutes de Loire'
+  const layer=globalId.z.toInt()
+  const st=vec2(globalId.xy).add(.5).div(resolution)
+  const integrate=Fn(()=>{
+    const time=float(layer).div(frames-1)
+    const p=st.mul(2).sub(1)
+    const a=curl(p,vec2(-.34,.14),time.mul(2.84))
+    const b=curl(a,vec2(.31,-.13),time.mul(-3.42))
+    const offset=vec3(.39,.21,time.mul(.137))
+    const noise=q=>texture3DLevel(optics.noise,q,0).r.sub(.53)
+    const warp=vec3(b.mul(.32),time.mul(.08))
+    const flow=vec2(noise(warp),noise(warp.yzx.add(.31)))
+    const xy=b.add(flow.mul(.27))
+    const strands=noise(vec3(xy.mul(vec2(1.47,2.4)),time.mul(.26)))
+    const body=float(0).toVar()
+    Loop(14,({i})=>{
+      const q=vec3(xy,float(i).add(.5).div(7).sub(1))
+      const macro=noise(q.mul(.24).add(offset))
+      const fine=noise(q.yzx.mul(.8).sub(offset.mul(.52)))
+      const field=dot(q,q).negate().add(.48).add(macro.mul(1.24)).add(fine.mul(.52))
+      body.addAssign(smoothstep(-.15,.24,field.add(strands.mul(.36))))
+    })
+    const boundary=smoothstep(.56,.97,dot(p,p)).oneMinus()
+    storageTexture(columns).depth(layer).store(globalId.xy,vec4(body.div(11).mul(boundary),strands.add(.5),0,1))
+  })().compute([resolution/8,resolution/8,frames],[8,8,1]).setName('Roues · advection')
+  const relief=Fn(()=>{
+    const sample=(x,y)=>texture(columns,st.add(vec2(x,y).div(resolution))).depth(layer).level(0)
+    const slope=d=>vec2(sample(-d,0).r.sub(sample(d,0).r),sample(0,-d).r.sub(sample(0,d).r))
+    const n=vec3(slope(1).mul(1.45).add(slope(3).mul(1.85)),.64).normalize()
+    storageTexture(atlas).depth(layer).store(globalId.xy,vec4(n.xy.mul(.5).add(.5),sample(0,0).gr))
+  })().compute([resolution/8,resolution/8,frames],[8,8,1]).setName('Roues · relief')
+  renderer.compute([integrate,relief])
+  integrate.dispose()
+  relief.dispose()
+  columns.dispose()
+  return atlas
+}
+
+// The signed lateral coordinate folds the two rear light sockets onto
+// one distance calculation. Suppress forward leakage through the boot.
+export function tailFlux(wet,p,airborne=false){
+  const delta=p.sub(wet.tails.xyz)
+  const along=dot(delta,wet.back)
+  const across=abs(dot(delta,wet.side)).sub(wet.tails.w)
+  if(airborne){
+    // The lenses sit under the lip of the boot. Restrict the upper
+    // spill and let the cone die rapidly outside either wheel track.
+    const beam=smoothstep(-.46,.22,along).mul(smoothstep(-.14,.32,delta.y).oneMinus())
+    const r2=across.pow2().mul(5.9).add(delta.y.pow2().mul(1.7)).add(along.pow2().mul(.68))
+    return wet.gain.y.mul(beam).div(r2.add(.61))
+  }
+  const range=across.pow2().mul(2.93).add(delta.y.pow2().mul(1.54)).add(along.pow2().mul(.36))
+  return wet.gain.y.mul(smoothstep(-.79,.16,along)).div(range.add(.51))
+}
+
+// Henyey-Greenstein phase relative to an isotropic scatterer, g = 0.53.
+function phase(cosine){
+  const d=cosine.clamp(-1,1).mul(-1.06).add(1.2809)
+  return d.inverseSqrt().mul(.7191).div(d)
+}
+
+export function plumeMaterial(mat,stage,map,depth,viewport){
+  const point=attribute('mistCentre','vec4'),props=attribute('mistSpin','vec4')
+  const wake=attribute('mistWake','vec4')
+  const water=props.z.lessThan(.5),dust=props.z.greaterThan(1.5)
+  const smoke=props.z.equal(1)
+  const {sunDir,night,rain,overcast,dusk}=stage.optics
+  const wet=stage.wetStreet
+  // The flow follows the axle at emission even after the car has turned.
+  // Counter-rotating cores entrain more air in the rear diffuser wake.
+  // At higher speed the vortex forms sooner, keeping its crest in the
+  // same few metres of road behind the vehicle.
+  const rush=smoothstep(.78,1,abs(wake.w))
+  const eddy=sin(props.x.add(wake.z.mul(5.3)))
+  const roll=wake.z.mul(water.select(rush.mul(5).add(11),smoke.select(eddy.mul(3.1).add(7.4),7.4)))
+  const entrain=smoothstep(0,water.select(rush.mul(-.073).add(.22),.173),wake.z).mul(abs(wake.w))
+  const swell=entrain.mul(water.select(rush.mul(.15).add(.29),.64))
+  const lift=entrain.mul(cos(roll).oneMinus().mul(.11).add(water.select(rush.mul(.13).add(.116),.44)))
+  const out=entrain.mul(sin(roll).mul(.15).add(water.select(.19,.32))).add(smoke.select(eddy.mul(entrain).mul(.13),0))
+  const centre=point.xyz.add(vec3(wake.x.mul(out),lift,wake.y.mul(out)))
+  const radius=point.w.add(swell)
+  const angle=props.x.add(wake.w.mul(roll).mul(.24))
+  const basis=varying(vec2(cos(angle),sin(angle)))
+  mat.positionNode=Fn(()=>{
+    const xy=turn(positionGeometry.xy,cos(angle),sin(angle))
+    const stretch=water.select(vec2(1.46,1.22),vec2(1.37,1.38))
+    return centre.add(cameraWorldMatrix.mul(vec4(xy.mul(stretch).mul(radius),0,0)).xyz)
+  })()
+  const illumination=varying(Fn(()=>{
+    const lamp=stage.lamps.at(centre)
+    const amber=vec3(.79,.414,.157).mul(lamp.w.min(1.7))
+    const passing=stage.passing.scattering(centre)
+    return amber.add(passing)
+  })())
+  const sunlight=varying(Fn(()=>{
+    const dir=cameraViewMatrix.mul(vec4(sunDir,0)).xyz
+    const toEye=cameraPosition.sub(centre)
+    const cosine=dot(toEye,sunDir).negate().div(dot(toEye,toEye).max(.001).sqrt())
+    return vec4(dir,phase(cosine))
+  })())
+  const toZ=stage.renderer.logarithmicDepthBuffer?logarithmicDepthToViewZ:perspectiveDepthToViewZ
+  mat.fragmentNode=Fn(()=>{
+    const age=props.w
+    const frame=age.mul(frames-4).add(sin(props.x).add(1))
+    const local=uv().sub(.5)
+    const swirl=dot(local,local).mul(-10).exp().mul(age).mul(wake.w).mul(smoke.select(4.4,2.36))
+    const coord=turn(local,cos(swirl),sin(swirl)).add(.5)
+    const sample=i=>texture(map,coord).depth(i.toInt()).level(0)
+    const field=mix(sample(frame.floor()),sample(frame.floor().add(1)),frame.fract())
+    const tangent=turn(field.rg.mul(2).sub(1),cos(swirl),sin(swirl).negate())
+    const slope=turn(tangent,basis.x,basis.y)
+    const n=vec3(slope,dot(slope,slope).oneMinus().max(.001).sqrt())
+    const thickness=field.a.mul(field.b.mul(water.select(1.64,.94)).add(water.select(.21,.56)))
+    const facing=dot(n,sunlight.xyz).mul(.5).add(.5)
+    const rim=n.z.oneMinus().mul(.76).add(field.a.oneMinus().mul(.41))
+    const transmit=exp(thickness.mul(facing.oneMinus()).mul(smoke.select(-3.48,-2.44)))
+    const day=night.oneMinus()
+    const direct=day.mul(overcast.mul(-.69).add(1))
+    const sky=mix(vec3(.39,.47,.59),vec3(.022,.038,.068),night)
+      .mul(n.y.mul(smoke.select(.49,.34)).add(.89)).mul(rain.mul(-.13).add(1))
+    const key=vec3(.79,.74,.66).add(vec3(.12,-.22,-.38).mul(dusk))
+    const sun=key.mul(facing.add(rim.mul(smoke.select(.81,.6))).add(sunlight.w.mul(.13))).mul(transmit).mul(direct)
+    const pigment=dust.select(vec3(.99,.713,.42),water.select(vec3(.93,.978,1),vec3(.94,.955,.98)))
+    const beam=illumination.mul(rim.mul(.52).add(.69))
+    // Evaluate across each billow so a lit centre cannot colour the
+    // entire crest above the rear quarter panel.
+    const tail=tailFlux(wet,positionWorld,true)
+    const ruby=vec3(1,.006,.009).mul(tail).mul(night.mul(.213).add(.018)).mul(rim.mul(.54).add(.78))
+    const ambient=sky.mul(night.mul(tail.min(1)).mul(-.66).add(1))
+    const tint=ambient.add(sun).add(beam).mul(pigment).add(ruby)
+    const limit=night.mul(.58).add(1.08)
+    const rgb=tint.mul(limit.div(tint.r.max(tint.g).max(tint.b).max(limit)))
+    const near=smoothstep(2.02,4.06,positionView.z.negate())
+    // Once the core disperses, the same mass covers a larger projected
+    // area. Without dilution a car turning through its own wake whites out.
+    const dilution=radius.sub(.79).max(0).mul(1.63).pow2().add(1).reciprocal()
+    const dry=dust.select(2.82,thickness.mul(1.89).add(6.96)).mul(dilution)
+    const density=props.y.mul(thickness).mul(water.select(3.03,dry))
+    let opacity=exp(density.negate()).oneMinus().mul(near)
+    if(depth){
+      const z=toZ(texture(depth,viewport.map(screenUV)).r,cameraNear,cameraFar)
+      opacity=opacity.mul(smoothstep(0,radius.mul(.39).add(.052),positionView.z.sub(z)))
+    }
+    return vec4(rgb,opacity)
+  })()
+  return mat
+}
+
+// Reconstruct premultiplied radiance and extinction together. Test the
+// bilinear footprint first so clear sky and empty road cost one read.
+export function resolvePlumes(map,at,z,depthAt){
+  const pixel=texture(map,at).level(0).toVar()
+  If(pixel.a.greaterThan(.0001),()=>{
+    const size=vec2(textureSize(texture(map)))
+    const q=at.mul(size).sub(.5)
+    const origin=q.floor().add(.5)
+    const f=q.fract()
+    const sum=vec4(0).toVar(),weight=float(0).toVar()
+    for(const x of [0,1])for(const y of [0,1]){
+      const tap=origin.add(vec2(x,y)).div(size)
+      const bilinear=(x?f.x:f.x.oneMinus()).mul(y?f.y:f.y.oneMinus())
+      const delta=abs(depthAt(tap).sub(z))
+      const gate=smoothstep(.04,z.mul(.031).add(.098),delta).oneMinus()
+      const w=bilinear.mul(gate)
+      sum.addAssign(texture(map,tap).level(0).mul(w))
+      weight.addAssign(w)
+    }
+    pixel.assign(sum.div(weight.max(.055)))
+  })
+  return pixel
+}
+
+// A flared, serrated rim, six detached beads and a low cloud of atomised
+// water. Positions on the rim are radial directions, on beads they are
+// billboard corners. The last attribute selects the ballistic trajectory.
+function crownGeometry(capacity){
+  const g=new T.InstancedBufferGeometry()
+  const vertices=[],jets=[],indices=[]
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8,j=i*2,k=(j+2)%32
+    for(const y of [0,1]){
+      vertices.push(Math.cos(a),y,Math.sin(a))
+      jets.push(0,0,i%2?.38:.93+.28*Math.sin(i*2.7),0)
+    }
+    indices.push(j,k,k+1,j,k+1,j+1)
+  }
+  for(let i=0;i<7;i++){
+    const j=vertices.length/3,angle=i*2.4
+    for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+      vertices.push(x,y,0)
+      jets.push(Math.cos(angle),Math.sin(angle),.74+.23*Math.cos(i*4.3),i===6?2:1)
+    }
+    indices.push(j,j+1,j+2,j,j+2,j+3)
+  }
+  g.setIndex(indices)
+  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  g.setAttribute('jet',new T.Float32BufferAttribute(jets,4))
+  g.setAttribute('strike',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4))
+  g.instanceCount=0
+  return g
+}
+
+function crownMaterial(shower){
+  const {stage,fall,fade}=shower
+  const mat=new T.MeshBasicNodeMaterial({name:'Loire · couronnes de pluie',transparent:true,
+    depthWrite:false,side:T.DoubleSide,forceSinglePass:true,fog:false,
+    blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
+    blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
+  const base=attribute('strike','vec4'),jet=attribute('jet','vec4')
+  const film=jet.w.lessThan(.5),mist=jet.w.greaterThan(1.5)
+  const seed=base.w,point=base.xyz
+  const phase=fall.mul(seed.mul(4).floor().add(6).mul(.25)).add(seed)
+  const age=phase.fract().mul(3.2).min(1)
+  const size=seed.mul(83).fract().mul(.48).add(.78)
+  const eye=point.sub(cameraPosition),range=dot(eye,eye)
+  const near=smoothstep(5,15,range),far=smoothstep(68,142,range).oneMinus()
+  const shelter=smoothstep(.04,.18,shower.clearance(point))
+  // Both layers follow the shower's master visibility, including when
+  // a still view suppresses precipitation without advancing the clock.
+  const rain=reference('visible','bool',shower.mesh).select(stage.optics.rain,0)
+  const visible=near.mul(far).mul(shelter).mul(rain).mul(fade)
+  mat.positionNode=Fn(()=>{
+    const theta=phase.floor().mul(2.4).add(seed.mul(39))
+    const dir=turn(film.select(positionGeometry.xz,jet.xy),cos(theta),sin(theta))
+    const time=age.mul(film.select(1.72,1)).min(1)
+    const rise=time.mul(time.oneMinus()).mul(jet.z)
+    const height=film.select(positionGeometry.y.mul(.087),mist.select(.109,.192))
+    const spread=film.select(positionGeometry.y.mul(.016).add(time.mul(.022)).add(.005),
+      mist.select(0,age.mul(.079).add(.012)))
+    const offset=dir.mul(spread)
+    const radius=mist.select(vec2(.051,.024).mul(age.add(.41)),vec2(.0026,.0048))
+    const card=cameraWorldMatrix.mul(vec4(positionGeometry.xy.mul(radius),0,0)).xyz
+    const path=vec3(offset.x,rise.mul(height),offset.y).add(film.select(vec3(0),card))
+    const live=time.lessThan(1).and(visible.greaterThan(.0001))
+    return point.add(path.mul(live.select(size,0)))
+  })()
+  const shade=varying(Fn(()=>{
+    const wet=stage.wetStreet
+    const front=wet.lamps.xyz.sub(point)
+    const along=dot(front,wet.back)
+    const lateral=abs(dot(front,wet.side))
+    const beam=smoothstep(0,.84,along).mul(smoothstep(1.06,along.max(0).mul(.35).add(1.52),lateral).oneMinus())
+    const sky=mix(vec3(.58,.73,.92),vec3(.039,.071,.122),stage.optics.night)
+    const amber=stage.lamps.at(point).w.mul(.64).add(beam.mul(wet.gain.x))
+    const tint=sky.add(vec3(.96,.61,.32).mul(amber)).add(vec3(.41,.013,.008).mul(tailFlux(wet,point)))
+    const coverage=film.select(positionGeometry.y.mul(.24).add(.075),mist.select(.16,.71))
+    const decay=smoothstep(.13,film.select(.575,1),age).oneMinus()
+    return vec4(tint.min(1.09),coverage.mul(decay).mul(visible))
+  })())
+  mat.fragmentNode=Fn(()=>{
+    const q=positionGeometry.xy
+    const round=dot(q,q).oneMinus().max(0)
+    return vec4(shade.rgb,shade.a.mul(film.select(1,round)))
+  })()
+  return mat
+}
+
+const cells=32,pitch=.8
+
+// A toroidal cache of surveyed strike locations. On a straight run only
+// the newly exposed strip needs surface queries. Nothing follows the camera
+// between cell crossings, and a dry frame submits no work.
+export class RainImpacts {
+  hit={y:0,code:0}
+  sites=new Float32Array(cells*cells*4)
+  constructor(shower,net){
+    this.net=net
+    this.stage=shower.stage
+    const mesh=this.mesh=new T.Mesh(crownGeometry(cells*cells),crownMaterial(shower))
+    mesh.name=mesh.material.name
+    mesh.frustumCulled=mesh.matrixAutoUpdate=mesh.visible=false
+    mesh.layers.set(STREET_LAYER)
+    mesh.renderOrder=4
+    this.stage.scene.add(mesh)
+  }
+  update(raining){
+    const {mesh,stage,sites,net,hit}=this
+    mesh.visible=raining&&!!net.contact
+    if(!mesh.visible)return
+    const eye=stage.camera.position,h=stage.focus.y
+    const x0=Math.floor(eye.x/pitch)-cells/2,z0=Math.floor(eye.z/pitch)-cells/2
+    const sameLevel=Math.abs(h-this.height)<2
+    if(sameLevel&&x0===this.x&&z0===this.z)return
+    for(let i=x0;i<x0+cells;i++)for(let j=z0;j<z0+cells;j++){
+      if(sameLevel&&i>=this.x&&i<this.x+cells&&j>=this.z&&j<this.z+cells)continue
+      const k=((i&(cells-1))+(j&(cells-1))*cells)*4
+      let hash=Math.imul(i,73856093)^Math.imul(j,19349663)
+      hash=Math.imul(hash^(hash>>>16),0x7feb352d)
+      const x=(i+.09+(hash&255)*.0032)*pitch,z=(j+.09+((hash>>>8)&255)*.0032)*pitch
+      const deck=net.deckAt(x,z,h)
+      const paved=deck?Math.abs(deck.off)<=2.98:net.contact.lookup(x,z,h,hit)&&
+        (hit.code===2||hit.code===5||hit.code===8)
+      if(!paved){
+        sites[k+3]=0
+        continue
+      }
+      sites[k]=x;sites[k+1]=(deck?.y??hit.y)+.004;sites[k+2]=z
+      sites[k+3]=((hash>>>16)+.5)/65536
+    }
+    this.x=x0;this.z=z0
+    if(!sameLevel)this.height=h
+    const {strike}=mesh.geometry.attributes
+    let n=0
+    for(let k=0;k<sites.length;k+=4){
+      if(sites[k+3])strike.setXYZW(n++,sites[k],sites[k+1],sites[k+2],sites[k+3])
+    }
+    mesh.geometry.instanceCount=n
+    strike.clearUpdateRanges()
+    if(n)strike.addUpdateRange(0,n*4)
+    strike.needsUpdate=true
+  }
+  dispose(){
+    this.mesh.removeFromParent()
+    this.mesh.material.dispose()
+    this.mesh.geometry.dispose()
+  }
+}

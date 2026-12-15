@@ -94,7 +94,7 @@ export class Optics {
       const underFilm=gi?attenuation.sub(film.select(light,vec3(0))):attenuation
       const wet=stage.wetStreet.compose(color,at,z,depthAt,underFilm)
       const surface=gi?wet.add(film.select(vec3(0),light)).max(0):wet
-      const street=stage.mist.compose(stage.transport.none||bounce?surface:surface.mul(visibility),at)
+      const street=stage.mist.compose(stage.transport.none||bounce?surface:surface.mul(visibility),at,z,depthAt)
       const incident=sunlight?sunlight(street,at,z):street
       const lit=glow?incident.add(glow.rgb):incident
       const raw=this.nightAir?lit.add(this.nightAir.resolve(at,z)):lit

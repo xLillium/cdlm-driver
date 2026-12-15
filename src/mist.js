@@ -6,6 +6,7 @@ import {random,clamp,smooth,mix as lerp} from './math.js'
 import {STREET_LAYER} from './survey.js'
 import {Spray} from './spray.js'
 import {TyrePlumes,maxPuffs} from './tyre-plumes.js'
+import {plumeAtlas,plumeMaterial,resolvePlumes} from './vfx-craft.js'
 
 // Original flow and opacity tile. Low frequencies roll out of each wheel
 // arch, while the finer band breaks the thinning edge into spray.
@@ -47,6 +48,7 @@ function material(stage,map,depth,viewport){
     depthTest:!depth,depthWrite:false,forceSinglePass:true,fog:false,
     blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
     blendSrcAlpha:T.OneFactor,blendDstAlpha:T.OneMinusSrcAlphaFactor})
+  if(stage.backend==='WebGPU')return plumeMaterial(mat,stage,map,depth,viewport)
   const point=attribute('mistCentre','vec4'),props=attribute('mistSpin','vec4')
   const {night,dusk,rain}=stage.optics
   const wet=stage.wetStreet
@@ -109,7 +111,9 @@ export class Mist {
     this.points=channel('mistCentre')
     this.props=channel('mistSpin')
     geometry.instanceCount=1
-    this.map=densityMap()
+    if(stage.backend==='WebGPU')this.wakes=channel('mistWake')
+    this.channels=Object.values(geometry.attributes).filter(a=>a.isInstancedBufferAttribute)
+    this.map=this.wakes?plumeAtlas(stage):densityMap()
     this.preview=this.create(material(stage,this.map,null))
     this.preview.visible=false
     this.preview.layers.set(STREET_LAYER)
@@ -147,8 +151,8 @@ export class Mist {
     this.spray.update(pool)
     if(!pool.count)return
     const wind=stage.shower.wind.value
-    const count=geometry.instanceCount=pool.pack(points.array,props.array,wind.x,wind.y)
-    for(const a of [points,props]){
+    const count=geometry.instanceCount=pool.pack(points.array,props.array,wind.x,wind.y,this.wakes?.array)
+    for(const a of this.channels){
       a.clearUpdateRanges()
       a.addUpdateRange(0,count*4)
       a.needsUpdate=true
@@ -173,17 +177,17 @@ export class Mist {
       renderer.setClearColor(this.clearColor,oldAlpha)
     }
   }
-  compose(base,at){
+  compose(base,at,z,depthAt){
     const output=base.toVar()
     If(this.alpha.greaterThan(.5),()=>{
-      const p=texture(this.target.texture,at).level(0)
+      const p=this.wakes?resolvePlumes(this.target.texture,at,z,depthAt):texture(this.target.texture,at).level(0)
       output.assign(output.mul(p.a.oneMinus()).add(p.rgb))
     })
     return output
   }
   reset(){
     this.pool.reset()
-    this.spray.mesh.visible=false
+    this.spray.reset()
     this.alpha.value=0
     this.preview.visible=false
   }
