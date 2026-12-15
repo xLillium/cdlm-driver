@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Langeais · v0.9.4 · WebGPU</title><style>
+:root{--font-sans:system-ui,sans-serif;--foreground:#f8f2e7;--primary:#f4dbae;--primary-foreground:#16232a;--muted-foreground:#afc3c4;--border:#526269;--ring:#fac874;--radius:8px}html{background:#101d23;padding:clamp(12px,3vw,48px) 2vw}body{max-width:min(1500px,139vh);margin-inline:auto!important}h1{font-size:clamp(22px,3vw,32px);font-weight:550;margin:0 0 .45em;letter-spacing:-.03em}p{color:#afc3c4;line-height:1.55}a{color:#f4dbae}
+
+*{box-sizing:border-box}body{margin:0;font:14px var(--font-sans);color:var(--foreground)}nav,footer{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 9px}button{background:transparent;color:inherit;padding:7px 10px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font:550 13px var(--font-sans)}button[aria-pressed=true]{color:var(--primary-foreground);background:var(--primary);border-color:var(--primary)}button:focus-visible,input:focus-visible{outline:2px solid var(--ring)}
+figure{margin:0;position:relative;overflow:hidden;border-radius:var(--radius);aspect-ratio:16/9;--p:50%}img{position:absolute;inset:0;width:100%;height:auto}img.right{clip-path:inset(0 0 0 var(--p))}figure b{position:absolute;bottom:10px;left:10px;font-size:12px;letter-spacing:.04em;border-radius:6px;color:white;background:#091822cb;padding:5px 10px}figure b:last-of-type{left:auto;right:10px}
+#line{position:absolute;left:var(--p);inset-block:0;width:2px;background:#fff;box-shadow:0 0 5px #0008;transform:translateX(-1px)}#line i{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-style:normal;color:#162227;background:#fff;border-radius:30px;box-shadow:0 1px 5px #0003;padding:4px 7px;font-size:17px}
+input{width:100%;margin:11px 0;accent-color:var(--primary);cursor:ew-resize}
+footer{justify-content:space-between;font-size:12px;color:var(--muted-foreground)}small{font-size:12px;margin-left:auto;color:var(--muted-foreground)}@media(max-width:500px){small{display:none}button{font-size:12px;padding:5px 8px}figure b{font-size:11px}}
+</style><meta property="og:image" content="https://cdlm-driver.vercel.app/releases/v0.9.4/hero.jpg">
+</head><body><h1>Langeais &nbsp;·&nbsp; Summer on the verge &nbsp;·&nbsp; v0.9.4</h1>
+<p>Drag across the verge to compare the same view in both builds. Focus the slider to move the split with the arrow keys.</p>
+<nav aria-label="View">
+<button aria-pressed="true" data-caption="Start beside the left mirror and follow the verge up the road. Look for the step from short grass at the asphalt to taller seed heads under the trees.">Route de Lignières</button>
+<button aria-pressed="false" data-caption="Drag across the sandy shoulder on the left. Follow the edge of the meadow to the lone dark trunk near the bend.">Allée du Lac</button>
+<button aria-pressed="false" data-caption="Look between the pavement and the first hedge on the right. The low turf catches the last light through gaps in the hedge.">Allée du Champ de la Motte · Dusk</button>
+<small>WebGPU · Native 1920 × 1080</small></nav>
+<figure aria-describedby="caption">
+<img src="south-before.webp" alt="Route de Lignières · 0.9.3" class="left" draggable="false">
+<img src="south-after.webp" alt="Route de Lignières · 0.9.4" class="right" draggable="false">
+<img src="lake-before.webp" alt="Allée du Lac · 0.9.3" class="left" draggable="false" hidden>
+<img src="lake-after.webp" alt="Allée du Lac · 0.9.4" class="right" draggable="false" hidden>
+<img src="motte-before.webp" alt="Allée du Champ de la Motte · Dusk · 0.9.3" class="left" draggable="false" hidden>
+<img src="motte-after.webp" alt="Allée du Champ de la Motte · Dusk · 0.9.4" class="right" draggable="false" hidden>
+<b>0.9.3</b><b>0.9.4</b><span id="line" aria-hidden="true"><i>↔</i></span></figure>
+<input type="range" min="0" max="100" value="50" aria-label="Percentage of the frame showing 0.9.3 on the left">
+<footer><button id="a">0.9.3</button><button id="split">Split view</button><button id="b">0.9.4</button></footer>
+<p id="caption" aria-live="polite">Start beside the left mirror and follow the verge up the road. Look for the step from short grass at the asphalt to taller seed heads under the trees.</p>
+<p><a href="/?drive&amp;place=south">Drive Route de Lignières</a> &nbsp; · &nbsp; <a href="/?drive&amp;place=lake">Drive Allée du Lac</a> &nbsp; · &nbsp; <a href="/?drive&amp;place=motte&amp;evening">Drive Allée du Champ de la Motte · Dusk</a> &nbsp; · &nbsp; <a href="https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.4">Release notes</a> &nbsp; · &nbsp; <a href="hero.jpg">Full-size Route de Lignières frame</a></p>
+<script>
+const q=s=>document.querySelector(s),buttons=[...document.querySelectorAll('nav button')],images=[...document.images],bar=q('input'),pane=q('figure')
+buttons.forEach((b,j)=>b.onclick=()=>{q('#caption').textContent=b.dataset.caption;buttons.forEach((x,i)=>x.setAttribute('aria-pressed',j===i));images.forEach((x,i)=>x.hidden=Math.floor(i/2)!==j)})
+function move(p){bar.value=p;pane.style.setProperty('--p',p+'%');q('#line').hidden=p<1||p>99;q('figure b').hidden=p<22;q('figure b:last-of-type').hidden=p>78}
+bar.oninput=()=>move(+bar.value)
+q('#a').onclick=()=>move(100);q('#b').onclick=()=>move(0);q('#split').onclick=()=>move(50)
+pane.style.touchAction='pan-y';pane.style.cursor='ew-resize'
+function slide(e){const r=pane.getBoundingClientRect();move(Math.min(100,Math.max(0,100*(e.clientX-r.left)/r.width)))}
+pane.onpointerdown=e=>{e.preventDefault();pane.setPointerCapture(e.pointerId);slide(e)};pane.onpointermove=e=>{if(pane.hasPointerCapture(e.pointerId))slide(e)}
+</script></body></html>
