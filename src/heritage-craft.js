@@ -4,6 +4,7 @@ import {Fn,If,Loop,Break,Return,attribute,globalId,storageTexture,texture,textur
   normalView,normalViewGeometry,positionViewDirection,cameraViewMatrix,cameraPosition,positionWorld,faceDirection,
   diffuseColor,reflect} from 'three/tsl'
 import {reflectedStreet} from './artisan.js'
+import {markCommerce,commercialFinish,satinLimit} from './commerce-craft.js'
 
 // Peak-to-trough relief in metres. The UV Jacobian supplies the actual
 // scale of the cut, including the stretched blocks around tapered piers.
@@ -196,7 +197,25 @@ class HeritageLight extends T.PhysicalLightingModel {
       const across=toView(cross(n,axis).normalize())
       const along=cross(normalView,across)
       const a=dot(half,across).mul(6.7),b=dot(half,along).mul(13.4)
-      const lobe=a.mul(a).add(b.mul(b)).add(1).reciprocal().pow2()
+      let lobe=a.mul(a).add(b.mul(b)).add(1).reciprocal().pow2()
+      if(this.commercial){
+        // Anisotropic Trowbridge-Reitz over the standard base lobe.
+        // Re-orthogonalize the rolling axis after applying the bevel.
+        const {rolling,rough,active}=this.commercial
+        const bitangent=along.normalize(),tangent=cross(bitangent,normalView)
+        const alpha=rough.sub(.078).max(.235).pow2()
+        const width=rolling.mul(1.48).add(1)
+        const ax=alpha.mul(width),ay=alpha.div(width.sqrt())
+        const nh=dot(normalView,half).clamp()
+        const radius=vec3(dot(half,tangent).div(ax),dot(half,bitangent).div(ay),nh)
+        const d=dot(radius,radius).max(.0001).pow2().mul(ax).mul(ay).mul(Math.PI).reciprocal()
+        const nv=dot(normalView,positionViewDirection).clamp()
+        const nl=dot(normalView,lightDirection).clamp()
+        const projected=w=>vec3(dot(w,tangent).mul(ax),dot(w,bitangent).mul(ay),dot(normalView,w)).length()
+        const visibility=nl.mul(projected(positionViewDirection)).add(nv.mul(projected(lightDirection))).max(.0001)
+        const fresnel=dot(half,positionViewDirection).clamp().oneMinus().pow(5).mul(.956).add(.044)
+        lobe=mix(lobe,d.mul(fresnel).mul(.5).div(visibility),active)
+      }
       const energy=dot(normalView,lightDirection).clamp().mul(this.coat)
       reflectedLight.directSpecular.addAssign(light.mul(energy).mul(lobe))
     }
@@ -370,7 +389,7 @@ function panels(stage,m,maps,response,above){
 // four incidence counts must match, so a joined strip or an internal
 // triangulation edge never picks up a bright line. One RGBA8 attribute
 // carries the Blender role, panel coordinates and validity for all views.
-function finishPanels(parts,streams){
+function finishPanels(parts,streams,survey){
   const data=new Uint8Array(streams.position.count*4)
   let start=0
   for(const {mesh} of parts){
@@ -393,20 +412,21 @@ function finishPanels(parts,streams){
         i+=3
       }
     }
+    markCommerce(survey,mesh,key,data,start,streams.siteFinish)
     start=end
   }
   streams.sitePanel=new T.BufferAttribute(data,4,true)
   return attribute('sitePanel','vec4')
 }
 
-function hardware(stage,m,panel){
+function hardware(stage,m,panel,survey){
   const tag=panel.x.mul(255).round()
   const is=key=>mask(finishes,tag,key)
   const metal=is('Iron').add(is('Paint')).add(is('Bronze'))
   const glass=is('Glass')
   const rgb=m.vertexColors?attribute('color','vec4').rgb:vec3(m.color.r,m.color.g,m.color.b)
   const bright=smoothstep(.43,.74,rgb.g).mul(smoothstep(.34,.61,rgb.r))
-  const cloth=is('Tissu').add(is('Matte').mul(bright).mul(smoothstep(.46,.79,n.y.abs())))
+  let cloth=is('Tissu').add(is('Matte').mul(bright).mul(smoothstep(.46,.79,n.y.abs())))
   const dx=dFdx(n),dy=dFdy(n)
   const curvature=dot(dx,dx).add(dot(dy,dy)).sqrt()
   const edge=panel.yz.min(panel.yz.oneMinus()).max(0)
@@ -448,10 +468,26 @@ function hardware(stage,m,panel){
   const {sky,openness}=stage.skylight
   const glint=wear.mul(.27).add(metal.mul(.022)).mul(n.y.mul(.28).add(.72))
   const fuzz=vec3(1,.69,.36).mul(cloth).mul(rim.pow(3).mul(.31).add(.061))
-  const sheen=sky.mul(openness.mul(.57).add(.43)).mul(fuzz.add(glint))
+  let sheen=sky.mul(openness.mul(.57).add(.43)).mul(fuzz.add(glint))
   m.aoNode=border.mul(glass).mul(-.49).add(1)
-  const coat=metal.mul(.24).add(wear.mul(.39)).mul(smoothstep(12,46,distance).oneMinus()).mul(sheet.oneMinus())
-  m.setupLightingModel=()=>new HeritageLight(stage,{sheen,cloth,glass,coat})
+  let coat=metal.mul(.24).add(wear.mul(.39)).mul(smoothstep(12,46,distance).oneMinus()).mul(sheet.oneMinus())
+  let commercial
+  if(survey){
+    const f=commercialFinish(stage,survey,panel,rgb,forging)
+    const choose=(base,value)=>mix(base,value,f.active)
+    m.vertexColors=false
+    m.colorNode=choose(m.colorNode.mul(rgb),f.colour)
+    m.normalNode=normalViewGeometry.mul(faceDirection).add(toView(choose(slope,f.tilt))).normalize()
+    m.roughnessNode=choose(m.roughnessNode,f.rough)
+    m.metalnessNode=choose(m.metalnessNode,f.metal)
+    m.aoNode=choose(m.aoNode,f.ao)
+    sheen=choose(sheen,sky.mul(openness.mul(.42).add(.58)).mul(f.fill))
+    cloth=choose(cloth,f.cloth)
+    coat=choose(coat,f.coat)
+    commercial=f
+    satinLimit(m,f.active)
+  }
+  m.setupLightingModel=()=>new HeritageLight(stage,{sheen,cloth,glass,coat,commercial})
   m.emissiveNode=glazing(stage,glass)
   return m
 }
@@ -462,14 +498,14 @@ function standard(source){
   return m
 }
 
-export function heritageCraft(stage,net){
+export function heritageCraft(stage,net,survey){
   const above=groundLevel(net),fields=new Map(),dressed=new Map()
   function dress(source,kind,parts,streams){
     if(dressed.has(source))return dressed.get(source)
     if(source.transparent||source.alphaTest||source.alphaMap)return source
     const key=kindOf(source)
     let m
-    if(kind==='finishes')m=hardware(stage,source,finishPanels(parts,streams))
+    if(kind==='finishes')m=hardware(stage,source,finishPanels(parts,streams,survey),survey)
     else if(finishes.includes(key)&&!source.map)m=hardware(stage,standard(source),vec4(finishes.indexOf(key)/255,0,0,0))
     else if(key==='Plomb')m=leaded(stage,standard(source))
     else{
