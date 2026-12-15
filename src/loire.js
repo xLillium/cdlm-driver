@@ -1,11 +1,13 @@
 import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
 import * as T from 'three/webgpu'
-import {Fn,uniform,cameraPosition,cameraViewMatrix,texture,texture3DLevel,vec2,vec3,vec4,
+import {Fn,uniform,cameraPosition,cameraViewMatrix,texture,texture3DLevel,vec2,vec3,vec4,attribute,uv,float,fwidth,
   dot,cross,positionWorld,mix,smoothstep,pow,abs,dFdx,dFdy,step,refract,exp,diffuseColor} from 'three/tsl'
 import {riverSand,riverUV} from './terrain.js'
 import {compressed,tex} from './assets.js'
-import {WaterView,channelBounds} from './water-view.js'
+import {WaterView,channelBounds,reachStations} from './water-view.js'
 import {PlanarImage} from './planar.js'
+import {inlandCharts} from './inland-water.js'
+import {satinLimit} from './commerce-craft.js'
 
 export async function waterResources(){
   const [chop,banks,beds,drops]=await Promise.all([
@@ -35,7 +37,18 @@ function riverGround(net,p){
   return dot(texture(elevation,uv).level(0).rg,vec2(2.55,652.8))
 }
 
-function hydrography(net,banks,p){
+function hydrography(net,banks,p,atlas){
+  if(atlas){
+    const profile=texture(atlas,uv()).level(0)
+    const range=profile.g,velocity=profile.ba,stream=velocity.length().clamp()
+    const measured=positionWorld.y.sub(profile.r).max(0)
+    // Surface returns over ponds and the covered mill race do not
+    // sound the bed. Infer a gently shelving section from their banks.
+    const shelf=mix(smoothstep(0,7,range).mul(1.76),smoothstep(0,1.7,range).mul(.42),stream)
+    const depth=measured.max(shelf.add(mix(.018,.052,stream))).min(4)
+    const shore=smoothstep(.02,mix(3.2,.96,stream),range).oneMinus()
+    return {depth,shore,range,velocity,stream,onRiver:float(0),shoal:float(0)}
+  }
   const plane=p.x.mul(RIVER_SLOPE).add(RIVER_LEVEL)
   const onRiver=step(abs(positionWorld.y.sub(plane)),.135)
   const bars=texture(banks,riverUV(p)).rgb.mul(onRiver)
@@ -50,6 +63,22 @@ function hydrography(net,banks,p){
   const inferred=channel.mul(shoal.mul(.89).oneMinus()).mul(2.65)
   const depth=mix(1.65,waterDepth.max(inferred),onRiver)
   return {onRiver,depth,shore,shoal}
+}
+
+function streamBed(stage,kit,q,shore){
+  // The terrain's calcite fracture field supplies crown height, mineral
+  // colour and slopes at two independent scales. No new terrain sampler.
+  const stone=stage.mats.ground.sward.turf
+  const grit=texture(stone,q.div(2.36)).depth(0)
+  const cobble=texture(stone,vec2(q.x.add(q.y.mul(.54)),q.y.sub(q.x.mul(.54))).div(7.91)).depth(0)
+  const sand=riverSand(kit.beds,q)
+  const seam=smoothstep(.06,.44,cobble.b)
+  const mineral=mix(vec3(.109,.103,.071),vec3(.53,.493,.355),cobble.a)
+  const facet=dot(cobble.rg.sub(.5),vec2(.51,-.78)).add(cobble.b.mul(.57)).add(.62)
+  const chips=grit.b.mul(.72).add(grit.a.mul(.55)).add(.34)
+  const gravel=mix(sand.mul(.53),mineral.mul(facet),seam.mul(.84)).mul(chips)
+  const moss=smoothstep(.44,.8,sand.g.add(shore.mul(.22)).sub(seam.mul(.14)))
+  return mix(gravel,gravel.mul(vec3(.33,.63,.39)),moss)
 }
 
 // Chainages from RoadNetwork's pylon collars. In landmark_bridge.pile
@@ -85,14 +114,15 @@ function shoreNormal(p,range){
 function currents(kit,hydro,p,t,distance,rain,deck){
   const {chop,rings}=kit
   const {depth,shore,onRiver}=hydro
-  const range=shore.oneMinus().mul(27)
+  const range=hydro.range??shore.oneMinus().mul(27)
   const bank=shoreNormal(p,range)
   const fetch=texture(chop,vec2(p.x.add(p.y.mul(.34)),p.y).add(vec2(t.mul(2.1),t.mul(-.91)))
     .div(vec2(178,79))).rgb.sub(.5)
   const gust=smoothstep(-.21,.23,fetch.b)
   const speed=smoothstep(.08,2.4,depth).mul(.84).add(.24).mul(onRiver.mul(.81).add(.19))
   const eddy=bank.x.mul(bank.y).mul(shore).add(fetch.b.mul(.45))
-  const flow=vec2(speed,eddy.mul(-.69)).mul(4.6)
+  const flow=hydro.velocity?hydro.velocity.mul(shore.mul(.64).sub(1)).mul(1.86)
+    .add(bank.mul(shore).mul(fetch.b).mul(.61)):vec2(speed,eddy.mul(-.69)).mul(4.6)
   // Backtrace two phases of the velocity field. Each resets with zero
   // weight as the other crosses the origin. Preserve slope variance during
   // the crossfade rather than pumping the whole river twice per cycle.
@@ -114,22 +144,22 @@ function currents(kit,hydro,p,t,distance,rain,deck){
   const alias=smoothstep(65,305,distance)
   const cap=texture(chop,p.add(vec2(t.mul(.72),t.mul(-.26))).div(4.12)).rgb.sub(.5)
   const impact=texture3DLevel(rings,vec3(p.mul(.582),t.mul(1.405)),0).rg.sub(.502)
-  const wake=cutwater(deck,p,short.b).mul(onRiver).mul(smoothstep(.02,.24,depth))
+  const wake=hydro.velocity?shore.mul(hydro.stream).mul(.19):cutwater(deck,p,short.b).mul(onRiver).mul(smoothstep(.02,.24,depth))
   const force=gust.mul(.83).add(.49).add(wake.mul(.59)).add(rain.mul(.44))
     .mul(onRiver.mul(.51).add(.49)).mul(shore.mul(-.43).add(1))
   const crossSlope=vec2(short.r.sub(short.g.mul(.63)),short.g.add(short.r.mul(.63)))
   const waves=long.rg.mul(.323).add(crossSlope.mul(.189)).add(cap.rg.mul(fine).mul(.138))
     .add(fetch.rg.mul(alias.mul(.142).add(.129)))
-  const phaseShore=range.mul(3.67).add(t.mul(2.83)).add(long.b.mul(6.7)).add(short.b.mul(2.1))
+  const phaseShore=range.mul(hydro.velocity?18:3.67).add(t.mul(2.83)).add(long.b.mul(6.7)).add(short.b.mul(2.1))
   const shallows=smoothstep(.04,.18,depth).mul(smoothstep(.24,.74,depth).oneMinus()).mul(shore)
-  const lap=phaseShore.sin().mul(shallows).mul(.028).mul(alias.oneMinus())
-  const slope=waves.mul(force).mul(alias.mul(-.38).add(1)).add(bank.mul(lap))
+  const lap=phaseShore.sin().mul(shallows).mul(hydro.velocity?.057:.028).mul(alias.oneMinus())
+  const slope=waves.mul(hydro.velocity?force.mul(1.37):force).mul(alias.mul(-.38).add(1)).add(bank.mul(lap))
     .add(impact.mul(rain).mul(.37).mul(fine))
   const filaments=cap.g.add(short.r.mul(.67)).add(cap.b.mul(.52))
   const lace=smoothstep(.13,.41,filaments.add(short.b.mul(.65)).add(long.b.mul(.34)))
   const crest=smoothstep(.67,1,phaseShore.cos().add(short.g.mul(.67)))
   const bubbles=smoothstep(.035,.31,long.b.add(short.g).sub(cap.r.mul(.56)))
-  const foam=crest.mul(shallows).mul(lace).mul(.23)
+  const foam=crest.mul(shallows).mul(lace).mul(hydro.velocity?.47:.23)
     .add(wake.mul(bubbles.mul(.24).add(lace.mul(.48)))).mul(alias.oneMinus())
   return {slope,foam,gust,alias,wake,cap,short}
 }
@@ -209,7 +239,25 @@ export class Loire {
     }
     return list
   }
-  surface(){
+  inlandSurvey(){
+    const {stage,net}=this
+    const {atlas,tiles}=inlandCharts(net,stage.batches)
+    this.inland=this.surface(atlas)
+    for(const {obj,row,part} of tiles){
+      obj.material=this.inland
+      if(!row)this.stations.push(...reachStations(net,part))
+    }
+    // Only the sculpted bank carries this blue control value. Keep the
+    // seepage below the capillary rise, even on adjacent high soil.
+    const ground=stage.mats.ground,p=positionWorld
+    const bank=smoothstep(.62,.95,attribute('color','vec4').b)
+    const cut=p.x.greaterThan(-302).and(p.x.lessThan(-8)).and(p.z.greaterThan(-99)).and(p.z.lessThan(-26))
+    const rise=p.y.sub(net.map.channelLevel)
+    const film=cut.select(bank.mul(smoothstep(.018,.215,rise).oneMinus()),0)
+    ground.colorNode=ground.colorNode.mul(mix(vec3(1),vec3(.39,.55,.44),film))
+    ground.roughnessNode=mix(ground.roughnessNode,.32,film)
+  }
+  surface(atlas=null){
     const {stage,kit,image,time:t,level}=this
     const {rain,overcast,dusk,night,sunDir:sun}=stage.optics
     // Keep opaque depth writes and a single draw. Blend only the contact
@@ -218,16 +266,17 @@ export class Loire {
       blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
       blendSrcAlpha:T.OneFactor,blendDstAlpha:T.OneMinusSrcAlphaFactor})
     const p=positionWorld.xz
-    const hydro=hydrography(this.net,kit.banks,p)
+    const hydro=hydrography(this.net,kit.banks,p,atlas)
     const {onRiver,depth,shore,shoal}=hydro
     const delta=cameraPosition.sub(positionWorld)
     const view=delta.normalize(),distance=delta.length()
     const {slope,foam,gust,alias,wake,cap,short}=currents(kit,hydro,p,t,distance,rain,this.net.deck)
-    const n=vec3(slope.x.sub(RIVER_SLOPE),1,slope.y).normalize()
+    const n=vec3(slope.x.sub(atlas?0:RIVER_SLOPE),1,slope.y).normalize()
     const facing=dot(n,view).clamp()
-    const film=mix(1,smoothstep(.015,.29,depth),onRiver)
+    const film=atlas?smoothstep(.01,.13,depth):mix(1,smoothstep(.015,.29,depth),onRiver)
     const lapDepth=depth.add(short.b.mul(.047)).add(cap.g.mul(.018))
-    surface.opacityNode=mix(1,smoothstep(.01,.208,lapDepth),onRiver.mul(smoothstep(130,224,distance).oneMinus()))
+    surface.opacityNode=atlas?smoothstep(.004,.126,lapDepth):
+      mix(1,smoothstep(.01,.208,lapDepth),onRiver.mul(smoothstep(130,224,distance).oneMinus()))
     const fresnel=schlick(facing).mul(film).mul(foam.oneMinus())
     // Resolve the probe lazily: Stage finishes installing Skylight after
     // constructing its palette, before compiling any of the materials.
@@ -243,12 +292,15 @@ export class Loire {
     // Beer-Lambert optical thickness. Extinction is per metre, linear RGB.
     const ray=refract(view.negate(),n,1/1.333)
     const path=depth.div(ray.y.negate().max(.35))
-    const bed=riverSand(kit.beds,p.add(ray.xz.mul(path.min(2)))).mul(.34)
+    const q=p.add(ray.xz.mul(path.min(2)))
+    const bed=atlas?streamBed(stage,kit,q,shore):riverSand(kit.beds,q).mul(.34)
     const silt=shore.mul(.49).add(shoal.mul(.57)).clamp()
-    const transmission=exp(vec3(-1.37,-1.06,-1.57).mul(path.add(depth.mul(mix(1.48,1,sun.y.clamp()))))
-      .mul(silt.mul(.32).add(1))).mul(onRiver)
+    const thickness=path.add(depth.mul(mix(1.48,1,sun.y.clamp())))
+    const transmission=atlas?exp(vec3(-1.13,-.51,-.43).mul(thickness).mul(silt.mul(.49).add(1))):
+      exp(vec3(-1.37,-1.06,-1.57).mul(thickness).mul(silt.mul(.32).add(1))).mul(onRiver)
     const mineral=mix(vec3(.085,.116,.071),vec3(.028,.062,.059),smoothstep(.59,2.38,depth))
-    const water=mix(vec3(.024,.068,.052),mix(mineral,vec3(.167,.129,.062),silt),onRiver)
+    const water=atlas?mix(vec3(.052,.176,.134),vec3(.026,.071,.061),smoothstep(.15,1.82,depth)):
+      mix(vec3(.024,.068,.052),mix(mineral,vec3(.167,.129,.062),silt),onRiver)
     const substrate=mix(water,bed,transmission)
     const body=substrate.mul(fresnel.oneMinus())
     surface.colorNode=mix(body,vec3(.61,.63,.54),foam)
@@ -258,7 +310,7 @@ export class Loire {
     const caustic=Fn(()=>{
       const a=smoothstep(.009,.058,abs(short.r.add(cap.g.mul(.34)))).oneMinus()
       const b=smoothstep(.012,.069,abs(cap.r.sub(short.g.mul(.61)))).oneMinus()
-      const focus=a.add(b).add(a.mul(b)).mul(.25).sub(.09)
+      const focus=a.add(b).add(a.mul(b)).mul(atlas?.51:.25).sub(atlas?.15:.09)
       return focus.mul(clear).mul(smoothstep(.12,.48,sun.y)).mul(film)
         .mul(smoothstep(15,74,distance).oneMinus())
     })()
@@ -271,7 +323,8 @@ export class Loire {
       const nh=dot(n,half).clamp(),nl=dot(n,sun).clamp()
       // GGX NDF and height-correlated Smith visibility. Broaden the lobe
       // as unresolved capillaries drop out; bound the HDR tail before bloom.
-      const alpha=gust.mul(.046).add(.036).add(alias.mul(.08)).add(wake.mul(.042))
+      const width=gust.mul(.046).add(.036).add(alias.mul(.08)).add(wake.mul(.042))
+      const alpha=atlas?width.add(fwidth(n).length().mul(.35).min(.21)):width
       const a2=alpha.pow2()
       const tangent=vec3(n.y,n.x.negate(),0).normalize()
       const stretch=gust.mul(.43).add(1.13)
@@ -304,9 +357,10 @@ export class Loire {
       const axes=vec2(dot(slope,vec2(view.z,view.x.negate())),dot(slope,view.xz))
       const distortion=axes.mul(vec2(.19,.54)).mul(distance.max(4).reciprocal().mul(1.56).add(.92))
       const rough=gust.mul(1.18).add(.91).add(rain.mul(1.02)).add(alias.mul(.67)).add(wake)
-      const reflected=image.sample(positionWorld,distortion,rough,sky)
+      const reflected=image.sample(positionWorld,atlas?distortion.mul(1.48):distortion,atlas?rough.mul(.52):rough,sky)
       const lobe=gust.mul(.157).add(.043).add(alias.mul(.061)).add(rain.mul(.096))
-      const radiance=mix(mix(sky,reflected,ok),sky.mul(access),lobe)
+      const wrap=atlas?mix(vec3(.23,.44,.21),vec3(1),access).mul(sky):sky.mul(access)
+      const radiance=mix(mix(sky,reflected,ok),wrap,atlas?lobe.mul(.72):lobe)
       const luminance=dot(radiance,vec3(.213,.715,.072))
       const muted=mix(radiance,vec3(luminance),dusk.mul(-.22).add(.34))
       // The disc is already in the planar capture. Limit its contribution
@@ -314,15 +368,25 @@ export class Loire {
       const reflection=muted.div(luminance.mul(.33).add(1)).mul(vec3(.77,.801,.714))
       const silver=smoothstep(.37,.84,luminance).mul(smoothstep(.043,.16,axes.y))
         .mul(alias.oneMinus()).mul(clear).mul(film)
-      return reflection.mul(fresnel.add(silver.mul(.24)))
+      const plate=reflection.mul(fresnel.add(silver.mul(atlas?.48:.24)))
+      if(!atlas)return plate
+      // Short tilted facets catch a slice of the bright sky between
+      // crowns. Widen the glint with the pixel footprint before filtering.
+      const angle=axes.y.add(cap.g.mul(.12)).add(short.r.mul(.11))
+      const spread=fwidth(angle).mul(.56).clamp(.004,.053)
+      const fleck=smoothstep(spread.negate().add(.061),spread.add(.079),angle)
+        .mul(film).mul(hydro.stream).mul(smoothstep(19,54,distance).oneMinus())
+      const glint=sky.mul(fleck).mul(clear.mul(.53).add(.24)).mul(access)
+      return plate.add(glint).add(sky.mul(foam).mul(.42))
     })()
+    if(atlas){surface.name='Roumer · eau vive';satinLimit(surface)}
     return surface
   }
   ready(){
     const {stage}=this
     // Opaque survey batches sort front-to-back by default. Draw the
     // water after the bed so the contact film always has a destination.
-    for(const mesh of stage.views)if(mesh.material===this.material)mesh.renderOrder=1
+    for(const mesh of stage.views)if(mesh.material===this.material||mesh.material===this.inland)mesh.renderOrder=1
     const omit=this.omit=[]
     const far=this.vista=[]
     // Small rail equipment, paint, flower pots and individual blades cannot
@@ -332,10 +396,13 @@ export class Loire {
       if(b.bounds){
         if(b.layer==='vista')far.push(b)
         else omit.push(o)
-      }else if(o.material===this.material||b.layer==='moulding'||b.layer==='hero'||b.layer==='edge'||b.layer==='decal'||
+      }else if(o.material===this.material||o.material===this.inland||b.layer==='moulding'||b.layer==='hero'||b.layer==='edge'||b.layer==='decal'||
          b.layer==='street'||b.layer==='house'||o.name.startsWith('railway')||o.name.startsWith('enclosures'))omit.push(o)
     }
-    for(const m of stage.woodland.parts)omit.push(m)
+    // At a two-metre channel the brush itself crosses the specular ray.
+    // Keep the near coppice for these captures, never the grass layer.
+    this.brush=stage.woodland.brush.map(([near])=>near)
+    for(const m of stage.woodland.parts)if(!this.brush.includes(m))omit.push(m)
     for(const m of stage.plants?.meshes??[])omit.push(m)
     if(stage.player)omit.push(stage.player)
   }
@@ -365,7 +432,8 @@ export class Loire {
     // changes abruptly (a cut, teleport, changed water level or weather).
     const interval=(low?6:high?2:3)+(stage.mirrorFrame===stage.frame?1:0)
     const weather=stage.dusk+stage.rain+stage.overcast+stage.hour*3
-    const force=Math.abs(weather-this.lastWeather)>.156||this.level.value.x!==h||
+    const force=Math.abs(weather-this.lastWeather)>.156||Math.abs(this.level.value.x-h)>(main?0:.094)||
+      this.level.value.y!==(main?RIVER_SLOPE:0)||
       Math.abs(this.lastSun-stage.daylight.utc)>.125
     if(!force&&stage.frame-image.frame<interval&&image.strength.value&&
        !image.moved(3.4,.986))return
@@ -373,6 +441,7 @@ export class Loire {
     this.lastWeather=weather;this.lastSun=stage.daylight.utc
     image.render(main?normal:Y,main?planeOffset:-h,low?448:high?1024:736,pass=>{
       for(const obj of this.omit)pass.hide(obj)
+      if(main||!this.inland)for(const obj of this.brush)pass.hide(obj)
       for(const b of this.vista){
         if(!b.obj.visible&&b.c.distanceToSquared(eye)<(b.r+1400)**2){
           pass.standIns.push(b.obj);b.obj.visible=true

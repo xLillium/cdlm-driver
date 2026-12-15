@@ -179,6 +179,42 @@ export class Practicals {
       return diffuseColor.rgb.mul(wash.add(vec3(.094,.082,.075)))
     })()
   }
+  // Finite entrance portals. Integrate across the nearest chord of the
+  // aperture: the whole opening illuminates the paving, only a shallow
+  // return catches the jambs. Keep each contribution on its street side.
+  portals(){
+    const power=this.night.add(this.stage.optics.dusk.mul(.68)).clamp()
+    return Fn(()=>{
+      const p=positionWorld,n=normalWorldGeometry
+      const pool=float(0).toVar()
+      const here=p.x.greaterThan(159).and(p.x.lessThan(195)).and(p.z.lessThan(-59))
+        .and(p.z.greaterThan(-84)).and(p.y.greaterThan(40.3)).and(p.y.lessThan(44.2))
+      If(here.and(power.greaterThan(.001)),()=>{
+        const aperture=(x,y,z,nx,nz,radius,gain,repeat=0)=>{
+          const offset=p.xz.sub(vec2(x,z)),normal=vec2(nx,nz)
+          const across=dot(offset,vec2(nz,-nx)),out=dot(offset,normal)
+          const u=repeat?across.sub(across.div(repeat).round().clamp(-1,1).mul(repeat)):across
+          const edge=u.abs().sub(radius)
+          const h=p.y.sub(y)
+          const d=out.max(0).add(.31)
+          const spread=edge.max(0).div(d.mul(.62).add(.145))
+          const coverage=spread.pow2().add(1).reciprocal().pow2()
+          const floor=n.y.max(0).mul(smoothstep(.04,.44,h).oneMinus())
+          const jamb=smoothstep(.01,.37,edge.abs()).oneMinus().mul(smoothstep(.14,.46,out).oneMinus())
+            .mul(smoothstep(1.7,2.25,h).oneMinus()).mul(n.y.abs().oneMinus())
+          const gate=smoothstep(-.075,.01,out).mul(smoothstep(1.45,3.05,out).oneMinus())
+            .mul(smoothstep(-.72,-.32,h))
+          pool.addAssign(coverage.mul(floor.add(jamb.mul(.65))).mul(gate)
+            .mul(gain).div(d.pow2().add(.62)))
+        }
+        aperture(187.794,41.046,-69.715,-.5164,.8563,.815,.86)
+        aperture(189.198,41.066,-68.787,-.5164,.8563,.503,.42,3.364)
+        aperture(170.449,41.156,-71.872,.783,.622,1.18,.79)
+        aperture(163.472,41.555,-65.141,.654,.756,.628,.35,2.895)
+      })
+      return diffuseColor.rgb.mul(kelvin(2820)).mul(pool.min(.95)).mul(power)
+    })()
+  }
   spill(){
     return Fn(()=>{
       const bounce=float(0).toVar()
@@ -188,7 +224,7 @@ export class Practicals {
         const fall=smoothstep(.35,7.8,dot(v.xz,v.xz)).oneMinus().pow2()
         bounce.addAssign(fall.mul(light.w).mul(smoothstep(1.1,2.1,v.y)).mul(smoothstep(3.2,4.1,v.y).oneMinus()))
       })
-      return vec3(.147,.084,.041).mul(bounce).mul(this.night).mul(diffuseColor.rgb)
+      return vec3(.147,.084,.041).mul(bounce).mul(this.night).mul(diffuseColor.rgb).add(this.portals())
     })()
   }
 }
