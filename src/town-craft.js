@@ -297,6 +297,11 @@ class Pavement {
         if(quad){
           const left=Math.max(p[i+10],p[i+1]),right=Math.max(p[i+7],p[i+4])
           write(i,0,left);write(i+3,1,right);write(i+6,1,right);write(i+9,0,left)
+          // On roof steps preserve the lower rake as well as the eave.
+          if(g.m==='gables')for(let k=0;k<4;k++){
+            const bottom=k===0||k===3?Math.min(p[i+1],p[i+10]):Math.min(p[i+4],p[i+7])
+            data[4*(start+id+k)+3]=1+p[i+3*k+1]-bottom
+          }
           join(i,id,0);join(i+9,id+3,0)
           join(i+3,id+1,1);join(i+6,id+2,1)
         }else{
@@ -415,7 +420,7 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
   const active=location.z.greaterThan(.5).select(1,0)
   const h=above(location.xy)
   const boundary=key==='gardenWall'||rubble
-  const top=location.z.min(location.w).sub(1)
+  const top=(key==='gables'?location.z:location.z.min(location.w)).sub(1)
   const drip=smoothstep(0,.128,top).oneMinus().pow2()
   const eave=boundary?drip.mul(.87):smoothstep(0,.47,top).oneMinus().pow2()
   const arris=smoothstep(0,boundary?.027:.019,corners).oneMinus()
@@ -460,6 +465,19 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
   const slope=normal.rg.sub(.5).mul(2*strength).add(micro.mul(plaster?1.12:.39)).add(tooth).add(bevel)
   const original=normal.rg.sub(.5).mul(2*m.normalScale.x)
   m.normalNode=normalMap(vec3(mix(original,slope,active).mul(.5).add(.5),normal.b))
+  if(key==='gables'){
+    const foot=location.w.sub(1)
+    const returnShadow=smoothstep(.04,.44,foot).oneMinus().pow2().mul(active)
+    m.aoNode=m.aoNode.mul(returnShadow.mul(-.53).add(1))
+    // The millstream coping also uses this material, on the street layer
+    // only. Limit capillary staining to its surveyed water level.
+    const quay=positionWorld.x.greaterThan(129).and(positionWorld.x.lessThan(142))
+      .and(positionWorld.z.greaterThan(-41)).and(positionWorld.z.lessThan(-10))
+    const level=positionWorld.y.sub(39.64).add(grain.mul(.11))
+    const wetLine=quay.select(smoothstep(.028,.22,level).oneMinus().mul(active.oneMinus()),0)
+    m.colorNode=m.colorNode.mul(mix(vec3(1),vec3(.39,.54,.42),wetLine))
+    m.roughnessNode=mix(m.roughnessNode,.31,wetLine)
+  }
   return m
 }
 

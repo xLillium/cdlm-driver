@@ -1,6 +1,8 @@
 import sites from './landmarks.json'
 import * as T from 'three/webgpu'
 import {sunSplits} from './sun-splits.js'
+import {repairRoofSeams} from './roof-seams.js'
+import {clearEntrance} from './gateway.js'
 import {transportOptions} from './transport.js'
 import {pmremTexture,renderGroup,uniform} from 'three/tsl'
 import {compressed,loadModel,materials,readBatches,releaseLandmarkCache,tex} from './assets.js'
@@ -172,6 +174,7 @@ export class Stage {
     // the grass before the river, mirrors and site bindings take their lists.
     let commerce
     if(this.backend==='WebGPU'){
+      repairRoofSeams(this.batches)
       for(const site of this.landmarks)this.practicals.survey(site)
       commerce=surveyCommerce(this)
       this.streetscape=dressStreetscape(this,net)
@@ -180,6 +183,7 @@ export class Stage {
       await dressTown(this,net)
       this.residential=dressResidential(this,net)
       this.landscape=dressLandscape(this,net,streets)
+      this.water.inlandSurvey()
       this.woodland.groundCover()
     }
     await pause(34,'Mapping reflections')
@@ -202,7 +206,10 @@ export class Stage {
     // Mirror, river and street select different triangles but can all
     // reuse the same surveyed index buffers, including the distant crowns.
     this.views=this.survey.children.filter(o=>o instanceof SurveySurface&&!o.castShadow)
-    this.resident=this.resident&&installRuns(this.renderer.backend,this.views)
+    // The small inland index is dynamic. Keep it off the static material
+    // binding path so each draw sees the latest planar camera and current.
+    const resident=this.views.filter(mesh=>mesh.material!==this.water.inland)
+    this.resident=this.resident&&installRuns(this.renderer.backend,resident)
     await pause(48,'Casting shadows')
     if(this.resident&&this.sunSurvey!=='off')this.solar=solarSurvey(this,this.sunSurvey==='inspect')
     this.region=new SurveyRegion(this.surfaces,this.solar?.combined)
@@ -229,7 +236,10 @@ export class Stage {
       if(o.isMesh&&/ \| (Vitrine|Lampes|Nuit|Piece|Type|Veille|Logis)$/.test(o.material?.name))streetMaterials=true
     })
     if(streetMaterials)await this.shops.wire(high)
-    if(this.backend==='WebGPU')tailorCanvas(name,high)
+    if(this.backend==='WebGPU'){
+      tailorCanvas(name,high)
+      if(name==='office')clearEntrance(high)
+    }
     const box=new T.Box3().setFromObject(high)
     for(const obj of [high,low]){
       if(!obj)continue

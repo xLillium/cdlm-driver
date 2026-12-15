@@ -3,6 +3,7 @@ import {Fn,If,attribute,positionWorld,cameraPosition,normalWorldGeometry,materia
   texture,uv,vec2,vec3,float,reflect,smoothstep,mix,dot,fwidth,wgslFn} from 'three/tsl'
 import {panels,satinLimit} from './commerce-craft.js'
 import {reflectedStreet} from './artisan.js'
+import {gateway} from './gateway.js'
 
 // One mip chain per slice avoids bleeding across the repeat seams of the
 // physical fields. Linear data throughout, including the two illustrations.
@@ -106,7 +107,8 @@ const plane=vec2(p.x.add(p.z.mul(.813)),p.y.add(p.z.mul(.327)))
 const COACH=32,SCREEN=33,SALOON=34,SEAT=35,WINDOW=36,LOBBY=37,CANOPY=38,
   POSTER=39,NOTICE=40,MENU=41,ADVERT=42,LENS=43,MARKER=44,TYRE=45,TRIM=46,
   RIM=47,CAST=48,STEEL=49,FRAME=50,BRASS=51,CASE=52,SIGN=53,OAK=54,
-  KIOSK=55,CHUTE=56,CARD=57,KICK=58,DESTINATION=59
+  KIOSK=55,CHUTE=56,CARD=57,KICK=58,DESTINATION=59,
+  HOOP=60,VERGE=61,CLAY=62,LIME=63,JOINERY=64,BEAM=65
 const roadPaint=new Set([0xba2724,0x234d88,0xeeeede,0xb72421,0xe8e7d8,0x194484,
   0x283c62,0x283449,0x263e62,0x26373e,0x202c2e])
 const casting=new Set([0x304240,0x34433e,0x343233,0x272b2c])
@@ -123,6 +125,7 @@ export function surveyCivic(stage,net){
   stage.civicAtlas=detailAtlas()
   const names=new WeakMap(),slats=new WeakSet()
   for(const {high,name} of stage.landmarks){
+    if(name==='office')gateway(stage,high)
     const hardware=ironOnly.has(name)
     if(!hardware&&!civicSites.has(name))continue
     // These are individual oak staves with chamfers and actual gaps.
@@ -132,9 +135,9 @@ export function surveyCivic(stage,net){
     high.traverse(mesh=>{
       if(!mesh.isMesh||!mesh.layers.isEnabled(0))return
       // Retain the shop ink and table contact samplers on mixed streets.
-      if(hardware&&!mesh.material.name.endsWith(' | Iron'))return
+      if(hardware&&name!=='office'&&!mesh.material.name.endsWith(' | Iron'))return
       names.set(mesh,name)
-      if(name!=='parvis')return
+      if(name!=='parvis'&&name!=='office')return
       if(mesh.material.name.endsWith(' | Chene'))wood=mesh
       if(mesh.material.name.endsWith(' | Matte'))matte=mesh.material
     })
@@ -166,6 +169,19 @@ function coachRole(key,c,count,w,h){
 // signal and the yellow school safety plaque are separate lifted faces.
 function role(site,key,c,vertical,w,h,count,nx){
   if(site==='autocar')return coachRole(key,c,count,w,h)
+  if(site==='office'){
+    if(key==='Iron'&&(c===0x653c32||c===0x7d4630))return HOOP
+    if(key==='Iron'&&c===0x596060)return FRAME
+    if((key==='Iron'||key==='Paint')&&[0x34383b,0x42494a,0x3a4242].includes(c))return VERGE
+    if(key==='Paint'&&[0x55755b,0x46624b,0x58795e,0x527157].includes(c))return JOINERY
+    if(key==='Matte'){
+      if(c===0xe6e2d9&&vertical&&h>.22&&h<.25&&w>.8)return SIGN
+      if([0xc1aa96,0xd3c2a8,0xd9c7aa].includes(c))return LIME
+      // Individually tinted voussoirs share the brick's hue.
+      const r=c>>16,g=c>>8&255,b=c&255
+      if(r>140&&r<193&&Math.abs(g-.56*r)<2&&Math.abs(b-.38*r)<2)return CLAY
+    }
+  }
   if(key==='Iron'){
     if(site==='parvis'){
       if(c===0x2a3030){
@@ -259,9 +275,9 @@ export function markCivic(survey,mesh,key,data,start,streams){
     }
     const w=r-l,h=t-b
     const sheet=sheets.find(s=>ids.every(s.contains))
-    const tag=sheet?POSTER:slats.has(mesh)?OAK:role(site,key,c,vertical,w,h,ids.length,nx)
+    const tag=sheet?POSTER:slats.has(mesh)?(site==='office'?BEAM:OAK):role(site,key,c,vertical,w,h,ids.length,nx)
     if(!tag)return
-    const ground=tag===STEEL||tag===CAST||tag===COACH
+    const ground=tag===STEEL||tag===CAST||tag===COACH||tag===HOOP
     // Sample both ends of a long coach panel on its grade. For repeated
     // short steel sections a single ground lookup per face is sufficient.
     const floor=ground&&tag!==COACH?net.height(world.getX(start+a),world.getZ(start+a)):0
@@ -437,6 +453,37 @@ fn mobilier(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
     metal=.092+.38*lip;
     tilt=select(rolled,(u*(q.x-.5)+v*(q.y-.5))*arc*2.,profile==2)*.25;
     coat=.29*rim*rim;
+  }else if(id==${CLAY}||id==${LIME}){
+    let grout=id==${LIME};
+    let fleck=grain.a-.5;
+    let fired=vec3f(1.09,.93,.84)+vec3f(.22,.14,.12)*brush;
+    rgb=dye*select(fired,vec3f(.93,.95,.93),grout)*(1.+.21*fleck);
+    tilt=rolled*.19+(u*brush+v*fleck)*.135*near;
+    rough=.78+.12*brush-.19*wet;
+    ao=1.-.19*edge;
+    fill=sky*rgb*select(.13,.21,grout);
+  }else if(id==${BEAM}||id==${JOINERY}){
+    let painted=id==${JOINERY};
+    let fibre=grain.b-.5;
+    let varnish=select(vec3f(.52,.38,.27),vec3f(.67,1.,.92),painted);
+    rgb=dye*varnish*(1.+fibre*select(.94,.32,painted));
+    rough=select(.57,.356,painted)+.18*fibre-.086*wet;
+    tilt=u*fibre*.14+rolled*.148;
+    coat=select(.09,.21,painted);
+    fill=sky*rgb*.18;
+    ao=1.-.29*edge;
+  }else if(id==${HOOP}||id==${VERGE}){
+    let hoop=id==${HOOP};
+    let foot=select(0.,1.-smoothstep(.0,.195,detail.x),hoop);
+    let top=smoothstep(-.8,.9,n.y);
+    rgb=select(vec3f(.069,.083,.093),vec3f(.042,.051,.056),hoop)*(1.+.21*brush);
+    rough=select(.37,.32,hoop)+.059*brush+.16*foot-.069*wet;
+    metal=select(.67,.54,hoop);
+    rolling=.67;
+    coat=.18;
+    tilt=rolled*.19+u*brush*.029;
+    ao=1.-.64*foot;
+    fill=sky*(.01+.045*top+.084*edge+.061*fresnel)*ao;
   }else if(id==${OAK}){
     let growth=grain.b-.5;
     let joint=1.-smoothstep(.01,.14,min(q.x,1.-q.x));
@@ -537,7 +584,9 @@ export function civicFinish(stage,panel,dye,shopLayers){
           .depth(ad.select(1,2).toInt()).level(lod).rgb)
       })
       const oak=tag.equal(OAK)
-      const st=oak.select(vec2(q.x.mul(.123).add(detail.y),p.y.mul(.527)),plane.mul(1.47))
+      const beam=tag.equal(BEAM)
+      const fibres=vec2(p.y.mul(1.86).add(p.z.mul(.067)),p.x.add(p.z).mul(.29))
+      const st=oak.select(vec2(q.x.mul(.123).add(detail.y),p.y.mul(.527)),beam.select(fibres,plane.mul(1.47)))
       const grain=field(stage,st).level(pixel.mul(size*1.35).max(1).log2())
       result.assign(civic(p,n,eye,panel,width,pixel,dye,detail,grain,art,reflection,
         stage.skylight.sky,sunDir,wetness,night))

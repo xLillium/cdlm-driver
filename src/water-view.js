@@ -15,6 +15,24 @@ export function channelBounds(row){
   })
 }
 
+// The upstream Roumer follows a grade rather than a single map level.
+// Build short local reflection planes from exposed cross sections only.
+// Never elect a virtual camera for the buried part of a culvert.
+export function reachStations(net,part){
+  const {pos:p}=part,stations=[],hit={}
+  let last
+  for(let i=0;i<p.length;i+=12){
+    const x=(p[i]+p[i+3])*.5,z=(p[i+2]+p[i+5])*.5,h=p[i+1]
+    if(last&&Math.abs(h-last.h)<.12&&(x-last.x)**2+(z-last.z)**2<25)continue
+    const floor=net.contact.lookup(x,z,null,hit)
+    if(!floor||floor.code!==1||floor.y>=h-.01)continue
+    const bounds=[new T.Box3(new T.Vector3(x-4,h-.2,z-4),new T.Vector3(x+4,h+.2,z+4))]
+    last={x,z,h,d:16,r:5,bounds}
+    stations.push(last)
+  }
+  return stations
+}
+
 // A line to a cell centre can disappear behind the levee while the edge
 // of the river remains visible. Reject the cell only if a full transverse
 // section of terrain rises above all the rays reaching its 24 m envelope.

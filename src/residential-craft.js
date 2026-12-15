@@ -197,6 +197,8 @@ function pipe(){
 }
 const kits={
   ardoise:()=>ridge(false),tuile:()=>ridge(true),
+  solin:()=>strip([[-.003,-.012],[.023,-.012],[.023,.133],[.041,.149],
+    [.041,.169],[.017,.18],[-.003,.18]],zinc,0x777e81,5),
   rive:()=>strip([[-.014,-.169],[.024,-.169],[.043,-.149],[.043,-.033],[.055,-.028],[.055,0],[-.014,0]],zinc,0x64686a,4),
   larmier:()=>strip([[-.083,-.092],[-.019,-.092],[.002,-.071],[.002,-.034],[.018,-.028],[.018,0],[0,0],[-.083,-.054]],zinc,0x998473,4),
   corniche:()=>strip([[0,-.157],[.042,-.157],[.056,-.142],[.056,-.116],[.046,-.104],
@@ -515,6 +517,18 @@ function rainwater(s,put,w,a,b){
 }
 
 function ridgesAndEaves(s,put){
+  // Return a folded zinc upstand onto tall party walls. The first pair
+  // follows the source facet, the second the opposing pitch. Reverse both
+  // the run and its outward normal when the second pitch is higher.
+  for(const {pos:p} of s.parts('houses / gables'))for(let i=0;i+11<p.length;i+=12){
+    const a=p[i+1]-p[i+10],b=p[i+4]-p[i+7]
+    if(a*b<=0||min(abs(a),abs(b))<.32)continue
+    const start=point(p,i+(a>0?6:0)),end=point(p,i+(a>0?9:3))
+    const w=wall(start,end),lo=min(start.y,end.y),hi=max(start.y,end.y)+.18
+    if(w.length<.6||w.length>36||abs(end.y-start.y)>1.65*w.length)continue
+    if(!s.clear(start,end,.05,lo,hi)||s.conflicts(w,0,w.length,lo,hi,.06))continue
+    put('solin',start,axis(start,end),up,w.n)
+  }
   const edges=new Map()
   for(const mat of ['slate','tiles'])for(const {pos:p,normal:n} of s.parts('houses / '+mat)){
     for(let i=0;i<p.length;i+=9){

@@ -360,6 +360,17 @@ function panels(stage,m,maps,response,above){
   const micro=grain(stage,mix(vec3(.81),vec3(2.31,.23,2.31),wood)).mul(wall)
   const lime=mix(base,vec3(.765,.735,.668),plaster.mul(.61))
   const stone=facade(stage,above,lime,cavity,ashlar,wood,micro)
+  // Four embedded rack feet, at the surveyed pitch on the brick apron.
+  // Restrict contact to upward-facing brick immediately below the tubes.
+  if(kinds.includes('Brique')){
+    const across=vec2(.567,-1.018),d=p.xz.sub(vec2(184.3,-63.65))
+    const nearest=dot(d,across).div(1.357).round().clamp(0,3)
+    const toe=d.sub(across.mul(nearest)).length()
+    const contact=smoothstep(.033,.205,toe).oneMinus().pow2().mul(is('Brique'))
+      .mul(smoothstep(.65,.94,n.y)).mul(smoothstep(.25,.36,p.y.sub(40.76).abs()).oneMinus())
+    stone.ao=stone.ao.mul(contact.mul(-.69).add(1))
+    stone.pigment=stone.pigment.mul(contact.mul(-.37).add(1))
+  }
   let pigment=mix(base,stone.pigment,wall),ao=mix(float(1),stone.ao,wall)
   let rough=orm.g.add(stone.satin.mul(wall)),sheen
   const strength=ashlar.mul(.54).add(active.mul(.29)).add(1).sub(plaster.mul(.58))
@@ -380,6 +391,8 @@ function panels(stage,m,maps,response,above){
   m.normalNode=tangent.add(toView(micro).mul(.93)).normalize()
   m.roughnessNode=mix(orm.g,filtered(rough,vec3(slope,0).add(micro)),active)
   m.metalnessNode=orm.b
+  if(kinds.some(k=>['Tuffeau','Mineral','Soubassement','Crepi'].includes(k)))
+    m.emissiveNode=stage.practicals.portals()
   m.setupLightingModel=()=>new HeritageLight(stage,{shadow:ray.shadow,sheen})
   return m
 }
@@ -493,6 +506,7 @@ function hardware(stage,m,panel,survey,civic=false){
   m.setupLightingModel=()=>new HeritageLight(stage,{sheen,cloth,glass:optical,coat,commercial})
   m.emissiveNode=glazing(stage,glass)
   if(commercial)m.emissiveNode=m.emissiveNode.add(commercial.fill.mul(commercial.civic))
+  if(civic)m.emissiveNode=m.emissiveNode.add(stage.practicals.portals())
   return m
 }
 
