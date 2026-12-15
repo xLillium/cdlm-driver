@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {STREET_LAYER} from './survey.js'
 import {Fn,If,Loop,globalId,storageTexture,texture3DLevel,texture,textureSize,
   cameraPosition,cameraViewMatrix,cameraWorldMatrix,cameraNear,cameraFar,
-  logarithmicDepthToViewZ,perspectiveDepthToViewZ,positionView,positionGeometry,
+  logarithmicDepthToViewZ,perspectiveDepthToViewZ,positionView,positionWorld,positionGeometry,
   screenUV,uv,attribute,varying,reference,float,vec2,vec3,vec4,dot,abs,cos,sin,exp,
   smoothstep,mix} from 'three/tsl'
 
@@ -63,10 +63,17 @@ export function plumeAtlas({renderer,optics}){
 
 // The signed lateral coordinate folds the two rear light sockets onto
 // one distance calculation. Suppress forward leakage through the boot.
-export function tailFlux(wet,p){
+export function tailFlux(wet,p,airborne=false){
   const delta=p.sub(wet.tails.xyz)
   const along=dot(delta,wet.back)
   const across=abs(dot(delta,wet.side)).sub(wet.tails.w)
+  if(airborne){
+    // The lenses sit under the lip of the boot. Restrict the upper
+    // spill and let the cone die rapidly outside either wheel track.
+    const beam=smoothstep(-.46,.22,along).mul(smoothstep(-.14,.32,delta.y).oneMinus())
+    const r2=across.pow2().mul(5.9).add(delta.y.pow2().mul(1.7)).add(along.pow2().mul(.68))
+    return wet.gain.y.mul(beam).div(r2.add(.61))
+  }
   const range=across.pow2().mul(2.93).add(delta.y.pow2().mul(1.54)).add(along.pow2().mul(.36))
   return wet.gain.y.mul(smoothstep(-.79,.16,along)).div(range.add(.51))
 }
@@ -81,6 +88,7 @@ export function plumeMaterial(mat,stage,map,depth,viewport){
   const point=attribute('mistCentre','vec4'),props=attribute('mistSpin','vec4')
   const wake=attribute('mistWake','vec4')
   const water=props.z.lessThan(.5),dust=props.z.greaterThan(1.5)
+  const smoke=props.z.equal(1)
   const {sunDir,night,rain,overcast,dusk}=stage.optics
   const wet=stage.wetStreet
   // The flow follows the axle at emission even after the car has turned.
@@ -88,11 +96,12 @@ export function plumeMaterial(mat,stage,map,depth,viewport){
   // At higher speed the vortex forms sooner, keeping its crest in the
   // same few metres of road behind the vehicle.
   const rush=smoothstep(.78,1,abs(wake.w))
-  const roll=wake.z.mul(water.select(rush.mul(5).add(11),7.4))
+  const eddy=sin(props.x.add(wake.z.mul(5.3)))
+  const roll=wake.z.mul(water.select(rush.mul(5).add(11),smoke.select(eddy.mul(3.1).add(7.4),7.4)))
   const entrain=smoothstep(0,water.select(rush.mul(-.073).add(.22),.173),wake.z).mul(abs(wake.w))
   const swell=entrain.mul(water.select(rush.mul(.15).add(.29),.64))
   const lift=entrain.mul(cos(roll).oneMinus().mul(.11).add(water.select(rush.mul(.13).add(.116),.44)))
-  const out=entrain.mul(sin(roll).mul(.15).add(water.select(.19,.32)))
+  const out=entrain.mul(sin(roll).mul(.15).add(water.select(.19,.32))).add(smoke.select(eddy.mul(entrain).mul(.13),0))
   const centre=point.xyz.add(vec3(wake.x.mul(out),lift,wake.y.mul(out)))
   const radius=point.w.add(swell)
   const angle=props.x.add(wake.w.mul(roll).mul(.24))
@@ -106,8 +115,7 @@ export function plumeMaterial(mat,stage,map,depth,viewport){
     const lamp=stage.lamps.at(centre)
     const amber=vec3(.79,.414,.157).mul(lamp.w.min(1.7))
     const passing=stage.passing.scattering(centre)
-    const tail=tailFlux(wet,centre).mul(night.mul(.31).add(.018))
-    return vec4(amber.add(passing),tail)
+    return amber.add(passing)
   })())
   const sunlight=varying(Fn(()=>{
     const dir=cameraViewMatrix.mul(vec4(sunDir,0)).xyz
@@ -120,7 +128,7 @@ export function plumeMaterial(mat,stage,map,depth,viewport){
     const age=props.w
     const frame=age.mul(frames-4).add(sin(props.x).add(1))
     const local=uv().sub(.5)
-    const swirl=dot(local,local).mul(-10).exp().mul(age).mul(wake.w).mul(2.36)
+    const swirl=dot(local,local).mul(-10).exp().mul(age).mul(wake.w).mul(smoke.select(4.4,2.36))
     const coord=turn(local,cos(swirl),sin(swirl)).add(.5)
     const sample=i=>texture(map,coord).depth(i.toInt()).level(0)
     const field=mix(sample(frame.floor()),sample(frame.floor().add(1)),frame.fract())
@@ -130,24 +138,28 @@ export function plumeMaterial(mat,stage,map,depth,viewport){
     const thickness=field.a.mul(field.b.mul(water.select(1.64,.94)).add(water.select(.21,.56)))
     const facing=dot(n,sunlight.xyz).mul(.5).add(.5)
     const rim=n.z.oneMinus().mul(.76).add(field.a.oneMinus().mul(.41))
-    const transmit=exp(thickness.mul(facing.oneMinus()).mul(-2.44))
+    const transmit=exp(thickness.mul(facing.oneMinus()).mul(smoke.select(-3.48,-2.44)))
     const day=night.oneMinus()
     const direct=day.mul(overcast.mul(-.69).add(1))
     const sky=mix(vec3(.39,.47,.59),vec3(.022,.038,.068),night)
-      .mul(n.y.mul(.34).add(.89)).mul(rain.mul(-.13).add(1))
+      .mul(n.y.mul(smoke.select(.49,.34)).add(.89)).mul(rain.mul(-.13).add(1))
     const key=vec3(.79,.74,.66).add(vec3(.12,-.22,-.38).mul(dusk))
-    const sun=key.mul(facing.add(rim.mul(.6)).add(sunlight.w.mul(.13))).mul(transmit).mul(direct)
+    const sun=key.mul(facing.add(rim.mul(smoke.select(.81,.6))).add(sunlight.w.mul(.13))).mul(transmit).mul(direct)
     const pigment=dust.select(vec3(.99,.713,.42),water.select(vec3(.93,.978,1),vec3(.94,.955,.98)))
-    const beam=illumination.rgb.mul(rim.mul(.52).add(.69))
-    const ruby=vec3(1,.018,.008).mul(illumination.a).mul(rim.mul(.61).add(.78))
-    const tint=sky.add(sun).add(beam).mul(pigment).add(ruby)
+    const beam=illumination.mul(rim.mul(.52).add(.69))
+    // Evaluate across each billow so a lit centre cannot colour the
+    // entire crest above the rear quarter panel.
+    const tail=tailFlux(wet,positionWorld,true)
+    const ruby=vec3(1,.006,.009).mul(tail).mul(night.mul(.213).add(.018)).mul(rim.mul(.54).add(.78))
+    const ambient=sky.mul(night.mul(tail.min(1)).mul(-.66).add(1))
+    const tint=ambient.add(sun).add(beam).mul(pigment).add(ruby)
     const limit=night.mul(.58).add(1.08)
     const rgb=tint.mul(limit.div(tint.r.max(tint.g).max(tint.b).max(limit)))
     const near=smoothstep(2.02,4.06,positionView.z.negate())
     // Once the core disperses, the same mass covers a larger projected
     // area. Without dilution a car turning through its own wake whites out.
     const dilution=radius.sub(.79).max(0).mul(1.63).pow2().add(1).reciprocal()
-    const dry=dust.select(2.82,7.15).mul(dilution)
+    const dry=dust.select(2.82,thickness.mul(1.89).add(6.96)).mul(dilution)
     const density=props.y.mul(thickness).mul(water.select(3.03,dry))
     let opacity=exp(density.negate()).oneMinus().mul(near)
     if(depth){

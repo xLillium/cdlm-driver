@@ -148,6 +148,9 @@ export class TyrePlumes {
       props[k+2]=p.kind
       props[k+3]=x
       if(wakes){
+        // The distant rigs emit from the rear axle alone. Give their
+        // mist a little more coverage without increasing the fan count.
+        if(slot>=ownLimit)props[k+1]*=1.28
         wakes[k]=p.outX;wakes[k+1]=p.outZ
         wakes[k+2]=t;wakes[k+3]=p.wake
       }
