@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {Fn,If,Loop,Break,storage,positionWorld,cameraPosition,normalWorldGeometry,negateOnBackSide,uv,
   materialReference,materialColor,materialRoughness,normalMap,texture,vec2,vec3,
-  int,float,vec4,mix,dot,cross,dFdx,dFdy,fwidth,smoothstep} from 'three/tsl'
+  int,float,vec4,mix,dot,cross,dFdx,dFdy,fwidth,smoothstep,normalWorld,reflect} from 'three/tsl'
 import {clamp,random,smooth} from './math.js'
 import {laneOffset} from './network.js'
 
@@ -258,6 +258,22 @@ function drainage(m,stage,{field,large,detail,grit},deck,up,joint=null){
   m.rainFilm=exposure.mul(.30).add(pool.mul(.65)).add(up.mul(.04))
 }
 
+// A dry mineral lobe. The first moment shortens in mixed light, naturally
+// suppressing glints where the probes cannot resolve a single source.
+function lanternSheen(stage,grain){
+  const {sample,color}=stage.lamps
+  const eye=cameraPosition.sub(positionWorld).normalize()
+  const n=mix(normalWorldGeometry,normalWorld,.51).normalize()
+  const axis=reflect(eye.negate(),n)
+  const grazing=dot(eye,n).abs().oneMinus().clamp().pow2()
+  const along=dot(axis,sample.xyz).clamp()
+  const across=axis.x.mul(sample.z).sub(axis.z.mul(sample.x))
+  const lobe=along.pow(7).div(across.pow2().mul(64).add(1))
+  const flux=sample.w.div(sample.w.mul(.29).add(1))
+  return color.mul(flux).mul(lobe).mul(grazing).mul(grain).mul(.126)
+    .mul(stage.optics.night).mul(stage.optics.wetness.oneMinus())
+}
+
 // Keep the ordinary shadowed directional beam, GGX, probes, street lights
 // and bounced light. Mineral flashes and relief occlusion affect sun only.
 class StreetLight extends T.PhysicalLightingModel {
@@ -341,6 +357,7 @@ function carriageway(m,key,stage,surface,deck){
   const sparkle=smoothstep(.782,.958,grit.a).mul(alignment.pow(9).mul(.047).add(.009))
     .mul(sun.y.max(0)).mul(inside).mul(wet.mul(-.68).add(1))
   const powder=polish.oneMinus().mul(.32).add(dust.mul(.59)).mul(wet.oneMinus()).mul(tar.oneMinus()).mul(inside)
+  m.emissiveNode=lanternSheen(stage,grit.a.mul(.78).add(polish).mul(up))
   m.setupLightingModel=()=>new StreetLight(stage.sun,shadow.mul(.39).oneMinus(),sparkle,powder)
   drainage(m,stage,surface,deck,up)
 }
@@ -491,6 +508,8 @@ function stone(m,stage,height,surface,grain,deck){
   const slope=profile.rg.sub(128/255).mul(up).mul(walk?.43:.88)
   m.normalNode=normalMap(vec3(micro.xy.sub(.5).mul(.78).add(.5).add(slope),micro.z.max(.65)),vec2(m.normalScale.x))
   m.aoNode=joint.mul(-.65).add(1)
+  m.emissiveNode=lanternSheen(stage,joint.oneMinus().mul(up).mul(mottling.r.add(.46)))
+    .add(stage.practicals.spill().mul(up))
   m.setupLightingModel=()=>new StreetLight(stage.sun,hit.z.mul(-.74).add(1))
   drainage(m,stage,surface,deck,up,joint)
 }

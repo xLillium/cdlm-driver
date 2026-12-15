@@ -213,5 +213,24 @@ export function physicalSky(atmosphere,d,st,columns,visibility,radiance,sunColor
     .mul(mix(vec3(1),vec3(.87,.64,.59),dusk)).mul(air.y)
   const disc=celestial.disc(d).mul(28).mul(light.x).mul(a.mul(visibility).oneMinus())
   const weather=mix(sunny,storm,lighting.overcast).add(twilight)
-  return shoulder(weather).add(sunColor.mul(disc).mul(lighting.overcast.oneMinus()))
+  // The cache already marched along the ephemeris Moon after handoff.
+  // local.r is the premultiplied, live short-path integral. The two
+  // baked channels are solar and must not steer the lunar terminator.
+  const night=smoothstep(.72,1,lighting.night).mul(lighting.overcast.max(lighting.rain).oneMinus().pow2())
+  const lunar=celestial.size.w.mul(night)
+  const angle=dot(d,celestial.moon).clamp(-1,1)
+  const lobes=phase(angle,.76).mul(.84).add(phase(angle,-.29).mul(.16))
+  const halo=lobes.div(lobes.add(2.4))
+  const lining=a.oneMinus().mul(a).mul(halo.pow2().mul(2.6).add(.094))
+  const exposed=local.r.mul(halo.mul(1.15).add(.59))
+  const rolls=vec3(.043,.061,.092).mul(exposed.add(lining))
+  const multiple=vec3(.003,.004,.006).mul(base).add(vec3(.009,.013,.021).mul(local.g))
+  const vapour=rolls.add(multiple).mul(fairView)
+  const highIce=local.a.mul(visibility).mul(a.oneMinus())
+  const cirrus=vec3(.014,.019,.031).mul(highIce).mul(halo.mul(1.6).add(.47))
+  const valley=vec3(.017,.023,.032).mul(exp(d.y.max(0).mul(-9.8))).mul(night)
+  const moonlit=weather.add(vapour.add(cirrus).mul(lunar)).add(valley)
+  const opacity=a.mul(visibility).add(highIce.mul(night).mul(.83)).clamp()
+  const stars=celestial.radiance(d,opacity,lighting.overcast,night)
+  return shoulder(moonlit).add(sunColor.mul(disc).mul(lighting.overcast.oneMinus())).add(stars)
 }

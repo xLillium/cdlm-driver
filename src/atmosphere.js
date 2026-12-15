@@ -156,10 +156,10 @@ export class Atmosphere {
       const afterglow=mix(vec3(.009,.031,.087),vec3(.134,.118,.181),haze)
         .mul(light.w).mul(optical.mul(.38).oneMinus())
       const twilight=afterglow.add(dark.mul(night)).mul(rain.mul(-.39).add(1))
-      const stars=celestial.radiance(d,optical,rain)
-      if(this.detail)return physicalSky(this,d,st,columns,visibility,radiance,sunColor,twilight).add(stars)
+      if(this.detail)return physicalSky(this,d,st,columns,visibility,radiance,sunColor,twilight)
 
       // Single-target WebGL2 sky.
+      const stars=celestial.radiance(d,optical,rain)
       const sun=dot(d,sunDir).max(.000001)
       const wind=elapsed.mul(.00031)
       const zen=d.xz.div(elev.add(.081))

@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {renderOutput,If,pass,uniform,renderGroup,vec2,vec3,vec4,dot,mix,smoothstep,uv,screenSize,float,Fn,exp,abs,logarithmicDepthToViewZ,perspectiveDepthToViewZ,reference,clamp} from 'three/tsl'
 import {solarContact} from './sun-contact.js'
 import {volumetricLight} from './volumetric-light.js'
+import {NightAir} from './night-air.js'
 import {WetDepth} from './wet-depth.js'
 import {ScreenBounce} from './screen-bounce.js'
 import {transportBuffers,bounceAt} from './transport.js'
@@ -58,6 +59,7 @@ export class Optics {
     const toViewZ=renderer.logarithmicDepthBuffer?logarithmicDepthToViewZ:perspectiveDepthToViewZ
     const depthAt=q=>toViewZ(depth.sample(q).level(0).r,near,far).negate()
     const sunlight=stage.backend==='WebGPU'&&stage.splits?volumetricLight(stage,this.noise,depthAt):null
+    if(stage.backend==='WebGPU')this.nightAir=new NightAir(stage,depthAt)
     if(stage.backend==='WebGPU')this.shutter=new RoadShutter()
     const grade=Fn(()=>{
       const at=uv()
@@ -83,7 +85,8 @@ export class Optics {
       const wet=stage.wetStreet.compose(color,at,z,depthAt,attenuation)
       const surface=this.shutter?this.shutter.resolve(wet,at,z,color,depthAt,stage.wetStreet):wet
       const street=stage.mist.compose(stage.transport.none||bounce?surface:surface.mul(visibility),at)
-      const raw=(sunlight?sunlight(street,at,z):street).add(glow.rgb)
+      const lit=(sunlight?sunlight(street,at,z):street).add(glow.rgb)
+      const raw=this.nightAir?lit.add(this.nightAir.resolve(at,z)):lit
       if(stage.transport.show){
         if(bounce)return vec4(bounceAt(bounce,at),z)
         if(attributes)return vec4(attributes.sample(at).rgb,z)
@@ -151,6 +154,7 @@ export class Optics {
       // reconstruction, lens and instrument overlays retain their own grids.
       const scale=this.lens.active||stage.quality!=='high'?1:this.sceneScale
       this.viewport.set(stage.canvas,stage.camera,scale)
+      this.nightAir?.update()
       if(this.lens.active&&!this.lens.fault){
         try{
           this.capture.value=1
