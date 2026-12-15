@@ -123,8 +123,7 @@ function clothes(mesh, idx, seed, resources) {
   resources.add(geo)
 }
 
-// Keep portraits for a long lens. Both draws use one pose and bone texture,
-// and only one of them is submitted by WebGPU or its WebGL backend.
+// Keep portraits for a long lens. Both levels share a pose and bone texture.
 class PortraitLOD extends THREE.LOD {
   // Three uses the last visible level for its hysteresis band. A reflected
   // eye below the Loire must not change a face seen through the windscreen.
@@ -135,6 +134,16 @@ class PortraitLOD extends THREE.LOD {
     const factor = Math.tan(Math.PI * camera.fov / 360)
     const street = this.levels[1]
     street.distance = clamp(6.7 / factor, 8, 92)
+    if (this.portraitDepth) {
+      // Draw both only over the complementary coverage ramp in character-craft.
+      const d = this.distanceToEye.setFromMatrixPosition(this.matrixWorld).distanceTo(camera.position)
+      const split = clamp(6.7 * camera.zoom / factor, 8, 92)
+      this.levels[0].object.visible = d <= split * .89
+      street.object.visible = d > split * .89
+      this.transition.visible = street.object.visible && d < split * 1.11
+      this.portraitDepth.visible = d < Math.min(split * .75, 2.45 * camera.zoom / factor)
+      return
+    }
     street.object.visible = this.streetByCamera.get(camera) ?? false
     super.update(camera)
     this.streetByCamera.set(camera, street.object.visible)
@@ -150,12 +159,19 @@ function leg(get, side) {
   const euler = new THREE.Euler()
   let pitch = 0, floor = 0, lift = 0
   return {
-    side, hip, knee, ankle, foot, shoe, upper, lower,
-    sit(ground, scale, dt, variant) {
+    side, hip, knee, ankle, foot, shoe, upper, lower, orientation: qf,
+    sit(ground, scale, dt, variant, atTable) {
       floor = damp(floor, clamp(ground / scale, -.16, .16), 29, dt)
       const gap = variant % 2 ? .085 : .138
       pitch = lift = 0
       ankle.set(gap * side, .083 + floor, -.421 - .044 * side * Math.cos(variant * 1.72))
+      // Tuck the shoes behind the central pedestal and opposite patron.
+      // Keep the hips, seat, upper body and all navigation anchors fixed.
+      if (atTable) {
+        // The rotated tripod at seat 350 crosses the narrower stance.
+        const wide = variant === 350
+        ankle.set((wide ? .127 : .104) * side / scale, ankle.y, -(wide ? .24 : .211) / scale)
+      }
       foot.set(ankle.x * scale, floor * scale, ankle.z * scale)
     },
     // Feet move backwards at exactly ground speed during stance. The cubic
@@ -221,7 +237,7 @@ class ResidentRoot extends THREE.Group {
   }
 }
 
-function character(template, variant, seed) {
+function character(template, variant, seed, craft) {
   const human = variant < 0
   const rng = random(seed)
   const resources = new Set()
@@ -252,8 +268,13 @@ function character(template, variant, seed) {
     // Bound the entire walk cycle once, including a running stride.
     o.boundingSphere = new THREE.Sphere(new V(0, .896, 0), 1.141)
     if (o.material.name === 'VertexCloth' && o.geometry.attributes.uv) o.material = fabric(o.material)
+    craft?.dress(o, variant)
     if (!human) clothes(o, variant, outfit, resources)
   })
+  if (craft && lod) {
+    lod.distanceToEye = new V()
+    craft.portraitPasses(lod, near)
+  }
   const hips = get('Hips'), spine = get('Spine'), chest = get('Chest')
   const neck = get('Neck'), head = get('Head')
   const limbs = [-1, 1].map(s => leg(get, s))
@@ -296,7 +317,7 @@ function character(template, variant, seed) {
     }
     for (let i=0; i<2; i++) {
       const leg = limbs[i], arm = arms[i], s = leg.side
-      leg.sit((i ? state.groundR : state.groundL) || 0, scale, dt, seed)
+      leg.sit((i ? state.groundR : state.groundL) || 0, scale, dt, seed, craft && table)
       leg.ceiling(hips)
       leg.solve(hips, 0, 0)
       const active = s === facing ? 1 : .22
@@ -393,11 +414,16 @@ function character(template, variant, seed) {
 
 export function walkerFactory(prototypes) {
   const driver = character(prototypes[0], -1, 37)
+  let craft
   return Object.assign(driver, {
+    installCraft(system) {
+      craft = system
+      driver.root.traverse(o => { if (o.isSkinnedMesh) craft.dress(o, -1) })
+    },
     createLocal(seed = 1) {
       seed = Math.abs(Math.trunc(seed))
       const variant = seed % (prototypes.length - 1)
-      return character(prototypes[variant + 1], variant, seed)
+      return character(prototypes[variant + 1], variant, seed, craft)
     },
   })
 }
