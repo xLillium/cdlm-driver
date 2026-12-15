@@ -109,7 +109,7 @@ class Langeais {
     stage.passing.attach(this.model)
     if(map.parked?.length){
       const rows=parkOnMap(net,map.parked,trafficSpecs)
-      stage.parking=factory.parked(rows)
+      stage.parking=factory.parked(rows,{stage})
       stage.scene.add(stage.parking.root)
     }
     stage.cullInstances=instanceViews(stage)
