@@ -318,7 +318,7 @@ function throughGlass(stage,atlas,joinery,local,size,row,seed,style,eye){
 // Mirror the live cloud hemisphere above the local sky line. Below it,
 // a second irradiance probe estimates how much sunlight the opposite
 // frontage receives. All terms are scene linear, before the camera pass.
-function reflectedStreet(stage,ray,n){
+export function reflectedStreet(stage,ray,n,localCapture=true){
   const {sunDir,atmosphere}=stage.optics
   const {openness,at,sky,sun}=stage.skylight
   const far=at(positionWorld.add(ray.mul(7.5)))
@@ -349,7 +349,7 @@ function reflectedStreet(stage,ray,n){
   // Near the car the existing radial captures resolve actual trees,
   // windows and cornices. Reproject both exposures from the glass and
   // fade to the irradiance probes beyond their useful parallax range.
-  if(stage.coach){
+  if(localCapture&&stage.coach){
     const {gain,origins,maps,phase}=stage.coach
     const range=positionWorld.sub(cameraPosition).length()
     If(gain.greaterThan(0).and(range.lessThan(24)),()=>{

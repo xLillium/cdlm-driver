@@ -35,6 +35,7 @@ import {installRuns} from './ranges.js'
 import {WetStreet} from './wet-street.js'
 import {dressStreets} from './road-craft.js'
 import {dressTown} from './town-craft.js'
+import {heritageCraft} from './heritage-craft.js'
 import {Optics} from './optics.js'
 
 const V=T.Vector3
@@ -170,8 +171,10 @@ export class Stage {
     await pause(38,'Joining streets and façades')
     this.surfaces=assembleSurvey(this.survey,this.batches)
     await pause(41,'Fitting windows and stonework')
-    this.architecture=assembleArchitecture(this.survey,this.landmarks,this.inspectDetails)
+    const heritage=this.backend==='WebGPU'?heritageCraft(this,net):null
+    this.architecture=assembleArchitecture(this.survey,this.landmarks,this.inspectDetails,heritage?.dress)
     this.details=assembleDetails(this.survey,this.landmarks,this.inspectDetails==='details')
+    heritage?.bake()
     releaseLandmarkCache()
     await pause(45,'Tracing sightlines')
     this.visibility=new StreetVisibility(this)

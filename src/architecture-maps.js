@@ -59,7 +59,7 @@ function pages(members){
 
 // Both winding policies can sample the same array of images. One layer
 // per set of three original maps, regardless of site, tint and face mode.
-export function architecturePages(groups){
+export function architecturePages(groups,heritage=false){
   const sizes=new Map(),layers=new Map()
   if(typeof OffscreenCanvas!=='function')return layers
   // Don't duplicate images still bound individually at a one-off site.
@@ -68,6 +68,9 @@ export function architecturePages(groups){
   for(const parts of groups.values()){
     const m=parts[0].mesh.material
     if(!eligible(m)||loose.has(m.map))continue
+    // Leaded glass needs the live sky samplers instead of the masonry
+    // field. Keep it independent even if more 512 px maps arrive.
+    if(heritage&&m.name.endsWith(' | Plomb'))continue
     const {width,height}=m.map.image
     const key=[width,height,m.map.anisotropy].join('/')
     let size=sizes.get(key)
@@ -85,6 +88,7 @@ export function architecturePages(groups){
     if(entries.length<5||entries.length>64||bytes>remaining)continue
     const maps=pages(entries)
     if(!maps)continue
+    if(heritage)maps.kinds=entries.map(m=>m.name.split(' | ').at(-1))
     remaining-=bytes
     for(const {m,index} of rows)layers.set(m,{key,maps,index,tint:m.color.r})
   }
