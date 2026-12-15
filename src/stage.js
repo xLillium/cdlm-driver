@@ -38,6 +38,7 @@ import {dressTown} from './town-craft.js'
 import {heritageCraft} from './heritage-craft.js'
 import {Optics} from './optics.js'
 import {Practicals} from './night-craft.js'
+import {dressStreetscape} from './streetscape-craft.js'
 
 const V=T.Vector3
 // All vertices of the surveyed layers are already in the map frame.
@@ -165,6 +166,7 @@ export class Stage {
     // the grass before the river, mirrors and site bindings take their lists.
     if(this.backend==='WebGPU'){
       for(const site of this.landmarks)this.practicals.survey(site)
+      this.streetscape=dressStreetscape(this,net)
       dressStreets(this,net)
       await dressTown(this,net)
       this.woodland.groundCover()
@@ -285,6 +287,7 @@ export class Stage {
     this.woodland.update(focus)
     this.parking?.update(focus,195,this.quality==='performance'?35:58)
     this.plants?.update(focus)
+    if(this.backend==='WebGPU')this.streetscape.update(this.camera.position)
     this.shops.update(this)
     this.practicals?.update(this.camera.position)
     for(const l of this.landmarks){
