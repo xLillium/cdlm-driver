@@ -32,6 +32,7 @@ export function volumetricLight(stage,noise,depthAt){
   const {sunDir,atmosphere,dusk,rain}=optics
   const {offset,weight,paths}=atmosphere.clouds
   const beam=reference('color','color',sun).mul(reference('intensity','float',sun))
+  const clearDay=smoothstep(0,.4,dusk.max(optics.night).max(optics.overcast)).oneMinus()
   const march=Fn(()=>{
     const at=uv()
     const view=inverse.mul(vec4(at.sub(.5).mul(vec2(2,-2)),0,1)).xyz
@@ -72,7 +73,9 @@ export function volumetricLight(stage,noise,depthAt){
       // Hand the long, low-frequency column back to the aerial perspective
       // already on the terrain. No additive ambient term in blocked air.
       const sky=stage.skylight.at(p)
-      const shelter=sky.r.oneMinus().mul(1.6).add(sky.a.mul(5.4))
+      // The alpha probe measures surrounding greenery. Keep the extra
+      // moisture under the canopy principally for humid and low light.
+      const shelter=sky.r.oneMinus().mul(1.6).add(sky.a.mul(mix(5.4,1.8,clearDay)))
       // When looking into the sun the light camera's near plane can
       // precede the end of the ray. Never extend its edge texels into sky.
       const edge=abs(far.sub(.5))
@@ -106,7 +109,7 @@ export function volumetricLight(stage,noise,depthAt){
     const centre=rays.sample(uv()).level(0).toVar()
     const sum=vec4(centre.xyz,1).toVar()
     const texel=vec2(textureSize(rays)).reciprocal()
-    const threshold=centre.w.mul(.074).add(.03)
+    const threshold=centre.w.mul(mix(.032,.074,smoothstep(14,40,centre.w))).add(.03)
     for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
       if(i===0&&j===0)continue
       if(i*i+j*j>11)continue
@@ -125,7 +128,8 @@ export function volumetricLight(stage,noise,depthAt){
     const cell=at.mul(size).floor()
     const sum=vec4(0).toVar()
     const depth=z.min(reach)
-    const tolerance=depth.mul(depth.mul(.00088).add(.036)).add(.035)
+    const fade=smoothstep(14,36,depth)
+    const tolerance=depth.mul(depth.mul(.00088).add(.036)).mul(mix(.4,1,fade)).add(.035)
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       const centre=cell.add(vec2(i+.5,j+.5))
       const sample=field.sample(centre.div(size)).level(0).toVar()
@@ -139,8 +143,11 @@ export function volumetricLight(stage,noise,depthAt){
     // contrast where a sunlit path cuts through a locally occluded column.
     // Apply the shoulder after denoising so a single open tap cannot bloom.
     const excess=light.x.sub(light.z.mul(1.018)).max(0)
-    const radiance=light.x.mul(.62).add(excess.mul(dusk.mul(-3).add(19))).mul(smoothstep(3,10,z))
+    const broad=mix(.62,.12,clearDay.mul(smoothstep(36,96,depth).oneMinus()))
+    const radiance=light.x.mul(broad).add(excess.mul(dusk.mul(-3).add(19)))
     const scattered=radiance.div(radiance.mul(26).add(1))
-    return surface.mul(light.y.mul(.54).oneMinus()).add(beam.mul(scattered))
+    // Apply the full-resolution receiver fade after compression, so even
+    // a bright shaft behind a thin foreground bar cannot lift its black.
+    return mix(surface,surface.mul(light.y.mul(.54).oneMinus()).add(beam.mul(scattered)),fade)
   }
 }
