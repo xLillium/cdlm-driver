@@ -4,6 +4,7 @@ import {Fn,If,Loop,uniform,uniformArray,renderGroup,positionWorld,normalWorldGeo
 import {smooth} from './math.js'
 import {kelvin} from './interiors.js'
 import {plateGlass,displayFinish} from './commerce-craft.js'
+import {opalGlass} from './civic-craft.js'
 
 // Weld split normals and UV seams in the same 57 cm neighbourhood as
 // scripts/lamplight.py. Use the high survey once, before assembly removes
@@ -142,7 +143,7 @@ export class Practicals {
       const m=mesh.material
       if(!m?.isMeshStandardNodeMaterial)return
       if(m.name.endsWith(' | Piece'))displayFinish(stage,m,mix(materialEmissive,display,this.night))
-      if(m.name.endsWith(' | Lampes'))m.emissiveNode=mix(materialEmissive,bulb,this.night)
+      if(m.name.endsWith(' | Lampes'))opalGlass(stage,m,mix(materialEmissive,bulb,this.night))
     }
     for(const mesh of stage.details.parts)dress(mesh)
   }

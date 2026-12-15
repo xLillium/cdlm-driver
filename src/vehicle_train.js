@@ -288,13 +288,24 @@ function rig(template) {
     lights.Glass.opacity = .694 - night * .24
     lights.Glass.emissive.copy(windowLight).multiplyScalar(night)
   }
+  function installCivic(stage, trainFinish) {
+    root.traverse(mesh => {
+      if (!mesh.isSkinnedMesh) return
+      const glass = mesh.material === lights.Glass
+      if (!glass && mesh.material.name !== 'VertexAlloy') return
+      const material = trainFinish(stage, mesh.material, glass)
+      resources.add(material)
+      mesh.material = material
+      if (glass) lights.Glass = material
+    })
+  }
   function dispose() {
     root.removeFromParent()
     for (const resource of resources) resource.dispose()
     resources.clear()
   }
   update()
-  return { root, cars, bogies, axles, doors, bellows, lights, collector, update, dispose,
+  return { root, cars, bogies, axles, doors, bellows, lights, collector, update, dispose, installCivic,
     create: () => rig(template), length: spec.length }
 }
 

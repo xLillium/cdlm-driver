@@ -40,6 +40,7 @@ import {dressTown} from './town-craft.js'
 import {dressResidential} from './residential-craft.js'
 import {heritageCraft} from './heritage-craft.js'
 import {surveyCommerce,tailorCanvas} from './commerce-craft.js'
+import {surveyCivic,trainFinish} from './civic-craft.js'
 import {Optics} from './optics.js'
 import {Practicals} from './night-craft.js'
 import {dressStreetscape} from './streetscape-craft.js'
@@ -185,8 +186,12 @@ export class Stage {
     await pause(38,'Joining streets and façades')
     this.surfaces=assembleSurvey(this.survey,this.batches)
     await pause(41,'Fitting windows and stonework')
+    if(commerce){
+      commerce.civic=surveyCivic(this,net)
+      this.railTraffic=net.railTraffic
+    }
     const heritage=this.backend==='WebGPU'?heritageCraft(this,net,commerce):null
-    this.architecture=assembleArchitecture(this.survey,this.landmarks,this.inspectDetails,heritage?.dress)
+    this.architecture=assembleArchitecture(this.survey,this.landmarks,this.inspectDetails,heritage?.dress,commerce?.civic.names)
     this.details=assembleDetails(this.survey,this.landmarks,this.inspectDetails==='details',commerce)
     this.practicals?.dress(this)
     heritage?.bake()
@@ -253,6 +258,12 @@ export class Stage {
     this.wetness=roadWater(this.wetness,this.rain,this.hour,this.dusk,dt)
   }
   update(dt,focus,weather){
+    // The railway loads concurrently with the town. Both are present
+    // before the first simulation tick, even on a cold download.
+    if(this.railTraffic?.train){
+      this.railTraffic.train.installCivic(this,trainFinish)
+      this.railTraffic=null
+    }
     // Include the atmosphere, mirrors and reflection passes in frame totals.
     this.renderer.info.reset()
     this.inFrame=true
