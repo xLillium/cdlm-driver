@@ -3,6 +3,7 @@ import {Fn,If,Loop,uniform,uniformArray,renderGroup,positionWorld,normalWorldGeo
   cameraPosition,materialEmissive,diffuseColor,attribute,dot,mix,smoothstep,int,vec2,vec3,float} from 'three/tsl'
 import {smooth} from './math.js'
 import {kelvin} from './interiors.js'
+import {plateGlass,displayFinish} from './commerce-craft.js'
 
 // Weld split normals and UV seams in the same 57 cm neighbourhood as
 // scripts/lamplight.py. Use the high survey once, before assembly removes
@@ -46,7 +47,8 @@ function projectors(root,out){
 
 // Each display is a rectangular slab with constant source UVs. Recover
 // metric edge distances from the two triangles, independently on each side.
-function pane(mesh,night){
+function pane(mesh,stage){
+  const night=stage.optics.night
   const {geometry:g,material}=mesh
   const {position:p,normal:n}=g.attributes
   const edge=new T.BufferAttribute(new Float32Array(p.count*4),4)
@@ -78,7 +80,7 @@ function pane(mesh,night){
   const along=e.x.sub(e.z).mul(.5).div(e.w.mul(.47).add(.29))
   const wash=along.pow2().add(1).reciprocal().mul(smoothstep(0,1.18,e.w).oneMinus())
   m.emissiveNode=silver.add(kelvin(3650).mul(sill.mul(.122).add(wash.mul(.091)))).mul(night)
-  mesh.material=m
+  mesh.material=plateGlass(stage,m,e)
 }
 
 const capacity=12
@@ -90,6 +92,7 @@ export class Practicals {
   table=uniformArray(this.data,'vec4').setGroup(renderGroup)
   count=uniform(0,'int').setGroup(renderGroup)
   constructor(stage){
+    this.stage=stage
     this.night=stage.optics.night
   }
   survey({name,high}){
@@ -97,7 +100,7 @@ export class Practicals {
     high.traverse(mesh=>{
       if(!mesh.isMesh)return
       const label=mesh.material.name.split(' | ').at(-1)
-      if(label==='Vitrine')pane(mesh,this.night)
+      if(label==='Vitrine')pane(mesh,this.stage)
       if(label!=='Lampes')return
       for(const {p,size} of fixtures(mesh)){
         const span=Math.max(size.x,size.z)
@@ -138,7 +141,7 @@ export class Practicals {
     const dress=mesh=>{
       const m=mesh.material
       if(!m?.isMeshStandardNodeMaterial)return
-      if(m.name.endsWith(' | Piece'))m.emissiveNode=mix(materialEmissive,display,this.night)
+      if(m.name.endsWith(' | Piece'))displayFinish(stage,m,mix(materialEmissive,display,this.night))
       if(m.name.endsWith(' | Lampes'))m.emissiveNode=mix(materialEmissive,bulb,this.night)
     }
     for(const mesh of stage.details.parts)dress(mesh)

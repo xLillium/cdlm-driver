@@ -10,7 +10,10 @@ import {Fn,If,vec2,vec3,vec4,texture,normalMap,dFdx,dFdy,positionWorld,cameraPos
 // subset of the upstairs windows light up, leaving the shutters opaque.
 export class ShopLights {
   sources = []
-  constructor(practicals){this.upstairs=new Upstairs(practicals?.night)}
+  constructor(practicals){
+    this.upstairs=new Upstairs(practicals?.night)
+    this.optical=!!practicals
+  }
   async wire(model) {
     const panes=[]
     model.traverse(o=>{
@@ -27,6 +30,9 @@ export class ShopLights {
         m.metalness=.29
         m.roughness=.08
         m.envMapIntensity=1.84
+        // Survey vitrines are single sheets. Avoid submitting both the
+        // back and front pass for the same two-sided transparent draw.
+        if(this.optical)m.forceSinglePass=true
         o.castShadow=false
         o.renderOrder=2
       }

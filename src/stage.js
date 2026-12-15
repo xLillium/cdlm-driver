@@ -39,6 +39,7 @@ import {dressLandscape} from './landscape-craft.js'
 import {dressTown} from './town-craft.js'
 import {dressResidential} from './residential-craft.js'
 import {heritageCraft} from './heritage-craft.js'
+import {surveyCommerce,tailorCanvas} from './commerce-craft.js'
 import {Optics} from './optics.js'
 import {Practicals} from './night-craft.js'
 import {dressStreetscape} from './streetscape-craft.js'
@@ -167,8 +168,10 @@ export class Stage {
     ])
     // Both the ground material and the tree batches now exist. Register
     // the grass before the river, mirrors and site bindings take their lists.
+    let commerce
     if(this.backend==='WebGPU'){
       for(const site of this.landmarks)this.practicals.survey(site)
+      commerce=surveyCommerce(this)
       this.streetscape=dressStreetscape(this,net)
       const streets=dressStreets(this,net)
       this.plazas=dressPlazas(this,net,streets)
@@ -182,9 +185,9 @@ export class Stage {
     await pause(38,'Joining streets and façades')
     this.surfaces=assembleSurvey(this.survey,this.batches)
     await pause(41,'Fitting windows and stonework')
-    const heritage=this.backend==='WebGPU'?heritageCraft(this,net):null
+    const heritage=this.backend==='WebGPU'?heritageCraft(this,net,commerce):null
     this.architecture=assembleArchitecture(this.survey,this.landmarks,this.inspectDetails,heritage?.dress)
-    this.details=assembleDetails(this.survey,this.landmarks,this.inspectDetails==='details')
+    this.details=assembleDetails(this.survey,this.landmarks,this.inspectDetails==='details',commerce)
     this.practicals?.dress(this)
     heritage?.bake()
     releaseLandmarkCache()
@@ -220,6 +223,7 @@ export class Stage {
       if(o.isMesh&&/ \| (Vitrine|Lampes|Nuit|Piece|Type|Veille|Logis)$/.test(o.material?.name))streetMaterials=true
     })
     if(streetMaterials)await this.shops.wire(high)
+    if(this.backend==='WebGPU')tailorCanvas(name,high)
     const box=new T.Box3().setFromObject(high)
     for(const obj of [high,low]){
       if(!obj)continue
@@ -310,6 +314,7 @@ export class Stage {
       l.high.visible=show
       if(l.low)l.low.visible=!l.high.visible && d<2000
     }
+    this.tableService?.(this.camera.position)
   }
   draw(){
     if(!this.inFrame)this.renderer.info.reset()

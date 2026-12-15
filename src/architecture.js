@@ -155,9 +155,10 @@ export function assembleArchitecture(scene,landmarks,inspect=false,dress=null){
 // Retain the order of transformations used for the Blender sources.
 // Rounding the position in map space before projection shifts fine shop
 // lettering, intersecting trim and the silhouette of the leaf cutouts.
-function localFinish(family){
+function localFinish(family,commerce){
   const source=family[0].mesh.material
-  const material=new T.MeshStandardNodeMaterial()
+  const enamel=commerce&&/ \| (Type|Piece)$/.test(source.name)
+  const material=enamel?new T.MeshPhysicalNodeMaterial():new T.MeshStandardNodeMaterial()
   T.MeshStandardMaterial.prototype.copy.call(material,source)
   const poses=uniformArray(family.map(({mesh})=>mesh.matrixWorld),'mat4')
   const transform=poses.element(attribute('siteFrame','float').toInt())
@@ -171,7 +172,7 @@ function localFinish(family){
 // shop lettering and leaf cutouts. Keep their depth passes in the original
 // local coordinate frame (a small rounding shift shows up on a cutout).
 // Group only the visible colour geometry, preserving each site's LOD owner.
-export function assembleDetails(scene,landmarks,inspect=false){
+export function assembleDetails(scene,landmarks,inspect=false,commerce=null){
   const families=new Map(),parts=[],reference=[]
   const gather=(root,low)=>root?.traverse(mesh=>{
     if(!mesh.isMesh||!mesh.layers.isEnabled(0))return
@@ -197,8 +198,10 @@ export function assembleDetails(scene,landmarks,inspect=false){
       mesh.parent.add(copy)
       reference.push(copy)
     }
-    const material=localFinish(family)
+    const material=localFinish(family,commerce)
     const {streams,tiles}=collect(family,true)
+    if(commerce&&material.name.endsWith(' | Type'))commerce.lettering(material)
+    if(commerce&&material.name.endsWith(' | Piece'))commerce.posters(family,streams)
     for(const layer of [STREET_LAYER,CAPTURE_LAYER]){
       const group=new SurveySurface('Vues / '+material.name.split(' | ').at(-1),material,tiles,streams,layer)
       // Keep the original day, dusk and rain schedule on every view.
