@@ -34,6 +34,7 @@ import {solarSurvey} from './solar-survey.js'
 import {installRuns} from './ranges.js'
 import {WetStreet} from './wet-street.js'
 import {dressStreets} from './road-craft.js'
+import {dressTown} from './town-craft.js'
 import {Optics} from './optics.js'
 
 const V=T.Vector3
@@ -123,7 +124,7 @@ export class Stage {
     this.mats.river=this.water.material
     this.lamps=lamps
     this.passing=new PassingLights(this,net)
-    this.mats.facades=houseWindows(this.mats.facades,lamps)
+    if(this.backend!=='WebGPU')this.mats.facades=houseWindows(this.mats.facades,lamps)
     this.skylight=new Skylight(this,field)
     this.wetStreet=new WetStreet(this)
     this.shower=new Shower(this,net)
@@ -161,6 +162,7 @@ export class Stage {
     // the grass before the river, mirrors and site bindings take their lists.
     if(this.backend==='WebGPU'){
       dressStreets(this,net)
+      await dressTown(this,net)
       this.woodland.groundCover()
     }
     await pause(34,'Mapping reflections')
