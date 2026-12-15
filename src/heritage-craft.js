@@ -1,0 +1,491 @@
+import * as T from 'three/webgpu'
+import {Fn,If,Loop,Break,Return,attribute,globalId,storageTexture,texture,textureLoad,uv,float,vec2,vec3,vec4,
+  smoothstep,mix,dot,cross,dFdx,dFdy,fwidth,normalMap,normalWorld,normalWorldGeometry,
+  normalView,normalViewGeometry,positionViewDirection,cameraViewMatrix,cameraPosition,positionWorld,faceDirection,
+  diffuseColor,reflect} from 'three/tsl'
+import {reflectedStreet} from './artisan.js'
+
+// Peak-to-trough relief in metres. The UV Jacobian supplies the actual
+// scale of the cut, including the stretched blocks around tapered piers.
+const relief={
+  Tuffeau:.012,Soubassement:.014,Moellon:.018,Brique:.006,Enduit:.005,
+  Mineral:.003,Chene:.0025,Ardoise:.008,Tuile:.017,Crepi:.002,Muret:.003
+}
+const finishes=['Matte','Iron','Paint','Bronze','Tissu','Glass']
+const kindOf=m=>m.name.split(' | ').at(-1)
+const p=positionWorld,n=normalWorldGeometry
+const view=cameraPosition.sub(p),distance=view.length(),eye=view.normalize()
+const rim=dot(n,eye).abs().clamp().oneMinus()
+const sample=(t,st,layer)=>layer?texture(t,st).depth(layer):texture(t,st)
+
+function mask(kinds,layer,key){
+  const i=kinds.indexOf(key)
+  return i<0?float(0):layer?layer.equal(i).select(1,0):float(1)
+}
+
+// Integrate pairs of inward slopes on each side of the texel. The normal
+// bake uses +V up, while glTF images run down the page. A second, wider
+// stencil catches the flanks of broad rubble joints. Local colour contrast
+// recovers the centre of a flat-bottomed groove without treating a dark
+// block (or the castle's baked tide line) as a hole.
+//
+// Dispatch once per shared map set, across all array slices. Keep G/B
+// verbatim and filter depth (R) and cavity coverage (A) with the response.
+// No canvas readback, duplicate height sampler or CPU walk over the images.
+function reliefField({color,detail,response,kinds}){
+  const {width:w,height:h,depth}=color.image
+  const dst=depth?new T.StorageArrayTexture(w,h,depth):new T.StorageTexture(w,h)
+  dst.name='Langeais · relief '+kinds.join('/')
+  dst.wrapS=dst.wrapT=T.RepeatWrapping
+  dst.flipY=false
+  dst.minFilter=T.LinearMipmapLinearFilter
+  dst.generateMipmaps=dst.mipmapsAutoUpdate=true
+  const kernel=Fn(()=>{
+    const layer=depth?globalId.z.toInt():null
+    const size=vec2(w,h)
+    const st=vec2(globalId.xy).add(.5).div(size)
+    const pixel=t=>layer?textureLoad(t,globalId.xy).depth(layer):textureLoad(t,globalId.xy)
+    const orm=pixel(response)
+    const target=layer?storageTexture(dst).depth(layer):storageTexture(dst)
+    // Whole workgroups take the same path. Leave the unrelated layers
+    // (meadow, gravel, cladding) in a mixed atlas untouched.
+    let skip
+    for(const [i,key] of kinds.entries())if(!relief[key]){
+      skip=skip?skip.or(layer.equal(i)):layer.equal(i)
+    }
+    if(skip)If(skip,()=>{
+      target.store(globalId.xy,orm)
+      Return()
+    })
+    const slope=(x,y,lod)=>sample(detail,st.add(vec2(x,y).div(size)),layer).level(lod)
+    const cut=(s,l)=>slope(-s,0,l).r.sub(slope(s,0,l).r)
+      .add(slope(0,s,l).g).sub(slope(0,-s,l).g)
+    const basin=cut(1.5,0).mul(1.32).add(cut(4.35,1).mul(1.26))
+    const local=sample(color,st,layer).level(3).g
+    const contrast=local.sub(pixel(color).g).div(local.add(.078)).clamp(-.45,.65)
+    const groove=basin.add(contrast.mul(.62))
+    let cavity=smoothstep(.15,.83,groove)
+    let recess=basin.mul(.57).add(contrast.mul(.43)).add(.18)
+    // The overlap is a ramp, not a symmetric groove. Preserve the butt
+    // shadow independently of the cleft so its area survives minification.
+    for(const [key,rows] of [['Ardoise',31],['Tuile',18]]){
+      if(!kinds.includes(key))continue
+      const tile=mask(kinds,layer,key)
+      const v=st.y.mul(rows).fract()
+      const lap=smoothstep(0,key==='Ardoise'?.225:.128,v).oneMinus()
+      recess=mix(recess,v.oneMinus().mul(.50).add(basin.mul(.38)).add(contrast.mul(.34)).add(.18),tile)
+      cavity=mix(cavity,lap.max(smoothstep(.27,.65,contrast)),tile)
+    }
+    target.store(globalId.xy,vec4(recess,orm.gb,cavity))
+  })().compute([Math.ceil(w/8),Math.ceil(h/8),depth??1],[8,8,1]).setName(dst.name)
+  return {dst,kernel}
+}
+
+// Same centimetre elevation field as the sky probes. Extend the surveyed
+// curb profile out across the flanking turrets, never down to the river.
+function groundLevel(net){
+  const bytes=new Uint8Array(net.ground.buffer,net.ground.byteOffset,net.ground.byteLength)
+  const map=new T.DataTexture(bytes,net.width,net.depth,T.RGFormat)
+  map.name='Langeais · soubassements'
+  map.minFilter=map.magFilter=T.LinearFilter
+  map.needsUpdate=true
+  const at=p.xz.sub(vec2(net.ox-1,net.oz-1)).div(vec2(2*net.width,2*net.depth))
+  const ground=dot(texture(map,at).level(0).rg,vec2(2.55,652.8))
+  const b=net.deck
+  const offset=p.xz.sub(vec2(b.x,b.z))
+  const along=dot(offset,vec2(b.dx,b.dz)).mul(b.inv)
+  const across=dot(offset,vec2(-b.dz,b.dx)).div(b.len).abs()
+  const atCurb=t=>net.height(b.x+t*b.dx-3.5*b.dz/b.len,b.z+t*b.dz+3.5*b.dx/b.len)
+  const start=atCurb(0),end=atCurb(1),crown=atCurb(.5)-(start+end)*.5
+  const t=along.clamp()
+  const curb=mix(start,end,t).add(t.mul(t.oneMinus()).mul(crown*4))
+  const pier=across.lessThan(7.5).and(along.greaterThan(-.008)).and(along.lessThan(1.008))
+    .and(p.y.greaterThan(curb.sub(.25)))
+  return p.y.sub(pier.select(curb,ground))
+}
+
+// Reciprocal basis of the projected tangent plane. Unlike a normalized
+// TBN this maps one metre along *any* world vector to the correct UV
+// displacement on a mirrored, non-square or obliquely cut piece.
+function reliefRay(response,layer,height,sun){
+  const q=uv(),dx=dFdx(q),dy=dFdy(q)
+  const a=dFdx(p),b=dFdy(p)
+  const x=cross(b,n),y=cross(n,a),det=dot(a,x)
+  const inv=det.sign().div(det.abs().max(1e-10))
+  const project=v=>dx.mul(dot(v,x)).add(dy.mul(dot(v,y))).mul(inv)
+  const face=dot(n,eye).abs()
+  const reach=smoothstep(17,42,distance).oneMinus().mul(smoothstep(.055,.24,face))
+  const scale=height.mul(reach)
+  const limit=2.8/response.image.width
+  const bound=v=>v.mul(float(limit).div(v.length().max(limit)))
+  const march=bound(project(eye).mul(scale.negate().div(face.max(.32))))
+  const light=bound(project(sun).mul(scale))
+  const lod=dx.length().max(dy.length()).mul(response.image.width).max(1).log2()
+  const depth=at=>sample(response,at,layer).level(lod).r
+  // Use one LOD along the ray and the original plane gradients for the
+  // eventual anisotropic colour/normal fetch. No derivatives in the loop.
+  const hit=Fn(()=>{
+    const result=vec3(q,0).toVar()
+    If(scale.greaterThan(.00005),()=>{
+      const prev=depth(q).toVar(),t=float(0).toVar()
+      Loop(6,({i})=>{
+        const next=float(i).add(1).div(6)
+        const gap=depth(q.add(march.mul(next))).sub(next)
+        If(gap.lessThanEqual(0),()=>{
+          t.assign(next.sub(gap.negate().div(prev.sub(gap).max(.0001)).div(6)))
+          Break()
+        })
+        prev.assign(gap)
+      })
+      const st=q.add(march.mul(t))
+      const rise=dot(n,sun).mul(faceDirection)
+      const block=depth(st.add(light.mul(.52))).add(rise.mul(.52))
+        .min(depth(st.add(light)).add(rise))
+      const shadow=smoothstep(.046,.37,t.sub(block)).mul(reach).mul(smoothstep(0,.15,rise))
+      result.assign(vec3(st,shadow))
+    })
+    return result
+  })()
+  return {st:hit.xy,shadow:hit.z,read:map=>sample(map,hit.xy,layer).grad(dx,dy)}
+}
+
+
+// Reorient the slopes from the three orthogonal projections, then
+// remove the component along the receiver normal before going to view space.
+function grain(stage,scale){
+  const q=p.mul(scale)
+  const weights=n.mul(n).mul(n).mul(n)
+  const w=weights.div(dot(weights,vec3(1)))
+  const read=st=>texture(stage.mats.render.normalMap,st).rg.sub(.5)
+  const x=read(q.zy).mul(w.x),y=read(q.xz).mul(w.y),z=read(q.xy).mul(w.z)
+  const field=vec3(y.x.add(z.x),x.y.add(z.y),x.x.add(y.y))
+  return field.sub(n.mul(dot(field,n))).mul(smoothstep(12,28,distance).oneMinus())
+}
+const toView=v=>cameraViewMatrix.mul(vec4(v,0)).xyz.mul(faceDirection)
+function filtered(rough,slope){
+  const x=dFdx(slope),y=dFdy(slope)
+  const variance=dot(x,x).add(dot(y,y)).mul(.42).min(.084)
+  return rough.mul(rough).add(variance).sqrt().clamp(.105,.99)
+}
+
+// Keep all extra light scene-linear. Raking occlusion and canvas scatter
+// see the actual shadowed, cloud-attenuated beam. Only the glass replaces
+// PMREM with the two live cloud buffers and the opposite street probe.
+class HeritageLight extends T.PhysicalLightingModel {
+  constructor(stage,options){
+    super()
+    this.stage=stage
+    Object.assign(this,options)
+  }
+  direct(data,builder){
+    if(data.lightNode.light!==this.stage.sun)return super.direct(data,builder)
+    const {lightColor,lightDirection,reflectedLight}=data
+    const light=this.shadow?lightColor.mul(this.shadow.mul(-.78).add(1)):lightColor
+    super.direct({...data,lightColor:light},builder)
+    if(this.cloth){
+      const through=dot(normalView,lightDirection).negate().add(.19).clamp()
+      const fibre=diffuseColor.rgb.max(0).sqrt().mul(vec3(1,.73,.46))
+      reflectedLight.directDiffuse.addAssign(light.mul(fibre).mul(through).mul(this.cloth).mul(.23))
+    }
+    if(this.coat){
+      // Narrow varnish lobe, brushed in the rolling direction. Integrate
+      // under the same sun shadow as the broader base-metal GGX lobe.
+      const h=lightDirection.add(positionViewDirection)
+      const half=h.div(h.length().max(.0001))
+      const axis=n.y.abs().lessThan(.9).select(vec3(0,1,0),vec3(1,0,0))
+      const across=toView(cross(n,axis).normalize())
+      const along=cross(normalView,across)
+      const a=dot(half,across).mul(6.7),b=dot(half,along).mul(13.4)
+      const lobe=a.mul(a).add(b.mul(b)).add(1).reciprocal().pow2()
+      const energy=dot(normalView,lightDirection).clamp().mul(this.coat)
+      reflectedLight.directSpecular.addAssign(light.mul(energy).mul(lobe))
+    }
+  }
+  indirectSpecular(builder){
+    super.indirectSpecular(builder)
+    const {indirectSpecular}=builder.context.reflectedLight
+    if(this.glass)indirectSpecular.mulAssign(this.glass.oneMinus())
+    if(this.sheen)indirectSpecular.addAssign(this.sheen)
+  }
+}
+
+function facade(stage,above,base,cavity,ashlar,wood,grit){
+  const {wetness}=stage.optics
+  const {openness}=stage.skylight
+  const age=stage.mats.render.map
+  const wall=vec2(p.x.add(p.z.mul(.76)),p.y)
+  const fleck=texture(age,wall.div(1.73)).g.sub(.81)
+  const salt=texture(age,wall.div(5.3)).g.sub(.81)
+  const limit=salt.mul(1.14).add(fleck.mul(.82)).add(wetness.mul(.14)).add(.55).clamp(.28,.85)
+  const contact=smoothstep(-.02,0,above).mul(smoothstep(.22,.71,n.y.abs()).oneMinus())
+  const damp=smoothstep(.03,limit,above).oneMinus().mul(contact)
+  const toe=smoothstep(0,.19,above).oneMinus().mul(contact)
+  const exposed=n.y.mul(faceDirection)
+  const cap=smoothstep(.35,.91,exposed)
+  const shelter=openness.oneMinus()
+  const soffit=smoothstep(.15,.72,exposed.negate()).mul(shelter)
+  const streak=texture(age,wall.mul(vec2(1.81,.153))).g.sub(.81)
+  const rain=streak.mul(2.6).add(.53).clamp().mul(soffit)
+  const mossZone=damp.mul(cavity).add(cap.mul(shelter).mul(.46)).clamp().mul(wood.oneMinus())
+  const moss=smoothstep(-.095,.078,salt.add(fleck.mul(.78))).mul(mossZone)
+  const shade=damp.mul(wetness.mul(.14).add(.31)).add(toe.mul(.38))
+    .add(soffit.mul(.18)).add(rain.mul(.29)).clamp(0,.78)
+  // Modulate the baked, irregular ashlar cuts by their own pigment.
+  // Change the mix of honey and ivory over many courses without laying a
+  // second, regular joint grid or a dark noise field over the limewash.
+  const tone=base.g.sub(.548).mul(3.2).clamp(-.55,.55)
+  const phase=dot(p,vec3(.431,.273,-.529)).sin()
+  const warmth=tone.mul(phase.mul(.58).add(.57)).mul(ashlar)
+  const stone=base.mul(warmth.mul(vec3(.21,.105,-.095)).add(1))
+  const dust=mix(stone,vec3(.61,.53,.42),cap.mul(.106).mul(wood.oneMinus()))
+  const pits=grit.length().mul(.48).min(.13)
+  const pigment=mix(dust,vec3(.127,.17,.052),moss.mul(.77))
+    .mul(shade.oneMinus()).mul(cavity.mul(-.28).add(1)).mul(pits.oneMinus())
+  const occlusion=toe.mul(.47).add(damp.mul(.14)).add(soffit.mul(.53)).add(cavity.mul(.46))
+  const satin=damp.mul(-.175).sub(wetness.mul(cap).mul(.27)).add(moss.mul(.136))
+  return {pigment,ao:occlusion.oneMinus().max(.18),satin}
+}
+
+function slates(stage,base,cavity,rough,clay,st){
+  const row=st.y.mul(mix(31,18,clay))
+  const plane=vec2(st.x.mul(mix(23,22,clay)),row)
+  const width=fwidth(uv()).mul(vec2(23,31))
+  const resolve=smoothstep(.27,.96,width.x.max(width.y)).oneMinus()
+  const cell=vec2(plane.x.add(row.floor().mod(2).mul(.5).mul(clay.oneMinus())),row).floor()
+  const seed=dot(cell,vec2(.754877,.56984)).fract()
+  const tilt=vec2(seed,seed.mul(7.31).fract()).sub(.5).mul(resolve)
+  const field=p.xz.add(vec2(.53,-.42).mul(p.y))
+  const patch=texture(stage.mats.render.map,field.div(13.71)).g.sub(.81)
+  const patina=texture(stage.mats.render.map,field.div(3.53)).g.sub(.81)
+  const old=patch.mul(1.8).add(patina).add(cavity.mul(.066))
+  const lichen=smoothstep(.117,.298,old)
+  const shade=cavity.mul(-.44).add(1)
+  const silver=patch.mul(1.42).add(tilt.x.mul(.34)).clamp(-.31,.41)
+  const slate=base.mul(vec3(1.21,1,.76).mul(silver).add(1))
+  const pigment=mix(slate,vec3(.191,.153,.063),lichen.mul(.52))
+    .mul(shade).mul(stage.optics.wetness.mul(-.24).add(1))
+  const gloss=rough.sub(mix(.147,.073,clay)).add(tilt.y.mul(.18)).add(lichen.mul(.24))
+    .sub(stage.optics.wetness.mul(.115)).clamp(.24,.91)
+  const sheen=stage.skylight.sky.mul(stage.skylight.openness).mul(rim.pow(3).mul(.27).add(.078))
+    .mul(tilt.x.mul(.54).add(silver).add(1)).mul(cavity.oneMinus()).mul(lichen.oneMinus()).mul(clay.mul(-.73).add(1))
+  return {pigment,gloss,sheen,tilt:tilt.mul(.112)}
+}
+
+// A weak crown in each light steers the sky independently. Keep the
+// interior in the wall frame, recessed behind the specular surface.
+function glazing(stage,glass){
+  return Fn(()=>{
+    const result=vec3(0).toVar()
+    If(glass.greaterThan(.002),()=>{
+      const ray=reflect(eye.negate(),normalWorld)
+      const reflection=reflectedStreet(stage,ray,n,false)
+      const f=dot(eye,normalWorld).clamp().oneMinus().pow(5).mul(.958).add(.042)
+      const fresnel=f.mul(2).div(f.add(1))
+      const back=p.sub(eye.mul(float(.39).div(dot(n,eye).abs().max(.31))))
+      const along=dot(back.xz,vec2(n.z,n.x.negate()))
+      const reveal=smoothstep(.29,.48,along.mul(.75).fract().sub(.5).abs())
+      const shade=back.y.mul(2.41).add(along.mul(.36)).sin().mul(.28).add(.56)
+      const interior=stage.skylight.sky.mul(vec3(.083,.068,.054)).mul(shade).mul(reveal.mul(-.72).add(1))
+      const high=smoothstep(.026,.38,ray.y)
+      const scatter=stage.skylight.sky.mul(high).mul(.73)
+      const sky=reflection.mul(high.mul(.19).add(.63)).add(scatter)
+      result.assign(mix(interior,sky,fresnel).mul(glass))
+    })
+    return result
+  })()
+}
+
+function crown(){
+  const q=vec2(dot(p.xz,vec2(n.z,n.x.negate())),p.y)
+  return q.mul(vec2(11.9,8.3)).add(q.yx.mul(1.83)).sin().mul(.016)
+}
+
+function leaded(stage,m){
+  const finish=texture(m.normalMap,uv())
+  const orm=texture(m.roughnessMap,uv())
+  const came=smoothstep(.29,.49,orm.g),glass=came.oneMinus()
+  const slope=finish.rg.sub(.5).mul(came.mul(1.38).add(.53)).add(crown().mul(glass))
+  m.normalNode=normalMap(vec3(slope.mul(.5).add(.5),finish.b),vec2(m.normalScale.x,m.normalScale.y))
+  m.colorNode=texture(m.map,uv()).rgb.mul(vec3(m.color.r,m.color.g,m.color.b)).mul(glass.mul(-.84).add(1))
+  m.metalnessNode=orm.b.add(came.mul(.71))
+  m.roughnessNode=filtered(orm.g.sub(glass.mul(.106)),slope)
+  m.emissiveNode=glazing(stage,glass)
+  m.setupLightingModel=()=>new HeritageLight(stage,{glass})
+  return m
+}
+
+function panels(stage,m,maps,response,above){
+  const {kinds,color,detail}=maps
+  const style=color.isDataArrayTexture?attribute('siteLayer','vec2').toVarying().setInterpolation('flat'):null
+  const layer=style?.x.toInt()
+  const is=key=>mask(kinds,layer,key)
+  const tint=style?style.y:vec3(m.color.r,m.color.g,m.color.b)
+  const roof=is('Ardoise').add(is('Tuile'))
+  const ashlar=is('Tuffeau').add(is('Soubassement'))
+  const wood=is('Chene')
+  let height=float(0),active=float(0)
+  for(const key of kinds)if(relief[key]){
+    height=height.add(is(key).mul(relief[key]))
+    active=active.add(is(key))
+  }
+  const ray=reliefRay(response,layer,height,stage.optics.sunDir)
+  const base=ray.read(color).rgb,finish=ray.read(detail).rgb,orm=ray.read(response)
+  const plaster=is('Crepi')
+  const cavity=orm.a.mul(active).mul(plaster.mul(-.91).add(1))
+  const wall=active.sub(roof)
+  const micro=grain(stage,mix(vec3(.81),vec3(2.31,.23,2.31),wood)).mul(wall)
+  const lime=mix(base,vec3(.765,.735,.668),plaster.mul(.61))
+  const stone=facade(stage,above,lime,cavity,ashlar,wood,micro)
+  let pigment=mix(base,stone.pigment,wall),ao=mix(float(1),stone.ao,wall)
+  let rough=orm.g.add(stone.satin.mul(wall)),sheen
+  const strength=ashlar.mul(.54).add(active.mul(.29)).add(1).sub(plaster.mul(.58))
+  let slope=finish.rg.sub(.5).mul(2).mul(strength)
+  if(kinds.includes('Ardoise')||kinds.includes('Tuile')){
+    const slate=slates(stage,base,cavity,orm.g,is('Tuile'),ray.st)
+    pigment=mix(pigment,slate.pigment,roof)
+    ao=mix(ao,cavity.mul(-.52).add(1),roof)
+    rough=mix(rough,slate.gloss,roof)
+    slope=slope.add(slate.tilt.mul(roof))
+    sheen=slate.sheen.mul(roof)
+  }
+  const shoulder=smoothstep(.02,.18,orm.r).oneMinus().mul(ashlar)
+    .mul(smoothstep(.048,.17,finish.rg.sub(.5).length()))
+  m.colorNode=pigment.mul(tint).mul(shoulder.mul(.18).add(1))
+  m.aoNode=ao
+  const tangent=normalMap(vec3(slope.mul(.5).add(.5),finish.b),vec2(m.normalScale.x,m.normalScale.y))
+  m.normalNode=tangent.add(toView(micro).mul(.93)).normalize()
+  m.roughnessNode=mix(orm.g,filtered(rough,vec3(slope,0).add(micro)),active)
+  m.metalnessNode=orm.b
+  m.setupLightingModel=()=>new HeritageLight(stage,{shadow:ray.shadow,sheen})
+  return m
+}
+
+
+// Flat-shaded returns have no normal derivatives. Recover the perimeter
+// of isolated four-corner panels from the original split indices. All
+// four incidence counts must match, so a joined strip or an internal
+// triangulation edge never picks up a bright line. One RGBA8 attribute
+// carries the Blender role, panel coordinates and validity for all views.
+function finishPanels(parts,streams){
+  const data=new Uint8Array(streams.position.count*4)
+  let start=0
+  for(const {mesh} of parts){
+    const {index,attributes}=mesh.geometry
+    const end=start+attributes.position.count,key=kindOf(mesh.material)
+    const tag=finishes.indexOf(key)
+    for(let i=start;i<end;i++)data[4*i]=tag
+    if(key!=='Matte'&&key!=='Tissu'){
+      const f=index.array,count=new Uint16Array(attributes.position.count)
+      for(let i=0;i<f.length;i++)count[f[i]]++
+      for(let i=0;i+5<f.length;i+=3){
+        const a=f[i],b=f[i+1],c=f[i+2],d=f[i+5]
+        if(f[i+3]!==a||f[i+4]!==c||count[a]!==2||count[c]!==2||count[b]!==1||count[d]!==1)continue
+        data[4*(start+b)+1]=data[4*(start+c)+1]=255
+        data[4*(start+c)+2]=data[4*(start+d)+2]=255
+        data[4*(start+a)+3]=data[4*(start+b)+3]=data[4*(start+c)+3]=data[4*(start+d)+3]=255
+        i+=3
+      }
+    }
+    start=end
+  }
+  streams.sitePanel=new T.BufferAttribute(data,4,true)
+  return attribute('sitePanel','vec4')
+}
+
+function hardware(stage,m,panel){
+  const tag=panel.x.mul(255).round()
+  const is=key=>mask(finishes,tag,key)
+  const metal=is('Iron').add(is('Paint')).add(is('Bronze'))
+  const glass=is('Glass')
+  const rgb=m.vertexColors?attribute('color','vec4').rgb:vec3(m.color.r,m.color.g,m.color.b)
+  const bright=smoothstep(.43,.74,rgb.g).mul(smoothstep(.34,.61,rgb.r))
+  const cloth=is('Tissu').add(is('Matte').mul(bright).mul(smoothstep(.46,.79,n.y.abs())))
+  const dx=dFdx(n),dy=dFdy(n)
+  const curvature=dot(dx,dx).add(dot(dy,dy)).sqrt()
+  const edge=panel.yz.min(panel.yz.oneMinus()).max(0)
+  const pixels=edge.div(fwidth(panel.yz).max(.00001))
+  const border=smoothstep(0,1.36,pixels.x.min(pixels.y)).oneMinus().mul(panel.w)
+    .mul(smoothstep(4,26,distance).oneMinus())
+  const bevel=smoothstep(.017,.26,curvature).mul(.66).add(rim.pow(4).mul(.54)).add(border.mul(.59)).clamp()
+  const forging=grain(stage,vec3(.69,.31,.69))
+  const plane=vec2(p.x.add(p.z.mul(.69)),p.y.add(p.z.mul(.81)))
+  const facets=texture(stage.mats.render.map,plane.div(1.32)).g.sub(.81)
+  const zinc=facets.mul(3.21).add(.32).clamp()
+  const wear=bevel.mul(zinc.mul(.62).add(.68)).mul(metal)
+  const weave=plane.mul(vec2(274,312))
+  const thread=weave.mul(6.283185).sin().mul(smoothstep(vec2(.12),vec2(.52),fwidth(weave)).oneMinus())
+  const wave=crown().add(panel.yz.sub(.5).mul(panel.w).mul(.037)).mul(glass)
+  const fibre=thread.mul(.095).mul(cloth)
+  const yarnSlope=vec3(fibre,fibre.x.mul(.69).add(fibre.y.mul(.81)))
+  const ripple=vec3(n.z.mul(wave.x),wave.y,n.x.negate().mul(wave.x)).add(yarnSlope)
+  const slope=forging.mul(metal.mul(1.39).add(cloth.mul(.58)).add(.16))
+    .add(ripple.sub(n.mul(dot(ripple,n))))
+  m.normalNode=normalViewGeometry.mul(faceDirection).add(toView(slope)).normalize()
+  const pigment=vec3(m.color.r,m.color.g,m.color.b)
+  const oxide=mix(vec3(.81,1.04,1.17),vec3(.46,1.21,.86),is('Bronze'))
+  const patina=mix(vec3(1),oxide,zinc.mul(.63).mul(wear))
+  const linen=mix(vec3(1),vec3(1.13,.97,.78),cloth)
+  const yarn=facets.mul(.63).mul(cloth).add(fibre.x.mul(.36))
+  m.colorNode=pigment.mul(patina).mul(wear.mul(.89).add(1)).mul(glass.mul(-.91).add(1))
+    .mul(linen).mul(yarn.add(1))
+  const rough=m.roughnessNode??float(m.roughness)
+  const alloy=m.metalnessNode??float(m.metalness)
+  const satin=rough.sub(metal.mul(.158)).sub(wear.mul(.074)).add(facets.mul(.78).mul(metal))
+    .sub(stage.optics.wetness.mul(metal).mul(.105)).clamp(.19,.97)
+  m.roughnessNode=filtered(mix(satin,.117,glass),slope)
+  m.metalnessNode=alloy.add(wear.mul(.16)).mul(glass.oneMinus()).clamp()
+  const {sky,openness}=stage.skylight
+  const glint=wear.mul(.27).add(metal.mul(.022)).mul(n.y.mul(.28).add(.72))
+  const fuzz=vec3(1,.69,.36).mul(cloth).mul(rim.pow(3).mul(.31).add(.061))
+  const sheen=sky.mul(openness.mul(.57).add(.43)).mul(fuzz.add(glint))
+  m.aoNode=border.mul(glass).mul(-.49).add(1)
+  const coat=metal.mul(.24).add(wear.mul(.39)).mul(smoothstep(12,46,distance).oneMinus())
+  m.setupLightingModel=()=>new HeritageLight(stage,{sheen,cloth,glass,coat})
+  m.emissiveNode=glazing(stage,glass)
+  return m
+}
+
+function standard(source){
+  const m=new T.MeshStandardNodeMaterial()
+  T.MeshStandardMaterial.prototype.copy.call(m,source)
+  return m
+}
+
+export function heritageCraft(stage,net){
+  const above=groundLevel(net),fields=new Map(),dressed=new Map()
+  function dress(source,kind,parts,streams){
+    if(dressed.has(source))return dressed.get(source)
+    if(source.transparent||source.alphaTest||source.alphaMap)return source
+    const key=kindOf(source)
+    let m
+    if(kind==='finishes')m=hardware(stage,source,finishPanels(parts,streams))
+    else if(finishes.includes(key)&&!source.map)m=hardware(stage,standard(source),vec4(finishes.indexOf(key)/255,0,0,0))
+    else if(key==='Plomb')m=leaded(stage,standard(source))
+    else{
+      const maps=kind==='maps'?parts[0].layer.maps:
+        {color:source.map,detail:source.normalMap,response:source.roughnessMap,kinds:[key]}
+      if(!maps.kinds.some(k=>relief[k])||!maps.color||!maps.detail||!maps.response)return source
+      m=kind==='maps'?source:standard(source)
+      m.map=m.normalMap=m.roughnessMap=m.metalnessMap=null
+      if(!fields.has(maps.response)){
+        for(const t of [maps.color,maps.detail,maps.response])stage.renderer.initTexture(t)
+        fields.set(maps.response,reliefField(maps))
+      }
+      panels(stage,m,maps,fields.get(maps.response).dst,above)
+    }
+    dressed.set(source,m)
+    return m
+  }
+  // All originals are resident. Submit the one-off integration in one
+  // command buffer, then release the staging ORM pages and bindings.
+  function bake(){
+    if(!fields.size)return
+    stage.renderer.compute(Array.from(fields.values(),f=>f.kernel))
+    for(const [response,{kernel}] of fields){
+      kernel.dispose()
+      response.dispose()
+    }
+    fields.clear()
+  }
+  return {dress,bake}
+}

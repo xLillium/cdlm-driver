@@ -90,7 +90,7 @@ function untexturedMaterial(source){
   material.name='Val de Loire | Finitions'
   return material
 }
-export function assembleArchitecture(scene,landmarks,inspect=false){
+export function assembleArchitecture(scene,landmarks,inspect=false,dress=null){
   const groups=new Map()
   // Keep the order independent of the order in which downloads finish.
   const buildings=landmarks.slice().sort((a,b)=>a.name.localeCompare(b.name))
@@ -102,13 +102,14 @@ export function assembleArchitecture(scene,landmarks,inspect=false){
     if(!parts)groups.set(key,parts=[])
     parts.push({root,mesh})
   })
-  const layers=architecturePages(groups)
+  const layers=architecturePages(groups,!!dress)
   const batches=[],families=new Map(),reference=[],merged=[]
   const add=(parts,kind,target)=>{
     const source=parts[0].mesh.material
-    const material=kind==='maps'?mappedMaterial(source,parts[0].layer.maps):
+    const original=kind==='maps'?mappedMaterial(source,parts[0].layer.maps):
       kind==='finishes'?untexturedMaterial(source):source
     const {streams,tiles}=collect(parts,false,kind)
+    const material=dress?dress(original,kind,parts,streams):original
     const label='Architecture / '+material.name.split(' | ').at(-1)
     for(const layer of [STREET_LAYER,CAPTURE_LAYER]){
       const packed=new SurveySurface(label,material,tiles,streams,layer)
@@ -135,6 +136,11 @@ export function assembleArchitecture(scene,landmarks,inspect=false){
     if(verify)for(const parts of sets)add(parts,null,reference)
     add(sets.flat(),kind,verify?merged:null)
   }
+  // Single-site materials never entered a batch. Only decorate their
+  // colour passes, leaving the independent solar hulls alone.
+  if(dress)for(const {high} of buildings)high.traverse(mesh=>{
+    if(mesh.isMesh&&mesh.layers.isEnabled(0))mesh.material=dress(mesh.material)
+  })
   if(inspect){
     if(inspect==='maps')batches.atlas=layers
     batches.enable=active=>{
