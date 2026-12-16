@@ -50,7 +50,7 @@ export class Optics {
     const {stage,shade,key,look}=this
     const {renderer,scene,camera}=stage
     const image=this.image=pass(scene,camera)
-    const view=this.viewport=new SceneViewport(image)
+    const view=this.viewport=new SceneViewport(image,!!this.CameraCraft)
     const color=view.samples(image.getTextureNode('output'))
     const depth=view.samples(image.getTextureNode('depth'))
     this.shutter?.tagSurfaces(stage,image)
@@ -78,23 +78,32 @@ export class Optics {
     const depthAt=q=>toViewZ(depth.sample(q).level(0).r,near,far).negate()
     const sunlight=stage.backend==='WebGPU'&&stage.splits?volumetricLight(stage,this.noise,depthAt):null
     if(stage.backend==='WebGPU')this.nightAir=new NightAir(stage,depthAt)
+    // Pinhole ray math uses the unshifted principal point. Raster lookups
+    // (including the SSR march) convert back to the jittered viewport.
+    // The volume and night passes already use the full camera inverse.
+    const offset=view.jitter?.xy
+    const projected=node=>offset&&node?{sample:q=>node.sample(q.sub(offset))}:node
+    const radiance=projected(color),sun=projected(direct),mask=projected(coverage)
+    const distance=offset?q=>depthAt(q.sub(offset)):depthAt
     const sceneLight=Fn(()=>{
-      const at=uv()
+      const at=offset?uv().sub(view.jitter.zw).toVar():uv()
+      const ray=offset?at.add(offset).toVar():at
       const worldZ=q=>toViewZ(depth.sample(q).r,near,far)
       const z=worldZ(at).negate().toVar()
+      const surfaceZ=offset?view.lightingDepth(at,z,depthAt):z
       const visibility=gi?null:this.visibility(at,z,worldZ)
       const irradiance=bounce?bounceAt(bounce,at):null
       const occluded=visibility&&bounce&&!stage.transport.none?irradiance.mul(visibility.oneMinus()):null
       const lost=screenBounce?occluded.sub(screenBounce.incident(at,z,irradiance)):occluded
       const contact=stage.backend==='WebGPU'&&(direct||bounce)?
-        solarContact(stage,direct,color,coverage,irradiance,at,z,depthAt):null
+        solarContact(stage,sun,radiance,mask,irradiance,ray,surfaceZ,distance):null
       const attenuation=lost&&contact?lost.add(contact):lost??contact
       // Reflections sit on top of diffusely lit paving. Complete the whole
       // linear light path before exposing the camera's HDR resolve.
-      const light=gi?gi.lighting(stage,at,z,color,bounce,irradiance):null
+      const light=gi?gi.lighting(stage,at,surfaceZ,color,bounce,irradiance):null
       const film=gi?color.sample(at).level(0).a.lessThan(-.035).and(this.wetness.greaterThan(.0005)):null
       const underFilm=gi?attenuation.sub(film.select(light,vec3(0))):attenuation
-      const wet=stage.wetStreet.compose(color,at,z,depthAt,underFilm)
+      const wet=stage.wetStreet.compose(radiance,ray,surfaceZ,distance,underFilm)
       const surface=gi?wet.add(film.select(vec3(0),light)).max(0):wet
       const street=stage.mist.compose(stage.transport.none||bounce?surface:surface.mul(visibility),at,z,depthAt)
       const incident=sunlight?sunlight(street,at,z):street
@@ -180,6 +189,7 @@ export class Optics {
   render(){
     const {stage}=this
     if((stage.quality==='performance'&&!this.lens.active&&!this.rainGlass?.active)||!this.fx){
+      this.taa?.reset()
       stage.renderer.render(stage.scene,stage.camera)
       return
     }
@@ -189,7 +199,7 @@ export class Optics {
       // reconstruction, lens and instrument overlays retain their own grids.
       const scale=this.lens.active||stage.quality!=='high'?1:this.sceneScale
       this.viewport.set(stage.canvas,stage.camera,scale)
-      this.nightAir?.update()
+      if(!this.taa)this.nightAir?.update()
       if(this.lens.active&&!this.lens.fault){
         try{
           this.capture.value=1

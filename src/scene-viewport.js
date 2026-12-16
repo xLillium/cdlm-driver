@@ -1,5 +1,5 @@
 import {Matrix4,Vector4} from 'three'
-import {uniform,uv,If,abs,screenSize,vec2} from 'three/tsl'
+import {uniform,uv,If,abs,dot,screenSize,vec2,ivec2,textureLoad} from 'three/tsl'
 
 // Keep one MSAA allocation while driving. Three maps the top-left origin
 // into the backend's viewport and scissor coordinates. A smaller rectangle
@@ -9,8 +9,13 @@ export class SceneViewport {
   inverse=new Matrix4()
   clip=new Matrix4()
   scale=1
-  constructor(image){
+  constructor(image,temporal=false){
     this.image=image
+    if(temporal){
+      this.jitter=uniform(new Vector4())
+      this.projection=new Matrix4()
+      this.unjitteredInverse=new Matrix4()
+    }
   }
   set(canvas,camera,scale){
     const w=Math.max(1,canvas.width),h=Math.max(1,canvas.height)
@@ -29,11 +34,61 @@ export class SceneViewport {
       // Return their clip positions to the camera's full field of view.
       this.clip.set(1/sx,0,0,1/sx-1, 0,1/sy,0,1-1/sy, 0,0,1,0, 0,0,0,1)
     }
+    this.updateInverse(camera)
+  }
+  updateInverse(camera){
     this.inverse.copy(camera.projectionMatrixInverse)
-    if(scale!==1)this.inverse.multiply(this.clip)
+    if(this.scale!==1)this.inverse.multiply(this.clip)
+  }
+  // XY is the ray offset in screen UV. At reduced resolution ZW shifts
+  // the reconstruction footprint back onto the native output pixel.
+  offset(camera,x,y){
+    const u=x/this.width,v=y/this.height
+    this.jitter.value.set(u,v,this.scale===1?0:u,this.scale===1?0:v)
+    this.projection.copy(camera.projectionMatrix)
+    this.unjitteredInverse.copy(camera.projectionMatrixInverse)
+    const m=camera.projectionMatrix.elements
+    m[8]+=2*u
+    m[9]-=2*v
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+    this.updateInverse(camera)
+  }
+  restore(camera){
+    camera.projectionMatrix.copy(this.projection)
+    camera.projectionMatrixInverse.copy(this.unjitteredInverse)
+  }
+  texel(p,size){
+    const scale=this.bounds.xy
+    return p.add(.5).sub(this.jitter.zw.mul(size)).mul(scale).floor().clamp(0,size.mul(scale).round().sub(1))
+  }
+  // At fractional scale adjacent output rows can share a depth texel.
+  // Differentiating that staircase makes alternating contact-shadow bands.
+  // Evaluate the local inverse-depth plane at each lighting ray instead,
+  // retaining the observed depth for reprojection and the photographic lens.
+  lightingDepth(at,z,depthAt){
+    const result=z.toVar()
+    If(this.bounds.x.lessThan(1),()=>{
+      const size=screenSize.mul(this.bounds.xy)
+      const p=at.mul(size).clamp(.5,size.sub(.5))
+      const center=p.floor().add(.5)
+      const d=p.sub(center).toVar()
+      const x=depthAt(center.add(vec2(d.x.sign(),0)).div(size))
+      const y=depthAt(center.add(vec2(0,d.y.sign())).div(size))
+      const slope=vec2(z).div(vec2(x,y)).sub(1).toVar()
+      // Discard slopes across silhouettes independently on each axis.
+      const valid=slope.abs().lessThan(.025).select(slope,vec2(0))
+      result.assign(z.div(dot(d.abs(),valid).add(1)))
+    })
+    return result
   }
   map(q){return q.mul(this.bounds.xy).min(this.bounds.zw)}
   surface(color,q){
+    if(this.jitter){
+      // Take the actual subpixel observation, without a bilinear tent or
+      // pre-sharpening. The temporal filter weights it on the output grid.
+      const sample=this.map(q.sub(this.jitter.xy)).max(0).mul(screenSize)
+      return textureLoad(this.image.getTexture('output'),ivec2(sample)).toVar()
+    }
     const pixel=color.sample(q).toVar()
     // Limit local contrast recovery in linear light. An emissive strip
     // must not paint a dark outline on adjacent bodywork or a wet street.

@@ -314,6 +314,7 @@ class Langeais {
     this.takeWheel()
     this.walk.enter(true)
     if(!this.nav.travel(p))return
+    this.stage.optics.taa?.reset()
     this.stage.mist.reset()
     this.started=true;this.change('play');this.cam.reset()
     this.traffic.makeSpace(this.car)
@@ -391,6 +392,7 @@ class Langeais {
       }
       if(k==='traffic'){settings.traffic=!settings.traffic;this.traffic.frame=0;this.saveSettings();return}
       if(k==='quality'){
+        stage.optics.taa?.reset()
         settings.quality=qualities[(qualities.indexOf(settings.quality)+1)%qualities.length]
         stage.quality=detailPreset(settings.quality)
         this.resolution.reset()
@@ -406,12 +408,14 @@ class Langeais {
       return
     }
     if(k==='time'){
+      stage.optics.taa?.reset()
       this.evening.end(weather)
       const dusk=!weather.dusk&&!weather.night
       weather.night=weather.dusk;weather.dusk=dusk
       this.lightSwitch=null;ui.refresh();this.notify(el('lightSetting').textContent);return
     }
     if(k==='weather'){
+      stage.optics.taa?.reset()
       this.evening.overrideRain(weather);ui.refresh();this.notify(el('weatherSetting').textContent);return
     }
     if(state!=='play')return
@@ -500,12 +504,18 @@ class Langeais {
     model.ground(this.net)
     if(walk.active)walk.draw(sim,live||state==='pause')
     cam.dynamic=this.settings.motion
+    stage.optics.driveFov=null
     if(title)cam.beauty(model,this.sceneTime)
     else if(state==='photo')observation.photo(dt,input)
-    else if(this.promenade.active)this.promenade.frame(stage.camera,pose,sim,cam,model,this.acc)
+    else if(this.promenade.active){
+      this.promenade.frame(stage.camera,pose,sim,cam,model,this.acc)
+      stage.optics.driveFov=stage.camera.fov
+    }
     else if(!walk.active){
       observation.input(input,dt)
+      const continuous=!cam.snap&&dt>0
       cam.driving(dt,pose,car,model,input,this.settings.traffic?traffic.near:null)
+      if(continuous)stage.optics.driveFov=stage.camera.fov
     }
     const focus=walk.active?walk.figure.root.position:model.root.position
     if(title)this.sceneTime+=dt
@@ -517,7 +527,8 @@ class Langeais {
     this.civilians.update(sim,this.focus,traffic,this.through(this.playTime,focus,this.settings.traffic))
     stage.optics.shutter?.track(stage.camera,pose,car,
       live&&!title&&!walk.active&&!this.promenade.active&&cam.dynamic&&stage.quality!=='performance'&&stage.optics.fx,
-      cam.mode,sim,model,this.civilians.active)
+      title?'title':walk.active?(walk.first?'first':'walk'):this.promenade.active?'tour'+this.promenade.cut:cam.mode,
+      sim,model,this.civilians.active)
     this.rail.draw(focus,stage,sim)
     this.residents.update(this.focus,this.playTime,sim,!title&&this.settings.traffic)
     observation.mirrors(dt)
@@ -558,6 +569,16 @@ class Langeais {
     for(let i=0;i<5;i++){
       this.render(1/60,{steer:0,lookX:0,lookY:0,brake:0,gas:0},false)
       await tick()
+    }
+    // A requested photograph must be ready to print immediately, even
+    // when several lens settings are applied on the same animation tick.
+    // Driving views keep the normal progressive cadence.
+    const {taa}=stage.optics
+    if(taa&&stage.optics.fx&&stage.optics.lens.active){
+      for(let i=0;i<16&&!taa.locked;i++){
+        stage.draw()
+        await tick()
+      }
     }
     return {state:name}
   }
