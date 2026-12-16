@@ -1,3 +1,4 @@
+import {VALLEY} from './frame-budget.js'
 import {DirectionalLight,Vector3} from 'three'
 import {Fn,If,shadow,positionWorld,dot,uniform,renderGroup,vec2,vec3,float,smoothstep,mix,
   screenCoordinate,interleavedGradientNoise,cos,sin,texture,textureLoad,normalWorldGeometry,vec4,lightShadowMatrix} from 'three/tsl'
@@ -103,11 +104,14 @@ export function sunSplits(stage){
     // Only the distant map may be reused. Keep its matrix and depth together.
     // Invalidate on a cut, weather scrub or an animation reset even at rest.
     const elapsed=stage.time-last
-    // A rear view or river reflection already drew the street. Defer a
-    // refresh on those ticks only while the map is under 33 ms old.
-    const interval=flags.stagger&&capture?1/30:1/60
-    refresh=!flags.reuse||!Number.isFinite(elapsed)||elapsed<0||elapsed>=interval-1e-6||
-      centre.distanceToSquared(point)>.64||source.distanceToSquared(dir)>4e-7
+    const {budget}=stage
+    // At 314 m the outer map has an 18 m guard band beyond the last
+    // shaded receiver. Keep the 46 m contact cascade live every frame.
+    // A three-metre move or 67 ms of moving casters requests a new map.
+    const interval=budget?.live?1/15:flags.stagger&&capture?1/30:1/60
+    const due=budget?.cut||!flags.reuse||!Number.isFinite(elapsed)||elapsed<0||elapsed>=interval-1e-6||
+      centre.distanceToSquared(point)>(budget?.live?9:.64)||source.distanceToSquared(dir)>4e-7
+    refresh=due&&(!budget||budget.claim(VALLEY))
     if(!refresh)return
     last=stage.time
     centre.copy(point);source.copy(dir)

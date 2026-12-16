@@ -4,7 +4,7 @@ import {STEP} from './driving.js'
 import {angle,bearing,clamp,damp,dist,mix,project,random,track} from './math.js'
 
 const base=new Vector3(),view=new Vector3()
-function normalContact(x,z,r,net,y){
+function normalContact(x,z,r,net,y,out={}){
   for(const s of net.walls.at(x,z)){
     if(s.feature.top!=null&&(s.feature.top<y+.08||s.feature.base>y+1.68))continue
     const t=project(s,x,z)
@@ -21,7 +21,8 @@ function normalContact(x,z,r,net,y){
       x+=(x-p.x)*(radius-d)/d;z+=(z-p.z)*(radius-d)/d
     }
   }
-  return {x,z}
+  out.x=x;out.z=z
+  return out
 }
 function separation(p,car,r=1.19){
   const u=-Math.sin(car.yaw),v=-Math.cos(car.yaw)
@@ -41,6 +42,10 @@ function footHeights(net,actor,p,out){
   return out
 }
 export class Walk {
+  contact={}
+  surface={}
+  pose={}
+  roadHit={}
   constructor(stage,net,figure,car,rig,notify){
     this.stage=stage;this.net=net;this.figure=figure;this.car=car
     this.rig=rig;this.notify=notify
@@ -54,13 +59,13 @@ export class Walk {
     const s=Math.sin(d.yaw),c=Math.cos(d.yaw)
     for(const [side,ahead] of [[-1.42,.12],[1.42,.12],[-1.42,-.8],[1.42,-.8],[0,-3.05]]){
       const x=d.x+side*c-ahead*s,z=d.z-side*s-ahead*c
-      const q=this.net.sample(x,z,d.y)
-      const adjusted=normalContact(x,z,.31,this.net,q.y)
+      const q=this.net.sample(x,z,d.y,this.surface)
+      const adjusted=normalContact(x,z,.31,this.net,q.y,this.contact)
       if(Math.hypot(adjusted.x-x,adjusted.z-z)>.10||q.wet||Math.abs(q.y-d.y)>.54)continue
       this.active=true;d.parked=true
       d.speed=d.v=d.omega=0;d.throttle=d.hand=d.steer=d.brake=0;d.rpm=0
       this.x=x;this.z=z;this.y=q.y;this.yaw=this.heading=d.yaw;this.viewY=this.y
-      this.speed=this.turn=0;this.road=q.road;this.phase=0;this.first=false;this.pitch=.16
+      this.speed=this.turn=0;this.road=q.road&&Object.assign(this.roadHit,q.road);this.phase=0;this.first=false;this.pitch=.16
       this.figure.root.visible=true;this.rig.reset()
       return true
     }
@@ -91,25 +96,26 @@ export class Walk {
     this.turn=angle((velocity>.09?theta:this.heading)-this.yaw)*12
     this.yaw=angle(this.yaw+this.turn*dt)
     let x=this.x-Math.sin(this.yaw)*this.speed*dt,z=this.z-Math.cos(this.yaw)*this.speed*dt
-    const p=normalContact(x,z,.276,this.net,this.y)
+    const p=normalContact(x,z,.276,this.net,this.y,this.contact)
     p.y=this.y
     separation(p,this.car,1.245)
     for(const vehicle of near)if(vehicle.active)separation(p,vehicle,1.25)
     const [x0,z0,x1,z1]=this.net.map.bounds
     x=clamp(p.x,x0,x1);z=clamp(p.z,z0,z1)
-    const q=this.net.sample(x,z,this.y)
+    const q=this.net.sample(x,z,this.y,this.surface)
     if(!q.wet&&Math.abs(q.y-this.y)<.45){
-      this.x=x;this.z=z;this.y=q.y;this.road=q.road
+      this.x=x;this.z=z;this.y=q.y;this.road=q.road&&Object.assign(this.roadHit,q.road)
     }else this.speed*=.65
     this.viewY=damp(this.viewY,this.y,18,dt)
   }
   draw(dt,moveCamera=true){
     const {rig,figure,stage}=this
-    const {groundL,groundR}=footHeights(this.net,figure,this,{})
+    const pose=footHeights(this.net,figure,this,this.pose)
     figure.root.visible=!this.first||!moveCamera
     figure.root.position.set(this.x,this.y+.008,this.z)
     figure.root.rotation.y=this.yaw
-    figure.update({speed:this.speed,turn:this.turn,groundL,groundR,look:angle(this.heading-this.yaw)},dt)
+    pose.speed=this.speed;pose.turn=this.turn;pose.look=angle(this.heading-this.yaw)
+    figure.update(pose,dt)
     if(!moveCamera)return
     const cam=stage.camera,yaw=this.heading
     if(this.first){

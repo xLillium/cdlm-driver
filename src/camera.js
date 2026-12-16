@@ -33,6 +33,7 @@ function noise(x){
 
 export class CameraRig {
   constructor(camera,network){
+    this.deckHit={}
     this.lastBase=new Vector3();this.lastEye=new Vector3()
     this.boom=new Spring();this.swing=new Spring();this.gaze=new Spring()
     this.cam=camera
@@ -90,7 +91,7 @@ export class CameraRig {
     // See the rear deck instead of looking through the glass if the RIVE
     // reverses up to a wall. Stay below the railway and bridge soffits.
     if(tight>0)to.y=mix(to.y,from.y+2.86,tight)
-    const floor=this.net.deckAt(to.x,to.z,from.y)?.y??this.net.height(to.x,to.z,from.y)
+    const floor=this.net.deckAt(to.x,to.z,from.y,this.deckHit)?.y??this.net.height(to.x,to.z,from.y)
     this.roof=this.net.headroom(to.x,to.z,from.y)
     this.floor=Math.min(this.roof,Math.max(floor+.37,tight>.25?from.y+tight*1.52:-Infinity))
     to.y=clamp(to.y,this.floor,this.roof)

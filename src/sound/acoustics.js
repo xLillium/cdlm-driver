@@ -165,7 +165,7 @@ export class Acoustics {
     this.pair=[null,null]
     this.flank={x:0,y:0,z:0}
     this.coach={}
-    this.water={x:0,y:0,z:0}
+    this.water={x:0,y:0,z:0,x2:0,z2:0,stream:0,distance:0}
     // Place Pierre de Brosse, Le Reinitas on Rue Thiers and the mapped
     // terrace seats between them. Place the voices at seated head height.
     this.terraces=[{x:45,y:43,z:-25},{x:199.7,y:42.55,z:-112.2}]

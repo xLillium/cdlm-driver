@@ -1,3 +1,4 @@
+import {SKY} from './frame-budget.js'
 import {StorageTexture,StorageBufferAttribute,HalfFloatType,LinearFilter,Vector3} from 'three/webgpu'
 import {Fn,If,Loop,Return,wgslFn,globalId,localId,workgroupId,invocationLocalIndex,
   workgroupArray,workgroupBarrier,storage,texture,textureLoad,textureStore,uniform,
@@ -233,13 +234,15 @@ export class SkyCadence {
     const {phase,flowTime,revision,cover}=stage.optics.atmosphere
     const freeze=dt===0
     const angle=freeze?0:.0016,weather=freeze?0:.004
-    if(this.revision===revision&&
+    if(!stage.budget?.cut&&this.revision===revision&&
       this.sun.distanceToSquared(daylight.sun)<=angle*angle&&
       this.moon.distanceToSquared(daylight.moon)<=angle*angle&&
       Math.abs(overcast-this.overcast)<=weather&&Math.abs(rain-this.rain)<=weather&&
       Math.abs(hour-this.hour)<=weather&&Math.abs(dusk-this.dusk)<=weather&&
       Math.abs(cover.value-this.cover)<=weather&&Math.abs(phase.value-this.phase)<=(freeze?0:.08)&&
       Math.abs(flowTime-this.flowTime)<=(freeze?0:.16))return false
+    // Only advance the capture baseline when the GPU will see the probe.
+    if(stage.budget&&!stage.budget.claim(SKY))return false
     this.sun.copy(daylight.sun);this.moon.copy(daylight.moon)
     this.revision=revision
     this.overcast=overcast;this.rain=rain;this.hour=hour;this.dusk=dusk

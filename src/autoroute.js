@@ -33,19 +33,20 @@ export function throughTraffic(net){
       }
     }
   }
-  const visible=[]
+  const visible=[],position={}
   return (time,focus,enabled)=>{
-    visible.length=0
-    if(!enabled||focus.z> -673)return visible
+    if(!enabled||focus.z> -673){visible.length=0;return visible}
+    let count=0
     for(const obj of cars){
       const {path,offset}=obj
       const s=(obj.place+time*obj.speed)%path.length
-      const p=path.at(s,offset)
+      const p=path.at(s,offset,position)
       if(dist(p,focus)>227)continue
       obj.x=p.x;obj.z=p.z;obj.y=p.y;obj.yaw=p.yaw
-      obj.pitch=Math.atan2(path.at(s+1.6).y-path.at(s-1.6).y,3.2)
-      visible.push(obj)
+      obj.pitch=Math.atan2(path.heightAt(s+1.6)-path.heightAt(s-1.6),3.2)
+      visible[count++]=obj
     }
+    visible.length=count
     return visible
   }
 }

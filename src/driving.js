@@ -33,6 +33,7 @@ export class Driver {
     this.map=map
     this.id=id;this.car=CARS[id]
     this.event=()=>{}
+    this.roadHit={}
     this.elapsed=0;this.collisions=0;this.odometer=0;this.lastReset=0
     this.place(map.getStart())
   }
@@ -59,7 +60,7 @@ export class Driver {
     this.stopReason=''
     this.scan(true)
     this.prev={x:this.x,z:this.z,y:this.y,yaw:this.yaw}
-    this.road=this.map.nearest(this.x,this.z,null,this.y)
+    this.road=this.map.nearest(this.x,this.z,null,this.y,this.roadHit)
   }
   reset(p=null,reason='reset'){
     if(!p){
@@ -83,7 +84,7 @@ export class Driver {
     for(let i=0;i<4;i++){
       const a=i<2?c.base*.5:-c.base*.5, l=i%2?-half:half
       const x=this.x-sz*a-cz*l, z=this.z-cz*a+sz*l
-      const w=this.map.sample(x,z,this.y)
+      const w=this.map.sample(x,z,this.y,this.wheels[i])
       this.wheels[i]=w
       if(w.wet)wet++
       if(w.asphalt)on++
@@ -238,7 +239,7 @@ export class Driver {
     this.collide(others)
     wheelMotion(this)
     this.odometer+=Math.hypot(this.speed,this.v)*dt
-    this.road=this.map.nearest(this.x,this.z,null,this.y)
+    this.road=this.map.nearest(this.x,this.z,null,this.y,this.roadHit)
     if(this.road && this.road.edge<-.5 && this.hitTime===0 && this.elapsed-this.lastReset>.8){
       const q=this.road
       const dir=q.way.one||Math.cos(q.yaw-this.yaw)>0?1:-1
@@ -278,15 +279,19 @@ export class Driver {
     const reach=car.half-radius
     for(let i=-1;i<=1;i++){
       const a=i*reach,x=this.x-s*a,z=this.z-c*a
-      for(const seg of map.walls.at(x,z)){
+      const walls=map.walls.at(x,z),trees=map.trees.at(x,z)
+      for(let j=0;j<walls.length;j++){
+        const seg=walls[j]
         if(seg.feature.top!=null&&(this.y>seg.feature.top||this.y+1.25<seg.feature.base))continue
         const t=project(seg,x,z)
         this.impulse(s,c,x-seg.x-seg.dx*t,z-seg.z-seg.dz*t,radius+(seg.feature.radius||0),a)
       }
-      for(const tree of map.trees.at(x,z)){
+      for(let j=0;j<trees.length;j++){
+        const tree=trees[j]
         if(Math.abs(tree.y-this.y)<3)this.impulse(s,c,x-tree.x,z-tree.z,radius+tree.r,a)
       }
-      for(const q of others){
+      for(let j=0;j<others.length;j++){
+        const q=others[j]
         if(!q.active||Math.abs(q.x-x)>5||Math.abs(q.z-z)>5||Math.abs(q.y-this.y)>2)continue
         const dx=x-q.x,dz=z-q.z,bx=-Math.sin(q.yaw),bz=-Math.cos(q.yaw)
         const t=clamp(dx*bx+dz*bz,-1.19,1.19)

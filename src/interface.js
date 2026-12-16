@@ -3,6 +3,18 @@ import {summerTime} from './weather.js'
 import {metres} from './navigation.js'
 import {Atlas} from './cartography.js'
 export const el=id=>document.getElementById(id)
+// Keep a single text node even across empty labels. Setting textContent on
+// the parent replaces its children, including when the string is unchanged.
+function label(id){
+  const node=el(id)
+  return node.firstChild||node.appendChild(document.createTextNode(''))
+}
+function write(node,value){
+  if(node.data!==value)node.data=value
+}
+function hide(node,value){
+  if(node.hidden!==value)node.hidden=value
+}
 const keyBindings=[
  ['Accelerate · reverse / brake','W · S  /  ↑ · ↓'],['Steer left · right','A · D  /  ← · →'],
  ['Handbrake','Space'],['Look behind','Shift'],['Look around','Drag'],['Cycle cameras','C'],
@@ -41,20 +53,20 @@ class Tachometer {
       if(big)c.fillText(String(n),cos*178,sin*178)
     }
     c.beginPath();c.arc(0,-128.5,31,0,Math.PI*2);c.strokeStyle='#fff9eaab';c.lineWidth=3;c.stroke()
-    this.speed=el('speed');this.gear=el('gear');this.odometer=el('odo')
+    this.speed=label('speed');this.gear=label('gear');this.odometer=label('odo')
   }
   draw(car){
     const c=this.ctx
     const speed=Math.abs(Math.round(car.speed*3.6))
-    if(this.lastSpeed!==speed)this.speed.textContent=this.lastSpeed=speed
+    if(this.lastSpeed!==speed)write(this.speed,String(this.lastSpeed=speed))
     if(this.lastGear!==car.gear){
       this.lastGear=car.gear
-      this.gear.textContent=car.gear<0?'R':car.gear
+      write(this.gear,car.gear<0?'R':String(car.gear))
     }
     const distance=Math.round(car.odometer*.01)
     if(this.lastDistance!==distance){
       this.lastDistance=distance
-      this.odometer.textContent=(distance*.1).toFixed(1)+' km'
+      write(this.odometer,(distance*.1).toFixed(1)+' km')
     }
     c.clearRect(0,0,this.bg.width,this.bg.height);c.drawImage(this.bg,0,0)
     // Keep the dipped-beam symbol on the dial so it never shifts the
@@ -80,6 +92,18 @@ export class Interface {
   constructor(game){
     this.game=game
     this.tach=new Tachometer()
+    this.toast=el('toast')
+    this.message=label('toast')
+    this.hint=el('controlsHint')
+    this.instruments=el('instruments')
+    this.mini=el('mini')
+    this.guidance=el('guidance')
+    this.turn=el('turn')
+    this.turnDistance=label('turnDistance')
+    this.turnName=label('turnName')
+    this.walkerHint=label('walkerHint')
+    this.street=label('street')
+    this.elevation=label('elevation')
     this.atlas=new Atlas(game.nav,intent=>game.action(intent))
     this.menu=[...el('menu').children]
     this.audio=[...el('mix').children]
@@ -172,7 +196,11 @@ export class Interface {
   }
   notify(s){
     this.timer=2.6
-    el('toast').textContent=s;el('toast').classList.add('visible')
+    write(this.message,s)
+    if(!this.notified){
+      this.toast.classList.add('visible')
+      this.notified=true
+    }
   }
   state(name){
     document.body.dataset.state=name
@@ -203,27 +231,39 @@ export class Interface {
   draw(dt,state=this.game.state){
     const {settings,car,walk,nav,focus,cam,controls,playTime}=this.game
     this.timer=Math.max(0,this.timer-dt)
-    if(!this.timer)el('toast').classList.remove('visible')
+    if(!this.timer&&this.notified){
+      this.toast.classList.remove('visible')
+      this.notified=false
+    }
     if(state!=='play'||!this.drivingHud())return
     this.lastHud+=dt
-    el('controlsHint').style.opacity=clamp(7-playTime,0,1)*(!walk.active&&!controls.gamepad?1:0)
-    el('instruments').hidden=walk.active||cam.mode===2
-    el('mini').hidden=!settings.gps
+    // Let the compositor finish one fade. Retargeting the CSS transition
+    // on every animation frame restarts style resolution for a full second.
+    const fading=playTime>=6&&playTime<7.5
+    const opacity=!walk.active&&!controls.gamepad&&playTime<6?'':'0'
+    if(opacity!==this.opacity){
+      if(this.hint.classList.contains('dismissed')!==fading)this.hint.classList.toggle('dismissed',fading)
+      this.hint.style.opacity=this.opacity=opacity
+    }
+    hide(this.instruments,walk.active||cam.mode===2)
+    hide(this.mini,!settings.gps)
     const showNav=nav.route&&settings.gps&&!walk.active
-    el('guidance').hidden=!showNav
+    hide(this.guidance,!showNav)
     if(playTime<.16||this.lastHud>.039){
       const road=focus.road
-      el('street').textContent=road?.way.name||road?.way.ref||'Langeais'
-      el('elevation').textContent=Math.round(focus.y)+' m'
+      write(this.street,road?.way.name||road?.way.ref||'Langeais')
+      const elevation=Math.round(focus.y)
+      if(elevation!==this.metres)write(this.elevation,(this.metres=elevation)+' m')
       if(!walk.active)this.tach.draw(car)
       if(settings.gps)this.atlas.hud(focus,walk.active?walk.heading:cam.yaw??car.yaw,this.lastHud)
       if(showNav){
         const g=nav.guidance
-        el('turn').setAttribute('href',g?(g.left?'#i-left':'#i-right'):'#i-route')
-        el('turnDistance').textContent=metres(g?g.distance:nav.remaining)
-        el('turnName').textContent=g?.name||nav.goal.name
+        const href=g?(g.left?'#i-left':'#i-right'):'#i-route'
+        if(this.turn.getAttribute('href')!==href)this.turn.setAttribute('href',href)
+        write(this.turnDistance,metres(g?g.distance:nav.remaining))
+        write(this.turnName,g?.name||nav.goal.name)
       }
-      el('walkerHint').textContent=walk.active?(dist(walk,car)<4.4?(controls.gamepad?'LB':'F')+'   ·   Get in':(controls.gamepad?'X':'R')+'   ·   RIVE 37 GT    '+metres(dist(walk,car))):''
+      write(this.walkerHint,walk.active?(dist(walk,car)<4.4?(controls.gamepad?'LB':'F')+'   ·   Get in':(controls.gamepad?'X':'R')+'   ·   RIVE 37 GT    '+metres(dist(walk,car))):'')
       this.lastHud=0
     }
   }

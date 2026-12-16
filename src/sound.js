@@ -26,6 +26,7 @@ export class SoundStage {
     this.ctx = this.source = this.mix = null
     this.reset()
     this.frame = {type: 'drive', canopy: 0}
+    this.footstep = {}
   }
   reset() {
     this.acoustics?.reset()
@@ -152,7 +153,7 @@ export class SoundStage {
     this.walking = park
     const half = park ? Math.floor(walk.figure.phase * 2) : null
     if (half !== null && this.half !== null && half !== this.half && walk.speed > .24) {
-      const ground = net.sample(walk.x, walk.z, walk.y)
+      const ground = net.sample(walk.x, walk.z, walk.y, this.footstep)
       this.hit(foot(ground, stage.wetness), Math.min(1, .41 + .13 * walk.speed), half ? .24 : -.24)
     }
     this.half = half

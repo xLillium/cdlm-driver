@@ -55,6 +55,7 @@ export function lightIsRed(way,time){
   const phase=time%46
   return way.id===645613196?phase<30||phase>=43:phase>=27
 }
+const controlPoint={}
 function conflict(control,q,d){
   if(q.active===false||Math.abs(q.y-control.y)>2.6)return false
   const dx=control.x-q.x,dz=control.z-q.z
@@ -67,10 +68,11 @@ function conflict(control,q,d){
   if(delta<.53)return false
   const travel=forward/Math.max(1,q.speed)
   if(travel>3.2||travel<-.6)return false
-  const id=q.route?.at(q.s)?.way?.id??q.road?.way?.id
+  const way=q.route?.at(q.s,0,controlPoint)?.way
+  const id=way?.id??q.road?.way?.id
   if(control.rule==='left'&&id===171599787)return true
   if(control.rule==='levée'&&(id===171599787||id===1297372556))return true
-  if(control.rule==='ring'&&q.route?.at(q.s)?.way?.ring)return true
+  if(control.rule==='ring'&&way?.ring)return true
   if(Math.abs(across)>3.3)return false
   if(delta>2.65&&Math.abs(across)>1.67)return false
   return d>2.8||forward<7
@@ -85,7 +87,7 @@ export function approach(path,s,actor,traffic,clock,dt,speed){
     if(d<1.6||actor.passed===c)continue
     if(d>56)break
     if(c.kind==='traffic_signals'){
-      if(lightIsRed(path.at(c.s).way,clock))speed=Math.min(speed,Math.sqrt(Math.max(0,d-3.5)*7.5))
+      if(lightIsRed(path.at(c.s,0,controlPoint).way,clock))speed=Math.min(speed,Math.sqrt(Math.max(0,d-3.5)*7.5))
       continue
     }
     const turn=c.rule==='left'

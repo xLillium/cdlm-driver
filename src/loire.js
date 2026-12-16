@@ -1,3 +1,4 @@
+import {WATER} from './frame-budget.js'
 import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
 import * as T from 'three/webgpu'
 import {Fn,uniform,cameraPosition,cameraViewMatrix,texture,texture3DLevel,vec2,vec3,vec4,attribute,uv,float,fwidth,
@@ -447,8 +448,9 @@ export class Loire {
     const force=Math.abs(weather-this.lastWeather)>.156||Math.abs(this.level.value.x-h)>(main?0:.094)||
       this.level.value.y!==(main?RIVER_SLOPE:0)||
       Math.abs(this.lastSun-stage.daylight.utc)>.125
-    if(!force&&stage.frame-image.frame<interval&&image.strength.value&&
+    if(!force&&!stage.budget.cut&&stage.frame-image.frame<interval&&image.strength.value&&
        !image.moved(3.4,.986))return
+    if(!stage.budget.claim(WATER))return
     this.level.value.set(h,main?RIVER_SLOPE:0)
     this.lastWeather=weather;this.lastSun=stage.daylight.utc
     image.render(main?normal:Y,main?planeOffset:-h,low?448:high?1024:736,pass=>{

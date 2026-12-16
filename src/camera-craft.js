@@ -1,4 +1,4 @@
-import {Data3DTexture,DataUtils,HalfFloatType,LinearFilter,StorageBufferAttribute,StorageTexture,Vector2} from 'three/webgpu'
+import {Data3DTexture,DataUtils,HalfFloatType,LinearFilter,NodeUpdateType,StorageBufferAttribute,StorageTexture,Vector2} from 'three/webgpu'
 import {TemporalAA} from './taa-craft.js'
 import {Fn,If,uniform,wgslFn,workgroupArray,workgroupBarrier,invocationLocalIndex,storage,
   sampler,texture,storageTexture,texture3DLevel,globalId,ivec2,vec4,
@@ -321,11 +321,26 @@ export class CameraCraft {
     this.lut=stock()
     this.outputs=[hdr]
 
-    const draw=hdr.updateBefore.bind(hdr)
-    let glass,exposure,objects
-    hdr.updateBefore=frame=>{
-      const elapsed=stage.time-taa.time
+    // r187 isolates bindings by render nesting depth. A street pass below
+    // the grade RTT, and one below the extra photo RTT, each rebuild every
+    // object-specific instancing graph. Submit the same PassNode at depth
+    // zero as in prepareDrive, keeping all its MRT and post-resolve hooks.
+    image.updateBeforeType=NodeUpdateType.NONE
+    let elapsed,glass,exposure,objects
+    this.begin=()=>{
+      elapsed=stage.time-taa.time
       taa.begin(stage)
+      if(taa.locked)return
+      try{
+        optics.nightAir?.update()
+        image.updateBefore(stage)
+      }catch(error){
+        optics.viewport.restore(camera)
+        throw error
+      }
+    }
+    const draw=hdr.updateBefore.bind(hdr)
+    hdr.updateBefore=frame=>{
       // Reuse the converged negative, including wet cockpit glass. The
       // still lens, pupil, focus and white balance remain live downstream.
       const shutter=optics.lens.active?0:optics.shutter.travel.value.w
@@ -333,7 +348,6 @@ export class CameraCraft {
       if(taa.locked&&glass===glazing?.active&&exposure===shutter&&objects===traffic)return
       if(!taa.locked){
         try{
-          optics.nightAir?.update()
           draw(frame)
         }finally{
           optics.viewport.restore(camera)

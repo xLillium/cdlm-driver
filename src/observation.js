@@ -1,3 +1,4 @@
+import {MIRROR} from './frame-budget.js'
 import {CAPTURE_LAYER} from './survey.js'
 import {RearVisibility} from './rear-visibility.js'
 import * as T from 'three/webgpu'
@@ -99,7 +100,8 @@ export class Observation {
     }
     if(!visible)return
     this.mirrorClock+=dt
-    if(this.mirrorClock<(stage.quality==='performance'?.092:.046))return
+    if(!stage.budget.cut&&this.mirrorClock<(stage.quality==='performance'?.092:.046))return
+    if(!stage.budget.claim(MIRROR))return
     this.mirrorClock=0
     const rear=this.mirrorCam,renderer=stage.renderer
     model.root.updateMatrixWorld(true)

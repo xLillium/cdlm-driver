@@ -58,13 +58,21 @@ export function shareScreenSize(backend,screen=screenSize){
 export function renderStorage(backend){
   if(REVISION!=='187')return
   shareScreenSize(backend)
-  if(backend.isWebGLBackend&&typeof backend.createUniformBuffer==='function'){
+  if((backend.isWebGLBackend||backend.isWebGPUBackend)&&typeof backend.createUniformBuffer==='function'){
     const create=backend.createUniformBuffer
     backend.createUniformBuffer=function(group){
       const result=create.call(this,group)
       if(group.isUniformsGroup&&group._addedIndices instanceof Set&&
         Array.isArray(group._updateRanges)&&!group._addedIndices.size&&!group._updateRanges.length){
         group._addedIndices=group._updateRanges=new UniformRanges(group.uniforms.length)
+        // Matrix comparisons use the original doubles, independently of
+        // the GPU's float32 copy. Keep the CPU mirror unboxed. Leave mixed
+        // groups containing booleans alone (true !== 1 in Three's cache).
+        if(this.isWebGPUBackend&&group._values===null&&
+           group.uniforms.some(u=>u.isMatrix4Uniform)&&
+           !group.uniforms.some(u=>u.getType?.()==='bool')){
+          group._values=new Float64Array(group.buffer)
+        }
       }
       return result
     }

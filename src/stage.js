@@ -1,3 +1,4 @@
+import {FrameBudget,REGION} from './frame-budget.js'
 import sites from './landmarks.json'
 import * as T from 'three/webgpu'
 import {sunSplits} from './sun-splits.js'
@@ -49,6 +50,9 @@ class Survey extends T.Group {
   updateMatrixWorld(){}
 }
 export class Stage {
+  budget=new FrameBudget()
+  previousEye=new V()
+  previousLook=new T.Quaternion()
   constructor(canvas,settings={}){
     this.canvas=canvas
     this.scene=new T.Scene()
@@ -277,6 +281,7 @@ export class Stage {
     this.camera.updateProjectionMatrix()
   }
   resetTime(weather){
+    this.invalidate=true
     this.optics?.taa?.reset()
     if(this.skyIBL)this.optics.atmosphere.progress=-1
     this.overcast=weather.overcast??weather.rain??0
@@ -290,7 +295,7 @@ export class Stage {
     this.hour=sky.hour;this.dusk=sky.dusk
     this.wetness=roadWater(this.wetness,this.rain,this.hour,this.dusk,dt)
   }
-  update(dt,focus,weather){
+  update(dt,focus,weather,driving=true,cut=false){
     // The railway loads concurrently with the town. Both are present
     // before the first simulation tick, even on a cold download.
     if(this.railTraffic?.train){
@@ -304,42 +309,59 @@ export class Stage {
     const {sun,hemisphere,hour,dusk,daylight:sky,rain,overcast:cover,wetness:wet}=this
     const day=1-hour
     this.time+=dt;this.frame++
+    const {camera,budget}=this
+    const light=sky.lunar?sky.moon:sky.sun
+    const stream=driving&&dt>0&&this.backend==='WebGPU'
+    // Cuts require a coherent set of maps before the new view is shown.
+    // Stationary prints and replayed draws retain their normal exact cadence.
+    const jumped=this.invalidate||cut||this.focus.distanceToSquared(focus)>8**2||
+      this.previousEye.distanceToSquared(camera.position)>12**2||
+      Math.abs(this.previousLook.dot(camera.quaternion))<.96||
+      this.sunVector.distanceToSquared(light)>.064**2||
+      Math.abs(this.lastRain-rain)>.24||Math.abs(this.lastCover-cover)>.24
+    budget.begin(stream&&this.transport.reuse,this.backend==='WebGPU'&&(jumped||!!this.streaming&&!stream))
+    this.streaming=stream;this.invalidate=false
+    this.lastRain=rain;this.lastCover=cover
+    this.previousEye.copy(camera.position);this.previousLook.copy(camera.quaternion)
     this.focus.copy(focus)
-    this.sunVector.copy(sky.lunar?sky.moon:sky.sun)
+    this.sunVector.copy(light)
     alignSun(sun,this.sunVector,focus)
-    if(!this.transport.stagger)this.splits?.update(this.sunVector,focus)
+    if(!budget.live&&!this.transport.stagger)this.splits?.update(this.sunVector,focus)
     this.colour.at(sky,cover).apply(sun,hemisphere,this.ambientGain)
     this.air.update(sky,cover,rain,this.skylight.access,this.camera.position)
     this.lamps.strength.value=hour+dusk*.29+rain*day*.21
     this.skylight.update()
     this.optics.update()
     this.shower.update(dt)
-    this.mats.ground.userData.wet.value=wet
-    this.mats.ground.roughness=.963-wet*.238
-    this.mats.road.roughness=.97-wet*.62
-    this.mats.road.color.setScalar(1-wet*.40)
-    this.mats.paving.roughness=.85-wet*.52
-    this.mats.paving.color.setScalar(1-wet*.31)
-    this.mats.calade.roughness=.91-wet*.56
-    this.mats.calade.color.setScalar(1-wet*.34)
-    this.mats.ruban.roughness=.96-wet*.61
-    this.mats.ruban.color.setScalar(1-wet*.39)
-    this.mats.fonte.roughness=.91-wet*.53
-    this.mats.fonte.color.setScalar(1-wet*.27)
-    this.mats.cobbles.roughness=.91-wet*.57
-    this.mats.sidewalk.roughness=.91-wet*.48
-    this.mats.parking.roughness=.92-wet*.53
-    this.mats.stripe.roughness=.89-wet*.55
-    this.mats.repair.roughness=.94-wet*.63
-    this.mats.repair.color.setScalar(7.85-wet*3.1)
+    if(wet!==this.lastWet){
+      this.lastWet=wet
+      this.mats.ground.userData.wet.value=wet
+      this.mats.ground.roughness=.963-wet*.238
+      this.mats.road.roughness=.97-wet*.62
+      this.mats.road.color.setScalar(1-wet*.40)
+      this.mats.paving.roughness=.85-wet*.52
+      this.mats.paving.color.setScalar(1-wet*.31)
+      this.mats.calade.roughness=.91-wet*.56
+      this.mats.calade.color.setScalar(1-wet*.34)
+      this.mats.ruban.roughness=.96-wet*.61
+      this.mats.ruban.color.setScalar(1-wet*.39)
+      this.mats.fonte.roughness=.91-wet*.53
+      this.mats.fonte.color.setScalar(1-wet*.27)
+      this.mats.cobbles.roughness=.91-wet*.57
+      this.mats.sidewalk.roughness=.91-wet*.48
+      this.mats.parking.roughness=.92-wet*.53
+      this.mats.stripe.roughness=.89-wet*.55
+      this.mats.repair.roughness=.94-wet*.63
+      this.mats.repair.color.setScalar(7.85-wet*3.1)
+    }
     // Nothing changes membership while stationary or turning in place.
-    if(this.lastTileQuality!==this.quality||this.lastTilePosition.distanceToSquared(focus)>.64){
+    if((this.lastTileQuality!==this.quality||this.lastTilePosition.distanceToSquared(focus)>.64)&&budget.claim(REGION)){
       this.lastTilePosition.copy(focus)
       this.lastTileQuality=this.quality
       this.region.update(focus,this.quality==='performance'?.65:this.quality==='ultra'?1.32:1)
     }
     this.wind.update(this,dt)
-    this.woodland.update(focus)
+    this.woodland.update(focus,stream)
     this.parking?.update(focus,195,this.quality==='performance'?35:58)
     this.plants?.update(focus)
     if(this.backend==='WebGPU'){
@@ -361,12 +383,17 @@ export class Stage {
     this.tableService?.(this.camera.position)
   }
   draw(){
-    if(!this.inFrame)this.renderer.info.reset()
+    if(!this.inFrame){
+      this.renderer.info.reset()
+      // A caller replaying a completed simulation sample owns the full
+      // graph, including forced reflection captures for timestamp queries.
+      this.budget.begin(false)
+    }
     this.inFrame=false
     this.coach?.update()
     this.water.update()
-    if(this.transport.stagger)this.splits?.update(this.sunVector,this.focus,
-      this.mirrorFrame===this.frame||this.water.image.frame===this.frame)
+    if(this.budget.live||this.transport.stagger)this.splits?.update(this.sunVector,this.focus,
+      this.mirrorFrame===this.frame||this.water.image.frame===this.frame||this.coach?.captureFrame===this.frame)
     this.visibility?.update(this.camera)
     this.practicals?.clustered.update()
     this.optics.render()

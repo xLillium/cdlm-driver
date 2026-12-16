@@ -125,6 +125,8 @@ export class Atlas {
     this.chart=new Chart(this.net)
     this.canvas=el('mapView')
     this.mini=el('compass').getContext('2d')
+    const shade=this.vignette=this.mini.createRadialGradient(0,0,160,0,0,202)
+    shade.addColorStop(0,'#00000000');shade.addColorStop(1,'#00071180')
     this.list=nav.places;this.selection=nav.places[0];this.query=el('query')
     this.query.addEventListener('input',()=>{
       const q=normalize(this.query.value)
@@ -357,9 +359,7 @@ export class Atlas {
     c.restore()
     circle(c,0,0,29,'#38d3bd38','#70e7df94',2)
     arrow(c,0,0,player.yaw-heading,2.18)
-    const g=c.createRadialGradient(0,0,160,0,0,202)
-    g.addColorStop(0,'#00000000');g.addColorStop(1,'#00071180')
-    circle(c,0,0,201,g)
+    circle(c,0,0,201,this.vignette)
     c.restore()
     const nx=r+Math.sin(heading)*191,nz=r-Math.cos(heading)*191
     circle(c,nx,nz,21,light)

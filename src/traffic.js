@@ -15,11 +15,12 @@ const itineraries=[[0,2],[2,0],[1,2],[2,1],[0,4],[4,0],[3,7],[7,3],[6,0],[11,5],
 // Measure the stopped car along the approaching lane, including bends and
 // roundabouts where a straight-ahead ray can see it too late. Three centres
 // match the RIVE collision envelope. Do not stop a lane on another deck.
+const stoppingPoint={}
 function stoppingRoom(v,player){
   const dx=Math.sin(player.yaw)*1.29,dz=Math.cos(player.yaw)*1.29
   let room=Infinity
   for(let i=-1;i<=1;i++){
-    const n=v.route.nearest(player.x+i*dx,player.z+i*dz,v.s,v.s+53)
+    const n=v.route.nearest(player.x+i*dx,player.z+i*dz,v.s,v.s+53,stoppingPoint)
     if(n.s<v.s+.1||n.dist>2.42||Math.abs(v.route.heightAt(n.s)-player.y)>2.1)continue
     // Allow passing in a narrow opposing lane, at walking speed through
     // the pinch point. The nose sweeps wider than the lane in a bend.
@@ -44,6 +45,17 @@ export function joinLane(route,at,points){
   points.length=n
   points.unshift(route.at(at),route.at(at+2))
   return track(points,true)
+}
+
+function followingSpeed(car,q,dx,dz,desired){
+  if(q===car||Math.abs(q.x-car.x)>32||Math.abs(q.z-car.z)>32||Math.abs(q.y-car.y)>2.6)return desired
+  const x=q.x-car.x,z=q.z-car.z
+  const along=x*dx+z*dz,lateral=x*dz-z*dx
+  if(along<.5||along>31||Math.abs(lateral)>1.78)return desired
+  const cos=Math.cos(q.yaw-car.yaw)
+  if(cos<-.65&&Math.abs(lateral)>1.28||cos<.54&&along>8)return desired
+  const speed=Math.max(0,cos*q.speed)
+  return Math.min(desired,Math.max(0,speed+(along-6.1-car.speed*.64)*.96))
 }
 
 export class Traffic {
@@ -83,6 +95,7 @@ export class Traffic {
     // A guaranteed oncoming vehicle helps establish the width of the crossing.
     const reverse=this.routes[1]
     if(reverse){const n=reverse.nearest(-176,470);add(reverse,n.s,true)}
+    this.observers=[null,...this.cars]
     this.frame=0
   }
   continueRoute(car,player){
@@ -106,9 +119,14 @@ export class Traffic {
     for(let i=0;i<32;i++){
       const route=this.routes[Math.floor(this.rng()*this.routes.length)]
       const s=this.rng()*Math.min(130,route.length*.32)
-      const p=route.at(s)
-      if(dist(p,player)<250||this.cars.some(q=>q!==row&&dist(q,p)<20))continue
-      Object.assign(row,p,{s,route,active:true,stop:0,speed:7,waiting:0,brake:0})
+      const p=route.at(s,0,this.position)
+      if(dist(p,player)<250)continue
+      let blocked=false
+      for(const q of this.cars)if(q!==row&&dist(q,p)<20){blocked=true;break}
+      if(blocked)continue
+      Object.assign(row,p)
+      row.s=s;row.route=route;row.active=true
+      row.stop=0;row.speed=7;row.waiting=0;row.brake=0
       return
     }
     row.active=false
@@ -127,19 +145,23 @@ export class Traffic {
         v.speed=Math.min(v.speed,Math.sqrt(7*stoppingRoom(v,player)))
       }
     }
-    this.near=this.near.filter(v=>v.active&&dist(v,player)<225)
+    let n=0
+    for(const v of this.near)if(v.active&&dist(v,player)<225)this.near[n++]=v
+    this.near.length=n
     this.frame=0
   }
   step(player,wet=0,enabled=true){
-    if(!enabled){this.near=[];return}
+    if(!enabled){this.near.length=0;return}
     const tick=this.frame++%8===0
-    if(tick){this.near=[];this.observers=[player,...this.cars]}
-    for(const car of this.cars){
+    let count=0
+    if(tick)this.observers[0]=player
+    for(let i=0;i<this.cars.length;i++){
+      const car=this.cars[i]
       if(!car.active){if(tick)this.spawn(car,player);continue}
       const path=car.route
       if(car.s>path.length-4){
         this.continueRoute(car,player)
-        if(tick&&dist(player,car)<225)this.near.push(car)
+        if(tick&&dist(player,car)<225)this.near[count++]=car
         continue
       }
       if(tick){
@@ -152,30 +174,22 @@ export class Traffic {
         if(now.way.ring)desired=Math.min(desired,5.8)
         if(now.way.width<4.2)desired=Math.min(desired,8.2)
         const dx=-Math.sin(car.yaw),dz=-Math.cos(car.yaw)
-        const test=q=>{
-          if(q===car||!q.active&&q!==player||Math.abs(q.x-car.x)>32||Math.abs(q.z-car.z)>32||Math.abs(q.y-car.y)>2.6)return
-          const x=q.x-car.x,z=q.z-car.z
-          const along=x*dx+z*dz,lateral=x*dz-z*dx
-          if(along<.5||along>31||Math.abs(lateral)>1.78)return
-          const cos=Math.cos(q.yaw-car.yaw)
-          if(cos<-.65&&Math.abs(lateral)>1.28)return
-          if(cos<.54&&along>8)return
-          const speed=Math.max(0,cos*q.speed)
-          desired=Math.min(desired,Math.max(0,speed+(along-6.1-car.speed*.64)*.96))
-        }
-        test(player)
+        desired=followingSpeed(car,player,dx,dz,desired)
         if(distance<55&&Math.abs(player.speed)<2.5){
           const room=stoppingRoom(car,player)
           desired=Math.min(desired,Math.sqrt(7*room),Math.max(0,room-.58*car.speed))
         }
-        for(const q of this.cars)test(q)
+        for(let j=0;j<this.cars.length;j++){
+          const q=this.cars[j]
+          if(q.active)desired=followingSpeed(car,q,dx,dz,desired)
+        }
         desired=approach(path,car.s,car,this.observers,this.frame*STEP,8*STEP,desired)
         if(this.net.railTraffic)desired=this.net.railTraffic.limit(car,desired)
         if(car.stop>0)desired=0
         car.accel=clamp((desired-car.speed)*2.12,-6.8,2.1)
         car.brake=car.accel<-.8?1:0
         car.steer=clamp(angle(near.yaw-now.yaw)*.57,-.6,.6)
-        if(distance<225)this.near.push(car)
+        if(distance<225)this.near[count++]=car
         if(car.waiting>25&&distance>245){this.spawn(car,player);continue}
       }
       car.stop=Math.max(0,car.stop-STEP)
@@ -187,13 +201,21 @@ export class Traffic {
       car.yaw+=angle(p.yaw-car.yaw)*(1-Math.exp(-STEP*14))
       car.pitch=Math.atan2(path.heightAt(car.s+1.6)-path.heightAt(car.s-1.6),3.2)
     }
+    if(tick)this.near.length=count
   }
 }
 
 export class TrafficModels {
+  list=[]
   constructor(stage,factory){
     this.stage=stage;this.factory=factory
     this.active=new Map();this.pools={}
+    this.release=(model,agent)=>{
+      if(this.list.includes(agent))return
+      model.root.removeFromParent()
+      const bin=this.pools[agent.id]??=[]
+      bin.push(model);this.active.delete(agent)
+    }
   }
   create(id){
     const model=this.factory(id,true)
@@ -207,7 +229,10 @@ export class TrafficModels {
     for(const list of Object.values(this.pools))for(const model of list)model.finish?.enable(on)
   }
   prepare(){
-    for(const id of ['traffic','city','estate','van']){
+    // Cover a crowded junction plus passing traffic. A denser queue may
+    // borrow more rigs, all sharing the same warmed geometry and shaders.
+    const count=this.stage.backend==='WebGPU'?6:1
+    for(const id of ['traffic','city','estate','van'])for(let i=0;i<count;i++){
       const model=this.create(id)
       model.root.visible=false
       this.stage.scene.add(model.root)
@@ -215,16 +240,19 @@ export class TrafficModels {
       bin.push(model)
     }
   }
-  update(dt,player,traffic,extra=[]){
-    const list=traffic.near.filter(q=>q.active&&dist(q,player)<195)
-    list.push(...extra)
+  finishPreparation(){
+    // Hidden descendants still participate in scene matrix propagation.
+    // Keep the compiled rigs off the scene graph until they are occupied.
+    for(const bin of Object.values(this.pools))for(const model of bin)model.root.removeFromParent()
+  }
+  update(dt,player,traffic,extra=null){
+    const list=this.list
+    let n=0
+    for(const q of traffic.near)if(q.active&&dist(q,player)<195)list[n++]=q
+    if(extra)for(const q of extra)list[n++]=q
+    list.length=n
     const world=this.stage.scene
-    for(const [agent,model] of this.active){
-      if(list.includes(agent))continue
-      world.remove(model.root)
-      const bin=this.pools[agent.id]??=[]
-      bin.push(model);this.active.delete(agent)
-    }
+    this.active.forEach(this.release)
     for(const agent of list){
       let model=this.active.get(agent)
       if(!model){

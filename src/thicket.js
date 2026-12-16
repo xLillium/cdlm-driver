@@ -35,11 +35,13 @@ export const FADE=6, MARGIN=4
 const plant=attribute('plantRange','vec4')
 
 // Both nursery tiers and their projections share these exact survey values.
-export function treeForm(row,id,tree){
-  const [x,z,y,h,r]=row,w=r/tree.r
-  return {x,z,base:y-.02,yaw:id*2.399963,w,sy:h/tree.h,
-    depth:w*(.94+.08*Math.cos(x*16.36+z)),shade:.771+.16*Math.sin(x*13.13+z*28.69),
-    warmth:.063*Math.sin(x*1.35-z*.822+id)}
+export function treeForm(row,id,tree,out={}){
+  const x=row[0],z=row[1],w=row[4]/tree.r
+  out.x=x;out.z=z;out.base=row[2]-.02;out.yaw=id*2.399963;out.w=w;out.sy=row[3]/tree.h
+  out.depth=w*(.94+.08*Math.cos(x*16.36+z))
+  out.shade=.771+.16*Math.sin(x*13.13+z*28.69)
+  out.warmth=.063*Math.sin(x*1.35-z*.822+id)
+  return out
 }
 
 // Far crowns have a fixed geographic anchor. The street and auxiliary
