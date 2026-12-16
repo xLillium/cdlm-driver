@@ -70,7 +70,12 @@ export class WetStreet {
       const dry=stage.optics.wetness.oneMinus()
       const width=smoothstep(.86,.99,factor).mul(dry).mul(open).mul(glancing.pow2())
       const far=smoothstep(52*52,142*142,dot(view,view)).oneMinus()
-      return asphalt.mul(width).mul(far)
+      if(!stage.skyIBL)return asphalt.mul(width).mul(far)
+      // Only dry asphalt receives this grazing return from the upper sky.
+      const {night,dusk,overcast}=stage.optics
+      const twilight=dusk.add(night.mul(.6)).mul(overcast.oneMinus())
+      const sheen=stage.skylight.sky.mul(vec3(.005,.011,.029)).mul(twilight)
+      return asphalt.add(sheen).mul(width).mul(far)
     })()
     const body=paintFill(stage,true),livery=paintFill(stage,false)
     stage.renderer.contextNode.value.getOutput=(color,builder)=>{
@@ -202,14 +207,15 @@ export class WetStreet {
         // Off-screen rays continue in world space. Micro-rippled paving
         // sees a broader sky lobe than a pool between the same stones.
         const rough=pool.mul(-.235).add(.38)
+        const storm=stage.optics.overcast.mul(stage.optics.night.oneMinus())
         const sky=stage.skyIBL.specular(viewToWorld.mul(bounce),rough)
-          .mul(mix(float(.34),float(.14),stage.optics.night))
+          .mul(mix(float(.34),float(.14),stage.optics.night).add(storm.mul(.072)))
         const q=bounce.xy.mul(focal).mul(vec2(.5,-.5)).div(bounce.z.negate().max(.1)).add(.5)
         const edge=smoothstep(.41,.5,abs(q.x.sub(.5)).max(abs(q.y.sub(.5)))).oneMinus()
         const distant=smoothstep(160,610,sceneAt(q)).mul(edge).mul(pool)
         const ambient=mix(mix(pixel.rgb,sky,.58),color.sample(q).level(0).rgb.min(.83),distant.mul(.68))
         const reflection=mix(ambient,reflected.rgb,reflected.a.mul(.95))
-        const weight=film.mul(fresnel.add(pool.mul(.135))).min(.89)
+        const weight=film.mul(fresnel.add(pool.mul(.135))).mul(storm.mul(.12).add(1)).min(.89)
         pixel.rgb.assign(mix(pixel.rgb,reflection,weight))
         const catchLight=sky.mul(stage.optics.night.mul(3.2).add(1)).add(reflection.mul(.69)).add(pixel.rgb.mul(.31))
         pixel.rgb.addAssign(catchLight.mul(glint).mul(wetness))

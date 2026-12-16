@@ -48,6 +48,21 @@ function limit(rgb){
   return rgb.mul(x.mul(.34).div(x.add(.34)).add(.74).div(peak))
 }
 
+// Keep contrast in the narrow reflected lobe. The ungraded source still
+// feeds SH and the broad roughness bands, especially on cloth and masonry.
+function gloss(stage,rgb,d,roughness){
+  const {night,overcast,dusk}=stage.optics
+  const upper=smoothstep(-.02,.16,d.y)
+  const weight=smoothstep(.095,.49,roughness).oneMinus().mul(upper)
+  const luma=dot(rgb,vec3(.2126,.7152,.0722))
+  const breaks=luma.sub(.42).mul(1.82).add(.46).clamp(.065,1.055)
+  const silver=mix(vec3(breaks),rgb,night)
+  const moon=rgb.sub(.066).mul(vec3(1.86,1.85,1.9)).add(vec3(.103,.111,.134))
+  const cobalt=vec3(.012,.036,.105).mul(dusk).mul(smoothstep(.09,.48,d.y))
+  const clear=mix(rgb.add(cobalt),moon.max(.008),night).min(1.08)
+  return mix(rgb,mix(clear,silver,overcast),weight)
+}
+
 function capture(stage,source,atlas,fill,beam){
   const {atmosphere:air,dusk,night,overcast,rain}=stage.optics
   return Fn(()=>{
@@ -71,9 +86,16 @@ function capture(stage,source,atlas,fill,beam){
       const scattering=mix(neutral,vec3(.108,.214,.337),golden)
       const diffusion=scattering.mul(fill).mul(night.oneMinus()).add(vec3(.031,.053,.081).mul(night))
       const aureole=vec3(.53,.246,.048).mul(sunward).mul(d.y.mul(-3.3).exp())
-      const opposite=vec3(.005,.04,.101).mul(bearing.negate().max(0).pow2())
+      // Short wavelengths dominate the zenith and the hemisphere facing
+      // away from the sun. Leave the low western aureole and ground warm.
+      const opposite=vec3(-.075,.088,.29).mul(bearing.negate().max(0).pow2())
+      const zenith=smoothstep(.14,.79,d.y)
+      const high=vec3(-.027,.014,.112).mul(zenith).mul(sunward.oneMinus())
+      const lunar=dot(d,air.celestial.moon).saturate().pow(14)
+      const moon=vec3(-.005,.002,.033).mul(zenith.mul(.5).add(.5))
+        .add(vec3(.031,.044,.081).mul(lunar)).mul(night).mul(clear)
       const exposure=mix(vec3(.85,.85,.77),vec3(.76,.83,.88),golden)
-      rgb.assign(silver.mul(exposure).add(diffusion).add(aureole.add(opposite).mul(golden)))
+      rgb.assign(silver.mul(exposure).add(diffusion).add(aureole.add(opposite).add(high).mul(golden)).add(moon).max(0))
     })
     If(d.y.lessThan(0),()=>{
       // Open meadow at nadir grades into tuffeau and warm town walls
@@ -90,7 +112,7 @@ function capture(stage,source,atlas,fill,beam){
     })
     const bounded=vec4(limit(rgb),1).toVar()
     textureStore(source,p,bounded).toWriteOnly()
-    textureStore(atlas,p,bounded).toWriteOnly()
+    textureStore(atlas,p,vec4(gloss(stage,bounded.rgb,d,float(0)),1)).toWriteOnly()
   })().compute([Math.ceil((size+2)/8),Math.ceil((size+2)/8),1],[8,8,1]).setName('Sky capture')
 }
 
@@ -111,7 +133,7 @@ export function ggxSamples(roughness,count){
   return points
 }
 
-function prefilter(source,atlas){
+function prefilter(stage,source,atlas){
   // Pack all eight sizes into one dispatch. Each group owns an 8x8 tile
   // with a uniform loop length. No dependencies between roughness levels.
   const tiles=[],kernels=[],ranges=[]
@@ -143,7 +165,8 @@ function prefilter(source,atlas){
       const at=octUV(l).mul(size).add(1).div(size+2)
       sum.addAssign(src.sample(at).level(0).rgb.mul(tap.w))
     })
-    textureStore(atlas,ivec2(p.x,p.y.add(band.y)),vec4(sum,1)).toWriteOnly()
+    const filtered=gloss(stage,sum,n,float(tile.z.add(1)).div(levels))
+    textureStore(atlas,ivec2(p.x,p.y.add(band.y)),vec4(filtered,1)).toWriteOnly()
   })().compute([tiles.length/4,1,1],[8,8,1]).setName('Sky GGX')
 }
 
@@ -235,7 +258,7 @@ export class SkyIBL {
     const atlas=target(extent[1],'Touraine · GGX')
     const coefficients=new StorageBufferAttribute(9,4)
     this.passes=[capture(stage,source,atlas,this.fill,this.beam),
-      prefilter(source,atlas),...project(source,coefficients)]
+      prefilter(stage,source,atlas),...project(source,coefficients)]
     this.passes.name='Sky IBL'
     const sh=storage(coefficients,'vec4',9).toReadOnly()
     // Cosine convolution divided by pi. Three multiplies the diffuse

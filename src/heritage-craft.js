@@ -232,8 +232,8 @@ class HeritageLight extends T.PhysicalLightingModel {
       // return through the underside. Keep the direct yarn relief intact.
       const {dusk,overcast}=this.stage.optics
       const low=dusk.mul(overcast.oneMinus())
-      const fibre=mix(vec3(1.04,1.08,.78),vec3(1.53,1.22,.55),low)
-      const linen=diffuseColor.rgb.max(0).sqrt().mul(vec3(1,.86,.43))
+      const fibre=mix(vec3(1.04,1.08,.78),vec3(1.76,1.15,.39),low)
+      const linen=diffuseColor.rgb.max(0).sqrt().mul(mix(vec3(1,.86,.43),vec3(1.14,.815,.315),low))
       const incident=this.stage.skylight.sky.mul(this.cloth).mul(low.mul(.29).add(.105))
       indirectDiffuse.mulAssign(mix(vec3(1),fibre,this.cloth))
       indirectDiffuse.addAssign(incident.mul(linen))
