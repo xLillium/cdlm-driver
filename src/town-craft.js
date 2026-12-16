@@ -499,7 +499,7 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
   return m
 }
 
-export async function dressTown(stage,net){
+export async function dressTown(stage,net,yieldFrame){
   const {mats,batches}=stage
   const rooms=await tex('logis',true,false)
   const replace=(key,make)=>{
@@ -510,13 +510,16 @@ export async function dressTown(stage,net){
     for(const {obj} of rows)obj.material=m
   }
   const frames=casements(batches.filter(t=>t.obj.material===mats.facades).map(t=>t.part))
+  await yieldFrame()
   replace('facades',(source,parts)=>townhouseWindows(source,stage,rooms,apertures(parts)))
   for(const key of ['slate','tiles'])replace(key,(source,parts)=>roof(source,parts,stage,key==='tiles'))
+  await yieldFrame()
   const pavement=new Pavement(net)
   const walls=new Map()
   for(const key of ['render','stone','gables','gardenWall','rubble']){
     const parts=batches.filter(t=>t.obj.material===mats[key]).map(t=>t.part)
     if(parts.length)walls.set(key,pavement.walls(parts))
+    await yieldFrame()
   }
   pavement.plinths(batches.filter(t=>t.obj.name==='houses / detail').map(t=>t.part))
   const above=pavement.finish(),lime=limeFloat()

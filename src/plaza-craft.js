@@ -1,5 +1,6 @@
+import {surveySteps} from './survey-steps.js'
 import * as T from 'three/webgpu'
-import {attribute,cameraPosition,cameraViewMatrix,dFdx,dFdy,dot,float,fwidth,materialColor,mix,normalMap,normalViewGeometry,
+import {attribute,cameraPosition,cameraViewMatrix,dFdx,dFdy,dot,float,fwidth,materialColor,materialReference,mix,normalMap,normalViewGeometry,
   normalWorldGeometry,output,positionWorld,smoothstep,texture,uv,vec2,vec3,vec4} from 'three/tsl'
 import {Grid,clamp,random,smooth} from './math.js'
 import {copyPositions} from './landmark-streams.js'
@@ -33,43 +34,9 @@ const beds=[
     [[a,y-1.534],[b,y-1.534],[b,y+1.472],[a,y+1.472]])
 ].map(loop=>loop.map(([u,v])=>mairie.at(u,-v)))
 
-// 2.4 mm texels. Fractured, differently oriented stones have a flat crown,
-// a narrow crushed rim and a bed of fines. Pack the two slopes, diffuse
-// reflectance and the brush comb separately so minification averages each.
-function limestone(tile){
-  const n=512,rand=random(371317),bytes=new Uint8ClampedArray(n*n*4)
-  const height=new Float32Array(n*n),at=(x,z)=>(z&511)*n+(x&511)
-  for(let z=0;z<n;z++){
-    let streak=rand()
-    for(let x=0;x<n;x++){
-      const i=at(x,z)
-      streak+=.095*(rand()-streak)
-      height[i]=rand()*.21
-      bytes[4*i+2]=73+rand()*74
-      bytes[4*i+3]=40+streak*136+rand()*41
-    }
-  }
-  for(let i=0;i<11600;i++){
-    const x=rand()*n,z=rand()*n,r=1.1+rand()**3*4.9,a=rand()*6.28
-    const c=cos(a)/r,s=sin(a)/r,k=1+rand()*.86
-    const light=rand()<.094?18+rand()*44:125+rand()*123
-    const top=.24+rand()*.54
-    for(let j=floor(z-r);j<=z+r;j++)for(let m=floor(x-r);m<=x+r;m++){
-      const u=(m-x)*c+(j-z)*s,v=((j-z)*c-(m-x)*s)*k
-      const d=max(abs(u),abs(v),abs(u*.72+v*.78),abs(u*.59-v*.84))
-      if(d>1)continue
-      const t=at(m,j),h=top*min(1,(1-d)*3.9)
-      if(height[t]>h+.07)continue
-      height[t]=h+.06*u
-      bytes[4*t+2]=light*(.67+.33*min(1,(1-d)*5))+rand()*16
-    }
-  }
-  for(let z=0;z<n;z++)for(let x=0;x<n;x++){
-    const i=at(x,z)*4
-    bytes[i]=128+139*(height[at(x-1,z)]-height[at(x+1,z)])
-    bytes[i+1]=128+139*(height[at(x,z-1)]-height[at(x,z+1)])
-  }
-  const map=tile(new Uint8Array(bytes.buffer),n,'Touraine · grave et silex')
+function limestone(tile,bytes){
+  const n=512
+  const map=tile(bytes,n,'Touraine · grave et silex')
   map.anisotropy=4
   return map
 }
@@ -80,24 +47,9 @@ function limestone(tile){
 const charts=[[158,-40],[285,-24],[143,-287],[-582,-388]]
 const lake=[810,-615]
 const turning=[240,6]
-function contacts(net){
-  const size=2048,bytes=new Uint8Array(size*size*4)
-  function stroke(origin,slot,channel,x,z,u,v,r,strength=1){
-    const l=origin[0],t=origin[1]
-    if(min(x,u)>l+128+r||max(x,u)<l-r||min(z,v)>t+128+r||max(z,v)<t-r)return
-    const dx=u-x,dz=v-z,inv=1/(dx*dx+dz*dz||1)
-    const offset=(slot&1)*1024+(slot>>1)*1024*size
-    const end=min(1023,floor((max(z,v)+r-t)*8)),right=min(1023,floor((max(x,u)+r-l)*8))
-    for(let j=max(0,floor((min(z,v)-r-t)*8));j<=end;j++){
-      for(let i=max(0,floor((min(x,u)-r-l)*8));i<=right;i++){
-        const a=l+(i+.5)/8-x,b=t+(j+.5)/8-z,h=clamp((a*dx+b*dz)*inv,0,1)
-        const d=hypot(a-h*dx,b-h*dz)
-        if(d>r)continue
-        const k=4*(offset+i+j*size)+channel
-        bytes[k]=max(bytes[k],strength*255*(1-smooth(r*.11,r,d)))
-      }
-    }
-  }
+export function contactStrokes(net){
+  const strokes=[]
+  const stroke=(...args)=>strokes.push(args)
   for(const [slot,origin] of charts.entries()){
     const [x,z]=origin,seen=new Set()
     for(let a=x;a<=x+128;a+=4)for(let b=z;b<=z+128;b+=4){
@@ -182,7 +134,11 @@ function contacts(net){
   sweep([stop.at(24,1.53),stop.at(9.7,1.54),[282.4,59.25],[276.6,65.9],[279.1,72.4],
     [288.3,73.43],gare.at(-49,-15.38)],.94)
   sweep([[267.5,74.62],[281,73.3],[290,68.45],[299.3,65.38],gare.at(-36,-16.53)],.61)
-  const map=new T.DataTexture(bytes,size,size)
+  return strokes
+}
+
+function contacts(bytes){
+  const map=new T.DataTexture(bytes,2048,2048)
   map.name='Langeais · seuils et circulation'
   map.magFilter=map.minFilter=T.LinearFilter
   map.needsUpdate=true
@@ -267,7 +223,7 @@ function dalles(m,stage,street,detail,site,axis,kind){
     .select(vec2(gare.x,gare.z),vec2(mairie.x,mairie.z)))
   const local=kind==='parvis'?p.sub(origin):p
   let st=vec2(dot(local,axis),dot(local,across))
-  let pitch=kind==='walk'?vec2(.91,.606):vec2(1.18,.786)
+  let pitch=kind==='walk'?materialReference('userData.slabPitch','vec2'):vec2(1.18,.786)
   if(kind==='parvis'){
     const north=p.x.greaterThan(285).and(st.y.lessThan(-14)).and(st.x.greaterThan(-33.08)).and(st.x.lessThan(21))
     // Keep the bevel normals in the same frame as the unrolled joints.
@@ -316,8 +272,8 @@ function dalles(m,stage,street,detail,site,axis,kind){
   const contact=edge.mul(fines.g.mul(.41).add(.74)).clamp()
   const tone=chip.mul(.49).add(brush.mul(.19)).add(brushMark.mul(.104)).add(dust.mul(.16))
     .add(dye.mul(.195)).add(1).sub(strip.mul(.24)).sub(groove).sub(site.b.mul(.083))
-  const tint=kind==='parvis'?vec3(.595,.609,.636):kind==='cycle'?vec3(.49,.173,.155):
-    kind==='concrete'?vec3(.366,.349,.32):vec3(.406,.374,.321)
+  const tint=kind==='parvis'?vec3(.595,.609,.636):kind==='concrete'?vec3(.366,.349,.32):
+    materialReference('userData.slabTint','vec3')
   const slab=tint.mul(tone.max(.105)).mul(vec3(dye.mul(.06).add(1),1,dye.mul(-.073).add(1)))
   const stone=slab.mul(mix(vec3(1),vec3(.68,.7,.54),contact))
     .mul(wet.mul(contact.mul(-.12).sub(.29)).add(1))
@@ -361,7 +317,7 @@ function grave(m,stage,street,detail,site,lot){
 }
 
 function paving(stage,net,street,detail){
-  const {mats,batches}=stage,{site,lake:bank,civic:plaza,wheels}=contacts(net)
+  const {mats,batches}=stage,{site,lake:bank,civic:plaza,wheels}=contacts(stage.rasters.contacts)
   const {slope,chip,dust,fines}=detail
   const wet=stage.optics.wetness
   const replace=new Map()
@@ -380,7 +336,15 @@ function paving(stage,net,street,detail){
     p.y.lessThan(-165).select(along(boyer),vec2(.5145,-.8575)))
   for(const key of ['sidewalk','concrete','cycle']){
     const m=material(key,'Dallage · '+key)
-    dalles(m,stage,street,detail,site,town,key==='sidewalk'?'walk':key)
+    if(key!=='concrete'){
+      const walk=key==='sidewalk'
+      m.userData.slabPitch=walk?new T.Vector2(.91,.606):new T.Vector2(1.18,.786)
+      m.userData.slabTint=walk?new T.Vector3(.406,.374,.321):new T.Vector3(.49,.173,.155)
+    }
+    if(key==='cycle'){
+      for(const field of ['colorNode','aoNode','emissiveNode','roughnessNode','normalNode','outputNode','rainFilm'])
+        m[field]=mats.sidewalk[field]
+    }else dalles(m,stage,street,detail,site,town,key==='sidewalk'?'walk':key)
   }
   const lot=material('repair','Place Léon Boyer · grave calcaire',true)
   grave(lot,stage,street,detail,site,true)
@@ -504,7 +468,10 @@ function reserveSolids(grid,quarters){
 // Invert the usual spatial query: index just the proposed footprints, then
 // stream the scene once. This includes faces spanning a tile with no vertex
 // inside it. The temporary index and all source streams die after assembly.
-export function surveyPlaza(stage,net,requests){
+export function surveyPlaza(stage,net,requests,yieldFrame){
+  return surveySteps(plazaSteps(stage,net,requests),yieldFrame)
+}
+function* plazaSteps(stage,net,requests){
   const grid=new Grid(2),cars=new Grid(6)
   const reach=requests.reduce((r,q)=>max(r,q.rx,q.rz),0)
   for(const car of net.map.parked??[]){
@@ -521,11 +488,26 @@ export function surveyPlaza(stage,net,requests){
     // query conservative even when overlapping corners cross grid cells.
     else grid.rect(x-rx,z-rz,x+rx,z+rz,q,q.type==='resin'?.43:.015)
   }
+  // A sparse row index clips long triangles to occupied cells. The old
+  // nested scan could probe every empty 2 m cell under a distant vista.
+  const rows=new Map()
+  for(const [key,list] of grid.buckets){
+    const j=Math.round(key/65536),i=key-j*65536
+    let row=rows.get(j)
+    if(!row)rows.set(j,row={lo:i,hi:i,low:Infinity,high:-Infinity})
+    row.lo=min(i,row.lo);row.hi=max(i,row.hi)
+    for(const q of list){
+      row.low=min(row.low,q.y-.58);row.high=max(row.high,q.y+.58)
+    }
+  }
   const bounds=new T.Box3()
   function nearby(box){
     const a=floor(box.min.x/2),b=floor(box.max.x/2),c=floor(box.min.z/2),d=floor(box.max.z/2)
-    if((b-a)*(d-c)>10000)return true
-    for(let i=c;i<=d;i++)for(let j=a;j<=b;j++)if(grid.buckets.has(j+i*65536))return true
+    for(let i=c;i<=d;i++){
+      const row=rows.get(i)
+      if(!row||box.min.y>row.high||box.max.y<row.low)continue
+      for(let j=max(row.lo,a),end=min(b,row.hi);j<=end;j++)if(grid.buckets.has(j+i*65536))return true
+    }
     return false
   }
   let stamp=0
@@ -537,33 +519,37 @@ export function surveyPlaza(stage,net,requests){
       const z0=min(p[a+2],p[b+2],p[c+2]),z1=max(p[a+2],p[b+2],p[c+2])
       const y0=min(p[a+1],p[b+1],p[c+1]),y1=max(p[a+1],p[b+1],p[c+1])
       stamp++
-      for(let j=floor(z0/2);j<=floor(z1/2);j++)for(let k=floor(x0/2);k<=floor(x1/2);k++){
-        const list=grid.buckets.get(k+j*65536)
-        if(!list)continue
-        for(const q of list){
-          if(q.blocked||q.last===stamp||y0>q.y+.58||y1<q.y-.58||
-            x0>q.x+q.rx+.015||x1<q.x-q.rx-.015||z0>q.z+q.rz+.015||z1<q.z-q.rz-.015)continue
-          q.last=stamp
-          if(ground&&ground!==q.code)continue
-          const poly=intersect(q,p,a,b,c,ground?0:.014)
-          if(!poly.length)continue
-          if(!ground){
-            if(poly.some(v=>v[2]>=q.minY-.025)&&poly.some(v=>v[2]<=q.maxY+.095))q.blocked=true
-            continue
-          }
-          if(poly.some(v=>abs(v[2]-q.y)>.46))continue
-          for(const [u,v,h] of poly){
-            q.minY=min(q.minY,h);q.maxY=max(q.maxY,h)
-            if(q.type==='scatter'&&abs(h-q.y-u*q.dx-v*q.dz)>.0012)q.blocked=true
-          }
-          const [u,v]=poly[0]
-          for(let t=2;t<poly.length;t++){
-            let l=poly[t-1],r=poly[t]
-            const cross=(l[0]-u)*(r[1]-v)-(r[0]-u)*(l[1]-v)
-            if(abs(cross)<1e-8)continue
-            if(cross>0)[l,r]=[r,l]
-            q.vertices?.push(poly[0],l,r)
-            q.area+=abs(cross)*.5
+      for(let j=floor(z0/2);j<=floor(z1/2);j++){
+        const row=rows.get(j)
+        if(!row||y0>row.high||y1<row.low)continue
+        for(let k=max(row.lo,floor(x0/2)),end=min(row.hi,floor(x1/2));k<=end;k++){
+          const list=grid.buckets.get(k+j*65536)
+          if(!list)continue
+          for(const q of list){
+            if(q.blocked||q.last===stamp||y0>q.y+.58||y1<q.y-.58||
+              x0>q.x+q.rx+.015||x1<q.x-q.rx-.015||z0>q.z+q.rz+.015||z1<q.z-q.rz-.015)continue
+            q.last=stamp
+            if(ground&&ground!==q.code)continue
+            const poly=intersect(q,p,a,b,c,ground?0:.014)
+            if(!poly.length)continue
+            if(!ground){
+              if(poly.some(v=>v[2]>=q.minY-.025)&&poly.some(v=>v[2]<=q.maxY+.095))q.blocked=true
+              continue
+            }
+            if(poly.some(v=>abs(v[2]-q.y)>.46))continue
+            for(const [u,v,h] of poly){
+              q.minY=min(q.minY,h);q.maxY=max(q.maxY,h)
+              if(q.type==='scatter'&&abs(h-q.y-u*q.dx-v*q.dz)>.0012)q.blocked=true
+            }
+            const [u,v]=poly[0]
+            for(let t=2;t<poly.length;t++){
+              let l=poly[t-1],r=poly[t]
+              const cross=(l[0]-u)*(r[1]-v)-(r[0]-u)*(l[1]-v)
+              if(abs(cross)<1e-8)continue
+              if(cross>0)[l,r]=[r,l]
+              q.vertices?.push(poly[0],l,r)
+              q.area+=abs(cross)*.5
+            }
           }
         }
       }
@@ -579,11 +565,11 @@ export function surveyPlaza(stage,net,requests){
     // The valley and vista are distant duplicate LODs. Neither carries
     // contact geometry. Painted lines remain blockers for surface details.
     if(!code&&['vista','ground','skyline'].includes(part.g.m))continue
-    if(code)scan(part.pos,part.index,code)
+    if(code){scan(part.pos,part.index,code);yield}
     else obstacles.push(part)
   }
   reserveSolids(grid,net.map.quarters)
-  for(const part of obstacles)scan(part.pos,part.index)
+  for(const part of obstacles){scan(part.pos,part.index);yield}
   function mesh(g,m){
     if(!g.boundingBox)g.computeBoundingBox()
     if(!nearby(bounds.copy(g.boundingBox).applyMatrix4(m)))return
@@ -591,16 +577,23 @@ export function surveyPlaza(stage,net,requests){
     copyPositions(p,0,pos,m)
     scan(p,g.index?.array)
   }
-  for(const {high,low} of stage.landmarks)for(const obj of [high,low])obj?.traverse(o=>{
-    if(o.isMesh&&o.layers.mask!==(1<<SUN_LAYER))mesh(o.geometry,o.matrixWorld)
-  })
+  for(const {high,low} of stage.landmarks)for(const obj of [high,low]){
+    obj?.traverse(o=>{
+      if(o.isMesh&&o.layers.mask!==(1<<SUN_LAYER))mesh(o.geometry,o.matrixWorld)
+    })
+    yield
+  }
   // Dynamic LOD may hide the close hedge or a whole furniture group.
   // Reserve its real installed geometry even before the first update.
-  if(stage.plants)for(const rows of stage.plants.cells.values())for(const row of rows)
-    for(const tier of stage.plants.groups[row.group])for(const m of tier.meshes)mesh(m.geometry,row.matrix)
+  if(stage.plants)for(const cell of stage.plants.cells.values()){
+    for(const row of cell)for(const tier of stage.plants.groups[row.group])
+      for(const m of tier.meshes)mesh(m.geometry,row.matrix)
+    yield
+  }
   const matrix=new T.Matrix4()
   for(const o of stage.scene.children)if(o.isInstancedMesh&&o.name.startsWith('Ville fleurie / ')){
     for(let i=0;i<o.count;i++){o.getMatrixAt(i,matrix);mesh(o.geometry,matrix)}
+    yield
   }
   // Reject incomplete TIN coverage even on the smallest gutter chip.
   // Curvature can bring a grate into a neighbouring edge dash on a bend.
@@ -1019,11 +1012,11 @@ export function gratePose(q){
   return new T.Matrix4().set(-s,0,c,x, -dv,1,du,y+.0012, -c,0,-s,z, 0,0,0,1)
 }
 
-export function dressPlazas(stage,net,street){
-  const detail=aggregate(limestone(street.tile),street.grain)
+export async function dressPlazas(stage,net,street,yieldFrame){
+  const detail=aggregate(limestone(street.tile,stage.rasters.rock),street.grain)
   const {bank,plaza}=paving(stage,net,street,detail)
   const rows=proposals(stage,net)
-  surveyPlaza(stage,net,rows)
+  await surveyPlaza(stage,net,rows,yieldFrame)
   const groups=new Map(),materials=new Map(),debris=fragments(stage),meshes=[]
   for(const q of rows){
     if(q.blocked)continue

@@ -68,10 +68,45 @@ function overlaps(t,x,z,r){
 const districts=[[180,-35,234,17],[174,-132,222,-78],[26,-72,62,-25]]
 const cell=(i,j)=>i+j*65536
 const bedMargin=.75,furnitureMargin=.4,doorMargin=1.45
-function obstacleIndex(stage,net){
+const benches=[[juillet(-90,-23.9),2.18,0xfff5e4],[juillet(-81,-23.1),2.24,0xeee7d8]]
+const bins=[juillet(-88.21,-23.6),juillet(-79.25,-22.87),thiers[2].point(8.16,.98)]
+const pots=[[thiers[6].point(6.42,1.04),0xc57850,true],[thiers[7].point(6.29,1.11),0x555458,false]]
+
+// Only these quarter-metre cells can be read by the furniture, lawns
+// or drainage surveys. A summed-area table rejects a whole mesh (then
+// individual triangles) in four reads before any terrain sampling.
+function surveyWindow(box,sites){
+  const [x0,z0,x1,z1]=box
+  const w=(x1-x0)*4+2,h=(z1-z0)*4+2
+  const cells=new Uint32Array(w*h)
+  const col=x=>min(w-1,max(1,floor(x*4)-x0*4+1))
+  const row=z=>min(h-1,max(1,floor(z*4)-z0*4+1))
+  function mark(x,z,u,v,r){
+    if(x-r>x1||u+r<x0||z-r>z1||v+r<z0)return
+    const l=col(x-r),b=col(u+r)+1
+    for(let i=row(z-r);i<=row(v+r);i++)cells.fill(1,i*w+l,i*w+b)
+  }
+  for(const ring of lawns){
+    const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1])
+    mark(min(...xs),min(...zs),max(...xs),max(...zs),bedMargin+.262)
+  }
+  for(const [[x,z]] of benches)mark(x,z,x,z,1.02+furnitureMargin)
+  for(const [x,z] of bins)mark(x,z,x,z,.24+furnitureMargin)
+  for(const [[x,z]] of pots)mark(x,z,x,z,.395+furnitureMargin)
+  for(const {u,v} of sites)mark(u,v,u,v,.41)
+  for(let j=1;j<h;j++)for(let i=j*w+1;i<(j+1)*w;i++)
+    cells[i]+=cells[i-1]+cells[i-w]-cells[i-w-1]
+  return (x,z,u,v)=>{
+    if(x>x1||u<x0||z>z1||v<z0)return false
+    const a=col(x)-1,b=col(u),c=(row(z)-1)*w,d=row(v)*w
+    return cells[d+b]-cells[d+a]-cells[c+b]+cells[c+a]>0
+  }
+}
+function obstacleIndex(stage,net,sites){
+  const windows=districts.map(box=>({box,needed:surveyWindow(box,sites)}))
   const grid=new Map(),turf=new Map()
   const bounds=new T.Box3()
-  function survey(box,p,idx,material){
+  function survey({box,needed},p,idx,material){
     const grass=material.endsWith(' | Pelouse')
     const kerb=/B[eé]ton$/i.test(material)
     const n=idx?.length??p.length/3
@@ -81,7 +116,7 @@ function obstacleIndex(stage,net){
       const A=3*(idx?idx[i]:i),B=3*(idx?idx[i+1]:i+1),C=3*(idx?idx[i+2]:i+2)
       const a=p[A],b=p[A+2],c=p[B],d=p[B+2],e=p[C],f=p[C+2]
       const x0=min(a,c,e),x1=max(a,c,e),z0=min(b,d,f),z1=max(b,d,f)
-      if(x0>box[2]||x1<box[0]||z0>box[3]||z1<box[1])continue
+      if(!needed(x0,z0,x1,z1))continue
       const u=p[A+1],v=p[B+1],w=p[C+1]
       const ys=min(u,v,w),yt=max(u,v,w)
       // Conservative vertical interval, including faces that span the
@@ -111,8 +146,7 @@ function obstacleIndex(stage,net){
     }
   }
   function visit(box,read){
-    for(const district of districts)if(box.max.x>=district[0]&&box.min.x<=district[2]&&
-      box.max.z>=district[1]&&box.min.z<=district[3])read(district)
+    for(const area of windows)if(area.needed(box.min.x,box.min.z,box.max.x,box.max.z))read(area)
   }
   function mesh(g,m,label,box){
     if(!box){
@@ -125,7 +159,7 @@ function obstacleIndex(stage,net){
       survey(area,p,g.index?.array,label)
     })
   }
-  for(const {high} of stage.landmarks)high.traverse(o=>{
+  for(const {high,box} of stage.landmarks)if(windows.some(w=>w.needed(box.min.x,box.min.z,box.max.x,box.max.z)))high.traverse(o=>{
     // prepareLandmark also emits a duplicate depth-only hull.
     if(o.isMesh&&o.layers.mask!==(1<<SUN_LAYER))mesh(o.geometry,o.matrixWorld,o.material.name,o.worldBox)
   })
@@ -576,19 +610,10 @@ function furniture(batch,garden,net,clear,rng){
     }else batch.shadow(m,0,0,.365,.365)
     return m
   }
-  place(juillet(-90,-23.9),1.02,2.18,'Banc',bench,0xfff5e4,true)
-  place(juillet(-81,-23.1),1.02,2.24,'Banc',bench,0xeee7d8,true)
-  for(const p of [juillet(-88.21,-23.6),juillet(-79.25,-22.87),thiers[2].point(8.16,.98)])
-    place(p,.24,rng()*tau,'Corbeille',bin)
-  for(const [i,us,v,color,tree] of [
-    [6,[6.42],1.04,0xc57850,true],
-    [7,[6.29],1.11,0x555458,false]
-  ]){
-    let m=null
-    for(const u of us){
-      m=place(thiers[i].point(u,v),.395,rng()*tau,'Poterie',pot,color,false,.89+rng()*.106)
-      if(m)break
-    }
+  for(const [p,a,color] of benches)place(p,1.02,a,'Banc',bench,color,true)
+  for(const p of bins)place(p,.24,rng()*tau,'Corbeille',bin)
+  for(const [point,color,tree] of pots){
+    const m=place(point,.395,rng()*tau,'Poterie',pot,color,false,.89+rng()*.106)
     if(!m)continue
     const root=m.clone().multiply(pose(0,.447,0))
     if(tree){
@@ -750,7 +775,39 @@ function trough(rail){
   k.box(0,.123,.123,.746,.019,.016)
   return k.geometry()
 }
-function windows(batch,garden,rng,stage){
+// The survey casts short probes into the same few static terraces hundreds
+// of times. Coarsely reject runs in local space, then leave all side,
+// normalisation and distance tests to Mesh.raycast in original index order.
+function probes(){
+  const tables=new WeakMap(),a=new T.Vector3(),b=new T.Vector3(),bounds=new T.Box3()
+  return (o,ray,hits)=>{
+    if(!ray.ray.intersectsBox(o.worldBox))return
+    const g=o.geometry,{index,attributes:{position},drawRange}=g
+    if(!index||drawRange.start||drawRange.count!==Infinity||o.isSkinnedMesh||o.morphTargetInfluences)
+      return o.raycast(ray,hits)
+    let table=tables.get(o)
+    if(!table){
+      const runs=[]
+      for(let j=0;j<index.count;j+=192){
+        const box=new T.Box3(),end=min(j+192,index.count)
+        for(let i=j;i<end;i++)box.expandByPoint(a.fromBufferAttribute(position,index.getX(i)))
+        runs.push({box,start:j,count:end-j})
+      }
+      table={runs,inverse:o.matrixWorld.clone().invert()}
+      tables.set(o,table)
+    }
+    a.copy(ray.ray.origin).applyMatrix4(table.inverse)
+    ray.ray.at(ray.far,b).applyMatrix4(table.inverse)
+    bounds.makeEmpty().expandByPoint(a).expandByPoint(b).expandByScalar(1e-6)
+    try{
+      for(const run of table.runs)if(bounds.intersectsBox(run.box)){
+        g.setDrawRange(run.start,run.count)
+        o.raycast(ray,hits)
+      }
+    }finally{g.setDrawRange(0,Infinity)}
+  }
+}
+function windows(batch,garden,rng,stage,probe){
   // Verify both hooks on the installed GLB, including its quantisation
   // and site transform. A missing guard or a remodelled sill gets no box.
   const ledges=[]
@@ -764,7 +821,7 @@ function windows(batch,garden,rng,stage){
   function support(x,y,z){
     ray.ray.origin.set(x,y+.03,z)
     hits.length=0
-    for(const o of ledges)if(ray.ray.intersectsBox(o.worldBox))o.raycast(ray,hits)
+    for(const o of ledges)probe(o,ray,hits)
     let top=-Infinity
     for(const h of hits)top=max(top,h.point.y)
     return abs(top-y)<.004?top:null
@@ -844,8 +901,8 @@ function regard(){
   for(const x of [-.217,.217])k.box(x,.0071,0,.047,.001,.024,black)
   return k.geometry()
 }
-function drainage(batch,net,index){
-  const height=(x,z)=>net.height(x,z)
+function drainSites(net){
+  const sites=[]
   // Survey marks along the three actual ways. Resolve the last few cm
   // against the walking surface, never the interpolated centreline level.
   for(const [x,z,side,track=-.77] of [
@@ -858,6 +915,13 @@ function drainage(batch,net,index){
     const a=road.yaw
     const d=side?side*(road.way.width*.5-.332):track
     const [u,v]=offset(road.x,road.z,a,d,0)
+    sites.push({u,v,a,side})
+  }
+  return sites
+}
+function drainage(batch,net,index,sites){
+  const height=(x,z)=>net.height(x,z)
+  for(const {u,v,a,side} of sites){
     if(index.blocked(u,v,.41))continue
     const m=seat(height,u,v,side ? .26:.367,.0017)
     if(!m)continue
@@ -872,7 +936,7 @@ function drainage(batch,net,index){
   }
 }
 
-function facadeSurvey(stage){
+function facadeSurvey(stage,probe){
   const site=stage.landmarks.find(l=>l.name==='thiers')
   if(!site)return ()=>null
   const walls=[]
@@ -887,7 +951,8 @@ function facadeSurvey(stage){
       const [x,z]=f.point(u+du,1.3)
       ray.ray.origin.set(x,y+dy,z)
       hits.length=0
-      ray.intersectObjects(walls,false,hits)
+      for(const o of walls)if(ray.layers.test(o.layers))probe(o,ray,hits)
+      hits.sort((a,b)=>a.distance-b.distance)
       const h=hits[0]
       if(!h||!/Stone|Crepi|Mineral|Tuffeau|Enduit/i.test(h.object.material.name))return
       if(front==null)front=1.3-h.distance
@@ -935,16 +1000,21 @@ function plaques(wall,batch,stage){
   return mesh
 }
 
-export function dressStreetscape(stage,net){
+export async function dressStreetscape(stage,net,yieldFrame){
+  const probe=probes()
   const rng=random(37130),batch=batches(stage)
-  const index=obstacleIndex(stage,net),clear=clearance(net,index)
+  const sites=drainSites(net),index=obstacleIndex(stage,net,sites),clear=clearance(net,index)
+  await yieldFrame()
   const garden=nursery(batch,rng)
   parterres(batch,garden,clear,index,rng)
   furniture(batch,garden,net,clear,rng)
-  const wall=facadeSurvey(stage)
+  await yieldFrame()
+  const wall=facadeSurvey(stage,probe)
   suspensions(batch,garden,stage,rng,wall)
-  windows(batch,garden,rng,stage)
-  drainage(batch,net,index)
+  await yieldFrame()
+  windows(batch,garden,rng,stage,probe)
+  await yieldFrame()
+  drainage(batch,net,index,sites)
   const enamel=plaques(wall,batch,stage)
   return batch.install(enamel)
 }

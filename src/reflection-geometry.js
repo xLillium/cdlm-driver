@@ -114,9 +114,10 @@ export class ReflectionGeometry {
   }
 }
 
-export function reflectionGeometry(stage){
+export async function reflectionGeometry(stage,yieldFrame){
   const field=new ReflectionGeometry(),detail=stage.reflections.detail
   for(const row of stage.batches){
+    await yieldFrame()
     const {g,pos,index,color}=row.part
     const label=g.finish??g.m
     if(!tint[label]||row.obj.name.startsWith('valley /'))continue
@@ -126,17 +127,21 @@ export function reflectionGeometry(stage){
       row.obj.material.color||new T.Color(),null,paving?.022:wall?.065:.18,
       detail?(paving||label==='road'?.0008:.014):undefined)
   }
-  for(const {high} of stage.landmarks)high.traverse(o=>{
-    if(!o.isMesh||!o.layers.isEnabled(0)||!o.geometry.index)return
-    const label=o.material.name.split(' | ').at(-1)
-    // Cutout tree cards have a separate, direction-facing representation.
-    if(o.material.alphaTest||label==='Type'||label==='Mailles'||label==='Rameaux')return
-    const min=label==='Lampes'?.001:label==='Iron'||label==='Paint'?.051:(label==='Glass'||label==='Logis')?.034:.13
-    const a=o.geometry.attributes
-    const threshold=label==='Iron'||label==='Paint'?.0035:.012
-    field.source(label,a.position,o.geometry.index.array,a.color,o.material.color,o.matrixWorld,min,
-      detail?Math.min(min,threshold):undefined)
-  })
+  for(const {high} of stage.landmarks){
+    await yieldFrame()
+    high.traverse(o=>{
+      if(!o.isMesh||!o.layers.isEnabled(0)||!o.geometry.index)return
+      const label=o.material.name.split(' | ').at(-1)
+      // Cutout tree cards have a separate, direction-facing representation.
+      if(o.material.alphaTest||label==='Type'||label==='Mailles'||label==='Rameaux')return
+      const min=label==='Lampes'?.001:label==='Iron'||label==='Paint'?.051:(label==='Glass'||label==='Logis')?.034:.13
+      const a=o.geometry.attributes
+      const threshold=label==='Iron'||label==='Paint'?.0035:.012
+      field.source(label,a.position,o.geometry.index.array,a.color,o.material.color,o.matrixWorld,min,
+        detail?Math.min(min,threshold):undefined)
+    })
+  }
+  await yieldFrame()
   return field.finish()
 }
 

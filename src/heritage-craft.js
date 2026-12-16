@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {Fn,If,Loop,Break,Return,attribute,globalId,storageTexture,texture,textureLoad,uv,float,vec2,vec3,vec4,
   smoothstep,mix,dot,cross,dFdx,dFdy,fwidth,normalMap,normalWorld,normalWorldGeometry,
   normalView,normalViewGeometry,positionViewDirection,cameraViewMatrix,cameraPosition,positionWorld,faceDirection,
-  diffuseColor,reflect} from 'three/tsl'
+  diffuseColor,reflect,materialReference} from 'three/tsl'
 import {reflectedStreet} from './artisan.js'
 import {markCommerce,commercialFinish,satinLimit} from './commerce-craft.js'
 import {markCivic,civicFinish,masts} from './civic-craft.js'
@@ -410,14 +410,19 @@ function panels(stage,m,maps,response,above,loggia){
   const style=color.isDataArrayTexture?attribute('siteLayer','vec2').toVarying().setInterpolation('flat'):null
   const layer=style?.x.toInt()
   const is=key=>mask(kinds,layer,key)
-  const tint=style?style.y:vec3(m.color.r,m.color.g,m.color.b)
+  const ashlarPanel=!style&&(kinds[0]==='Tuffeau'||kinds[0]==='Soubassement')
+  const tint=style?style.y:ashlarPanel?materialReference('color','color'):vec3(m.color.r,m.color.g,m.color.b)
   const roof=is('Ardoise').add(is('Tuile'))
-  const ashlar=is('Tuffeau').add(is('Soubassement'))
+  const ashlar=ashlarPanel?float(1):is('Tuffeau').add(is('Soubassement'))
   const wood=is('Chene')
   let height=float(0),active=float(0)
   for(const key of kinds)if(relief[key]){
     height=height.add(is(key).mul(relief[key]))
     active=active.add(is(key))
+  }
+  if(ashlarPanel){
+    m.userData.ashlarHeight=relief[kinds[0]]
+    height=materialReference('userData.ashlarHeight','float')
   }
   const housing=loggia?smoothstep(0,.5,loggia.x):float(0)
   const concrete=is('Beton').mul(housing)

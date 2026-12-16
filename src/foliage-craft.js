@@ -50,38 +50,8 @@ export function needleAtlas(source){
 
 // Bake a periodic tangent-space field once. The nursery unwraps each
 // branch around U, with V following the limb at 0.49 turns per metre.
-// RG carry slopes, B carries the fissure depth and A the lichen colonies.
-function periderm(){
-  const size=512,rng=random(1657)
-  const lattice=Float32Array.from({length:256*256},rng)
-  function noise(x,y,w,h){
-    x*=w;y*=h
-    const i=Math.floor(x),j=Math.floor(y)
-    const u=i&(w-1),v=(i+1)&(w-1),a=(j&(h-1))*256,b=((j+1)&(h-1))*256
-    x-=i;y-=j
-    x*=x*(3-2*x);y*=y*(3-2*y)
-    return lerp(lerp(lattice[a+u],lattice[a+v],x),lerp(lattice[b+u],lattice[b+v],x),y)
-  }
-  const height=new Float32Array(size*size),data=new Uint8Array(size*size*4)
-  for(let i=0;i<height.length;i++){
-    const u=(i%size)/size,v=Math.floor(i/size)/size
-    const warp=u+.032*noise(u,v,8,4)+.01*noise(u,v,32,16)+.004*noise(u,v,64,64)
-    const plate=noise(warp,v,32,16)
-    const grain=noise(warp,v,128,32)
-    const fleck=noise(u,v,256,256)
-    const split=Math.abs(plate+.22*grain+.058*fleck-.64)
-    const groove=1/(1+310*split*split)
-    height[i]=.46*plate+.27*grain+.19*noise(warp,v,256,64)+.17*fleck-.48*groove
-    data[4*i+2]=255*(.69*groove+.18*(1-grain)+.13*fleck)
-    data[4*i+3]=255*(.46*noise(u,v,8,8)+.31*noise(u,v,32,32)+.23*fleck)
-  }
-  for(let i=0;i<height.length;i++){
-    const row=i&-size
-    const x=height[row+((i-1)&(size-1))]-height[row+((i+1)&(size-1))]
-    const y=height[(i-size)&(height.length-1)]-height[(i+size)&(height.length-1)]
-    data[4*i]=clamp(128+x*152,16,240)
-    data[4*i+1]=clamp(128+y*147,16,240)
-  }
+function periderm(data){
+  const size=512
   const map=new T.DataTexture(data,size,size)
   map.wrapS=map.wrapT=T.RepeatWrapping
   map.generateMipmaps=true
@@ -92,7 +62,7 @@ function periderm(){
 }
 
 export function shadeBark(stage,mat){
-  const bark=texture(mat.map),field=texture(periderm())
+  const bark=texture(mat.map),field=texture(periderm(stage.rasters.bark))
   const chips=field.sample(uv().mul(vec2(2,3)).add(.37))
   const wet=stage.optics.wetness
   const collar=smoothstep(.04,1.53,positionGeometry.y).oneMinus()

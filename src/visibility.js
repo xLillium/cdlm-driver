@@ -1,4 +1,5 @@
 import {Vector3,Box3,Frustum,Matrix4,DoubleSide,BackSide} from 'three'
+import {surveySteps} from './survey-steps.js'
 import {STREET_LAYER} from './survey.js'
 
 const cell=48, radius=40, limit=9, travel=.46, lift=.17
@@ -159,13 +160,16 @@ export class StreetVisibility {
   frustum=new Frustum()
   current=new Frustum()
   matrix=new Matrix4()
-  constructor(stage,walls=null){
+  constructor(stage,walls=null,yieldFrame){
     if(walls){
       this.grid=walls.grid
       this.size=walls.size
       this.occlusion=walls.occlusion
       return
     }
+    this.ready=surveySteps(this.survey(stage),yieldFrame)
+  }
+  *survey(stage){
     // Thin triangles with interpolated log depth can cover stray horizon
     // samples at grazing angles. Keep frustum culling on that fallback,
     // but only use opaque walls as occluders with hardware depth.
@@ -188,6 +192,7 @@ export class StreetVisibility {
     const materials=new Set([stage.mats.render,stage.mats.stone,stage.mats.gables])
     for(const surface of [...stage.surfaces,...stage.architecture]){
       if(!surface.layers.isEnabled(STREET_LAYER))continue
+      yield
       surface.visibility=this
       for(const tile of surface.tiles)partition(tile,surface.geometry.attributes.position)
       // Hidden reference batches in a material comparison duplicate the

@@ -289,6 +289,7 @@ export class CameraCraft {
     const resources=[],passes=[]
     const allocate=(name,scale=4)=>{
       const t=new StorageTexture(1,1)
+      t.generateMipmaps=false
       t.type=HalfFloatType;t.name='Camera '+name
       t.magFilter=t.minFilter=LinearFilter
       resources.push([t,scale])
@@ -315,6 +316,7 @@ export class CameraCraft {
     add('diffraction',0,rays,sizes[0],texture(fine),write(line),write(star))
     add('anamorphic',0,print,sizes[0],optics.night,texture(line),texture(star),texture(field),write(result))
     passes.name='Camera metering and glare'
+    optics.kernels.push(...passes)
     this.ev=storage(state,'float',1).toReadOnly().element(0)
     this.result=texture(result)
     this.grid=uniform(new Vector2())

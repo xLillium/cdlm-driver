@@ -4,10 +4,12 @@ import {Fn,If,Loop,attribute,cameraPosition,cameraViewMatrix,cross,dFdx,dFdy,dot
   globalId,hash,int,materialRoughness,mix,normalViewGeometry,normalWorldGeometry,output,
   positionLocal,positionWorld,renderGroup,smoothstep,storage,storageTexture,texture,textureLoad,
   uniform,uv,vec2,vec3,vec4} from 'three/tsl'
-import {boundaryEdges} from './road-craft.js'
+import {lawnSurvey,vergeSurvey} from './verges.js'
+export {lawnSurvey}
 import {pasture,riverMargin,rotateField,sward} from './terrain.js'
-import {Grid,TAU,lineSegment,project,random,smooth} from './math.js'
+import {Grid,TAU,project,random,smooth} from './math.js'
 import {shadeLeaves} from './foliage-shading.js'
+import {coverage} from './coverage.js'
 import {footprints} from './grass.js'
 import {copyPositions} from './landmark-streams.js'
 import {trafficSpecs} from './vehicles.js'
@@ -72,100 +74,7 @@ function fracture(renderer,soil){
   return dst
 }
 
-// The half-metre D952 verge is a path triangle. At the lake asphalt
-// meets ground directly. Classify both sides of actual open edges so
-// neither an interior chord nor a raised kerb can collect verge dust.
-function margins(net){
-  const {contact}=net,hit={},edges=[]
-  for(const part of contact.tiles){
-    const {g,pos,code}=part
-    const walk=g.m==='sidewalk'&&(!g.finish||g.finish==='sidewalk')
-    if(!walk&&(g.finish||![2,3,6].includes(code)))continue
-    boundaryEdges(part,(a,b)=>{
-      a*=3;b*=3
-      const x=pos[a],z=pos[a+2],y=pos[a+1]
-      const dx=pos[b]-x,dz=pos[b+2]-z,len=hypot(dx,dz)
-      if(len<.02)return
-      const u=dx/len,v=dz/len,h=(pos[b+1]+y)*.5
-      const side=s=>contact.lookup(x+dx*.5-v*s,z+dz*.5+u*s,h,hit)?.code
-      const left=side(.042),right=side(-.042)
-      const other=left===code?right:right===code?left:0
-      if(other!==1&&!(code===2&&(other===3||other===6)))return
-      edges.push({x,z,y,u,v,len,grade:(pos[b+1]-y)/len,road:code===2,walk,soil:other===1,sign:left===code?-1:1})
-    })
-  }
-  return edges
-}
-
-// Use the ground mesh's two obsolete thatch UVs as continuous yard and
-// rail weights. No new fragment sampler. The roots query the same metric
-// segments, including the back gardens beyond the first pavement strip.
-export function lawnSurvey(net,edges){
-  const town=new Grid(12),rail=new Grid(16)
-  const add=(a,b)=>town.segment(lineSegment(...a,...b),12)
-  for(const {walk,x,z,u,v,len} of edges)if(walk)add([x,z],[x+u*len,z+v*len])
-  const plot=ring=>{
-    for(let i=1;i<ring.length;i++)add(ring[i-1],ring[i])
-    if(ring.length)add(ring.at(-1),ring[0])
-  }
-  for(const b of net.map.buildings)if(b.h>2.65)plot(b.pts)
-  for(const q of net.map.quarters??[])if(['residence','motte'].includes(q.asset))
-    for(const s of q.solids)if(s.top-s.base>3)plot(s.ring)
-  for(const axis of net.map.railway.axes)for(let i=1;i<axis.length;i++){
-    const [x,z]=axis[i-1],[a,b]=axis[i]
-    rail.segment(lineSegment(x,z,a,b),18)
-  }
-  function near(grid,x,z,inner,outer){
-    let best=outer*outer
-    const segments=grid.at(x,z)
-    for(let i=0;i<segments.length;i++){
-      const s=segments[i]
-      const t=project(s,x,z)
-      best=min(best,(s.x+t*s.dx-x)**2+(s.z+t*s.dz-z)**2)
-      if(best<=inner*inner)return 1
-    }
-    return 1-smooth(inner,outer,Math.sqrt(best))
-  }
-  const lawn=(x,z,y,bank=near(rail,x,z,12,18))=>{
-    const fall=y-RIVER_LEVEL-x*RIVER_SLOPE
-    return smooth(4.4,8,fall)*(1-bank)*near(town,x,z,6,12)
-  }
-  for(const {g,pos:p,uv:q} of net.contact.tiles)if(g.m==='ground'){
-    for(let i=0;i<g.v;i++){
-      const x=p[3*i],z=p[3*i+2],bank=near(rail,x,z,12,18)
-      q[i*2]=lawn(x,z,p[3*i+1],bank)
-      q[i*2+1]=bank
-    }
-  }
-  return lawn
-}
-
-// CSR lists are shared by the asphalt, loose mineral and grass passes.
-// Pad by the entire blend width. The vertical test separates stacked ways.
-function marginField(net,edges){
-  const [west,north,east,south]=net.extent,size=5,pad=1.36
-  const nx=ceil((east-west)/size),nz=ceil((south-north)/size)
-  const starts=new Uint32Array(nx*nz+1)
-  let data
-  for(let pass=0;pass<2;pass++){
-    for(const {x,z,y,u,v,len,grade,road,walk} of edges){
-      const a=max(0,floor((x-west+min(0,u*len)-pad)/size))
-      const b=min(nx-1,floor((x-west+max(0,u*len)+pad)/size))
-      const c=max(0,floor((z-north+min(0,v*len)-pad)/size))
-      const d=min(nz-1,floor((z-north+max(0,v*len)+pad)/size))
-      for(let j=c;j<=d;j++)for(let k=j*nx+a;k<=j*nx+b;k++){
-        if(pass){
-          const i=--starts[k]*8
-          data[i]=x;data[i+1]=z;data[i+2]=u;data[i+3]=v
-          data[i+4]=len;data[i+5]=y;data[i+6]=grade;data[i+7]=walk?2:road?1:0
-        }else starts[k]++
-      }
-    }
-    if(!pass){
-      for(let i=1;i<starts.length;i++)starts[i]+=starts[i-1]
-      data=new Float32Array(max(1,starts.at(-1))*8)
-    }
-  }
+function marginField({starts,data,nx,nz,west,north,size,pad}){
   const cells=storage(new T.StorageBufferAttribute(starts,1),'uint',starts.length).toReadOnly()
   const lines=storage(new T.StorageBufferAttribute(data,4),'vec4',data.length/4).toReadOnly()
   return Fn(()=>{
@@ -552,62 +461,55 @@ function railway(stage,net,grain,rock,stock){
   }
 }
 
-// Conservative XZ coverage, including narrow edges between the grass
-// probes. One 32-bit row per 1/8 m in occupied 4 m cells. Build it while
-// the source triangles still exist, then retain only the occupied bits.
-// A projecting coping or an upper bridge deck reserves its footprint too.
-function exclusion(stage,net){
-  const [west,north,east,south]=net.extent,nx=ceil((east-west)/4),nz=ceil((south-north)/4)
-  const cells=new Array(nx*nz),inside=footprints(net.map)
-  function span(x0,x1,z){
-    const j=z>>5
-    if(j<0||j>=nz)return
-    for(let i=max(0,x0>>5);i<=min(nx-1,x1>>5);i++){
-      const rows=cells[j*nx+i]??=new Uint32Array(32)
-      rows[z&31]|=(-1<<max(0,x0-i*32))&(-1>>>max(0,i*32+31-x1))
-    }
-  }
-  // Sweep from the lowest vertex to the highest. The middle vertex
-  // is an extra extremum only in the row crossed by the bend.
-  function triangle(x,z,u,v,a,b){
-    if(z>v){let t=x;x=u;u=t;t=z;z=v;v=t}
-    if(v>b){let t=a;a=u;u=t;t=b;b=v;v=t}
-    if(z>v){let t=x;x=u;u=t;t=z;z=v;v=t}
-    const lo=floor(z),hi=floor(b)
-    if(hi-lo<3||max(x,u,a)-min(x,u,a)<2){
-      const l=floor(min(x,u,a)),r=floor(max(x,u,a))
-      for(let j=lo;j<=hi;j++)span(l,r,j)
-      return
-    }
-    const long=(a-x)/(b-z),lower=(u-x)/(v-z||1),upper=(a-u)/(b-v||1)
-    let e=x,f=x
-    for(let j=lo;j<=hi;j++){
-      const t=min(j+1,b),g=x+long*(t-z),h=t<v?x+lower*(t-z):a+upper*(t-b)
-      const m=j===floor(v)?u:e
-      span(floor(min(e,f,g,h,m)),floor(max(e,f,g,h,m)),j)
-      e=g;f=h
-    }
-  }
-  function scan(q,idx){
-    const count=idx?.length??q.length/3
-    for(let i=0;i<count;i+=3){
-      const a=3*(idx?idx[i]:i),b=3*(idx?idx[i+1]:i+1),c=3*(idx?idx[i+2]:i+2)
-      triangle((q[a]-west)*8,(q[a+2]-north)*8,(q[b]-west)*8,(q[b+2]-north)*8,
-        (q[c]-west)*8,(q[c+2]-north)*8)
-    }
-  }
+// At this point all roof seams and hedges are in their final positions.
+// While the main thread fits residential details, sweep the *same* static
+// triangles in the worker. Transfer bounded copies, never the backing
+// archives still needed by the renderer and the contact index.
+async function surveyCoverage(stage,visit,yieldFrame){
+  let vertices=0
   for(const {part} of stage.batches){
     if(['ground','vista','skyline','river'].includes(part.g.m))continue
-    scan(part.pos,part.index)
+    visit(part.pos,part.index,false)
+    vertices+=part.pos.length
+    if(vertices>=300000){vertices=0;await yieldFrame()}
   }
-  function reserve(geometry,matrix){
-    const pos=geometry.attributes.position,q=new Float32Array(pos.count*3)
-    copyPositions(q,0,pos,matrix)
-    scan(q,geometry.index?.array)
+  for(const {high,low} of stage.landmarks)for(const model of [high,low]){
+    model?.traverse(o=>{
+      if(!o.isMesh||!o.layers.isEnabled(0))return
+      const {geometry:g}=o,pos=g.attributes.position,q=new Float32Array(pos.count*3)
+      copyPositions(q,0,pos,o.matrixWorld)
+      visit(q,g.index?.array,true)
+    })
+    await yieldFrame()
   }
-  for(const {high,low} of stage.landmarks)for(const model of [high,low])model?.traverse(o=>{
-    if(o.isMesh&&o.layers.isEnabled(0))reserve(o.geometry,o.matrixWorld)
-  })
+}
+
+export async function beginCoverage(stage,net,yieldFrame){
+  let worker
+  try{
+    worker=new Worker(new URL('./coverage-worker.js',import.meta.url),{type:'module'})
+    const ready=new Promise(resolve=>{
+      worker.onerror=e=>{e.preventDefault();resolve(null)}
+      worker.onmessageerror=()=>resolve(null)
+      worker.onmessage=e=>resolve(e.data)
+    })
+    worker.postMessage({extent:net.extent})
+    await surveyCoverage(stage,(p,index,owned)=>{
+      const positions=owned?p:p.slice(),indices=index?.slice()
+      worker.postMessage({positions,indices},indices?[positions.buffer,indices.buffer]:[positions.buffer])
+    },yieldFrame)
+    worker.postMessage({finish:true})
+    return {ready:ready.finally(()=>worker.terminate())}
+  }catch{worker?.terminate();return null}
+}
+
+async function exclusion(stage,net,yieldFrame,job){
+  const [west,north,east,south]=net.extent,nx=ceil((east-west)/4)
+  const {cells,triangle,scan}=coverage(net.extent),inside=footprints(net.map)
+  const packed=await job?.ready
+  if(packed){
+    for(let i=0;i<packed.length;i+=33)cells[packed[i]]=packed.subarray(i+1,i+33)
+  }else await surveyCoverage(stage,scan,yieldFrame)
   for(const car of net.map.parked??[]){
     const {length,width}=trafficSpecs[car.id],c=cos(car.yaw),s=sin(car.yaw)
     const w=width*.5+.23,d=length*.5+.19
@@ -935,12 +837,15 @@ function sowBanks(net,edges,blocked,stock){
   }
 }
 
-export function dressLandscape(stage,net,street){
-  const rock=fracture(stage.renderer,stage.mats.ground),edges=margins(net)
-  const lawn=lawnSurvey(net,edges)
-  alluvium(stage,street,rock,marginField(net,edges))
-  const blocked=exclusion(stage,net),stock=nursery(stage,rock,street.grain)
+export async function dressLandscape(stage,net,street,yieldFrame,coverageJob){
+  const rock=fracture(stage.renderer,stage.mats.ground)
+  const {edges,field}=net.verges??vergeSurvey(net)
+  net.verges=null
+  const lawn=lawnSurvey(net,edges,false)
+  alluvium(stage,street,rock,marginField(field))
+  const blocked=await exclusion(stage,net,yieldFrame,coverageJob),stock=nursery(stage,rock,street.grain)
   railway(stage,net,street.grain,rock,stock)
+  await yieldFrame()
   sowBanks(net,edges.filter(e=>!e.walk),blocked,stock)
   return {blocked,lawn,update:stock.update,car:stock.car,elevation:stock.elevation}
 }

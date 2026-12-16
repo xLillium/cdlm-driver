@@ -35,6 +35,7 @@ fn skyOctUV(d: vec3f) -> vec2f {
 
 function target(height,name){
   const t=new StorageTexture(extent[0],height)
+  t.generateMipmaps=false
   t.name=name
   t.type=HalfFloatType
   t.minFilter=t.magFilter=LinearFilter
@@ -178,6 +179,17 @@ function basis({x,y,z}){
   return [float(1),y,z,x,x.mul(y),y.mul(z),z.pow2().mul(3).sub(1),x.mul(z),x.pow2().sub(y.pow2())]
 }
 
+// Shared evaluation for the native environment and the street bounce.
+// Pass the existing SH buffer elements by value. Do not bind a second
+// buffer or give either lobe its own copy of the irradiance polynomial.
+const skySH=wgslFn(`
+fn skySH(n:vec3f,c0:vec3f,c1:vec3f,c2:vec3f,c3:vec3f,c4:vec3f,c5:vec3f,c6:vec3f,c7:vec3f,c8:vec3f)->vec3f{
+  let light=c0*${Y[0]}+c1*n.y*${Y[1]*(2/3)}+c2*n.z*${Y[2]*(2/3)}+c3*n.x*${Y[3]*(2/3)}
+    +c4*(n.x*n.y)*${Y[4]/4}+c5*(n.y*n.z)*${Y[5]/4}+c6*(n.z*n.z*3.-1.)*${Y[6]/4}
+    +c7*(n.x*n.z)*${Y[7]/4}+c8*(n.x*n.x-n.y*n.y)*${Y[8]/4};
+  return max(light,vec3f(0));
+}`)
+
 function reduce(values,write){
   const lane=invocationLocalIndex
   const bins=workgroupArray('vec4',64*values.length)
@@ -266,10 +278,8 @@ export class SkyIBL {
     const sh=storage(coefficients,'vec4',9).toReadOnly()
     // Cosine convolution divided by pi. Three multiplies the diffuse
     // environment by pi before applying the material's Lambert BRDF.
-    this.diffuse=Fn(([n])=>{
-      const terms=basis(n).map((b,i)=>sh.element(i).rgb.mul(b).mul(Y[i]*(i===0?1:i<4?2/3:1/4)))
-      return terms.reduce((a,b)=>a.add(b)).max(0)
-    })
+    const channels=Y.map((_,i)=>sh.element(i).rgb)
+    this.diffuse=Fn(([n])=>skySH(n,...channels))
     const map=texture(atlas)
     this.specular=Fn(([direction,roughness])=>{
       const st=octUV(direction)

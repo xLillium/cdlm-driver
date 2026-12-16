@@ -1,0 +1,119 @@
+import {Grid,lineSegment,project,smooth} from './math.js'
+import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
+
+const {min,max,ceil,floor,hypot}=Math
+
+export function boundaryEdges({index,g},visit){
+  const rim=new Set()
+  for(let i=0;i<index.length;i+=3)for(let k=0;k<3;k++){
+    const a=index[i+k],b=index[i+(k+1)%3]
+    const id=Math.min(a,b)*g.v+Math.max(a,b)
+    if(!rim.delete(id))rim.add(id)
+  }
+  for(const id of rim)visit(Math.floor(id/g.v),id%g.v)
+}
+
+// The half-metre D952 verge is a path triangle. At the lake asphalt
+// meets ground directly. Classify both sides of actual open edges so
+// neither an interior chord nor a raised kerb can collect verge dust.
+function margins(net){
+  const {contact}=net,hit={},edges=[]
+  for(const part of contact.tiles){
+    const {g,pos,code}=part
+    const walk=g.m==='sidewalk'&&(!g.finish||g.finish==='sidewalk')
+    if(!walk&&(g.finish||![2,3,6].includes(code)))continue
+    boundaryEdges(part,(a,b)=>{
+      a*=3;b*=3
+      const x=pos[a],z=pos[a+2],y=pos[a+1]
+      const dx=pos[b]-x,dz=pos[b+2]-z,len=hypot(dx,dz)
+      if(len<.02)return
+      const u=dx/len,v=dz/len,h=(pos[b+1]+y)*.5
+      const side=s=>contact.lookup(x+dx*.5-v*s,z+dz*.5+u*s,h,hit)?.code
+      const left=side(.042),right=side(-.042)
+      const other=left===code?right:right===code?left:0
+      if(other!==1&&!(code===2&&(other===3||other===6)))return
+      edges.push({x,z,y,u,v,len,grade:(pos[b+1]-y)/len,road:code===2,walk,soil:other===1,sign:left===code?-1:1})
+    })
+  }
+  return edges
+}
+
+// Use the ground mesh's two obsolete thatch UVs as continuous yard and
+// rail weights. No new fragment sampler. The roots query the same metric
+// segments, including the back gardens beyond the first pavement strip.
+export function lawnSurvey(net,edges,bake=true){
+  const town=new Grid(12),rail=new Grid(16)
+  const add=(a,b)=>town.segment(lineSegment(...a,...b),12)
+  for(const {walk,x,z,u,v,len} of edges)if(walk)add([x,z],[x+u*len,z+v*len])
+  const plot=ring=>{
+    for(let i=1;i<ring.length;i++)add(ring[i-1],ring[i])
+    if(ring.length)add(ring.at(-1),ring[0])
+  }
+  for(const b of net.map.buildings)if(b.h>2.65)plot(b.pts)
+  for(const q of net.map.quarters??[])if(['residence','motte'].includes(q.asset))
+    for(const s of q.solids)if(s.top-s.base>3)plot(s.ring)
+  for(const axis of net.map.railway.axes)for(let i=1;i<axis.length;i++){
+    const [x,z]=axis[i-1],[a,b]=axis[i]
+    rail.segment(lineSegment(x,z,a,b),18)
+  }
+  function near(grid,x,z,inner,outer){
+    let best=outer*outer
+    const segments=grid.at(x,z)
+    for(let i=0;i<segments.length;i++){
+      const s=segments[i]
+      const t=project(s,x,z)
+      best=min(best,(s.x+t*s.dx-x)**2+(s.z+t*s.dz-z)**2)
+      if(best<=inner*inner)return 1
+    }
+    return 1-smooth(inner,outer,Math.sqrt(best))
+  }
+  const lawn=(x,z,y,bank=near(rail,x,z,12,18))=>{
+    const fall=y-RIVER_LEVEL-x*RIVER_SLOPE
+    return smooth(4.4,8,fall)*(1-bank)*near(town,x,z,6,12)
+  }
+  if(bake)for(const {g,pos:p,uv:q} of net.contact.tiles)if(g.m==='ground'){
+    for(let i=0;i<g.v;i++){
+      const x=p[3*i],z=p[3*i+2],bank=near(rail,x,z,12,18)
+      q[i*2]=lawn(x,z,p[3*i+1],bank)
+      q[i*2+1]=bank
+    }
+  }
+  return lawn
+}
+
+// CSR lists are shared by the asphalt, loose mineral and grass passes.
+// Pad by the entire blend width. The vertical test separates stacked ways.
+function marginField(net,edges){
+  const [west,north,east,south]=net.extent,size=5,pad=1.36
+  const nx=ceil((east-west)/size),nz=ceil((south-north)/size)
+  const starts=new Uint32Array(nx*nz+1)
+  let data
+  for(let pass=0;pass<2;pass++){
+    for(const {x,z,y,u,v,len,grade,road,walk} of edges){
+      const a=max(0,floor((x-west+min(0,u*len)-pad)/size))
+      const b=min(nx-1,floor((x-west+max(0,u*len)+pad)/size))
+      const c=max(0,floor((z-north+min(0,v*len)-pad)/size))
+      const d=min(nz-1,floor((z-north+max(0,v*len)+pad)/size))
+      for(let j=c;j<=d;j++)for(let k=j*nx+a;k<=j*nx+b;k++){
+        if(pass){
+          const i=--starts[k]*8
+          data[i]=x;data[i+1]=z;data[i+2]=u;data[i+3]=v
+          data[i+4]=len;data[i+5]=y;data[i+6]=grade;data[i+7]=walk?2:road?1:0
+        }else starts[k]++
+      }
+    }
+    if(!pass){
+      for(let i=1;i<starts.length;i++)starts[i]+=starts[i-1]
+      data=new Float32Array(max(1,starts.at(-1))*8)
+    }
+  }
+  return {starts,data,nx,nz,west,north,size,pad}
+}
+
+// No Three objects cross this boundary. UVs are baked into the original
+// land archive before it is handed back to the main thread.
+export function vergeSurvey(net){
+  const edges=margins(net)
+  lawnSurvey(net,edges)
+  return {edges,field:marginField(net,edges)}
+}

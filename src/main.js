@@ -5,7 +5,7 @@ import {SoundStage} from './sound.js'
 import {readLevels} from './sound/mix.js'
 import {FrameTimes} from './pacing.js'
 import {DrivingResolution} from './driving-resolution.js'
-import {prepareDrive,finishUploads} from './warmup.js'
+import {prepareDrive,primeDraw,finishUploads} from './warmup.js'
 import {Stage} from './stage.js'
 import {EveningDrive} from './weather.js'
 import {GOLD} from './daylight.js'
@@ -81,17 +81,19 @@ class Langeais {
     progress(5,'Tracing the river and streets')
     const {stage}=this
     const [map,ground,_,factory,walker]=await Promise.all([
-      mapJob,compressed('ground.bin'),stage.init(),loadVehicles({explore:true}),loadWalker()
+      mapJob,compressed('ground.bin'),early.device,loadVehicles({explore:true}),loadWalker()
     ])
     progress(12,'Surveying the valley')
     await tick()
     const net=this.net=new RoadNetwork(map,ground)
+    await tick()
     const car=this.car=new Driver(net)
     this.nav=new Exploration(net,car,this.notify)
     this.sound?.prepare(net)
     this.cam=new CameraRig(stage.camera,net)
     if(options.has('cockpit'))this.cam.mode=2
     else if(options.has('hood'))this.cam.mode=1
+    await tick()
     this.traffic=new Traffic(net)
     this.rail=new RailTraffic(net)
     this.civilians=new TrafficModels(stage,factory)
@@ -108,12 +110,14 @@ class Langeais {
     const downloadRoad=map.highwayScene?compressed('autoroute.json',true):null
     const [,,express,characters]=await Promise.all([stage.world(net,early,progress),this.rail.init(stage.scene),
       downloadRoad,stage.backend==='WebGPU'&&import('./character-craft.js')])
+    await tick()
     if(characters){
       const craft=characters.characterCraft(stage,net)
       walker.installCraft(craft)
       craft.cockpit(this.model.cabin?.inside)
       this.residents.contacts=craft.contacts
     }
+    await tick()
     addAutoroute(net,express)
     stage.passing.attach(this.model)
     if(map.parked?.length){
@@ -121,6 +125,7 @@ class Langeais {
       stage.parking=factory.parked(rows,{stage})
       stage.scene.add(stage.parking.root)
     }
+    await tick()
     stage.cullInstances=instanceViews(stage)
     this.through=throughTraffic(net)
   }
@@ -128,8 +133,12 @@ class Langeais {
     // The two large survey archives are independent of device setup,
     // the car and traffic. Subscribe to failures immediately and hand the
     // same buffers to world assembly as soon as the palette is available.
-    const map=compressed('world.json',true)
-    const early={land:landSurvey(map),houses:compressed('houses.bin')}
+    const early={device:this.stage.init(),houses:compressed('houses.bin')}
+    const map=compressed('world.json',true).then(map=>{
+      if(!options.has('webgl'))early.places=this.stage.preloadLandmarks(map)
+      return map
+    })
+    early.land=landSurvey(map,early.device.then(()=>this.stage.backend==='WebGPU'))
     await Promise.all([this.buildWorld(map,early),early.land,early.houses])
     const {stage,car,net}=this
     progress(52,'Preparing the RIVE 37 GT')
@@ -156,6 +165,7 @@ class Langeais {
     await tick()
     progress(56,'Preparing the light over the Loire')
     this.arrange(0,this.controls.poll(),true)
+    await tick()
     stage.coach?.update()
     progress(60,'Preparing the town and residents')
     await tick()
@@ -176,6 +186,11 @@ class Langeais {
       this.ui.notify(this.cam.names[this.cam.mode])
     }
     await tick()
+    if(stage.optics.craft){
+      await primeDraw(stage.renderer,()=>stage.draw())
+      stage.optics.taa?.reset()
+      await tick()
+    }
     stage.draw()
     // Prime the isolated stills pipeline behind the loader. Never pay
     // the first full-screen compilation at the instant a shot is framed.
@@ -185,7 +200,9 @@ class Langeais {
       // A perfectly sharp test frame skips all eight diaphragm kernels.
       // Prime their real storage textures alongside the existing still.
       if(lens.bokeh)lens.radius.value=1
+      await tick()
       try{stage.draw()}finally{lens.active=false;lens.radius.value=0}
+      await tick()
       // Compile without dispatching a shutter pass in the title scene.
       await stage.optics.shutter?.prepare?.()
       await stage.optics.rainGlass?.prepare?.()
@@ -196,6 +213,9 @@ class Langeais {
     const input=this.controls.poll()
     await tick()
     this.ui.state('play')
+    // After both lens graphs have attached the live depth texture,
+    // refresh the night-only RTT even on a clear-day launch.
+    if(stage.optics.nightAir)stage.optics.nightAir.field.textureNeedsUpdate=true
     // Prepare the actual nearby traffic and instrument labels too. Loading
     // stays noninteractive. Neither the simulation nor its audio advances.
     const {traffic}=this,near=traffic.near

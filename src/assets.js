@@ -40,11 +40,36 @@ models.register(parser=>({
   }
 }))
 const sharedLandmarkTextures=new Map()
+const landmarkMaterials=new Map()
+
+// Called only after site-local paint, glass and display overrides. Compare
+// linear colour components (Color.toJSON rounds to 8 bits), every scalar
+// render flag, and the actual shared textures. Animated lamps and interiors
+// retain their own schedules and their original material references.
+export function shareLandmarkMaterials(root){
+  root.traverse(mesh=>{
+    if(!mesh.isMesh)return
+    const m=mesh.material
+    if(m.constructor!==T.MeshStandardMaterial&&m.constructor!==T.MeshBasicMaterial)return
+    if(/ \| (Lampes|Nuit|Piece|Type|Logis|Veille)$/.test(m.name))return
+    if(m.transparent&&!m.name.endsWith(' | Vitrine'))return
+    const props=[]
+    for(const key of Object.keys(m).sort()){
+      if(key==='uuid'||key==='version'||key==='id'||key==='_listeners')continue
+      const value=m[key]
+      props.push(key,value?.isTexture?value.uuid:value?.isColor?value.toArray():value)
+    }
+    const key=JSON.stringify(props),shared=landmarkMaterials.get(key)
+    if(shared)mesh.material=shared
+    else landmarkMaterials.set(key,m)
+  })
+}
 // The loading wave is complete. Live materials still own every texture
 // they use. Allow decoded images replaced by array layers to be collected.
 export function releaseLandmarkCache(){
   sources.clear()
   sharedLandmarkTextures.clear()
+  landmarkMaterials.clear()
 }
 export async function loadModel(name){
   const {scene}=await models.loadAsync(url('assets/'+name+'.glb'))
@@ -159,17 +184,24 @@ export async function materials(gardens=false){
     sidewalk,parking,cobbles,gravel,stripe,kerb,repair,island,cycle,concrete,ballast,galvanised,railhead,
     gables,capping,gutter,sheet}
 }
-export async function landSurvey(mapJob){
+export async function landSurvey(mapJob,prepareVerge){
   const [archive,map]=await Promise.all([compressed('land.bin'),mapJob])
   const extent=map.extent??[-1500,-1500,1500,1500]
   let worker
   try{
+    // Only the lawn outlines and railway axes are needed here. Avoid
+    // cloning the live navigation graph or any of its methods.
+    const fields=await prepareVerge?{
+      buildings:map.buildings.map(({h,pts})=>({h,pts})),
+      quarters:map.quarters?.filter(q=>['residence','motte'].includes(q.asset)).map(({asset,solids})=>({asset,solids})),
+      railway:{axes:map.railway.axes}
+    }:null
     worker=new Worker(new URL('./contact-worker.js',import.meta.url),{type:'module'})
     const result=await new Promise((resolve,reject)=>{
       worker.onerror=e=>{e.preventDefault();reject(e.error||Error(e.message))}
       worker.onmessageerror=reject
       worker.onmessage=({data})=>resolve(data)
-      worker.postMessage({archive,extent},[archive])
+      worker.postMessage({archive,extent,map:fields},[archive])
     })
     if(result.error)throw Error(result.error)
     result.contact=Object.assign(Object.create(SurfaceIndex.prototype),result.contact)
@@ -183,7 +215,10 @@ export async function landSurvey(mapJob){
 export async function readBatches(name,palette,net,archive=compressed(name+'.bin')){
   const [data,mats]=await Promise.all([archive,palette])
   const groups=data.groups??geometryParts(data)
-  if(net&&name==='land')net.contact=data.contact??new SurfaceIndex(groups,net.extent)
+  if(net&&name==='land'){
+    net.contact=data.contact??new SurfaceIndex(groups,net.extent)
+    net.verges=data.verges
+  }
   const batch=[]
   for(const part of groups){
     const {g,pos}=part

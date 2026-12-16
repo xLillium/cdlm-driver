@@ -29,7 +29,16 @@ export class SurfaceIndex {
     const sz=z=>Math.min(rows-1,Math.max(0,Math.floor((z-north)*SCALE)))
     const tiles=this.tiles=parts.filter(({g})=>classes[g.m])
     const cells=this.cells=new Uint32Array(GRID*rows+1)
-    let pool=null
+    // Four one-metre bins per axis packed in one byte. Expand for the
+    // barycentric tolerance (two weights can be negative). Keep the
+    // original four-metre cell membership, including its clamped edges.
+    let pool=null,masks
+    const bins=(lo,hi,base)=>{
+      const pad=(hi-lo)*.000021+1e-7
+      const first=Math.max(0,Math.min(3,Math.floor(lo-base-pad)))
+      const last=Math.max(0,Math.min(3,Math.floor(hi-base+pad)))
+      return (15<<first)&(15>>>(3-last))
+    }
     for(let pass=0;pass<2;pass++){
       for(let k=0;k<tiles.length;k++){
         if(k>=4096)throw Error('Collision tile limit exceeded')
@@ -38,12 +47,20 @@ export class SurfaceIndex {
         if(f.length>=2**20)throw Error('Collision index out of range')
         for(let i=0;i<f.length;i+=3){
           const a=f[i]*3,b=f[i+1]*3,c=f[i+2]*3
-          const x0=sx(Math.min(p[a],p[b],p[c])),x1=sx(Math.max(p[a],p[b],p[c]))
-          const z0=sz(Math.min(p[a+2],p[b+2],p[c+2])),z1=sz(Math.max(p[a+2],p[b+2],p[c+2]))
+          const l=Math.min(p[a],p[b],p[c]),r=Math.max(p[a],p[b],p[c])
+          const t=Math.min(p[a+2],p[b+2],p[c+2]),bottom=Math.max(p[a+2],p[b+2],p[c+2])
+          const x0=sx(l),x1=sx(r),z0=sz(t),z1=sz(bottom)
           for(let z=z0;z<=z1;z++){
-            for(let j=z*GRID+x0,end=z*GRID+x1;j<=end;j++){
-              if(pass)pool[--cells[j]]=(k<<20)|i
-              else cells[j]++
+            const row=z*GRID
+            if(!pass){
+              for(let j=row+x0;j<=row+x1;j++)cells[j]++
+              continue
+            }
+            const mask=bins(t,bottom,north+4*z)<<4
+            for(let x=x0;x<=x1;x++){
+              const slot=--cells[row+x]
+              pool[slot]=(k<<20)|i
+              masks[slot]=mask|bins(l,r,west+4*x)
             }
           }
         }
@@ -51,14 +68,19 @@ export class SurfaceIndex {
       if(!pass){
         for(let i=1;i<cells.length;i++)cells[i]+=cells[i-1]
         pool=this.pool=new Uint32Array(cells[cells.length-1])
+        masks=this.masks=new Uint8Array(pool.length)
       }
     }
   }
   lookup(x,z,height,out=null){
-    const {cells,pool,tiles,nx,nz,west,north}=this
-    const cell=Math.min(nx-1,Math.max(0,Math.floor((x-west)*SCALE)))+nx*Math.min(nz-1,Math.max(0,Math.floor((z-north)*SCALE)))
+    const {cells,pool,masks,tiles,nx,nz,west,north}=this
+    const col=Math.min(nx*4-1,Math.max(0,Math.floor(x-west)))
+    const row=Math.min(nz*4-1,Math.max(0,Math.floor(z-north)))
+    const cell=(col>>2)+nx*(row>>2)
+    const bits=(1<<(col&3))|(16<<(row&3))
     let best=Infinity,top=-10000,code=0
     for(let j=cells[cell],end=cells[cell+1];j<end;j++){
+      if((masks[j]&bits)!==bits)continue
       const key=pool[j],tile=tiles[key>>>20],p=tile.pos,f=tile.index,i=key&0xfffff
       const a=f[i]*3,b=f[i+1]*3,c=f[i+2]*3
       const u=p[b]-p[a],v=p[c]-p[a],r=p[b+2]-p[a+2],s=p[c+2]-p[a+2]

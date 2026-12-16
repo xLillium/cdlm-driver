@@ -1,7 +1,7 @@
 import {VALLEY} from './frame-budget.js'
 import {DirectionalLight,Vector3} from 'three'
-import {Fn,If,shadow,positionWorld,dot,uniform,renderGroup,vec2,vec3,float,smoothstep,mix,
-  screenCoordinate,interleavedGradientNoise,cos,sin,texture,textureLoad,normalWorldGeometry,vec4,lightShadowMatrix} from 'three/tsl'
+import {Fn,If,shadow,positionWorld,dot,uniform,renderGroup,vec2,vec3,smoothstep,mix,
+  screenCoordinate,interleavedGradientNoise,cos,sin,texture,samplerComparison,wgslFn,normalWorldGeometry,vec4,lightShadowMatrix} from 'three/tsl'
 import {alignSun,SUN_LAYER} from './shadows.js'
 
 function setMap(light,span,size,bias,slope,radius){
@@ -13,53 +13,71 @@ function setMap(light,span,size,bias,slope,radius){
   s.bias=bias;s.normalBias=slope;s.radius=radius
 }
 
-// Rotate a constant Vogel disk with one sin/cos pair per fragment. The
-// search and filter have independent orientations but share the same IGN.
-function disk(axis,i,count,offset=0){
-  const a=i*2.39996323+offset,r=Math.sqrt((i+.5)/count)
-  return axis.mul(r*Math.cos(a)).add(vec2(axis.y.negate(),axis.x).mul(r*Math.sin(a)))
+// Generate the Vogel coordinates once, in double precision, just as for
+// the former TSL literals. The shader rotates both disks with a single
+// sin/cos pair. Local constant arrays add no bindings to terrain.
+function disk(count,offset=0){
+  return Array.from({length:count},(_,i)=>{
+    const a=i*2.39996323+offset,r=Math.sqrt((i+.5)/count)
+    return `vec2f(${r*Math.cos(a)},${r*Math.sin(a)})`
+  }).join(',')
 }
 
-// Orthographic light space is linear. Measure the blocker gap in metres
-// before converting the angular penumbra back into each cascade's UVs.
-const penumbra=light=>Fn(({depthTexture,shadowCoord,shadow},builder)=>{
-  const {camera,mapSize}=shadow
-  const span=camera.right-camera.left,texel=span/mapSize.x
-  const range=(camera.far-camera.near)*(builder.renderer.reversedDepthBuffer?1:-1)
-  const angle=interleavedGradientNoise(screenCoordinate.xy).mul(2*Math.PI)
-  const axis=vec2(cos(angle),sin(angle)).toVar()
-  const q=shadowCoord.xy.toVar(),z=shadowCoord.z.toVar()
-  const sum=float(0).toVar(),count=float(0).toVar()
-  const cutout=builder.material.alphaTest>0
-  // Use the densest disk for nearby solid surfaces. Subpixel leaf cards
-  // already break up the penumbra and account for most of the overdraw.
-  const detail=span<100
+// Each cascade occurs twice in the distance blend. Share the entire
+// filter, including its rotated disk, across both control-flow branches.
+function filter(span,size,range,cutout){
+  const detail=span<100,texel=span/size
   const probes=cutout?3:detail?7:5,taps=cutout?4:detail?16:10
   const search=Math.max(.122,texel*1.8)
-  // Follow the receiver plane as the disk grows. Bound the slope near
-  // grazing incidence, and keep the original bias for folded leaf cards.
-  const n=lightShadowMatrix(light).mul(vec4(normalWorldGeometry,0)).xyz.mul(vec3(span,span,range))
-  const gradient=vec2(n.x.negate(),n.y).mul(n.z.sign().div(n.z.abs().max(.24))).mul(span/range)
-  for(let i=0;i<probes;i++){
-    const at=i===0?q:q.add(disk(axis,i-1,probes-1).mul(search/span))
-    const depth=textureLoad(depthTexture,at.mul(mapSize.x)).r
-    const receiver=cutout||i===0?z:z.add(dot(gradient,at.sub(q)))
-    const gap=depth.sub(receiver).mul(range).toVar()
-    // Exclude the receiver itself, especially on shallow, grazing faces.
-    const hit=gap.greaterThan(i===0?texel*.5:search*1.15)
-    sum.addAssign(hit.select(gap,0))
-    count.addAssign(hit.select(1,0))
+  const name=detail?'contactSun':'valleySun'
+  return wgslFn(`
+fn ${name}(depth:texture_depth_2d,cmp:sampler_comparison,coord:vec3f,axis:vec2f,slope:vec2f)->f32{
+  const probes=array(${disk(probes-1)});
+  const taps=array(${disk(taps,1.57)});
+  let perpendicular=vec2f(-axis.y,axis.x);
+  let q=coord.xy;
+  let z=coord.z;
+  let centre=(textureLoad(depth,vec2i(q*${size}.),0)-z)*${range}.;
+  var sum=select(0.,centre,centre>${texel*.5});
+  var count=select(0.,1.,centre>${texel*.5});
+  for(var i=0;i<${probes-1};i++){
+    let p=probes[i];
+    let at=q+(axis*p.x+perpendicular*p.y)*${search/span};
+    let receiver=${cutout?'z':'z+dot(slope,at-q)'};
+    let gap=(textureLoad(depth,vec2i(at*${size}.),0)-receiver)*${range}.;
+    sum+=select(0.,gap,gap>${search*1.15});
+    count+=select(0.,1.,gap>${search*1.15});
   }
-  const gap=sum.div(count.max(1))
-  const radius=gap.mul(.011).add(texel*(detail?.85:1.15)).min(Math.max(.118,texel*2.5)).div(span)
-  const total=float(0).toVar()
-  for(let i=0;i<taps;i++){
-    const shift=disk(axis,i,taps,1.57).mul(radius)
-    const receiver=cutout?z:z.add(dot(gradient,shift))
-    total.addAssign(texture(depthTexture,q.add(shift)).compare(receiver))
+  let gap=sum/max(count,1.);
+  let radius=min(gap*.011+${texel*(detail?.85:1.15)},${Math.max(.118,texel*2.5)})/${span}.;
+  var total=0.;
+  for(var i=0;i<${taps};i++){
+    let p=taps[i];
+    let shift=(axis*p.x+perpendicular*p.y)*radius;
+    let receiver=${cutout?'z':'z+dot(slope,shift)'};
+    total+=textureSampleCompare(depth,cmp,q+shift,receiver);
   }
-  return total.mul(1/taps)
-})
+  return total*${1/taps};
+}`)
+}
+
+function penumbra(light){
+  const filters=new Map()
+  return Fn(({depthTexture,shadowCoord,shadow},builder)=>{
+    const {camera,mapSize}=shadow
+    const span=camera.right-camera.left
+    const range=(camera.far-camera.near)*(builder.renderer.reversedDepthBuffer?1:-1)
+    const cutout=builder.material.alphaTest>0
+    if(!filters.has(cutout))filters.set(cutout,filter(span,mapSize.x,range,cutout))
+    const angle=interleavedGradientNoise(screenCoordinate.xy).mul(2*Math.PI)
+    const axis=vec2(cos(angle),sin(angle))
+    // Follow the receiver plane except on folded leaf cards.
+    const n=lightShadowMatrix(light).mul(vec4(normalWorldGeometry,0)).xyz.mul(vec3(span,span,range))
+    const gradient=vec2(n.x.negate(),n.y).mul(n.z.sign().div(n.z.abs().max(.24))).mul(span/range)
+    const map=texture(depthTexture)
+    return filters.get(cutout)(map,samplerComparison(map),shadowCoord,axis,cutout?vec2(0):gradient)
+  })
+}
 
 // A second depth camera, not a second diffuse light. Snap each cascade to
 // its own light-space texels. Render the overlap only on receivers in the
@@ -84,17 +102,17 @@ export function sunSplits(stage){
   const detail=shadow(sun),valley=shadow(far)
   sun.shadow.shadowNode=Fn(()=>{
     const delta=positionWorld.sub(focus),r2=dot(delta,delta).toVar()
-    // Skylight is installed after the split cameras, before shader build.
-    // Only the overlap needs both the second map and the surveyed horizon.
+    // Evaluate each cascade in a single place. All overlap pixels still
+    // use exactly the two original samples and smoothstep endpoints.
     const result=vec3(1).toVar()
-    If(r2.lessThan(17*17),()=>{
-      result.assign(vec3(detail))
-    }).ElseIf(r2.lessThan(22*22),()=>{
-      result.assign(mix(vec3(detail),vec3(valley),smoothstep(17*17,22*22,r2)))
-    }).Else(()=>{
-      If(r2.greaterThan(113*113),()=>{result.assign(vec3(stage.skylight.horizon))})
-      If(r2.lessThan(139*139),()=>{
-        result.assign(mix(vec3(valley),result,smoothstep(113*113,139*139,r2)))
+    If(r2.lessThan(22*22),()=>{result.assign(vec3(detail))})
+    If(r2.greaterThan(113*113),()=>{result.assign(vec3(stage.skylight.horizon))})
+    If(r2.greaterThanEqual(17*17).and(r2.lessThan(139*139)),()=>{
+      const remote=vec3(valley).toVar()
+      If(r2.lessThan(22*22),()=>{
+        result.assign(mix(result,remote,smoothstep(17*17,22*22,r2)))
+      }).Else(()=>{
+        result.assign(mix(remote,result,smoothstep(113*113,139*139,r2)))
       })
     })
     return result

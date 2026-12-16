@@ -78,7 +78,7 @@ export function prepareLandmark(root){
       const {index,attributes:{position}}=o.geometry
       transform.multiplyMatrices(inverse,o.matrixWorld)
       copyPositions(vertices,base,position,transform)
-      for(let j=0;j<index.count;j++)indices[k++]=base+index.getX(j)
+      for(let j=0;j<index.count;j++)indices[k++]=base+index.array[j]
       base+=position.count
       o.castShadow=false
     }

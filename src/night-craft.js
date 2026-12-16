@@ -39,7 +39,7 @@ function fixtures(mesh,radius=.57){
 
 // Each display is a rectangular slab with constant source UVs. Recover
 // metric edge distances from the two triangles, independently on each side.
-function pane(mesh,stage){
+function pane(mesh,stage,panes){
   const night=stage.optics.night
   const {geometry:g,material}=mesh
   const {position:p,normal:n}=g.attributes
@@ -58,6 +58,7 @@ function pane(mesh,stage){
     }
   }
   g.setAttribute('paneEdge',edge)
+  if(panes.has(material)){mesh.material=panes.get(material);return}
   const m=new T.MeshStandardNodeMaterial()
   T.MeshStandardMaterial.prototype.copy.call(m,material)
   const e=attribute('paneEdge','vec4')
@@ -73,6 +74,7 @@ function pane(mesh,stage){
   const wash=along.pow2().add(1).reciprocal().mul(smoothstep(0,1.18,e.w).oneMinus())
   m.emissiveNode=silver.add(kelvin(3650).mul(sill.mul(.122).add(wash.mul(.091)))).mul(night)
   mesh.material=plateGlass(stage,m,e)
+  panes.set(material,mesh.material)
 }
 
 // Integrate a finite aerosol column around each opal globe. The ten
@@ -103,6 +105,7 @@ const capacity=12
 export class Practicals {
   lamps=[]
   displays=[]
+  panes=new WeakMap()
   nearest=[]
   data=Array.from({length:capacity},()=>new T.Vector4())
   table=uniformArray(this.data,'vec4').setGroup(renderGroup)
@@ -125,7 +128,7 @@ export class Practicals {
     high.traverse(mesh=>{
       if(!mesh.isMesh)return
       const label=mesh.material.name.split(' | ').at(-1)
-      if(label==='Vitrine')pane(mesh,this.stage)
+      if(label==='Vitrine')pane(mesh,this.stage,this.panes)
       if(label!=='Lampes')return
       for(const {p,size} of fixtures(mesh,name==='boyer'?.22:.57)){
         const span=Math.max(size.x,size.z)

@@ -295,6 +295,8 @@ fn giResolve(uv: vec2f, z: f32, normal: vec3f, extent: vec2f, focal: vec2f,
 
 function target(name,type=HalfFloatType){
   const t=new StorageTexture(1,1)
+  // Level-zero compute intermediates. Each automatic chain costs another queue submission.
+  t.generateMipmaps=false
   t.name='GI '+name;t.type=type
   t.minFilter=t.magFilter=NearestFilter
   return t
@@ -320,6 +322,7 @@ export class StreetGI {
     // four live dispatch grids and submit the whole chain once.
     const grids=levels.map(()=>[1,1,1])
     const passes=[]
+    this.kernels=passes
     passes.name='GI transport'
     function add(name,kernel,args,level=0){
       passes.push(kernel(ivec2(globalId.xy),...args).compute(grids[level],[8,8,1]).setName('GI '+name))

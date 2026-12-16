@@ -746,6 +746,7 @@ export class RainGlass {
     negative.texture.name='Glass · refraction'
     const low=new T.StorageTexture(1,1),grid=[1,1,1]
     const wide=new T.StorageTexture(1,1),coarse=[1,1,1]
+    low.generateMipmaps=wide.generateMipmaps=false
     low.type=wide.type=T.HalfFloatType
     low.name='Glass · radiance'
     wide.name='Glass · scatter'

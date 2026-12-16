@@ -1,3 +1,4 @@
+import {surveySteps} from './survey-steps.js'
 import * as T from 'three/webgpu'
 import {copyPositions,copyNormals,fillPairs} from './landmark-streams.js'
 import {architecturePages,mappedMaterial} from './architecture-maps.js'
@@ -64,7 +65,7 @@ function collect(parts,local=false,kind){
     if(uv&&!palette)uv.array.set(a.uv.array,offset*2)
     color.array.set(a.color.array,offset*4)
     const indices=new Uint32Array(index.count)
-    for(let i=0;i<index.count;i++)indices[i]=offset+index.getX(i)
+    for(let i=0;i<index.count;i++)indices[i]=offset+index.array[i]
     offset+=a.position.count
     tiles.push({obj:root,indices,box:mesh.worldBox,c:mesh.worldBox.getCenter(new T.Vector3())})
     if(mesh.castShadow)mesh.layers.set(SUN_LAYER)
@@ -91,7 +92,13 @@ function untexturedMaterial(source){
   material.name='Val de Loire | Finitions'
   return material
 }
-export function assembleArchitecture(scene,landmarks,inspect=false,dress=null,civicMeshes=null){
+// The survey tools also assemble small fixtures synchronously.
+export function assembleArchitecture(scene,landmarks,inspect=false,dress=null,civicMeshes=null,yieldFrame){
+  const steps=architectureSteps(scene,landmarks,inspect,dress,civicMeshes)
+  return surveySteps(steps,yieldFrame)
+}
+
+function* architectureSteps(scene,landmarks,inspect,dress,civicMeshes){
   const groups=new Map()
   // Keep the order independent of the order in which downloads finish.
   const buildings=landmarks.slice().sort((a,b)=>a.name.localeCompare(b.name))
@@ -120,6 +127,7 @@ export function assembleArchitecture(scene,landmarks,inspect=false,dress=null,ci
     }
   }
   for(const parts of groups.values()){
+    yield
     if(parts.length<2)continue
     const {mesh}=parts[0]
     const layer=layers.get(mesh.material)
@@ -132,6 +140,7 @@ export function assembleArchitecture(scene,landmarks,inspect=false,dress=null,ci
     family.sets.push(parts)
   }
   for(const {sets,kind} of families.values()){
+    yield
     if(sets.length===1){add(sets[0]);continue}
     const verify=inspect===kind
     if(verify)for(const parts of sets)add(parts,null,reference)
@@ -143,6 +152,7 @@ export function assembleArchitecture(scene,landmarks,inspect=false,dress=null,ci
       const civic=[],shops=[]
       for(const part of parts)(civicMeshes.has(part.mesh)?civic:shops).push(part)
       if(civic.length)add(civic,kind,verify?merged:null)
+      yield
       if(shops.length)add(shops,kind,verify?merged:null)
     }else add(parts,kind,verify?merged:null)
   }

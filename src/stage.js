@@ -7,7 +7,7 @@ import {fitHedges} from './foliage-craft.js'
 import {clearEntrance} from './gateway.js'
 import {transportOptions} from './transport.js'
 import {pmremTexture,renderGroup,uniform} from 'three/tsl'
-import {compressed,loadModel,materials,readBatches,releaseLandmarkCache,tex} from './assets.js'
+import {compressed,landSurvey,loadModel,materials,readBatches,shareLandmarkMaterials,releaseLandmarkCache,tex} from './assets.js'
 import {Daylight} from './daylight.js'
 import {ColourScript} from './colour-script.js'
 import {ValleyLight,valleyFog} from './valley.js'
@@ -17,7 +17,7 @@ import {Shower} from './shower.js'
 import {PaintRain,paintTextures} from './vernis.js'
 import {Mist} from './mist.js'
 import {ShopLights,houseWindows} from './artisan.js'
-import {Planting,stationCedars} from './planting.js'
+import {Planting,stationCedars,shadeLandmarkPlanting} from './planting.js'
 import {Loire,waterResources} from './loire.js'
 import {Wind} from './wind.js'
 import {Woodland} from './woodland.js'
@@ -41,6 +41,24 @@ import {heritageCraft} from './heritage-craft.js'
 import {surveyCommerce,tailorCanvas} from './commerce-craft.js'
 import {kioskDisplay,surveyCivic,trainFinish} from './civic-craft.js'
 import {Optics} from './optics.js'
+
+// The seeded sheets overlap model transfers. The other jobs receive only
+// measured strokes or bitmap inputs, never a clone of the road network.
+async function rasterize(job=null){
+  let worker
+  try{
+    worker=new Worker(new URL('./raster-worker.js',import.meta.url),{type:'module'})
+    return await new Promise((resolve,reject)=>{
+      worker.onerror=e=>{e.preventDefault();reject(e.error||Error(e.message))}
+      worker.onmessageerror=reject
+      worker.onmessage=e=>resolve(e.data)
+      worker.postMessage(job)
+    })
+  }catch{
+    const {surfaceRasters}=await import('./surface-rasters.js')
+    return surfaceRasters(job)
+  }finally{worker?.terminate()}
+}
 
 const V=T.Vector3
 // All vertices of the surveyed layers are already in the map frame.
@@ -114,6 +132,7 @@ export class Stage {
     this.ambientGain=uniform(.80).setGroup(renderGroup)
     if(this.backend==='WebGPU'){
       const [{SkyIBL}]=await Promise.all([import('./sky-ibl.js'),this.optics.prepare()])
+      this.rasterJob=rasterize()
       // The colour script still meters the bounce and small proxy captures.
       // The live probe owns the entire sky contribution on the main scene.
       this.skyIBL=new SkyIBL(this)
@@ -149,13 +168,52 @@ export class Stage {
     this.mist=new Mist(this)
     return this.mats
   }
+  // Start compressed GLBs and their shared map decodes as soon as the
+  // world manifest arrives. The per-site overrides still wait for the
+  // lighting survey, player and palette, in the same assembly phase.
+  preloadLandmarks(map){
+    const places=[...sites,...(map.quarters??[])].filter(q=>!q.requires||map[q.requires])
+    return places.map(site=>{
+      const {asset,range=450}=site
+      const model=Promise.all([loadModel('landmark_'+asset),
+        range>0?loadModel('landmark_'+asset+'_lod'):null])
+      // A slow device can still be opening while a download fails.
+      // Observe it now, then propagate the original error in world().
+      model.catch(()=>{})
+      return {site,model}
+    })
+  }
   async world(net,early={},progress){
     const pause=async(value,what)=>{
       if(!progress)return
       progress(value,what)
       await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
     }
+    // On large surveys hand the next frame to the loader between batches.
+    // No simulation tick runs while the scene is half assembled.
+    const slice=(percent,label)=>{
+      let deadline=performance.now()+120
+      return async()=>{
+        if(performance.now()<deadline)return
+        await pause(percent,label)
+        deadline=performance.now()+120
+      }
+    }
     const palette=this.palette(net)
+    const sky=this.skyIBL&&this.renderer.compileComputeAsync(this.skyIBL.passes)
+    const heights=this.skyIBL&&palette.then(mats=>{
+      const maps=['paving','calade','oldPaving','kerb'].map(key=>{
+        const {name,image,flipY}=mats[key].map
+        return {name,image,flipY}
+      })
+      return rasterize({maps})
+    })
+    const land=early.land??landSurvey(Promise.resolve(net.map))
+    early.land=land
+    const contacts=this.skyIBL&&Promise.all([land,import('./plaza-craft.js')]).then(([survey,plazas])=>{
+      net.contact=survey.contact
+      return rasterize({strokes:plazas.contactStrokes(net)})
+    })
     const load=async file=>this.batches.push(...await readBatches(file,palette,net,early[file]))
     this.wind=new Wind()
     this.woodland=new Woodland(this,net)
@@ -165,7 +223,7 @@ export class Stage {
       this.practicals=new Practicals(this,net.map)
     }
     this.shops=new ShopLights(this.practicals)
-    const places=[...sites,...(net.map.quarters??[])].filter(q=>!q.requires||net.map[q.requires])
+    const places=early.places??this.preloadLandmarks(net.map)
     let assembled=0
     // Load the WebGPU surface shaders alongside their survey archives.
     // The fallback never constructs these receivers or the live probe.
@@ -176,36 +234,52 @@ export class Stage {
       ]):null,
       this.plants&&load('enclosures'),this.plants?.init(),
       net.map.highwayScene&&load('autoroute'),
-      ...places.map(async q=>{
-        await this.landmark(q.asset,q.position,q.yaw??0,q.range)
-        progress?.(18+Math.round(++assembled/places.length*14),'Setting the château and bridge in place')
+      ...places.map(async({site,model})=>{
+        await this.landmark(site,await model)
+        progress?.(18+Math.round(++assembled/places.length*5),'Setting the château and bridge in place')
       }),
-      load('land'),load('roadwork'),load('houses'),load('valley'),load('railway'),this.woodland.init()
+      load('land'),load('roadwork'),load('houses'),load('valley'),load('railway'),this.woodland.init(),contacts,sky,heights
     ])
     // Both the ground material and the tree batches now exist. Register
     // the grass before the river, mirrors and site bindings take their lists.
     let commerce
     if(surfaces){
-      const [{dressStreetscape},{dressStreets},{dressPlazas},{dressTown},{dressResidential},{dressLandscape}]=surfaces
+      const [{dressStreetscape},{dressStreets},{dressPlazas},{dressTown},{dressResidential},{beginCoverage,dressLandscape}]=surfaces
+      this.rasters.contacts=await contacts
+      this.rasters.heights=await heights
+      await pause(23,'Surveying the rooftops')
       repairRoofSeams(this.batches)
       const seams=[]
+      await pause(24,'Fitting chimneys and dormers')
       const roofs=groundRoofFixtures(this.batches,(a,b,grade)=>seams.push([a,b,grade]))
+      await pause(25,'Following garden walls')
       const hedges=fitHedges(this)
+      const coverage=await beginCoverage(this,net,slice(25,'Following garden walls'))
+      await pause(26,'Locating the street lights')
       for(const site of this.landmarks)this.practicals.survey(site)
       await this.practicals.install(net)
+      await pause(27,'Fitting the shopfronts')
       commerce=surveyCommerce(this)
-      this.streetscape=dressStreetscape(this,net)
-      const streets=dressStreets(this,net)
-      this.plazas=dressPlazas(this,net,streets)
-      await dressTown(this,net)
-      this.residential=dressResidential(this,net,seams)
+      await pause(28,'Planting the squares')
+      this.streetscape=await dressStreetscape(this,net,slice(28,'Planting the squares'))
+      await pause(29,'Laying the streets')
+      const streets=await dressStreets(this,net,slice(29,'Laying the streets'))
+      await pause(30,'Paving the station forecourt')
+      this.plazas=await dressPlazas(this,net,streets,slice(30,'Paving the station forecourt'))
+      await pause(31,'Fitting doors and windows')
+      await dressTown(this,net,slice(31,'Fitting doors and windows'))
+      await pause(32,'Finishing the houses')
+      this.residential=await dressResidential(this,net,seams,slice(32,'Finishing the houses'))
       Object.assign(this.residential,{roofs,hedges})
-      this.landscape=dressLandscape(this,net,streets)
+      await pause(33,'Tracing the riverbanks')
+      this.landscape=await dressLandscape(this,net,streets,slice(33,'Tracing the riverbanks'),coverage)
+      await pause(34,'Planting the banks')
       this.water.inlandSurvey()
       this.woodland.groundCover()
+      this.rasters=this.rasterJob=null
     }
-    await pause(34,'Mapping reflections')
-    const proxies=this.resident&&this.player?reflectionGeometry(this):null
+    await pause(35,'Mapping reflections')
+    const proxies=this.resident&&this.player?await reflectionGeometry(this,slice(36,'Mapping reflections')):null
     await pause(38,'Joining streets and façades')
     this.surfaces=assembleSurvey(this.survey,this.batches)
     await pause(41,'Fitting windows and stonework')
@@ -214,34 +288,41 @@ export class Stage {
       this.railTraffic=net.railTraffic
     }
     const heritage=this.backend==='WebGPU'?heritageCraft(this,net,commerce):null
-    this.architecture=assembleArchitecture(this.survey,this.landmarks,this.inspectDetails,heritage?.dress,commerce?.civic.names)
+    await pause(42,'Setting the stonework')
+    this.architecture=await assembleArchitecture(this.survey,this.landmarks,this.inspectDetails,heritage?.dress,commerce?.civic.names,slice(43,'Setting the stonework'))
+    await pause(44,'Hanging the signs')
     this.details=assembleDetails(this.survey,this.landmarks,this.inspectDetails==='details',commerce)
     this.practicals?.dress(this)
     heritage?.bake()
     releaseLandmarkCache()
     await pause(45,'Tracing sightlines')
-    this.visibility=new StreetVisibility(this)
+    this.visibility=new StreetVisibility(this,null,slice(46,'Tracing sightlines'))
+    await this.visibility.ready
     // Mirror, river and street select different triangles but can all
     // reuse the same surveyed index buffers, including the distant crowns.
     this.views=this.survey.children.filter(o=>o instanceof SurveySurface&&!o.castShadow)
     // The small inland index is dynamic. Keep it off the static material
     // binding path so each draw sees the latest planar camera and current.
+    await pause(47,'Joining the sightlines')
     const resident=this.views.filter(mesh=>mesh.material!==this.water.inland)
     this.resident=this.resident&&installRuns(this.renderer.backend,resident)
     if(this.resident)this.practicals?.clustered.occluders(resident)
     await pause(48,'Casting shadows')
-    if(this.resident&&this.sunSurvey!=='off')this.solar=solarSurvey(this,this.sunSurvey==='inspect')
+    if(this.resident&&this.sunSurvey!=='off')this.solar=await solarSurvey(this,this.sunSurvey==='inspect',slice(48,'Casting shadows'))
+    await pause(49,'Locating the shadow casters')
     this.region=new SurveyRegion(this.surfaces,this.solar?.combined)
     if(this.resident&&proxies)this.coach=new Coachwork(this,proxies)
     if(this.coach&&this.reflections.dash)this.screenReflection=windscreenReflection(this)
+    await pause(50,'Polishing the bodywork')
     if(this.backend==='WebGPU')this.player?.installRiveCraft?.(this)
     this.paintRain?.install(this)
     this.water.ready()
+    if(this.skyIBL){
+      await pause(51,'Preparing the tree canopy')
+      shadeLandmarkPlanting(this)
+    }
   }
-  async landmark(name,position,yaw=0,distance=450){
-    const [high,low]=await Promise.all([
-      loadModel('landmark_'+name),distance>0?loadModel('landmark_'+name+'_lod'):null
-    ])
+  async landmark({asset:name,position,yaw=0,range:distance=450},[high,low]){
     for(const obj of [high,low]){
       if(!obj)continue
       obj.rotation.y=yaw
@@ -263,6 +344,8 @@ export class Stage {
       }
       tailorCanvas(name,high)
       if(name==='office')clearEntrance(high)
+      shareLandmarkMaterials(high)
+      if(low)shareLandmarkMaterials(low)
     }
     const box=new T.Box3().setFromObject(high)
     for(const obj of [high,low]){

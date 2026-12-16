@@ -8,6 +8,7 @@ import {Fn,If,Loop,Break,uniform,step,texture,textureLoad,textureSize,textureSto
 // Round the edge footprints up and clamp each texel before the reduction.
 function reduce4(source,reversed,name){
   const dst=new StorageTexture(1,1)
+  dst.generateMipmaps=false
   dst.name=name;dst.format=RGFormat;dst.type=FloatType
   dst.minFilter=dst.magFilter=NearestFilter
   const near=reversed?max:min,far=reversed?min:max
@@ -30,7 +31,7 @@ function reduce4(source,reversed,name){
     dispatch[0]=Math.ceil(x/8);dispatch[1]=Math.ceil(y/8)
     renderer.compute(kernel,dispatch)
   }
-  return {dst,update}
+  return {dst,update,kernel}
 }
 
 export class WetDepth{
@@ -40,6 +41,7 @@ export class WetDepth{
     const a=reduce4(image.renderTarget.depthTexture,reversed,'HiZ 4')
     const b=reduce4(a.dst,reversed,'HiZ 16')
     this.a=a.dst;this.b=b.dst
+    stage.optics.kernels.push(a.kernel,b.kernel)
     this.size=uniform(new Vector2())
     this.near=reference('near','float',camera);this.far=reference('far','float',camera)
     this.z=renderer.logarithmicDepthBuffer?logarithmicDepthToViewZ:perspectiveDepthToViewZ

@@ -523,8 +523,8 @@ fn riveOptic(p: vec3f, eye: vec3f, id: i32, drive: f32, daylight: f32) -> mat3x3
 }`)
 
 function lensMaterial(m, stage) {
-  const id = parseInt(m.name, 10)
-  const optic = reflector(positionGeometry, localEye, id,
+  m.userData.opticId = parseInt(m.name, 10)
+  const optic = reflector(positionGeometry, localEye, materialReference('userData.opticId', 'int'),
     materialReference('emissiveIntensity', 'float'), stage.ambientGain).toVar()
   const dome = highpModelViewMatrix.mul(vec4(optic[2], 0)).xyz
   m.colorNode = optic[0]

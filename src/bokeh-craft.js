@@ -287,12 +287,14 @@ fn composite(at: vec2f, radius: f32, focus: f32, k: f32, tint: vec3f, hdr: textu
   return vec4f(rgb*tint,1.);
 }`)
 
-export function bokeh(renderer,image,{pre,radius,focus,pupil,distortion,tint}){
+export function bokeh(renderer,image,lens){
+  const {pre,radius,focus,pupil,distortion,tint}=lens
   const rays=diaphragm()
   const resources=[],passes=[]
   passes.name='Photo · diaphragm'
   function target(label,scale=2){
     const t=new StorageTexture(1,1)
+    t.generateMipmaps=false
     t.type=HalfFloatType
     t.name='Photo · '+label
     resources.push([t,scale])
@@ -321,6 +323,7 @@ export function bokeh(renderer,image,{pre,radius,focus,pupil,distortion,tint}){
   add(2,flood,texture(foreground),texture(background),texture(guide),texture(extent),
     sampler(texture(fine)),texture(fine),texture(coarse),texture(broad),write(front),write(back),write(plate))
 
+  lens.kernels=passes
   // Only the photo RTT schedules this chain. Reuse the three input layers
   // as the filtered outputs in the last dispatch of the same compute pass.
   const draw=pre.updateBefore.bind(pre)
