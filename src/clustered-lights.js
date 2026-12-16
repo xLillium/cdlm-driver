@@ -6,6 +6,7 @@ import {spectrum} from './practical-survey.js'
 import {appendShadows,sectors,chassisHalfHeight} from './practical-shadows.js'
 import {ltcFrame,rectangle,punctual} from './ltc-lights.js'
 import {posterFooting} from './poster-spill.js'
+import {lanternGobo} from './light-gobos.js'
 import {STREET_LAYER} from './survey.js'
 
 // 3 slices per octave to 128 m. Zero to the end of slice 0 is one
@@ -234,7 +235,8 @@ fn ${coated?'coatedLights':'streetLights'}(head:u32,row:vec4f,fit:u32,P:vec3f,V:
     let ratio=d2/r2;
     let fall=1.-ratio*ratio;
     let diffuser=lampInfo.z*(1.-smoothstep(.42,6.25,d2));
-    let flux=rgb.rgb*(beam*(fall*fall)*.64/(d2+1.52+diffuser));
+    var flux=rgb.rgb*(beam*(fall*fall)*.64/(d2+1.52+diffuser));
+    if(axis.w>=0. && d2<68.){flux*=lanternGobo(delta,d2);}
     let rim=1.-saturate(nl);
     let detail=(rim*rim*.14+.045)/(d2*.048+1.);
     diffuse+=flux*max(nl,0.)*detail/${Math.PI};
@@ -242,7 +244,7 @@ fn ${coated?'coatedLights':'streetLights'}(head:u32,row:vec4f,fit:u32,P:vec3f,V:
     ${coated?'if(coat>0.){varnish+=flux*practicalBulb(L,C,V,coatRough,rgb.w*inv,vec3f(.04));}':''}
   }
   return mat3x3f(diffuse,specular,varnish);
-}`,[visible,lookup,ltcFrame,rectangle,punctual])
+}`,[visible,lookup,ltcFrame,rectangle,punctual,lanternGobo])
 }
 const streetLights=lighting(false),coatedLights=lighting(true)
 
