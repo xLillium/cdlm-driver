@@ -90,19 +90,20 @@ export class Optics {
       const ray=offset?at.add(offset).toVar():at
       const worldZ=q=>toViewZ(depth.sample(q).r,near,far)
       const z=worldZ(at).negate().toVar()
+      const surfaceZ=offset?view.lightingDepth(at,z,depthAt):z
       const visibility=gi?null:this.visibility(at,z,worldZ)
       const irradiance=bounce?bounceAt(bounce,at):null
       const occluded=visibility&&bounce&&!stage.transport.none?irradiance.mul(visibility.oneMinus()):null
       const lost=screenBounce?occluded.sub(screenBounce.incident(at,z,irradiance)):occluded
       const contact=stage.backend==='WebGPU'&&(direct||bounce)?
-        solarContact(stage,sun,radiance,mask,irradiance,ray,z,distance):null
+        solarContact(stage,sun,radiance,mask,irradiance,ray,surfaceZ,distance):null
       const attenuation=lost&&contact?lost.add(contact):lost??contact
       // Reflections sit on top of diffusely lit paving. Complete the whole
       // linear light path before exposing the camera's HDR resolve.
-      const light=gi?gi.lighting(stage,at,z,color,bounce,irradiance):null
+      const light=gi?gi.lighting(stage,at,surfaceZ,color,bounce,irradiance):null
       const film=gi?color.sample(at).level(0).a.lessThan(-.035).and(this.wetness.greaterThan(.0005)):null
       const underFilm=gi?attenuation.sub(film.select(light,vec3(0))):attenuation
-      const wet=stage.wetStreet.compose(radiance,ray,z,distance,underFilm)
+      const wet=stage.wetStreet.compose(radiance,ray,surfaceZ,distance,underFilm)
       const surface=gi?wet.add(film.select(vec3(0),light)).max(0):wet
       const street=stage.mist.compose(stage.transport.none||bounce?surface:surface.mul(visibility),at,z,depthAt)
       const incident=sunlight?sunlight(street,at,z):street

@@ -1,5 +1,5 @@
 import {Matrix4,Vector4} from 'three'
-import {uniform,uv,If,abs,screenSize,vec2,ivec2,textureLoad} from 'three/tsl'
+import {uniform,uv,If,abs,dot,screenSize,vec2,ivec2,textureLoad} from 'three/tsl'
 
 // Keep one MSAA allocation while driving. Three maps the top-left origin
 // into the backend's viewport and scissor coordinates. A smaller rectangle
@@ -60,6 +60,26 @@ export class SceneViewport {
   texel(p,size){
     const scale=this.bounds.xy
     return p.add(.5).sub(this.jitter.zw.mul(size)).mul(scale).floor().clamp(0,size.mul(scale).round().sub(1))
+  }
+  // At fractional scale adjacent output rows can share a depth texel.
+  // Differentiating that staircase makes alternating contact-shadow bands.
+  // Evaluate the local inverse-depth plane at each lighting ray instead,
+  // retaining the observed depth for reprojection and the photographic lens.
+  lightingDepth(at,z,depthAt){
+    const result=z.toVar()
+    If(this.bounds.x.lessThan(1),()=>{
+      const size=screenSize.mul(this.bounds.xy)
+      const p=at.mul(size).clamp(.5,size.sub(.5))
+      const center=p.floor().add(.5)
+      const d=p.sub(center).toVar()
+      const x=depthAt(center.add(vec2(d.x.sign(),0)).div(size))
+      const y=depthAt(center.add(vec2(0,d.y.sign())).div(size))
+      const slope=vec2(z).div(vec2(x,y)).sub(1).toVar()
+      // Discard slopes across silhouettes independently on each axis.
+      const valid=slope.abs().lessThan(.025).select(slope,vec2(0))
+      result.assign(z.div(dot(d.abs(),valid).add(1)))
+    })
+    return result
   }
   map(q){return q.mul(this.bounds.xy).min(this.bounds.zw)}
   surface(color,q){

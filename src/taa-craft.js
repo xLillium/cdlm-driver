@@ -1,6 +1,7 @@
 import {HalfFloatType,StorageTexture,Quaternion,Vector2,Vector3,Vector4} from 'three/webgpu'
-import {Fn,If,Return,uniform,uniformTexture,storageTexture,textureLoad,textureStore,
-  globalId,vec2,vec3,ivec2,wgslFn,sampler} from 'three/tsl'
+import {Fn,If,Return,mix,uniform,uniformTexture,storageTexture,textureLoad,textureStore,
+  globalId,vec2,vec4,ivec2,wgslFn,sampler,reference,
+  perspectiveDepthToViewZ,logarithmicDepthToViewZ} from 'three/tsl'
 import {reprojection} from './motion-craft.js'
 
 function radical(i,base){
@@ -46,26 +47,27 @@ fn taaHistory(q: vec2f, inv: vec2f, src: texture_2d<f32>, tap: sampler) -> vec3f
 
 const resolve=wgslFn(`
 fn taaResolve(p: vec2i, size: vec2f, c: vec4f, center: vec3f, sum: vec3f, square: vec3f,
-              low: vec3f, high: vec3f, farthest: f32,
-              at: vec2f, clip: vec4f, layer: f32, nearest: f32, phase: vec4f, offset: vec2f,
+              low: vec3f, high: vec3f, farthest: f32, sides: vec4f, slope: f32, reconstructed: vec3f,
+              at: vec2f, delta: vec4f, layer: f32, nearest: f32, phase: vec4f, offset: vec2f,
               src: texture_2d<f32>, tap: sampler) -> vec4f {
-  // History is always on the unjittered native grid. Subtract the motion
-  // of the closest sample from the *output* centre, never project the
-  // jitter itself or slide every pixel onto the foreground neighbour.
+  // History lives on the unjittered native grid. For clip positions P
+  // and P+delta, factor the perspective divide before computing motion.
+  // Apply that displacement to the output centre, never the jitter.
   let here = vec2f(p)+.5;
-  let before = clip.xy/max(clip.w,.01)*vec2f(.5,-.5)+.5;
-  let motion = (at-before)*size;
+  let previousZ = nearest+delta.w;
+  let motion = ((at-.5)*delta.w-delta.xy*vec2f(.5,-.5))*size/max(previousZ,.01);
   let speed = length(motion);
   let fixed = phase.y>0.;
-  let still = fixed || speed<.005;
+  let still = fixed || speed<.05;
   let q = select(here-motion,here,still);
-  if (phase.x>=1. || (!fixed && (clip.w<=0. || layer==14. || any(q<vec2f(0)) || any(q>=size)))) {
+  if (phase.x>=1. || (!fixed && (previousZ<=0. || layer==14. || any(q<vec2f(0)) || any(q>=size)))) {
     return c;
   }
   let prev = textureLoad(src,vec2i(q),0);
   var old = prev.rgb;
   if (!still) { old = taaHistory(q,1./size,src,tap); }
   var history = taaEncode(old);
+  var current = center;
   var alpha = phase.x;
   var confidence = 1.;
   // At fractional scale the nearest raster centre can fall well outside
@@ -77,13 +79,22 @@ fn taaResolve(p: vec2i, size: vec2f, c: vec4f, center: vec3f, sum: vec3f, square
   if (!fixed) {
     let mean = sum/9.;
     let sigma = sqrt(max(square/9.-mean*mean,vec3f(0)));
-    let moving = smoothstep(.035,.95,speed);
+    let moving = smoothstep(.05,.95,speed);
     let travel = smoothstep(.35,.85,speed);
-    let fast = smoothstep(2.,11.,speed);
+    // On receding paving depth falls down the image. Across a shop
+    // front the dominant slope runs sideways. Scale by image height
+    // so the same grade separates the two at different resolutions.
+    let ground = smoothstep(.35,2.,slope*size.y/c.a);
+    // Opposing N/S and W/E samples. Subtract the end-to-end slope:
+    // a monotone penumbra contributes zero, a one-pixel ridge twice
+    // its smaller excursion. Ignore the noise floor of asphalt grain.
+    let second = abs(2.*center.xx-sides.xy-sides.zw);
+    let osc = max(vec2f(0),second-abs(sides.xy-sides.zw));
+    let alternating = smoothstep(.007,.036,max(osc.x,osc.y)/(1.+2.*ground));
     // Test the footprint, not an interpolated range. A cable against
     // the sky may occupy just one of these four previous depth samples.
     let depths = textureGather(3,src,tap,q/size);
-    let dz = abs(depths-clip.w);
+    let dz = abs(depths-previousZ);
     let zError = min(min(dz.x,dz.y),min(dz.z,dz.w))/(.023+.012*nearest);
     // Detect both sides of a thin moving silhouette. A single matching
     // depth in the gather does not make the rest of that footprint valid.
@@ -106,7 +117,7 @@ fn taaResolve(p: vec2i, size: vec2f, c: vec4f, center: vec3f, sum: vec3f, square
     let traffic = select(0.,.31+.25*travel,layer>0. && layer<13.);
     let boundary = travel*max(edge*(.56+.38*change),mixed*(.42+.5*change));
     let risk = max(max(dynamic,traffic),max(reactive,boundary));
-    let gamma = mix(mix(mix(2.78,1.34,moving),.98,travel),.79,risk);
+    let gamma = mix(mix(mix(2.78,1.34,moving),mix(1.24,.98,ground),travel),.79,risk);
     // Clip along a ray in opponent space to preserve the hue of lamps.
     let radius = sigma*gamma+vec3f(.002,.0016,.0016);
     let diff = history-mean;
@@ -115,11 +126,25 @@ fn taaResolve(p: vec2i, size: vec2f, c: vec4f, center: vec3f, sum: vec3f, square
     let bound = select(mean-low,high-mean,diff>vec3f(0));
     let r = abs(diff)/mix(radius,min(radius,max(bound,vec3f(.00001))),travel);
     history = mean+diff/max(1.,max(r.x,max(r.y,r.z)));
-    let response = mix(.0625,.19,moving)+.54*fast;
-    alpha = max(alpha,min(.46+.32*fast,response*confidence));
+    // Repeated fractional Catmull-Rom taps erase the street texture.
+    // Their loss peaks at half a texel and vanishes at integer travel.
+    // Keep integrating alternating fine detail, even at speed.
+    let f = abs(fract(motion)-.5);
+    let loss = 1.-4.*min(f.x*f.x,f.y*f.y);
+    let scroll = smoothstep(.8,5.,speed)*(1.-alternating);
+    let wall = .21+.26*smoothstep(6.,21.,speed);
+    let response = mix(mix(.0625,.16,moving),mix(wall,.86+.10*loss,ground),scroll);
+    if (phase.z<1.) {
+      // When the resolve favours the current frame two output pixels
+      // must not inherit the same off-centre raster observation.
+      let spatial = scroll*ground;
+      current = mix(center,reconstructed,spatial);
+      confidence = mix(confidence,1.,spatial);
+    }
+    alpha = max(alpha,min(mix(.46,.96,scroll),response*confidence));
     alpha = mix(alpha,1.,max(reject,risk));
   }
-  let v = mix(history,center,alpha);
+  let v = mix(history,current,alpha);
   let rgb = vec3f(v.x+v.y-v.z,v.x+v.z,v.x-v.y-v.z);
   // Preserve the actual positive range sample for motion and focus.
   return vec4f(clamp(rgb/max(.00001,1.-v.x),vec3f(0),vec3f(65504)),c.a);
@@ -129,7 +154,9 @@ function kernel(stage,image,hdr,size,lens,count,phase,history,dst,grid){
   const {viewport,shutter}=stage.optics
   const scale=viewport.bounds.xy,jitter=viewport.jitter
   const previous=reprojection(shutter,count,true)
-  const scene=image.getTexture('output')
+  const scene=image.getTexture('output'),depth=image.getTexture('depth')
+  const near=reference('near','float',stage.camera),far=reference('far','float',stage.camera)
+  const viewZ=stage.renderer.logarithmicDepthBuffer?logarithmicDepthToViewZ:perspectiveDepthToViewZ
   const raster=p=>viewport.texel(p,size)
   return Fn(()=>{
     const p=ivec2(globalId.xy),pixel=vec2(p)
@@ -138,7 +165,7 @@ function kernel(stage,image,hdr,size,lens,count,phase,history,dst,grid){
     const center=encode(c.rgb).toVar()
     const sum=center.toVar(),square=center.mul(center).toVar()
     const low=center.toVar(),high=center.toVar(),farthest=c.a.toVar()
-    const closest=vec3(pixel,c.a).toVar()
+    const taps=[]
     // Share nine HDR reads for depth dilation and both colour moments.
     // Keep ties at the centre, important for flat signs and the horizon.
     for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
@@ -151,19 +178,48 @@ function kernel(stage,image,hdr,size,lens,count,phase,history,dst,grid){
       low.assign(low.min(v))
       high.assign(high.max(v))
       farthest.assign(farthest.max(s.a))
-      closest.assign(s.a.lessThan(closest.z).select(vec3(vec2(q),s.a),closest))
+      taps.push({q,z:s.a,v})
     }
-    // At a continuous slope the centre's own depth is a better velocity
-    // estimate. Only dilate across an actual foreground discontinuity.
-    const front=c.a.sub(closest.z).greaterThan(closest.z.mul(.004).add(.005))
-    const guide=front.select(closest,vec3(pixel,c.a)).toVar()
-    const texel=raster(guide.xy).toVar()
+    // Row-major, skipping the centre: opposite taps sum to index 7.
+    const sides=vec4(taps[1].v.x,taps[3].v.x,taps[6].v.x,taps[4].v.x)
+    const slope=taps[1].z.sub(taps[6].z).sub(taps[3].z.sub(taps[4].z).abs())
+    const closest=vec4(pixel,c.a,c.a).toVar()
+    for(const [i,{q,z}] of taps.entries()){
+      closest.assign(z.lessThan(closest.z).select(vec4(vec2(q),z,taps[7-i].z),closest))
+    }
+    // On any plane inverse eye depth is affine in screen coordinates.
+    // Compare the two slopes relative to 1/z_c, allowing for FP16 depth
+    // rounding. A steep road is continuous. A foreground step is not.
+    const rise=c.a.div(closest.z).sub(1)
+    const fall=c.a.div(closest.w).oneMinus().max(0)
+    const step=rise.greaterThan(fall.mul(1.5).add(.003).add(closest.z.reciprocal().mul(.004)))
+    const here=raster(pixel).toVar(),front=raster(closest.xy).toVar()
+    // Clamping and upsampling can duplicate one side of the stencil.
+    const opposite=raster(pixel.mul(2).sub(closest.xy))
+    const symmetric=front.add(opposite).equal(here.mul(2)).all()
+    const texel=step.and(symmetric).select(front,here).toVar()
     const at=texel.add(.5).div(scale.mul(size)).add(jitter.xy).toVar()
     const mask=textureLoad(scene,ivec2(texel)).a.toVar()
-    const {clip,layer}=previous(at,guide.z.max(.01),mask,lens)
-    const offset=raster(pixel).add(.5).div(scale).add(jitter.xy.mul(size)).sub(pixel.add(.5))
-    const result=resolve(p,size,c,center,sum,square,low,high,farthest,
-      at,clip,layer,guide.z,phase,offset,history,sampler(history))
+    // Use the original device depth for motion. Quantising a 30 px
+    // displacement through HDR alpha alone can cost 0.015 px.
+    const z=viewZ(textureLoad(depth,ivec2(texel)).r,near,far).negate().max(.01).toVar()
+    const {clip,layer}=previous(at,z,mask,lens)
+    const offset=here.add(.5).div(scale).add(jitter.xy.mul(size)).sub(pixel.add(.5)).toVar()
+    // At fractional scale the four bracketing raster observations are
+    // already in the 3x3 neighbourhood. Reconstruct the native centre
+    // from them only where motion leaves too little history to do so.
+    const reconstructed=center.toVar()
+    If(phase.z.lessThan(1),()=>{
+      const f=offset.abs().mul(scale).min(.5)
+      const right=offset.x.lessThan(0),down=offset.y.lessThan(0)
+      const side=(a,b)=>right.select(taps[b].v,taps[a].v)
+      const corner=down.select(side(5,7),side(0,2))
+      const row=mix(center,side(3,4),f.x)
+      const next=mix(down.select(taps[6].v,taps[1].v),corner,f.x)
+      reconstructed.assign(mix(row,next,f.y))
+    })
+    const result=resolve(p,size,c,center,sum,square,low,high,farthest,sides,slope,reconstructed,
+      at,clip,layer,z,phase,offset,history,sampler(history))
     textureStore(dst,p,result).toWriteOnly()
   })().compute(grid,[8,8,1]).setName('Temporal AA')
 }

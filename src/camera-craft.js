@@ -322,14 +322,15 @@ export class CameraCraft {
     this.outputs=[hdr]
 
     const draw=hdr.updateBefore.bind(hdr)
-    let glass,exposure
+    let glass,exposure,objects
     hdr.updateBefore=frame=>{
       const elapsed=stage.time-taa.time
       taa.begin(stage)
       // Reuse the converged negative, including wet cockpit glass. The
       // still lens, pupil, focus and white balance remain live downstream.
       const shutter=optics.lens.active?0:optics.shutter.travel.value.w
-      if(taa.locked&&glass===glazing?.active&&exposure===shutter)return
+      const traffic=optics.lens.active?0:optics.shutter.objectExposure
+      if(taa.locked&&glass===glazing?.active&&exposure===shutter&&objects===traffic)return
       if(!taa.locked){
         try{
           optics.nightAir?.update()
@@ -343,6 +344,7 @@ export class CameraCraft {
       // the street's motion vectors. Meter and grade the same wet negative.
       glass=glazing?.active
       exposure=shutter
+      objects=traffic
       const street=exposeFrame(taa.result)
       source.value=glass?glazing.render(street):street
       resolved.value=source.value===hdr.value?0:1

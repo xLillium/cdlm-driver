@@ -75,7 +75,8 @@ function vectors(shutter,grid,hdr,scene,extent,intrinsics,view,count,exposure,ds
     const z=textureLoad(hdr,p).a.clamp(.01,65504).toVar()
     const mask=textureLoad(scene,ivec2(view.texel(vec2(p),extent))).a.toVar()
     const {clip,layer}=previous(at,z,mask,intrinsics)
-    textureStore(dst,p,project(at,extent,clip,exposure,layer)).toWriteOnly()
+    const vehicle=layer.greaterThan(0).and(layer.lessThan(13)).or(layer.greaterThanEqual(16))
+    textureStore(dst,p,project(at,extent,clip,vehicle.select(exposure.y,exposure.x),layer)).toWriteOnly()
   })().compute(grid,[8,8,1])
 }
 
@@ -154,7 +155,9 @@ fn reconstruct(p: vec2i, c: vec4f, v: vec4f, hdr: texture_2d<f32>,
     let cylinder = saturate(1.+min(u.z,v.z)-d);
     let local = saturate(1.+v.z-d);
     let spread = saturate(-dz)*cone.x*smoothstep(.86,.99,along);
-    let pair = same*(.75*cylinder+.25*local);
+    // A passing car may cover stationary scenery. Its search direction
+    // must not filter stationary road texels with one another.
+    let pair = select(same*(.75*cylinder+.25*local),0.,search && v.z==0.);
     // Reveal the backing through thin moving pickets, lettering and
     // foliage. Only the near sample's cone can uncover that backing.
     // Vehicles and people never admit background into their silhouettes.
@@ -235,7 +238,7 @@ export class MotionCraft extends RoadShutter {
     // leaving road, glass, additive lights and contact decals untouched.
     const context=stage.renderer.contextNode.value
     const original=context.getOutput
-    this.open=uniform(0)
+    this.open=uniform(new Vector2())
     context.getOutput=(color,builder)=>{
       const shaded=original(color,builder)
       const m=builder.material
@@ -295,8 +298,8 @@ export class MotionCraft extends RoadShutter {
       for(const t of resources)t.dispose()
     })
     return (street=hdr.value)=>{
-      this.open.value=optics.lens.active?0:this.travel.value.w
-      if(!this.open.value)return street
+      if(optics.lens.active||!(this.travel.value.w||this.objectExposure))return street
+      this.open.value.set(this.travel.value.w,this.objectExposure)
       source.value=street
       const {width,height}=hdr.renderTarget
       const m=camera.projectionMatrix.elements
