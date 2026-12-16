@@ -1,5 +1,6 @@
-import {angle, bearing, clamp, damp, mix, project, smooth} from './math.js'
+import {angle, clamp, damp, mix, project, smooth} from './math.js'
 import {laneOffset} from './network.js'
+import {resetChassis,suspension,tyreInput,tyreSlip,wheelMotion} from './chassis-feel.js'
 export const HZ=120
 export const STEP=1/HZ
 
@@ -12,6 +13,7 @@ export const CARS={
 }
 const G=9.81
 const ZERO={gas:0,brake:0,hand:0,steer:0}
+const EMPTY=[]
 const sq=x=>x*x
 
 // Keep the full-lock angle and analogue pilot calibration. Unwind the wheel
@@ -39,15 +41,18 @@ export class Driver {
     this.id=id;this.car=CARS[id]
     this.place({x:this.x,z:this.z,yaw:this.yaw})
   }
+  park(){
+    this.ax=this.ay=this.pitch=this.roll=this.shift=this.skid=this.slip=this.inputSteer=0
+    resetChassis(this)
+  }
   place(p){
     this.x=p.x;this.z=p.z;this.yaw=p.yaw??0
     this.y=this.map.height(p.x,p.z,p.y)
     this.speed=0;this.v=0;this.omega=0
-    this.ax=0;this.ay=0;this.steer=0;this.inputSteer=0
-    this.gear=1;this.rpm=990;this.shift=0;this.reverseTimer=0
-    this.slip=0;this.skid=0;this.throttle=0;this.brake=0;this.hand=0
-    this.roll=0;this.pitch=0;this.roadPitch=0;this.roadRoll=0
-    this.compression=[0,0,0,0];this.vel=[0,0,0,0]
+    this.steer=0;this.gear=1;this.rpm=990;this.reverseTimer=0
+    this.throttle=0;this.brake=0;this.hand=0
+    this.roadPitch=0;this.roadRoll=0
+    this.park()
     this.wheels=[null,null,null,null];this.lastCurb=[false,false,false,false]
     this.hitTime=0;this.damagePulse=0;this.resetTime=0;this.inWater=0
     this.lastSafe={x:p.x,z:p.z,yaw:this.yaw}
@@ -72,6 +77,8 @@ export class Driver {
   }
   scan(snap=false){
     const c=this.car,half=c.track/2,sz=Math.sin(this.yaw),cz=Math.cos(this.yaw)
+    const speed=Math.abs(this.speed),gate=smooth(.3,3.8,speed)
+    this.grit=this.stone=0
     let wet=0,rough=0,on=0,hit=0
     for(let i=0;i<4;i++){
       const a=i<2?c.base*.5:-c.base*.5, l=i%2?-half:half
@@ -81,22 +88,19 @@ export class Driver {
       if(w.wet)wet++
       if(w.asphalt)on++
       else if(!w.curb)rough+=w.gravel?.53:1
-      if(!snap&&this.lastCurb[i]!==w.curb && Math.abs(this.speed)>1.8){
-        const power=clamp(Math.abs(this.speed)*.034,.18,.95)
-        this.vel[i]+=w.curb?power:-power*.53
-        hit=Math.max(hit,power)
-      }
+      if(snap)this.lastCurb[i]=w.curb
+      hit=Math.max(hit,tyreInput(this,i,w,x,z,gate,speed))
       this.lastCurb[i]=w.curb
     }
     if(hit>0){this.event('curb',hit);this.speed*=1-hit*.012}
     this.rough=rough*.25
     this.paved=on*.25
     this.water=wet>=2
-    const [a,b,d,e]=this.wheels.map(w=>w.y)
+    const a=this.wheels[0].y,b=this.wheels[1].y,d=this.wheels[2].y,e=this.wheels[3].y
     const center=(a+b+d+e)*.25
     const slope=clamp(Math.atan2((a+b-d-e)*.5,c.base),-.27,.27)
     const bank=clamp(Math.atan2((b+e-a-d)*.5,c.track),-.15,.15)
-    if(snap){
+    if(snap||!speed&&Math.abs(this.y-center)+Math.abs(this.roadPitch-slope)+Math.abs(this.roadRoll-bank)<.00001){
       this.roadPitch=slope;this.roadRoll=bank;this.y=center
     }else{
       this.roadPitch=damp(this.roadPitch,slope,24,STEP)
@@ -105,19 +109,7 @@ export class Driver {
     }
   }
   suspension(dt){
-    const c=this.car
-    const k=this.id==='hatch'?168:255, b=2*Math.sqrt(k)*.76
-    for(let i=0;i<4;i++){
-      const front=i<2?1:-1, left=i%2?-1:1
-      const expected=this.y+front*c.base*.5*Math.tan(this.roadPitch)-left*c.track*.5*Math.tan(this.roadRoll)
-      const contour=clamp(this.wheels[i].y-expected,-.1,.10)
-      const target=clamp(contour-this.ax*.0036*front-this.ay*.0045*left,-.084,.090)
-      this.vel[i]+=(k*(target-this.compression[i])-b*this.vel[i])*dt
-      this.compression[i]=clamp(this.compression[i]+this.vel[i]*dt,-.105,.115)
-    }
-    const [fl,fr,rl,rr]=this.compression
-    this.pitch=clamp((rl+rr-fl-fr)/2/c.base,-.068,.068)
-    this.roll=clamp((fl+rl-fr-rr)/2/c.track,-.085,.085)
+    suspension(this,dt)
   }
   powertrain(input,dt){
     const c=this.car, speed=Math.abs(this.speed)
@@ -128,7 +120,9 @@ export class Driver {
     }else if(gas>.12&&this.gear<0&&this.speed>-.85){this.gear=1;this.reverseTimer=0}
     else this.reverseTimer=0
     const reverse=this.gear<0
-    this.throttle=damp(this.throttle,reverse?stop:gas,19,dt)
+    const previous=this.throttle
+    this.throttle=damp(previous,reverse?stop:gas,19,dt)
+    this.torqueRoll=this.torqueRoll*Math.exp(-dt*7)+(this.throttle-previous)*.019
     this.brake=reverse?gas:stop
     this.hand=damp(this.hand,input.hand||0,27,dt)
     const shaft=speed*60*c.diff/(2*Math.PI*c.radius)
@@ -137,6 +131,7 @@ export class Driver {
     if(!reverse&&this.shift<=0){
       if(rpm>c.red*.945&&this.gear<c.ratios.length){
         this.gear++;this.shift=.135
+        this.shiftImpulse=this.throttle*(this.gear===2?1:.82)
         this.event('shift',1)
       }else if(this.gear>1&&rpm<(this.throttle>.72?.54:.32)*c.red&&shaft*c.ratios[this.gear-2]<c.red*.88){
         this.gear--;this.shift=.11
@@ -150,13 +145,17 @@ export class Driver {
     const pull=Math.min(this.id==='super'?13.2:10.4,power*.9/(c.mass*Math.max(5,speed)))
     return (reverse?-1:1)*pull*this.throttle*(this.shift>.055?.18:1)*(rpm>c.red||reverse&&speed>15?0:1)
   }
-  step(input=ZERO,rain=0,others=[]){
+  step(input=ZERO,rain=0,others=EMPTY){
     const dt=STEP,c=this.car
     const old=this.prev
     old.x=this.x;old.z=this.z;old.y=this.y;old.yaw=this.yaw
     this.elapsed+=dt
     this.hitTime=Math.max(0,this.hitTime-dt)
     this.damagePulse*=Math.exp(-dt*7)
+    this.shiftImpulse*=Math.exp(-dt*8)
+    this.jointImpulse*=Math.exp(-dt*19)
+    this.curbImpulse*=Math.exp(-dt*14)
+    this.absPulse=this.wheelspin=0
     this.scan()
     const speed=Math.abs(this.speed),u=this.speed,v=this.v,sign=u<0?-1:1
     const factor=1/(1+sq(speed/16.8)*.72)
@@ -183,6 +182,7 @@ export class Driver {
       const longitudinal=clamp(requestX,-max,max)
       const wu=u-this.omega*b, wv=v+this.omega*a
       const side=front?wv*co-wu*s:wv, fwd=front?wu*co+wv*s:wu
+      tyreSlip(this,i,requestX,max,fwd,lock,dt)
       const slip=Math.atan2(side,Math.max(3,Math.abs(fwd)))
       const lost=clamp(Math.abs(slip)*2.5-.32,0,.40)
       const combined=Math.sqrt(Math.max(.12,1-.80*sq(longitudinal/Math.max(.01,max))))
@@ -196,11 +196,23 @@ export class Driver {
     fx-=clamp(u*3,-1,1)*rolling+c.drag*u*speed/c.mass+Math.sin(this.roadPitch)*G
     fy+=Math.sin(this.roadRoll)*G
     if(this.water)fx-=u*2
-    this.ax=damp(this.ax,fx,12,dt);this.ay=damp(this.ay,fy,12,dt)
     let nextU=u+(fx+this.omega*v)*dt
     if((this.brake>.03||this.hand>.1)&&nextU*u<=0||Math.abs(nextU)<.032&&this.throttle<.05)nextU=0
     if(speed<.34&&this.throttle<.05&&(this.brake>.05||this.hand>.05||speed<.025))nextU=0
     this.speed=clamp(nextU,-17,105)
+    if(this.speed){
+      this.ax=damp(this.ax,fx,12,dt);this.ay=damp(this.ay,fy,12,dt)
+    }else{
+      // At zero velocity the brake is a constraint, not a sustained
+      // deceleration. Unload the front pair as the tyres come to rest.
+      if(u&&this.brake>.1){
+        const release=clamp(-this.ax*.054,-.62,.62)
+        this.vel[0]-=release;this.vel[1]-=release
+        this.vel[2]+=release;this.vel[3]+=release
+      }
+      this.ax=Math.abs(this.ax)<1e-7?0:damp(this.ax,0,26,dt)
+      this.ay=Math.abs(this.ay)<.0001?0:damp(this.ay,0,17,dt)
+    }
     const high=smooth(2,7,speed)
     const kinematic=this.speed*Math.tan(this.steer)/c.base
     this.omega+=dt*(moment/(sq(c.base)*.235)-this.omega*(1.55-this.hand*1.1))
@@ -213,20 +225,25 @@ export class Driver {
     const stabilise=smooth(.12,.56,Math.abs(Math.atan2(this.v,Math.max(4,speed))))*(1-this.hand)
     this.v*=Math.exp(-dt*(.20+stabilise*2.8+this.rough*1.1))
     this.omega*=Math.exp(-dt*stabilise*4.8)
+    // Static friction holds on a crown or a bank. Without it even the
+    // bridge's tiny crossfall keeps translating a parked camera forever.
+    if(!this.speed&&Math.abs(this.v)<.08&&Math.abs(this.omega)<.05)this.v=this.omega=0
     this.slip=Math.atan2(this.v,Math.max(1,speed))
     this.skid=damp(this.skid,smooth(.10,.34,slide)*smooth(2.5,8,speed),16,dt)
-    this.yaw=angle(this.yaw+this.omega*dt)
+    if(this.omega)this.yaw=angle(this.yaw+this.omega*dt)
     const sz=Math.sin(this.yaw),cz=Math.cos(this.yaw)
     this.x+=(-sz*this.speed-cz*this.v)*dt
     this.z+=(-cz*this.speed+sz*this.v)*dt
     this.suspension(dt)
     this.collide(others)
+    wheelMotion(this)
     this.odometer+=Math.hypot(this.speed,this.v)*dt
     this.road=this.map.nearest(this.x,this.z,null,this.y)
     if(this.road && this.road.edge<-.5 && this.hitTime===0 && this.elapsed-this.lastReset>.8){
       const q=this.road
       const dir=q.way.one||Math.cos(q.yaw-this.yaw)>0?1:-1
-      this.lastSafe={x:q.x,z:q.z,y:q.y,yaw:q.yaw+(dir<0?Math.PI:0)}
+      this.lastSafe.x=q.x;this.lastSafe.z=q.z;this.lastSafe.y=q.y
+      this.lastSafe.yaw=q.yaw+(dir<0?Math.PI:0)
     }
     const [x0,z0,x1,z1]=this.map.map.bounds
     this.inWater=this.water?this.inWater+dt:0
@@ -237,48 +254,50 @@ export class Driver {
       this.reset({x:n.x,z:n.z,yaw:e.yaw},'boundary')
     }
   }
+  impulse(s,c,dx,dz,r,a,other=null){
+    const d2=dx*dx+dz*dz
+    if(d2>=r*r||d2<.0000001)return
+    const d=Math.sqrt(d2),nx=dx/d,nz=dz/d
+    const u=-s*nx-c*nz,v=-c*nx+s*nz
+    this.x+=nx*(r-d+.002);this.z+=nz*(r-d+.002)
+    const closing=-(this.speed*u+this.v*v+(other?other.speed*(Math.sin(other.yaw)*nx+Math.cos(other.yaw)*nz):0))
+    if(closing<=0)return
+    const kick=closing*(other?.78:1.14)
+    this.speed=this.speed*.99+u*kick;this.v=this.v*.9+v*kick
+    this.omega=clamp(this.omega+v*kick*a*.06,-1.7,1.7)
+    if(other?.hit)other.hit(closing)
+    if(closing>1.3&&this.hitTime<=0){
+      this.collisions++;this.hitTime=.34;this.damagePulse=clamp(closing*.073,.1,1)
+      this.event('impact',this.damagePulse)
+    }
+  }
   collide(others) {
     const {map,car}=this
     const s=Math.sin(this.yaw),c=Math.cos(this.yaw)
     const radius=car.width*.48
-    const impulse=(dx,dz,r,a,other=null)=>{
-      const d2=dx*dx+dz*dz
-      if(d2>=r*r||d2<.0000001)return
-      const d=Math.sqrt(d2),nx=dx/d,nz=dz/d
-      const u=-s*nx-c*nz,v=-c*nx+s*nz
-      this.x+=nx*(r-d+.002);this.z+=nz*(r-d+.002)
-      const closing=-(this.speed*u+this.v*v+(other?other.speed*(Math.sin(other.yaw)*nx+Math.cos(other.yaw)*nz):0))
-      if(closing<=0)return
-      const kick=closing*(other?.78:1.14)
-      this.speed=this.speed*.99+u*kick;this.v=this.v*.9+v*kick
-      this.omega=clamp(this.omega+v*kick*a*.06,-1.7,1.7)
-      if(other?.hit)other.hit(closing)
-      if(closing>1.3&&this.hitTime<=0){
-        this.collisions++;this.hitTime=.34;this.damagePulse=clamp(closing*.073,.1,1)
-        this.event('impact',this.damagePulse)
-      }
-    }
     const reach=car.half-radius
     for(let i=-1;i<=1;i++){
       const a=i*reach,x=this.x-s*a,z=this.z-c*a
       for(const seg of map.walls.at(x,z)){
         if(seg.feature.top!=null&&(this.y>seg.feature.top||this.y+1.25<seg.feature.base))continue
         const t=project(seg,x,z)
-        impulse(x-seg.x-seg.dx*t,z-seg.z-seg.dz*t,radius+(seg.feature.radius||0),a)
+        this.impulse(s,c,x-seg.x-seg.dx*t,z-seg.z-seg.dz*t,radius+(seg.feature.radius||0),a)
       }
       for(const tree of map.trees.at(x,z)){
-        if(Math.abs(tree.y-this.y)<3)impulse(x-tree.x,z-tree.z,radius+tree.r,a)
+        if(Math.abs(tree.y-this.y)<3)this.impulse(s,c,x-tree.x,z-tree.z,radius+tree.r,a)
       }
       for(const q of others){
         if(!q.active||Math.abs(q.x-x)>5||Math.abs(q.z-z)>5||Math.abs(q.y-this.y)>2)continue
         const dx=x-q.x,dz=z-q.z,bx=-Math.sin(q.yaw),bz=-Math.cos(q.yaw)
         const t=clamp(dx*bx+dz*bz,-1.19,1.19)
-        impulse(dx-bx*t,dz-bz*t,radius+.88,a,q)
+        this.impulse(s,c,dx-bx*t,dz-bz*t,radius+.88,a,q)
       }
     }
   }
-  interpolate(f){
+  interpolate(f,out={}){
     const p=this.prev
-    return {x:mix(p.x,this.x,f),y:mix(p.y,this.y,f),z:mix(p.z,this.z,f),yaw:p.yaw+angle(this.yaw-p.yaw)*f}
+    out.x=mix(p.x,this.x,f);out.y=mix(p.y,this.y,f);out.z=mix(p.z,this.z,f)
+    out.yaw=p.yaw+angle(this.yaw-p.yaw)*f
+    return out
   }
 }

@@ -10,6 +10,7 @@ import { cabinBatches } from './vehicle_cabin.js'
 import { batchRive } from './vehicle_finish.js'
 import { dressRive } from './rive-craft.js'
 import { tyreContact } from './vehicle_contact.js'
+import { kerbContact } from './kerb-contact.js'
 
 const V = THREE.Vector3
 const { clamp } = THREE.MathUtils
@@ -252,10 +253,21 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     const steer = i < 2 ? required(native, 'Steer_' + key) : null
     const link = steer || wheel
     return {
-      wheel, steer, link, radius: link.position.y,
+      wheel, steer, link, radius: link.position.y, restRadius: link.position.y,
+      mountX: link.position.x, mountZ: link.position.z,
       right: -link.position.z, forward: -link.position.x - spec.shift,
     }
   })
+  // Keep the source hierarchy for material batching, but cancel the sprung
+  // transform at the axle mounts. The tyres then steer and roll in the road
+  // frame, even when the tail rises beyond a wheel's local droop limit.
+  const axles = low ? null : new THREE.Group()
+  if (axles) {
+    axles.name = 'Unsprung mass'
+    axles.matrixAutoUpdate = false
+    native.add(axles)
+    for (const w of wheels) axles.add(w.link)
+  }
   const rig = low ? null : cockpitRig(body, native, driver, spec, resources)
   const dash = low ? null : instruments(body, spec.id, spec)
   const glass = !low && spec.id === 'rive' ? wetWindscreen(native, resources) : null
@@ -274,6 +286,7 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
   const state = {}
   const cockpit = new V(...spec.cockpit)
   const hood = new V(...spec.hood)
+  const anchors = [hood, cockpit]
   function update(input, dt = 0) {
     state.speed = input.speed || 0
     state.steer = input.steer || 0
@@ -286,6 +299,11 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     state.rpm = input.rpm ?? 950
     state.gear = input.gear ?? 1
     state.throttle = input.throttle || 0
+    state.ax = input.ax || 0
+    state.ay = input.ay || 0
+    state.omega = input.omega || 0
+    state.rimKick = input.rimKick || 0
+    state.shiftImpulse = input.shiftImpulse || 0
     state.parked = !!input.parked
     state.cockpit = !state.parked && !!input.cockpit
     state.lights = !!input.lights
@@ -293,15 +311,29 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     state.rain = clamp(input.rain || 0, 0, 1)
     state.time = input.time ?? input.elapsed ?? 0
     const travel = input.compression || REST
-    const heave = .25 * (travel[0] + travel[1] + travel[2] + travel[3])
-    suspension.position.y = spec.ride - heave
+    const heave = input.heave ?? -.25 * (travel[0] + travel[1] + travel[2] + travel[3])
+    suspension.position.x = input.sway || 0
+    suspension.position.y = spec.ride + heave
     suspension.rotation.set(state.pitch, 0, state.roll)
+    if (axles) {
+      suspension.updateMatrix()
+      body.updateMatrix()
+      native.updateMatrix()
+      axles.matrix.multiplyMatrices(suspension.matrix, body.matrix).multiply(native.matrix).invert().multiply(native.matrix)
+      axles.matrixWorldNeedsUpdate = true
+    }
     const yawRate = input.omega || 0
     const project = input.omega != null || input.v != null
     const cos = project ? Math.cos(state.steer) : 1
     const sin = project ? Math.sin(state.steer) : 0
     for (let i = 0; i < 4; i++) {
-      const { wheel, steer, link, radius, right, forward } = wheels[i]
+      const { wheel, steer, link, restRadius, right, forward } = wheels[i]
+      // Only a few millimetres of compliant tread travel survive on the
+      // planar survey triangles. Solve contact using the same loaded radius
+      // as the rendered rolling circle, never add a post-contact Y offset.
+      const flex = axles && input.hub ? clamp(input.hub[i] * .38, -.0035, .0035) : 0
+      const radius = wheels[i].radius = restRadius + flex
+      if (axles) wheel.scale.x = wheel.scale.y = radius / restRadius
       const lock = i > 1 ? 1 - .965 * state.hand : 1
       // Positive body lateral velocity points left. Account for the different
       // inside/outside hub paths and project front travel onto the steered tyre.
@@ -311,7 +343,7 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
       const omega = input.wheelSpeeds?.[i] ?? along / radius * lock
       wheels[i].omega = omega
       wheel.rotation.z = (wheel.rotation.z + dt * omega) % TAU
-      wheels[i].poseY = link.position.y = radius + travel[i]
+      wheels[i].poseY = link.position.y = input.hub ? radius : radius + travel[i]
       if (steer) steer.rotation.y = state.steer
     }
     light.update(state)
@@ -325,7 +357,7 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     dash.update(state, dt)
     glass?.update(state, dt)
     // Camera anchors follow the sprung body, independent of world yaw and grade.
-    for (const anchor of [hood, cockpit]) {
+    for (const anchor of anchors) {
       anchor.fromArray(anchor === hood ? spec.hood : spec.cockpit)
       anchor.y -= spec.ride
       anchor.applyQuaternion(suspension.quaternion).add(suspension.position)
@@ -334,7 +366,8 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
   let cabin
   update({}, 0)
   // Contact width is measured on the supplied rubber before render batching.
-  const ground = tyreContact(wheels)
+  const groundPlane = tyreContact(wheels)
+  const ground = !low && spec.id === 'rive' ? kerbContact(wheels, groundPlane) : groundPlane
   let batched = false
   return {
     batchFinishes() {

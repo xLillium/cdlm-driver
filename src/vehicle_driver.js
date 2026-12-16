@@ -155,6 +155,7 @@ export function cockpitRig(body, native, prototype, spec, resources) {
   })
   body.add(driver)
   const head = driver.getObjectByName('Helmet')
+  const neutral = head.position.clone()
   const base = new THREE.Group()
   base.name = 'Steering column'
   base.position.fromArray(spec.wheel)
@@ -171,7 +172,7 @@ export function cockpitRig(body, native, prototype, spec, resources) {
     driver, head, links, rotor, original, base,
     update(state) {
       // A quick rack keeps the palms on the leather even at full road lock.
-      const turn = 1.74 * Math.tanh(3.43 * state.steer)
+      const turn = 1.74 * Math.tanh(3.43 * state.steer) + state.rimKick
       original.quaternion.setFromAxisAngle(axis, turn)
       rotor.rotation.z = turn
       // The gloves are children of the rim, so hiding the seated figure alone
@@ -182,9 +183,16 @@ export function cockpitRig(body, native, prototype, spec, resources) {
       if (state.parked) return
       links[0].solve()
       links[1].solve()
-      head.rotation.y = clamp(state.steer * .91, -.39, .39)
-      head.rotation.z = -clamp(state.roll * .52, -.071, .071)
-      head.rotation.x = .015 + .009 * Math.sin(state.time * 2.67) - state.brake * .039
+      // The torso is braced in the seat. Gaze leads the wheel, while the
+      // neck follows the slower sprung mass through a shift or a stop.
+      const lateral = clamp(state.ay * .072 - state.roll * 5, -1, 1)
+      const surge = clamp(state.ax * .057 + state.pitch * 7 - state.shiftImpulse * .32, -1, 1)
+      head.position.copy(neutral)
+      head.position.x += lateral * .017
+      head.position.z += surge * .021
+      head.rotation.y = clamp(state.steer * .86 + state.omega * .19 + lateral * .089, -.46, .46)
+      head.rotation.z = -.084 * lateral
+      head.rotation.x = .015 + surge * .094
     },
   }
 }

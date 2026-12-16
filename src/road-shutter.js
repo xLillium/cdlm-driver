@@ -41,7 +41,7 @@ export class RoadShutter {
   count=0
   frame=0
 
-  track(camera,pose,d,enabled,mode,dt=1/60,model,active){
+  track(camera,pose,d,enabled,mode,dt=1/60,model,active,manualAngular){
     // Sample the pose and FOV on the same tick, independent of wet-street
     // or mirror updates. Three's Camera also rebuilds matrixWorldInverse.
     camera.updateMatrixWorld()
@@ -52,16 +52,14 @@ export class RoadShutter {
     const cut=!this.valid||mode!==this.mode||turn>.54||dt>=.25||this.aspect!==camera.aspect||
       this.position.distanceToSquared(camera.position)>25||Math.abs(this.fov-camera.fov)>5
     const speed=Math.abs(d.speed)
-    const angular=cut||!expose?0:turn/dt
+    const angular=cut||!expose?0:Math.min(turn/dt,manualAngular??Infinity)
     // A held pose (also used for fixed exposures) has no two distinct
     // positions. Reconstruct the translation from the signed body velocity.
     const held=cut||this.centre.set(pose.x,pose.y,pose.z).equals(this.lastCentre)
-    // At 36 km/h the near road can already travel 30 pixels per frame.
-    // Open the scenery shutter between 40 and 50 km/h. Passing vehicles
-    // and spokes have their own velocities and retain the full exposure.
-    const moving=smooth(40/3.6,50/3.6,speed)
-    // Let the chase spring settle after a cut without opening the shutter
-    // for subpixel pitch corrections. A deliberate look-around still pans.
+    // Keep town turns clear through 44 km/h, then reach full exposure at
+    // 50. Only a deliberate pan opens early. Uninstrumented cameras retain
+    // the original speed ramp and use their measured rotation as pan rate.
+    const moving=smooth((manualAngular==null?40:45)/3.6,50/3.6,speed)
     const opening=Math.max(moving,smooth(.16,.6,angular))
     // Fixed virtual shutter, near 180 degrees at 48 fps. Keep the same
     // exposure in seconds across different display refresh rates.
