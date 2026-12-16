@@ -45,9 +45,6 @@ const TIMER_ALLOWLIST = new Set([
   'sound.js',
 ])
 
-// Legacy pre-Cycle-#44 files awaiting salvage merge (warn instead of failing master baseline)
-const LEGACY_MIPMAP_WARN = new Set(['wet-depth.js'])
-
 const LEAK_PATTERNS = [
   /\.t3[/\\]private/i,
   /cdlm-driver-private/i,
@@ -56,7 +53,12 @@ const LEAK_PATTERNS = [
   /craft-roadmap\.md/i,
   /STOP_GAUNTLET/,
   /[A-Za-z]:\\Users\\[^\\\s]+/i,
+  /\/(?:Users|home)\/[^/\s]+\//,
 ]
+
+function stripComments(src) {
+  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
+}
 
 function walkJs(dir) {
   const out = []
@@ -136,20 +138,17 @@ for (const file of srcFiles) {
     })
   }
 
-  // 4. WebGPU compute StorageTexture must disable mipmaps (prevents 379-encoder stalls)
-  if (/new\s+(?:T\.)?StorageTexture\b/.test(text) && !/generateMipmaps\s*=\s*false/.test(text)) {
-    if (!base.startsWith('sky-ibl') && !/mip|level\s*\(/i.test(text)) {
-      if (LEGACY_MIPMAP_WARN.has(base)) {
-        console.warn(`  [warn:storage-texture-mipmaps-off] src/${rel} — pending Cycle #44 salvage fix (set generateMipmaps = false).`)
-      } else {
-        addErr(
-          'storage-texture-mipmaps-off',
-          file,
-          1,
-          'StorageTexture allocated without `generateMipmaps = false`.',
-          'Set `target.generateMipmaps = false` on level-zero compute StorageTextures to prevent redundant WebGPU mipmap encoders.',
-        )
-      }
+  // 4. WebGPU compute StorageTexture / Storage3DTexture must disable mipmaps (prevents redundant mipmap encoders)
+  const codeNoComments = stripComments(text)
+  if (/new\s+(?:T\.)?Storage(?:3D)?Texture\b/.test(codeNoComments) && !/generateMipmaps\s*=\s*false/.test(codeNoComments)) {
+    if (!base.startsWith('sky-ibl') && !/\b(?:mipLevels|mipmaps|level\s*\()/.test(codeNoComments)) {
+      addErr(
+        'storage-texture-mipmaps-off',
+        file,
+        1,
+        'StorageTexture/Storage3DTexture allocated without `generateMipmaps = false`.',
+        'Set `target.generateMipmaps = false` on level-zero compute storage textures to prevent redundant WebGPU mipmap encoders.',
+      )
     }
   }
 
@@ -201,55 +200,66 @@ for (const file of srcFiles) {
   }
 }
 
-// 8. Private-path leak check on docs/releases/** (latest 3 releases)
+// 8. Private-path leak check on docs/releases/** and public/releases/**/compare.html (latest 5 releases)
 {
-  const relDir = join(ROOT, 'docs', 'releases')
-  try {
-    const tags = readdirSync(relDir)
-      .filter((d) => /^v\d+\.\d+\.\d+$/.test(d))
-      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
-      .slice(-5)
-    for (const tag of tags) {
-      const rp = join(relDir, tag, 'README.md')
-      try {
-        if (!statSync(rp).isFile()) continue
-      } catch {
-        continue
-      }
-      const txt = readFileSync(rp, 'utf8')
-      for (const pat of LEAK_PATTERNS) {
-        if (pat.test(txt)) {
-          addErr(
-            'no-private-ops-leak',
-            rp,
-            1,
-            `Private ops reference leaked into public release notes (${pat}).`,
-            'Strip private ops filenames/paths before committing public release docs.',
-          )
-          break
+  for (const [baseDir, relFile] of [
+    [join(ROOT, 'docs', 'releases'), 'README.md'],
+    [join(ROOT, 'public', 'releases'), 'compare.html'],
+  ]) {
+    try {
+      const tags = readdirSync(baseDir)
+        .filter((d) => /^v\d+\.\d+\.\d+$/.test(d))
+        .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+        .slice(-5)
+      for (const tag of tags) {
+        const rp = join(baseDir, tag, relFile)
+        try {
+          if (!statSync(rp).isFile()) continue
+        } catch {
+          continue
+        }
+        const txt = readFileSync(rp, 'utf8')
+        for (const pat of LEAK_PATTERNS) {
+          if (pat.test(txt)) {
+            addErr(
+              'no-private-ops-leak',
+              rp,
+              1,
+              `Private ops reference leaked into public release artifact (${pat}).`,
+              'Strip private ops filenames/paths before committing public release files.',
+            )
+            break
+          }
         }
       }
+    } catch {
+      // directory absent
     }
-  } catch {
-    // no docs/releases yet
   }
 }
 
-// 9. Optional --check-diff <baseRef>: enforce qa/** untouched in worktree branches
+// 9. Optional --check-diff <baseRef>: enforce qa/** untouched (committed + staged + untracked)
 const diffIdx = process.argv.indexOf('--check-diff')
 if (diffIdx !== -1 && process.argv[diffIdx + 1]) {
   const baseRef = process.argv[diffIdx + 1]
   try {
-    const out = execFileSync('git', ['-C', ROOT, 'diff', '--name-only', `${baseRef}...HEAD`], { encoding: 'utf8' })
-    const changed = out.split(/\r?\n/).filter(Boolean)
-    const qaChanged = changed.filter((p) => p.startsWith('qa/') && !p.startsWith('qa/tmp/'))
+    const committed = execFileSync('git', ['-C', ROOT, 'diff', '--name-only', `${baseRef}...HEAD`], { encoding: 'utf8' })
+      .split(/\r?\n/)
+      .filter(Boolean)
+    const statusOut = execFileSync('git', ['-C', ROOT, 'status', '--porcelain', '--', 'qa/'], { encoding: 'utf8' })
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((ln) => ln.slice(3).trim().replace(/^"|"$/g, ''))
+    const qaChanged = [...new Set([...committed, ...statusOut])].filter(
+      (p) => p.startsWith('qa/') && !p.startsWith('qa/tmp/'),
+    )
     if (qaChanged.length) {
       addErr(
         'no-qa-modifications',
         null,
         0,
-        `Modified protected qa/ files: ${qaChanged.join(', ')}`,
-        'Revert changes under qa/**; put private Gauntlet benchmark scripts under the private ops scripts/ directory instead.',
+        `Modified or untracked protected qa/ files: ${qaChanged.join(', ')}`,
+        'Revert/remove changes under qa/**; put private Gauntlet benchmark scripts under the private ops scripts/ directory instead.',
       )
     }
   } catch (e) {
