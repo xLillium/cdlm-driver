@@ -16,7 +16,7 @@ import {Shower} from './shower.js'
 import {PaintRain,paintTextures} from './vernis.js'
 import {Mist} from './mist.js'
 import {ShopLights,houseWindows} from './artisan.js'
-import {Planting} from './planting.js'
+import {Planting,stationCedars} from './planting.js'
 import {Loire,waterResources} from './loire.js'
 import {Wind} from './wind.js'
 import {Woodland} from './woodland.js'
@@ -38,7 +38,7 @@ import {installRuns} from './ranges.js'
 import {WetStreet} from './wet-street.js'
 import {heritageCraft} from './heritage-craft.js'
 import {surveyCommerce,tailorCanvas} from './commerce-craft.js'
-import {surveyCivic,trainFinish} from './civic-craft.js'
+import {kioskDisplay,surveyCivic,trainFinish} from './civic-craft.js'
 import {Optics} from './optics.js'
 import {Practicals} from './night-craft.js'
 
@@ -248,6 +248,11 @@ export class Stage {
     })
     if(streetMaterials)await this.shops.wire(high)
     if(this.backend==='WebGPU'){
+      if(name==='parvis'){
+        kioskDisplay(high)
+        this.cedarPads=stationCedars(high)
+        if(low)stationCedars(low,true)
+      }
       tailorCanvas(name,high)
       if(name==='office')clearEntrance(high)
     }

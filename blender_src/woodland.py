@@ -30,9 +30,18 @@ def material(name,file,alpha=False):
 bark=material('Bark','bark.webp')
 spray=material('Foliage','sprays.png',True)
 class Geo:
-    def __init__(self):self.p=[];self.uv=[];self.c=[];self.faces=[];self.norm=[]
+    def __init__(self):
+        self.p=[];self.uv=[];self.c=[];self.faces=[];self.norm=[]
+        self.joints=[]
+        self.attach()
+    def attach(self,root=None,flex=0.,fork=None,secondary=0.):
+        # Custom glTF attributes do not get Blender's Z-up conversion.
+        # Use the same coordinates as POSITION, including its handedness.
+        def joint(p):return (p.x,p.z,-p.y) if p is not None else (0.,0.,0.)
+        self.paint=(joint(root),joint(fork if fork is not None else root),(flex,secondary))
     def vert(self,pos,uv,color,normal):
         self.p.append(tuple(pos));self.uv.append(uv);self.c.append((*color,1.));self.norm.append(tuple(normal.normalized()))
+        self.joints.append(self.paint)
         return len(self.p)-1
     def output(self,name,mat,parent):
         me=bpy.data.meshes.new(name)
@@ -41,6 +50,10 @@ class Geo:
         uv.data.foreach_set('uv',[v for l in me.loops for v in self.uv[l.vertex_index]])
         col=me.color_attributes.new(name='Color',type='BYTE_COLOR',domain='POINT')
         col.data.foreach_set('color',[v for p in self.c for v in p])
+        if not name.startswith('Brush'):
+            for i,key in enumerate(('_PIVOT','_FORK','_FLEX')):
+                attr=me.attributes.new(key,'FLOAT2' if i==2 else 'FLOAT_VECTOR','POINT')
+                attr.data.foreach_set('vector',[v for pair in self.joints for v in pair[i]])
         for f in me.polygons:f.use_smooth=True
         me.normals_split_custom_set_from_vertices(self.norm)
         me.materials.append(mat)
@@ -111,6 +124,11 @@ def leaves(g,p,size,style,n,axis,high):
         if high:
             for k in range(4):g.faces.append((points[k],points[(k+1)%4],points[4]))
         else:g.faces.append(tuple(points))
+def collar(trunk,z):
+    for a,b in zip(trunk,trunk[1:]):
+        if b.z>=z:return a.lerp(b,(z-a.z)/(b.z-a.z))
+    return trunk[-1]
+
 def generate(style,high):
     g=Geo();f=Geo()
     factor=[1.0,.62,1.08,.93][style]
@@ -126,7 +144,9 @@ def generate(style,high):
         t=(i+R.random())/count
         width=math.sqrt(max(.08,1.-(t*1.76-.80)**2))*factor
         if style==1:width*=1.12-.56*t
-        p=Vector((0,.03,1.86+5.73*t))
+        p=collar(trunk,1.86+5.73*t)
+        flex=.44+.35*t
+        g.attach(p,flex)
         tip=v(a,R.uniform(1.47,2.48)*width,3.54+t*5.53+R.uniform(-.24,.24))
         mid1=p.lerp(tip,.43)+v(a+.35,.19,.38)
         mid2=p.lerp(tip,.8)+v(a-.33,.14,-.12)
@@ -135,11 +155,16 @@ def generate(style,high):
         for j in range(4 if high else 1):
             phi=a+(j-1.6)*1.59
             branch=tip+v(phi,R.uniform(.31,1.02)*factor,R.uniform(-.40,.63))
+            fork=mid1 if j<2 else mid2
+            g.attach(p,flex,fork,.64)
+            f.attach(p,flex,fork if high else mid1,.64)
             if high:
-                limb(g,[mid1 if j<2 else mid2,branch.lerp(tip,.44)+v(phi,.12,.19),branch],[.035,.021,.005],4)
+                limb(g,[fork,branch.lerp(tip,.44)+v(phi,.12,.19),branch],[.035,.021,.005],4)
                 leaves(f,branch,R.uniform(1.10,1.76),style,4,phi,True)
             else:leaves(f,tip,R.uniform(3.60,4.27)*math.sqrt(factor),style,4,phi,False)
+        f.attach(p,flex,mid1,.32)
         if i%2==0:leaves(f,mid2,R.uniform(1.54,2.14) if high else 3.21,style,4,a,high)
+    f.attach(trunk[-1],.35)
     leaves(f,trunk[-1],1.66 if high else 2.98,style,5,.88,high)
     name=('Tree' if high else 'Grove')+str(style)
     parent=bpy.data.objects.new(name,None);sc.collection.objects.link(parent)
@@ -150,7 +175,7 @@ for i in range(4):
     generate(i,True);generate(i,False)
 sys.path.insert(0,str(ROOT/'blender_src'))
 from sousbois import grow
-grow(Geo,limb,spray,bark,sc)
+grow(Geo,limb,spray,bark,sc,collar)
 for obj in sc.objects:
     if obj.type!='MESH':continue
     mesh=obj.data
@@ -174,4 +199,5 @@ sc['Notes']='Measured tree height and crown span are applied in the game. Scaffo
 sc.view_settings.view_transform='AgX'
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'blender_out/woodland.blend'),compress=True)
-bpy.ops.export_scene.gltf(filepath=str(OUT/'woodland.glb'),export_format='GLB',export_apply=True,export_yup=True,export_normals=True,export_texcoords=True,export_vertex_color='ACTIVE',export_image_format='AUTO')
+bpy.ops.export_scene.gltf(filepath=str(OUT/'woodland.glb'),export_format='GLB',export_apply=True,export_yup=True,
+    export_normals=True,export_texcoords=True,export_vertex_color='ACTIVE',export_attributes=True,export_image_format='AUTO')

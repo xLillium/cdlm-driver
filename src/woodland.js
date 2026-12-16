@@ -6,7 +6,7 @@ import {crownTiles,FADE,GroundLayer,MARGIN,sprays,treeForm} from './thicket.js'
 import {PlantLight,canopyNormals,shadeLeaves} from './foliage-shading.js'
 import {bakeImpostors,brushQuad,octahedralImpostor} from './impostor-craft.js'
 import {shadeLandmarkPlanting} from './planting.js'
-import {Topiary,shadeBark} from './foliage-craft.js'
+import {Topiary,shadeBark,needleAtlas} from './foliage-craft.js'
 import {Grass} from './grass.js'
 
 const palette=[[.944,.98,.916],[.86,.94,.87],[.832,.894,.938],[.947,.965,.76],[.712,.813,.795]]
@@ -15,6 +15,25 @@ const summer=[[.83,.91,.68],[1,.99,.69],[.76,.94,1.06],[.82,.95,.7],[.61,.78,.79
 const bladeTint=[[.93,.908,.749],[.882,.936,.914],[.997,1.006,.913],[.789,.947,.786]]
 const brushTint=[[.85,.888,.66],[.688,.781,.71],[1.036,.947,.608]]
 const mat4=new T.Matrix4(),dim=new T.Vector3(),color=new T.Color()
+
+// Pivot Painter. Blender writes point attributes in nursery metres. Combine
+// both joints with their flex and the existing UV/shell in one vertex slot.
+// Four geometry buffers + matrix, instance colour and plantRange = seven.
+export function packJoints(g){
+  const {position,uv,leafShell,_pivot,_fork,_flex}=g.attributes
+  const buffer=new T.InterleavedBuffer(new Float32Array(position.count*(leafShell?11:10)),leafShell?11:10)
+  const field=(size,offset)=>new T.InterleavedBufferAttribute(buffer,size,offset)
+  const primary=field(4,0),secondary=field(4,4),texcoord=field(2,8),shell=leafShell&&field(1,10)
+  for(let i=0;i<position.count;i++){
+    primary.setXYZW(i,_pivot.getX(i),_pivot.getY(i),_pivot.getZ(i),_flex.getX(i))
+    secondary.setXYZW(i,_fork.getX(i),_fork.getY(i),_fork.getZ(i),_flex.getY(i))
+    texcoord.setXY(i,uv.getX(i),uv.getY(i))
+    if(shell)shell.setX(i,leafShell.getX(i))
+  }
+  g.setAttribute('branchPivot',primary).setAttribute('twigPivot',secondary).setAttribute('uv',texcoord)
+  if(shell)g.setAttribute('leafShell',shell)
+  g.deleteAttribute('_pivot').deleteAttribute('_fork').deleteAttribute('_flex')
+}
 function write(m,x,y,z,yaw,w,h,depth,tint,k,start,end,warmth=0){
   if(m.count===m.instanceMatrix.count)return false
   mat4.makeRotationY(yaw)
@@ -86,17 +105,28 @@ export class Woodland {
     const leaves=library.getObjectByName('Tree0Crown').material
     const bark=library.getObjectByName('Tree0Bole').material
     this.tones=lit?summer:palette
-    const foliage=this.foliage=new T.MeshStandardNodeMaterial({...alpha(leaves.map),roughness:.89,
+    const atlasMap=lit?needleAtlas(leaves.map):leaves.map
+    const foliage=this.foliage=new T.MeshStandardNodeMaterial({...alpha(atlasMap),roughness:.89,
       ...(lit?{color:0xe5f2e3}:{emissive:0x10160c,emissiveIntensity:.57,color:0xdfebdb})})
     const trunks=new T.MeshStandardNodeMaterial({map:bark.map,normalMap:barkN,roughness:.97,
       normalScale:new T.Vector2(.47,.47),vertexColors:true})
     const shell=lit?attribute('leafShell','float'):null
-    foliage.positionNode=stage.wind.sway(10,.194,.081,1.08,shell)
-    trunks.positionNode=stage.wind.sway(10,.194,.022,1.08,lit?float(0):null)
-    const thorns=this.thorns=new T.MeshStandardNodeMaterial({...alpha(leaves.map),roughness:.889,
+    foliage.positionNode=stage.wind.sway(10,.194,.081,1.08,shell,lit)
+    trunks.positionNode=stage.wind.sway(10,.194,.022,1.08,lit?float(0):null,lit)
+    const thorns=this.thorns=new T.MeshStandardNodeMaterial({...alpha(atlasMap),roughness:.889,
       ...(lit?{color:0xd9e8c3}:{emissive:0x111705,emissiveIntensity:.47,color:0xc9daa2})})
     thorns.positionNode=stage.wind.sway(1,.123,.22,0,shell)
     if(lit){
+      // Riverbank brambles clone the same remapped brush UVs.
+      this.sprays=atlasMap
+      library.traverse(mesh=>{
+        if(!mesh.isMesh||mesh.name.endsWith('Bole'))return
+        const {uv}=mesh.geometry.attributes,pine=mesh.name.endsWith('4Crown')
+        for(let i=0;i<uv.count;i++){
+          const x=uv.getX(i)
+          uv.setX(i,(pine?1+(x%.5):x)*2/3)
+        }
+      })
       const species=[]
       for(let i=0;i<5;i++){
         const crown=canopyNormals(library.getObjectByName('Tree'+i+'Crown').geometry)
@@ -107,7 +137,7 @@ export class Woodland {
         const bush=canopyNormals(library.getObjectByName('Brush'+i+'Foliage').geometry)
         species.push({meshes:[bush],tint:thorns.color})
       }
-      this.atlas=bakeImpostors(stage.renderer,species,leaves.map,bark.map)
+      this.atlas=bakeImpostors(stage.renderer,species,atlasMap,bark.map)
     }
     this.far=crownTiles(stage,this.net.map.trees,crown,this.tones,this.atlas)
     const imp=this.imp=lit?octahedralImpostor(stage,this.atlas,null,true)
@@ -117,7 +147,6 @@ export class Woodland {
       // The brush colorNode samples only the octahedral textures.
       imp.map=crown
       imp.name='Bois · taillis'
-      this.sprays=leaves.map
       shadeBark(stage,trunks)
       trunks.setupLightingModel=()=>new PlantLight()
       shadeLeaves(stage,foliage)
@@ -135,6 +164,7 @@ export class Woodland {
       const tier=(name,count,cast)=>{
         const crown=branch(name,'Crown'),bole=branch(name,'Bole')
         if(lit&&name==='Grove')canopyNormals(crown,false,true)
+        if(lit){packJoints(crown);packJoints(bole)}
         return {stem:this.batch(bole,trunks,count,cast),leaves:this.batch(crown,foliage,count,cast),...bounds(crown)}
       }
       this.entries.push([tier('Tree',88,true),tier('Grove',875,false)])

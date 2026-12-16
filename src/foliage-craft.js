@@ -3,6 +3,51 @@ import {Fn,attribute,float,mix,normalMap,positionGeometry,positionLocal,renderGr
   smoothstep,texture,uniform,uv,vec2,vec3,vec4} from 'three/tsl'
 import {clamp,Grid,lineSegment,mix as lerp,project,random,TAU} from './math.js'
 
+// Keep the four deciduous tiles intact. Two feathery, forked sprays occupy
+// a third column, sharing one sampler and the same startup impostor bake.
+// Each rosette has a dark rachis, short radial needles and glaucous tips.
+export function needleAtlas(source){
+  const size=source.image.width/2
+  const canvas=new OffscreenCanvas(size*3,size*2),ctx=canvas.getContext('2d')
+  ctx.drawImage(source.image,0,0)
+  ctx.lineCap='round'
+  const rng=random(40237)
+  function stroke(x,y,u,v,r,c){
+    ctx.strokeStyle=c;ctx.lineWidth=r
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()
+  }
+  function plume(x,y,angle,length,level){
+    const dx=Math.cos(angle)*length,dy=Math.sin(angle)*length
+    const count=[18,7,9][level]
+    stroke(x,y,x+dx,y+dy,[2.8,5.2,8][level],level?'#665b3c':'#495834')
+    for(let i=0;i<count;i++){
+      const t=(i+.28+rng()*.49)/count
+      const px=x+dx*t,py=y+dy*t
+      const side=i%2?1:-1
+      if(level){
+        const spread=(level===2?1.14:.94)-.38*t
+        const reach=(level===2?.44:.42)*(1.12-.48*t*t)*(.67+.66*rng())
+        plume(px,py,angle+side*spread+(rng()-.5)*.37,length*reach,level-1)
+      }else{
+        const a=angle+side*(.42+.86*rng()),l=(7+rng()*13)*(1-.31*t)
+        const c=['#3c5132','#54753c','#7a964d','#99ab61','#c3ce82'][Math.floor(1.7*t+3.26*rng())]
+        stroke(px,py,px+Math.cos(a)*l,py+Math.sin(a)*l,1.22+rng()*1.68,c)
+      }
+    }
+  }
+  for(let i=0;i<2;i++){
+    ctx.save()
+    ctx.translate(2*size,i*size);ctx.scale(size/512,size/512)
+    ctx.beginPath();ctx.rect(10,10,492,492);ctx.clip()
+    for(const a of i?[-.71,.62,-.28,.25,.04]:[-.63,.69,-.21,.15])
+      plume(256,437+rng()*21,-Math.PI/2+a+(i?-.085:.063),384-183*Math.abs(a)+rng()*27,2)
+    ctx.restore()
+  }
+  const map=new T.CanvasTexture(canvas)
+  map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  return map
+}
+
 // Bake a periodic tangent-space field once. The nursery unwraps each
 // branch around U, with V following the limb at 0.49 turns per metre.
 // RG carry slopes, B carries the fissure depth and A the lichen colonies.
@@ -72,9 +117,10 @@ export function shadeBark(stage,mat){
 export function shadeInterior(stage,mat){
   const base=texture(mat.map)
   mat.colorNode=Fn(()=>{
-    const branch=texture(stage.woodland.sprays,uv().mul(3.2).fract().mul(.487).add(.006))
-    const wood=mix(vec3(.021,.013,.007),branch.rgb.mul(vec3(.31,.44,.28)),branch.a)
-    return vec4(base.rgb.mul(.42).add(wood.mul(.47)),1)
+    const branch=texture(stage.woodland.sprays,uv().mul(3.2).fract().mul(.487).add(.006).mul(vec2(2/3,1)))
+    const twig=mix(vec3(.054,.065,.022),vec3(.116,.073,.035),base.g.mul(3.1).clamp())
+    const wood=mix(twig,branch.rgb.mul(vec3(.58,.78,.49)),branch.a)
+    return vec4(base.rgb.mul(.67).add(wood.mul(.58)),1)
   })()
 }
 
@@ -171,6 +217,28 @@ const pigments={
   Laurier:[.51,.74,.72],Abelia:[.72,.84,.68]
 }
 
+// The nursery splits the two cut faces at the UV seams. Use that extra
+// ring for a rounded heart, tucked behind the surrounding shoots. Its
+// narrow centre overlaps the next module by 36 mm on 2.4 m centres.
+function bevelEnds(core){
+  const {position:p,normal:n}=core.attributes
+  const sides=new Map(),edges=new Map(),rim=new Map()
+  const key=i=>[p.getX(i),p.getY(i),p.getZ(i)].join(',')
+  for(let i=0;i<p.count;i++)if(Math.abs(n.getX(i))<.98)sides.set(key(i),i)
+  for(let i=0;i<p.count;i++)if(Math.abs(n.getX(i))>=.98)rim.set(i,sides.get(key(i)))
+  const indices=Array.from(core.index.array)
+  for(let i=0;i<indices.length;i+=3){
+    if(!rim.has(indices[i]))continue
+    for(let j=0;j<3;j++){
+      const a=indices[i+j],b=indices[i+(j+1)%3]
+      if(!edges.delete(b+','+a))edges.set(a+','+b,[a,b])
+    }
+  }
+  for(const [a,b] of edges.values())indices.push(b,a,rim.get(a),b,rim.get(a),rim.get(b))
+  for(const i of rim.keys())p.setXYZ(i,Math.sign(p.getX(i))*1.218,.66+(p.getY(i)-.66)*.61,p.getZ(i)*.38)
+  core.setIndex(indices)
+}
+
 export function nursery(name,core,foliage,clipped){
   const rng=random(617+Object.keys(pigments).indexOf(name))
   const shoots=new Shoots(),tint=pigments[name]
@@ -195,15 +263,43 @@ export function nursery(name,core,foliage,clipped){
     shoots.add(p,n,angle+1.23,.56+rng()*.68,tip*.93,tip,flower?2:name==='Laurier'?1:0,
       flower?[1,.86,.81]:tint.map(c=>c*(.82+.39*rng())),true)
   },!clipped)
+  if(clipped){
+    // Two staggered layers across the cut, including the bottom corners.
+    // The outermost shoots turn the corner into the flanks. These whorls
+    // ride the existing instanced leaf draw, including at a trimmed pier.
+    const p=new T.Vector3(),n=p.clone()
+    for(const end of [-1,1])for(let row=0;row<10;row++)for(let col=0;col<6;col++){
+      const z=(col-2.5+.54*(rng()-.5))*.15
+      const y=.035+row*.146+.082*(rng()-.5)
+      const turn=Math.abs(z)/.45,top=clamp((y-1.08)*3,0,1)
+      p.set(end*(1.206+.054*rng()-.068*turn**3-.037*top),y,z*(1-.18*top))
+      n.set(end,.12+.66*top,z*turn*2.7).normalize()
+      const shade=(.73+.36*rng())*(.73+.25*Math.min(1,y))
+      const roll=(rng()-.5)*1.76
+      shoots.add(p,n,roll,.09+.44*rng(),.39+rng()*.16,.33+rng()*.19,col%2,tint.map(c=>c*shade))
+      shoots.add(p,n,roll+1.91,.54+.57*rng(),.24+rng()*.13,.21+rng()*.14,row%2,tint,true)
+    }
+    // Thin lateral growth lies parallel to the street, carrying the leaf
+    // envelope across the otherwise visible seam between two end sprays.
+    for(const end of [-1,1])for(const side of [-1,1])for(let row=0;row<10;row++){
+      const y=.039+row*.142+.06*rng()
+      p.set(end*(1.134+.06*rng()),y,side*(.446-.053*clamp((y-1)*3,0,1)))
+      n.set(.13*end,.16+.15*y,side).normalize()
+      shoots.add(p,n,(rng()-.5)*1.13,.14+.24*rng(),.47,.36+rng()*.19,row%2,tint)
+    }
+  }
   const {position}=core.attributes
   for(let i=0;i<position.count;i++){
     const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
-    // Identical offsets on both sides of UV splits. Keep the module ends
-    // touching and the root collar seated on its surveyed grade.
+    // Identical offsets on both sides of UV splits. Recess the cut wood
+    // behind the interlocking 2.56 m leaf envelope on 2.4 m centres.
     const k=.895+.024*Math.sin(8*x+5*y)*Math.cos(6*z-7*y)
     const radial=clipped?k:k-.15*clamp(1-y/.55,0,1)
-    position.setXYZ(i,clipped?x:x*radial,y>0?y*k:y,z*radial)
+    const shoulder=clipped?clamp((Math.abs(x)-.82)/.39,0,1):0
+    const cut=.895-.044*clamp((y-1)*3,0,1)-.047*(z/.45)**2
+    position.setXYZ(i,clipped?x*lerp(1,cut,shoulder):x*radial,y>0?y*k:y,z*radial)
   }
+  if(clipped)bevelEnds(core)
   core.computeBoundingSphere()
   const wax=name==='Laurier'?.115:name==='Abelia'?.089:name==='Troene'?.047:.018
   const tips=shoots.geometry(foliage,wax)
@@ -329,7 +425,8 @@ export class Topiary {
     // driver focus for shadow and colour so the silhouettes agree.
     const root=attribute('plantRange','vec4')
     const distance=root.xz.sub(this.focus).length()
-    const active=smoothstep(root.w.sub(6),root.w,distance).oneMinus()
+    const end=root.w.abs()
+    const active=smoothstep(end.sub(6),end,distance).oneMinus()
     material.positionNode=mix(root.xyz,material.positionNode??positionLocal,active)
     this.mesh=woodland.batch(sprays.geometry(),material,16384,true)
     // Landmark boxwood is a separate growth layer. Account for the full
@@ -337,6 +434,12 @@ export class Topiary {
     this.radius=0
     for(let i=0;i<sprays.position.length;i+=3)
       this.radius=Math.max(this.radius,p.fromArray(sprays.position,i).length())
+    const rng=random(84721)
+    for(const {at:p,n,size,top} of woodland.stage.cedarPads??[]){
+      const c=.76+.31*rng(),reach=Math.min(size,(top-p.y-.08)/this.radius)
+      this.cell(p).rows.push(p.x,p.y,p.z,n.x,n.y,n.z,rng()*TAU,reach,c*.79,c,c*1.14,1)
+    }
+    woodland.stage.cedarPads=null
     this.walls=new Grid(4)
     for(const q of woodland.net.map.quarters??[])for(const solid of q.solids){
       if(!['Muret','Pilier','Portail'].includes(solid.name))continue
@@ -345,14 +448,18 @@ export class Topiary {
         this.walls.segment(lineSegment(...ring[i],...ring[(i+1)%ring.length],solid),this.radius*1.29+.08)
     }
   }
+  cell(p){
+    const x=Math.floor(p.x/8),z=Math.floor(p.z/8),key=x+z*65536
+    let cell=this.cells.get(key)
+    if(!cell)this.cells.set(key,cell={x:x*8+4,z:z*8+4,rows:[]})
+    return cell
+  }
   seed(mesh,cedar){
     const rng=random(1367),{color}=mesh.geometry.attributes
     for(const {indices} of mesh.tiles){
       scatter(mesh.geometry,indices,21,rng,(p,n,i)=>{
         if(cedar.getX(i))return
-        const x=Math.floor(p.x/8),z=Math.floor(p.z/8),key=x+z*65536
-        let cell=this.cells.get(key)
-        if(!cell)this.cells.set(key,cell={x:x*8+4,z:z*8+4,rows:[]})
+        const cell=this.cell(p)
         let s=.71+.58*rng()
         const c=.64+.48*color.getY(i),spin=rng()*TAU
         for(const wall of this.walls.at(p.x,p.z)){
@@ -362,7 +469,7 @@ export class Topiary {
         }
         if(s<.105)return
         cell.rows.push(p.x,p.y,p.z,n.x,n.y,n.z,spin,s,
-          c*(.7+.29*color.getX(i)),c,c*(.78+.22*color.getZ(i)))
+          c*(.7+.29*color.getX(i)),c,c*(.78+.22*color.getZ(i)),0)
       })
     }
   }
@@ -380,17 +487,18 @@ export class Topiary {
     const origin=new T.Vector3(),normal=origin.clone(),size=origin.clone()
     const forward=new T.Vector3(0,0,1),rotation=new T.Quaternion(),spin=rotation.clone()
     const matrix=new T.Matrix4(),color=new T.Color()
-    for(const {rows} of cells)for(let i=0;i<rows.length;i+=11){
+    for(const {rows} of cells)for(let i=0;i<rows.length;i+=12){
       if(m.count===m.instanceMatrix.count)return
       origin.fromArray(rows,i)
       // Favour the near field in the dense parterres of Rue Gambetta.
       // A few whorls carry through to 24 m. Allow a full refresh margin.
-      const end=14+10*(rows[i+6]/TAU)**2
+      const cedar=rows[i+11],end=(cedar?20:14)+10*(rows[i+6]/TAU)**2
       if((focus.x-origin.x)**2+(focus.z-origin.z)**2>(end+4)**2)continue
       rotation.setFromUnitVectors(forward,normal.fromArray(rows,i+3))
         .multiply(spin.setFromAxisAngle(forward,rows[i+6]))
       size.setScalar(rows[i+7])
-      m.geometry.attributes.plantRange.setXYZW(m.count,origin.x,origin.y,origin.z,end)
+      // The sign selects the needle tile without a second instance stream.
+      m.geometry.attributes.plantRange.setXYZW(m.count,origin.x,origin.y,origin.z,cedar?-end:end)
       m.setMatrixAt(m.count,matrix.compose(origin,rotation,size))
       m.setColorAt(m.count++,color.fromArray(rows,i+8))
     }
