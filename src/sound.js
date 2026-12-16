@@ -8,6 +8,16 @@ const foot = (sample, wet) => {
   return sample.curb || sample.asphalt ? 'heel' : 'grass'
 }
 
+// Measure from the abutment behind the car so joining a drive mid-span
+// keeps the same joints under the wheels in both directions.
+function deckStation(deck, car) {
+  const dx = car.x - deck.x, dz = car.z - deck.z
+  const s = (dx * deck.dx + dz * deck.dz) / deck.len
+  if (s < 0 || s > deck.len || Math.abs(dz * deck.dx - dx * deck.dz) > 5 * deck.len) return null
+  const forward = -Math.sin(car.yaw) * deck.dx - Math.cos(car.yaw) * deck.dz
+  return (forward > 0) !== (car.gear < 0) ? s : deck.len - s
+}
+
 export class SoundStage {
   constructor(settings) {
     this.settings = settings
@@ -18,6 +28,7 @@ export class SoundStage {
     this.frame = {type: 'drive', canopy: 0}
   }
   reset() {
+    this.acoustics?.reset()
     this.half = this.walking = null
     this.blade = this.sweepDir = 0
     this.elapsed = 1
@@ -103,10 +114,14 @@ export class SoundStage {
   update(game, dt) {
     if (!this.source || !this.playing || this.ctx.state !== 'running') return
     this.elapsed += dt
-    if (this.elapsed < .024) return
+    if (this.elapsed < .024) {
+      this.acoustics.overhead(game.focus, game.stage.camera.position, dt)
+      return
+    }
     const {car, cam, walk, stage, model, net} = game, f = this.frame
     const park = walk.active, cabin = !!car.cockpit
     f.speed = park ? 0 : Math.abs(car.speed)
+    f.wheelbase = car.car.base
     f.throttle = car.throttle
     f.rpm = car.rpm
     f.reverse = car.gear < 0
@@ -120,11 +135,13 @@ export class SoundStage {
       if (car.wheels[i]?.bridge) f.bridge += .25
       if (car.wheels[i]?.cobbles) f.cobbles += .25
     }
+    f.deckStation = f.bridge > .5 && net.deck ? deckStation(net.deck, car) : null
     f.rain = stage.rain
     f.night = stage.hour
     f.wet = stage.wetness
     f.cover = stage.shower.shelter
     const blade = model.glass?.swept || 0, sweep = blade - this.blade
+    f.blade = blade
     f.sweep = Math.min(1, Math.abs(sweep) / (this.elapsed * 3.64))
     if (Math.abs(sweep) > .0001) {
       if (cabin && this.sweepDir * sweep < 0) this.hit('wiper', .68, blade * .85 - .44)
@@ -139,7 +156,7 @@ export class SoundStage {
       this.hit(foot(ground, stage.wetness), Math.min(1, .41 + .13 * walk.speed), half ? .24 : -.24)
     }
     this.half = half
-    this.acoustics.update(game, f, this.elapsed)
+    this.acoustics.update(game, f, this.elapsed, dt)
     this.mix.position(f)
     this.source.port.postMessage(f)
     this.elapsed = 0

@@ -48,10 +48,10 @@ export class Mix {
   }
   position(frame) {
     const time=this.ctx.currentTime
-    this.walls.set(time,frame.room)
+    this.walls.set(time,frame.room,frame)
     for (let i=0; i<this.panners.length; i++) {
-      const v=frame.voices[i], p=this.panners[i]
-      if (v.gain < .00001) continue
+      const v=frame.voices[i] ?? frame.places?.[i-frame.voices.length], p=this.panners[i]
+      if (!v || v.gain < .00001) continue
       p.positionX.setTargetAtTime(v.x,time,.019)
       p.positionY.setTargetAtTime(v.y,time,.019)
       p.positionZ.setTargetAtTime(v.z,time,.019)
