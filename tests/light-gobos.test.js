@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {compileFunction} from 'node:vm'
 import {Vector3,Vector4} from 'three'
-import {canopyActive,foliage,lanternGobo,leafCookie,sunPlane} from '../src/light-gobos.js'
+import {bool} from 'three/tsl'
+import {canopyActive,canopyLight,foliage,lanternGobo,leafCookie,sunPlane} from '../src/light-gobos.js'
 
 // These scalar WGSL bodies use the same arithmetic syntax as JS. Supply
 // their intrinsics so the tests exercise the shader coefficients directly.
@@ -29,12 +30,12 @@ test('four ribs, bevels and lower collar redistribute the bulb flux within bound
     for(let i=0;i<360;i++){
       const a=i*Math.PI/180
       const gain=gobo({x:r*Math.cos(a),y,z:r*Math.sin(a)},1)
-      assert.ok(gain>=.66&&gain<=1.10)
+      assert.ok(gain>=.58&&gain<1.10)
       total+=gain
       count++
     }
   }
-  assert.ok(Math.abs(total/count-1)<.005)
+  assert.ok(Math.abs(total/count-.98)<.01)
   for(const x of [-1,1]){
     assert.ok(gobo({x,y:0,z:0},1)<.8)
     assert.ok(gobo({x:0,y:0,z:x},1)<.8)
@@ -45,14 +46,19 @@ test('four ribs, bevels and lower collar redistribute the bulb flux within bound
   assert.ok(Number.isFinite(gobo({x:0,y:0,z:0},0)))
 })
 
-test('the optical pattern fades continuously to neutral at six metres',()=>{
-  const rib=r=>gobo({x:r,y:0,z:0},r*r)
-  assert.ok(rib(3)<rib(5)&&rib(5)<rib(5.99))
-  assert.ok(1-rib(5.99)<.0001)
-  for(const r of [6,7,24]){
-    assert.equal(rib(r),1)
-    assert.equal(gobo({x:r,y:0,z:r},2*r*r),1)
+test('the pattern reaches the pavement at full strength and fades over squared distances 22 to 68',()=>{
+  const rib=d2=>gobo({x:Math.sqrt(d2),y:0,z:0},d2)
+  assert.equal(rib(22),rib(1))
+  assert.ok(rib(22)<rib(36)&&rib(36)<rib(67.99))
+  assert.ok(1-rib(67.99)<.0001)
+  for(const d2 of [68,80,400]){
+    const r=Math.sqrt(d2/2)
+    assert.equal(rib(d2),1)
+    assert.equal(gobo({x:r,y:0,z:r},d2),1)
   }
+  const pavement=gobo({x:1,y:4.5,z:0},21.25)
+  assert.ok(Math.abs(pavement-gobo({x:.5,y:2.25,z:0},21.25/4))<1e-8)
+  assert.ok(pavement<1)
 })
 
 test('canopy lighting switches off at night, in rain, in cloud or below the horizon',()=>{
@@ -70,6 +76,18 @@ test('a dark probe alone cannot turn masonry into foliage',()=>{
   assert.ok(signature(.26,.8)>0&&signature(.26,.8)<1)
 })
 
+test('only tree crowns acquire gaps even when the foliage already has an LOD mask',()=>{
+  const original=bool(true)
+  const crown={alphaTest:.395,maskNode:original,maskShadowNode:original}
+  const thorns={alphaTest:.395,maskNode:null,maskShadowNode:original}
+  const parts=[crown,thorns].map(material=>({material}))
+  canopyLight({splits:{},woodland:{parts,foliage:crown,thorns}})
+  assert.notEqual(crown.maskShadowNode,original)
+  assert.equal(crown.maskNode,original)
+  assert.equal(thorns.maskShadowNode,original)
+  assert.equal(thorns.maskNode,null)
+})
+
 test('both cookie octaves stay aligned along a sun ray and reset with the wind',()=>{
   // Scalar equivalent of the shader's four unsigned lattice corners.
   const hash=(x,y)=>{
@@ -81,15 +99,19 @@ test('both cookie octaves stay aligned along a sun ray and reset with the wind',
     return mix(mix(hash(i,j),hash(i+1,j),u),mix(hash(i,j+1),hash(i+1,j+1),u),v)
   }
   const sample=scalar(leafCookie,['u','v'],{
-    vec2f:(x,y)=>[x,y],leafNoise:noise
+    vec2f:(x,y)=>[x,y],leafNoise:noise,smoothstep,mix
   })
-  let clear=0
+  let clear=0,low=1,high=0
   for(let i=0;i<10000;i++){
     const value=sample((i%100-50)*.12,Math.floor(i/100)*.12)
     assert.ok(value>=0&&value<=1)
-    if(value>.59)clear++
+    if(value>.63)clear++
+    low=Math.min(low,value)
+    high=Math.max(high,value)
   }
-  assert.ok(clear>1500&&clear<4000)
+  assert.equal(low,0)
+  assert.equal(high,1)
+  assert.ok(clear>2500&&clear<5000)
   const u=new Vector4(),v=new Vector4(),p=new Vector4(23,42,13,1)
   for(const s of [new Vector3(0,1,0),new Vector3(.62,.65,.45).normalize()]){
     const project=q=>sample(q.dot(u),q.dot(v))

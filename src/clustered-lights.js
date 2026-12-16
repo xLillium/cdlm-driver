@@ -236,7 +236,7 @@ fn ${coated?'coatedLights':'streetLights'}(head:u32,row:vec4f,fit:u32,P:vec3f,V:
     let fall=1.-ratio*ratio;
     let diffuser=lampInfo.z*(1.-smoothstep(.42,6.25,d2));
     var flux=rgb.rgb*(beam*(fall*fall)*.64/(d2+1.52+diffuser));
-    if(axis.w>=0. && d2<36.){flux*=lanternGobo(delta,d2);}
+    if(axis.w>=0. && d2<68.){flux*=lanternGobo(delta,d2);}
     let rim=1.-saturate(nl);
     let detail=(rim*rim*.14+.045)/(d2*.048+1.);
     diffuse+=flux*max(nl,0.)*detail/${Math.PI};

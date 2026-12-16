@@ -1,5 +1,5 @@
 import {Vector4} from 'three'
-import {Fn,If,bool,dot,mix,normalWorldGeometry,positionWorld,renderGroup,smoothstep,
+import {Fn,If,bool,dot,interleavedGradientNoise,mix,normalWorldGeometry,positionWorld,renderGroup,screenCoordinate,smoothstep,
   uniform,vec3,wgslFn} from 'three/tsl'
 import {smooth} from './math.js'
 
@@ -14,10 +14,10 @@ fn lanternGobo(delta:vec3f,d2:f32)->f32{
   let y=delta.y*inverseSqrt(max(d2,.0001));
   let rib=1.-smoothstep(.018,.18,min(u,v));
   let prism=1.-smoothstep(.09,.84,abs(u-v));
-  let panel=(.095*prism-.245*rib)*smoothstep(.005,.1,1.-y*y);
+  let panel=(.11*prism-.36*rib)*smoothstep(.005,.1,1.-y*y);
   let collar=1.-smoothstep(.01,.079,abs(y-.835));
-  let gain=clamp(1.+panel-.105*collar,.66,1.095);
-  return mix(gain,1.,smoothstep(12.25,36.,d2));
+  let gain=clamp(1.+panel-.14*collar,.58,1.099);
+  return mix(gain,1.,smoothstep(22.,68.,d2));
 }`)
 
 export function canopyActive(night,overcast,rain,elevation){
@@ -39,9 +39,13 @@ fn leafNoise(p:vec2f)->f32{
 }`)
 export const leafCookie=wgslFn(`
 fn leafCookie(u:f32,v:f32)->f32{
-  let x=u*1.28;
-  let y=v*1.74;
-  return .56*leafNoise(vec2f(x,y))+.44*leafNoise(vec2f(2.*x-2.*y+7.,2.*x+2.*y));
+  let x=u*.625;
+  let y=v*.735;
+  let cluster=leafNoise(vec2f(x,y));
+  let detail=leafNoise(vec2f(1.4*(x-y)+7.,1.4*(x+y)));
+  // Fine gaps are less frequent through the dense heart of each cluster.
+  let raw=.56*cluster+.44*detail*mix(.4,1.,cluster);
+  return smoothstep(.28,.72,raw);
 }`,[noise])
 
 // Orthonormal frame on the upper hemisphere, continuous even directly overhead.
@@ -69,25 +73,21 @@ export function canopyLight(stage){
   }
   const strength=r2=>active.mul(smoothstep(58*58,92*92,r2).oneMinus())
   const enabled=r2=>active.greaterThan(.001).and(r2.lessThan(92*92))
-  // Open gaps on the leaf cards themselves. A solid surface anywhere on
-  // the same ray still writes depth, even for a car parked under a tree.
-  const gaps=Fn(builder=>{
-    if(builder.camera!==stage.sun.shadow.camera&&builder.camera!==far.shadow.camera)return bool(true)
+  // Keep the crown's existing cutout and LOD mask, including in the depth
+  // passes. Hedges and solid casters on the same ray still write depth.
+  const crown=stage.woodland.foliage
+  const mask=crown.maskShadowNode??crown.maskNode??bool(true)
+  crown.maskShadowNode=Fn(builder=>{
+    if(builder.camera!==stage.sun.shadow.camera&&builder.camera!==far.shadow.camera)return mask
     const d=positionWorld.sub(focus),r2=dot(d,d)
     const opaque=bool(true).toVar()
     If(enabled(r2),()=>{
-      const gap=cookie()
-      // Check beneath the crown too. Low shrubs against solid façades
-      // share the woodland material but must keep their original silhouette.
-      If(gap.greaterThan(.59),()=>{
-        opaque.assign(gap.lessThan(strength(r2).mul(probe(-3)).mul(-.41).add(1)))
-      })
+      // Fade coverage in shadow texels so even saturated gaps close smoothly.
+      const fade=interleavedGradientNoise(screenCoordinate.xy).greaterThanEqual(strength(r2))
+      opaque.assign(cookie().lessThanEqual(.63).or(fade))
     })
-    return opaque
+    return mask.and(opaque)
   })()
-  for(const {material:m} of stage.woodland.parts){
-    if(m.alphaTest>0&&!m.maskNode)m.maskNode=gaps
-  }
   return {
     update(){
       const {night,overcast,rain,sunDir}=stage.optics
@@ -110,16 +110,14 @@ export function canopyLight(stage){
     },
     shade(light,r2){
       If(enabled(r2),()=>{
-        const mask=probe(4).max(probe(9.5)).mul(strength(r2)).toVar()
-        If(mask.greaterThan(.001),()=>{
-          const value=cookie()
-          const gap=smoothstep(.51,.63,value).toVar()
-          const beam=mix(.20,.62,smoothstep(.55,.74,value))
-          const edge=gap.mul(gap.oneMinus()).mul(.36)
-          const leaves=vec3(.48,.66,.22).mul(edge)
-          const card=mix(vec3(.12,.15,.09),vec3(1,.93,.76).mul(beam),gap).add(leaves)
-          // Scale only transmitted rays. A closed shadow must stay exactly black.
-          light.mulAssign(mix(vec3(1),card.min(1),mask))
+        const penumbra=light.r.mul(light.r.oneMinus()).mul(4).toVar()
+        If(penumbra.greaterThan(0),()=>{
+          const cover=probe(4).max(probe(9.5)).mul(strength(r2))
+          const amber=smoothstep(.43,.75,cookie())
+          const tint=mix(vec3(.45,.64,.18),vec3(1,.72,.28),amber)
+          // Both ends of the depth filter are fixed points. With a peak
+          // gain below 1/4, the tinted transmission also stays below one.
+          light.mulAssign(tint.mul(cover).mul(penumbra).mul(.22).add(1))
         })
       })
     }
