@@ -1,13 +1,40 @@
 import {Vector3,Euler} from 'three'
-import {angle,clamp,damp,mix,smooth} from './math.js'
+import {clamp,damp,mix,smooth} from './math.js'
 import {boomReach} from './boom.js'
 
 const pos=new Vector3(),target=new Vector3(),forward=new Vector3(),right=new Vector3()
 const base=new Vector3(),euler=new Euler()
 const ahead=new Vector3(),behind=new Vector3()
+const neutral={}
+
+// Exact critically damped step for a held target. Frequency is in rad/s.
+class Spring {
+  x=0
+  v=0
+  follow(goal,frequency,dt,snap){
+    if(snap){this.v=0;return this.x=goal}
+    const decay=Math.exp(-frequency*dt),offset=this.x-goal
+    const slope=this.v+offset*frequency
+    this.v=(this.v-slope*frequency*dt)*decay
+    return this.x=goal+(offset+slope*dt)*decay
+  }
+}
+
+// Continuous, repeatable pressure fluctuations along the travelled path.
+function sample(i){
+  let x=Math.imul(i^0x2d9317,0x45d9f3b)
+  x=Math.imul(x^(x>>>16),0x45d9f3b)
+  return (x^(x>>>16))/2147483648
+}
+function noise(x){
+  const i=Math.floor(x)
+  return mix(sample(i),sample(i+1),smooth(0,1,x-i))
+}
+
 export class CameraRig {
   constructor(camera,network){
     this.lastBase=new Vector3();this.lastEye=new Vector3()
+    this.boom=new Spring();this.swing=new Spring();this.gaze=new Spring()
     this.cam=camera
     this.net=network
     this.mode=0;this.orbit=0;this.look=0
@@ -16,9 +43,14 @@ export class CameraRig {
     this.reset()
   }
   reset(){
-    this.surge=this.turn=this.flow=0
+    this.surge=this.flow=this.bank=this.nod=0
+    this.boom.x=this.boom.v=this.swing.x=this.swing.v=this.gaze.x=this.gaze.v=0
     this.snap=true;this.history=false;this.reach=1;this.shake=0;this.orbit=0;this.look=0;this.pitch=0
   }
+  get springLag(){return this.boom.x}
+  get springVel(){return this.boom.v}
+  get latSwing(){return this.swing.x}
+  get lookAhead(){return this.gaze.x}
   next(){
     this.mode=(this.mode+1)%this.names.length
     this.reset()
@@ -32,21 +64,28 @@ export class CameraRig {
     let arm=limit
     if(follow){
       if(this.history&&dt>0){
-        // Preview the next tenth of a second of the boom's motion. Pull
-        // in early on a bend. Clamp prediction during a fast look-around.
+        // A swinging wide boom can graze and then clear a corner entirely
+        // within the preview window. Check both the approach and the exit.
         const span=Math.max(.001,to.distanceTo(this.lastEye),from.distanceTo(this.lastBase))
-        const lead=Math.min(.11/dt,1.3/span)
+        const swinging=!walking&&Math.abs(this.latSwing)>.07
+        const lead=Math.min((swinging?.18:.11)/dt,1.3/span)
         ahead.subVectors(from,this.lastBase).multiplyScalar(lead).add(from)
         behind.subVectors(to,this.lastEye).multiplyScalar(lead).add(to)
-        const next=boomReach(this.net,ahead,behind,walking?.19:.33,traffic)
-        const predicted=next<this.reach?damp(this.reach,next,17.4,dt):1
+        let next=boomReach(this.net,ahead,behind,walking?.19:.33,traffic)
+        if(swinging){
+          next=Math.min(next,boomReach(this.net,ahead.lerp(from,.56),behind.lerp(to,.56),.36,traffic))
+        }
+        let predicted=next<this.reach?damp(this.reach,next,17.4,dt):1
+        if(swinging)predicted=Math.max(this.reach-1.13*dt,predicted)
         arm=Math.min(limit,predicted,damp(this.reach,limit,6.6,dt))
       }
       this.lastBase.copy(from);this.lastEye.copy(to)
       this.history=true;this.reach=arm
     }
     const range=Math.hypot(to.x-from.x,to.z-from.z)*arm
-    const tight=!follow||walking?0:1-smooth(1.95,5.75,range)
+    // A brake dive can also shorten the proposed boom. Only obstruction
+    // retraction needs the overhead safety shot.
+    const tight=!follow||walking?0:(1-smooth(1.95,5.75,range))*smooth(0,.1,1-arm)
     if(arm<1)to.lerp(from,1-arm)
     // See the rear deck instead of looking through the glass if the RIVE
     // reverses up to a wall. Stay below the railway and bridge soffits.
@@ -57,69 +96,123 @@ export class CameraRig {
     to.y=clamp(to.y,this.floor,this.roof)
     return tight
   }
-  driving(dt,pose,d,model,input={},traffic=null){
+  driving(dt,pose,d,model,input=neutral,traffic=null){
     const {cam,mode}=this
-    const v=Math.abs(d.speed),boost=smooth(7,51,v)
-    // Settle into a low follow shot at ordinary road speeds. The pedal
-    // response decays independently of speed, including between shifts.
-    const moving=this.dynamic?smooth(1.6,6,v):0
-    const flow=moving*(.74*smooth(2,20,v)+.26*smooth(17,44,v))
-    const surge=moving*clamp((d.ax||0)*.119,-1,1)*Math.sign(d.speed)
-    const turn=moving*clamp(d.omega*.95+d.ay*.03,-1,1)
-    this.flow=this.snap?flow:damp(this.flow,flow,6,dt)
-    this.surge=this.snap?surge:damp(this.surge,surge,10,dt)
-    this.turn=this.snap?turn:damp(this.turn,turn,8,dt)
-    const force=this.dynamic?this.surge:0
-    const push=this.dynamic?this.flow:0
-    const bend=this.dynamic?this.turn:0
+    const cockpit=mode===2,onboard=cockpit||mode===1,wide=mode===3
+    const speed=Math.abs(d.speed||0),ax=d.ax||0,ay=d.ay||0,steer=d.steer||0
+    const omega=d.omega||0,slip=d.slip||0
+    const live=this.dynamic&&!!(speed||ax||ay)
+    const snap=this.snap||!live
+    const moving=live?smooth(.5,4.5,speed):0
+    const flow=moving*(.74*smooth(2,20,speed)+.26*smooth(17,44,speed))
+    const surge=live?clamp(ax*.119,-1,1)*(d.speed<0?-1:1):0
+    this.flow=snap?flow:damp(this.flow,flow,6,dt)
+    this.surge=snap?surge:damp(this.surge,surge,10,dt)
+    const force=this.surge,push=this.flow
     this.orbit=damp(this.orbit,input.lookBack?Math.PI:(input.lookX||0)*2.12,12,dt)
     this.look=damp(this.look,input.lookY||0,14,dt)
-    const heading=pose.yaw+(mode===2||mode===1?0:clamp(d.slip*.33,-.39,.39))
-    this.yaw=this.snap?heading:this.yaw+angle(heading-this.yaw)*(1-Math.exp(-dt*(mode===0?8.3:10.1)))
-    this.shake=Math.max(this.shake*Math.exp(-dt*11),d.damagePulse)
-    const shake=this.dynamic?this.shake*.115+boost*.0025+d.rough*.007*smooth(0,7,v):0
-    const time=d.elapsed
-    let fov=56
-    if(mode===2||mode===1){
-      pos.copy(mode===2?model.cockpit:model.hood)
-      if(mode===2)pos.y+=clamp(d.pitch*.27,-.036,.036)
-      model.root.updateMatrixWorld(true)
-      pos.applyMatrix4(model.root.matrixWorld)
-      fov=mode===2?73+push*6+force*.95:65+push*9+force*1.6
-      const pitch=d.roadPitch+(mode===2?-.055:-.038)+d.pitch*.6-this.look*.44+force*.009
-      const roll=d.roadRoll*.73+d.roll*.56
-      cam.quaternion.setFromEuler(euler.set(pitch,pose.yaw+this.orbit+bend*(mode===2?.091:.056),roll-bend*.016,'YXZ'))
-      cam.position.copy(pos)
-      cam.position.y+=shake*Math.sin(time*47)*.44
+    const handsFree=1-smooth(.04,1.12,Math.abs(this.orbit))
+
+    // The torque cut loads the boom forward before the clutch bites again.
+    // The same impulse reaches the belt and headrest in the cabin.
+    const shift=live?d.shiftImpulse||0:0
+    const tug=shift*((d.shift||0)>.055?-.86:.58)
+    const lag=this.boom.follow(surge*(surge>0?.49:.84)+tug,15,dt,snap)
+    const corner=moving*handsFree
+    const outside=clamp(ay*.096+omega*.91-slip*.84,-.95,.95)
+    const swing=this.swing.follow(corner*outside,10.8,dt,snap)
+    const angleLimit=cockpit?.209:wide?.177:.19
+    const intent=Math.tanh(steer*1.94+omega*1.21+ay*.109+slip*.83)
+    const lead=this.gaze.follow(corner*angleLimit*intent,16,dt,snap)
+
+    // Common-mode translations keep the aim steady through a steel seam.
+    // The fast band follows the four tyres, the slower one follows the body.
+    const hubs=live&&d.hub
+    const road=hubs?(hubs[0]+hubs[1]+hubs[2]+hubs[3])*.25:0
+    const grit=live?d.grit||0:0
+    const metre=d.odometer||0
+    const air=live?smooth(21,62,speed):0
+    const joint=live?d.jointImpulse||0:0,kerb=live?d.curbImpulse||0:0
+    const damage=live?d.damagePulse||0:0
+    this.shake=Math.max(damage,kerb*.71,shift*.46)
+    const trauma=this.shake*this.shake
+    const vertical=.58*road+.023*joint*joint+.038*kerb*kerb+
+      air*.004*noise(metre*.27)+trauma*(.041+.047*noise(metre*1.7))
+    const side=grit*.009*noise(metre*.68)+air*.003*noise(metre*.19)+
+      trauma*.052*noise(metre*1.42+17)
+    const heave=live?d.heave||0:0,pitch=live?d.pitch||0:0,roll=live?d.roll||0:0
+    const grade=d.roadPitch||0
+    let fov
+    if(onboard){
+      const anchor=cockpit?model.cockpit:model.hood
+      if(!this.dynamic&&model.spec)pos.fromArray(cockpit?model.spec.cockpit:model.spec.hood)
+      else pos.copy(anchor)
+      // Bounds in the car's local frame, before yaw/grade. Include the
+      // complete surface and impact signal inside the eye clearance box.
+      if(cockpit){
+        pos.x+=clamp(swing*.029+side*.36,-.03,.03)
+        pos.y+=clamp(vertical*.39-.27*heave+pitch*.13,-.023,.017)
+        pos.z+=clamp(lag*.054+shift*.009,-.045,.032)
+      }else{
+        pos.x+=clamp(side*.48,-.018,.018)
+        pos.y+=clamp(vertical*.52,-.018,.025)
+      }
+      model.root.updateWorldMatrix(true,false)
+      cam.position.copy(pos.applyMatrix4(model.root.matrixWorld))
+      fov=cockpit?73+push*6+force*.95:65+push*9+force*1.6
+      // Isolate head rotation from the high-frequency travel of the seat.
+      // Below shutter opening speed keep this pair below .12 rad/s combined.
+      const limit=dt*(.081+.51*smooth(11.12,19,speed))
+      const nod=grade+pitch*(cockpit?.46:.61)+force*.008
+      const bank=(d.roadRoll||0)*.73+roll*.48-swing*(cockpit?.028:.012)
+      this.nod=snap?nod:this.nod+clamp(damp(this.nod,nod,12,dt)-this.nod,-limit,limit)
+      this.bank=snap?bank:this.bank+clamp(damp(this.bank,bank,12,dt)-this.bank,-limit,limit)
+      cam.quaternion.setFromEuler(euler.set(this.nod-(cockpit?.055:.038)-this.look*.44,
+        pose.yaw+this.orbit+lead,this.bank,'YXZ'))
       cam.near=.023
     }else{
-      const wide=mode===3
-      const distance=(wide?8.95:6.63)-push*(wide?.52:1.04)+force*.32
-      const height=(wide?3.5:2.24)-push*(wide?.38:.63)-force*.173
-      this.pitch=damp(this.pitch,d.roadPitch,6,dt)
-      const yaw=this.yaw+this.orbit
+      const distance=(wide?8.95:6.63)-push*(wide?.52:1.04)+lag
+      const height=(wide?3.5:2.24)-push*(wide?.38:.63)-lag*.28
+      this.pitch=snap?grade:damp(this.pitch,grade,6,dt)
+      const yaw=pose.yaw+this.orbit
       forward.set(-Math.sin(yaw),0,-Math.cos(yaw))
       right.set(Math.cos(yaw),0,-Math.sin(yaw))
       base.set(pose.x,pose.y+.97,pose.z)
-      pos.set(pose.x,pose.y+height-this.pitch*distance+this.look*1.65,pose.z)
-      pos.addScaledVector(forward,-distance)
-      target.set(pose.x,pose.y+1.03+this.pitch*4.4+push*.145,pose.z).addScaledVector(forward,4.35+push*2.35)
-      target.addScaledVector(right,clamp(-d.omega*.52,-.65,.65)-bend*1.24)
+      const level=pose.y+height-this.pitch*distance+this.look*1.65
+      this.level=snap?level:damp(this.level,level,13,dt)
+      const bob=vertical+heave*.42-pitch*.25
+      const reach=4.35+push*2.35
+      pos.set(pose.x,this.level+bob,pose.z).addScaledVector(forward,-distance)
+      pos.addScaledVector(right,swing+side)
+      target.set(pose.x,pose.y+1.03+this.pitch*4.4+push*.145+bob,pose.z).addScaledVector(forward,reach)
+      target.addScaledVector(right,swing+side-(distance+reach)*Math.tan(lead))
+      // All three components of the final proposed eye go through the sweep.
       const tight=this.avoid(base,pos,dt,traffic)
       target.lerp(base,tight*.87)
-      if(this.snap)cam.position.copy(pos)
-      else{
-        const y=damp(cam.position.y,pos.y,13,dt)
-        cam.position.copy(pos);cam.position.y=clamp(y,this.floor,this.roof)
+      // Entering full brakes from a launch reverses both boom springs.
+      // Keep that vertical reframe below the scenery shutter threshold.
+      // A manual tilt or a safety lift against a wall takes precedence.
+      const span=Math.hypot(target.x-pos.x,target.z-pos.z)
+      const nod=Math.atan2(target.y-pos.y,span)
+      const bank=(swing*.029-roll*.14)*(1-tight)
+      if(!snap&&speed<18&&tight===0&&Math.abs(this.look)<.01){
+        const rate=dt*(.096+.72*smooth(11.12,18,speed))
+        this.nod+=clamp(nod-this.nod,-rate,rate)
+        this.bank+=clamp(bank-this.bank,-rate*.57,rate*.57)
+        target.y=pos.y+span*Math.tan(this.nod)
+      }else{
+        this.nod=nod;this.bank=bank
       }
-      cam.position.y+=shake*Math.sin(time*53)
-      cam.position.x+=shake*.68*Math.sin(time*72)
+      cam.position.copy(pos)
       cam.lookAt(target)
-      cam.rotateZ(clamp(-d.ay*.00165,-.027,.027)-bend*.026*(1-tight))
+      cam.rotateZ(this.bank)
       fov=(wide?61:54)+(push*(wide?9:14.5)+force*2.83)*(1-tight)+tight*12
       cam.near=.13
     }
-    cam.fov=this.snap?fov:damp(cam.fov,fov,6,dt)
+    fov+=shift*shift*(cockpit?1.7:3.2)
+    const next=snap?fov:damp(cam.fov,fov,shift>.1?11:6,dt)
+    cam.fov=this.snap||!this.dynamic?next:cam.fov+clamp(next-cam.fov,-.89,.89)
+    if(Math.abs(cam.fov-fov)<.001)cam.fov=fov
     cam.updateProjectionMatrix();this.snap=false
   }
   get portrait(){return this.cam.aspect<=1.2}

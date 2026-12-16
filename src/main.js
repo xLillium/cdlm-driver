@@ -69,6 +69,7 @@ class Langeais {
     }
     this.stage.resetTime(this.weather)
     this.playTime=0;this.sceneTime=0;this.lightSwitch=null;this.frame=0
+    this.drivePose={}
     this.last=0;this.acc=0;this.hold=false;this.stateTime=0
     this.pacing=new FrameTimes()
     this.resolution=new DrivingResolution()
@@ -236,6 +237,7 @@ class Langeais {
     document.addEventListener('visibilitychange',()=>{
       this.last=performance.now();this.acc=0;this.pacing.resume();this.resolution.resume()
       this.sound?.sync()
+      if(document.hidden)this.controls.stopRumble()
       if(document.hidden&&this.state==='play'&&!options.has('qa'))this.change('pause')
     })
     for(const k of ['pointerdown','keydown'])window.addEventListener(k,()=>this.sound?.start(),{capture:true})
@@ -430,7 +432,13 @@ class Langeais {
       if(walk.active){walk.first=!walk.first;walk.pitch=walk.first?.04:.16}
       else this.notify(cam.next())
     }
-    if(k==='walk')walk.active?walk.enter():walk.exit()
+    if(k==='walk'){
+      if(walk.active)walk.enter()
+      else if(walk.exit()){
+        car.park()
+        this.controls.stopRumble()
+      }
+    }
     if(k==='cancel'&&source!=='pad'&&nav.route){nav.clear();this.notify('GPS cleared')}
   }
   loop(now){
@@ -441,7 +449,7 @@ class Langeais {
       const down=new Set(this.controls.keys)
       this.launch();this.controls.keys=down
     }
-    if(this.hold)return
+    if(this.hold){this.controls.stopRumble();return}
     this.pacing.record(now)
     if(this.state==='play'&&this.settings.quality==='high'&&this.stage.optics.fx){
       const {width,height}=this.stage.canvas
@@ -467,6 +475,9 @@ class Langeais {
         this.playTime+=STEP;this.acc-=STEP
       }
     }
+    if(this.state==='play'&&!this.walk.active&&!this.promenade.active&&this.settings.motion&&
+        this.controls.gamepad&&!document.hidden&&document.hasFocus())this.controls.rumble(this.car,dt)
+    else this.controls.stopRumble()
     if(this.state==='map'||this.state==='controls'||this.state==='audio'){
       this.ui.draw(dt)
       return
@@ -493,7 +504,7 @@ class Langeais {
     if(this.cardActive&&!card)stage.resetTime(weather)
     this.cardActive=card
     if(card)this.cardLight.rain=weather.rain
-    const pose=title?(cam.portrait?this.portraitHero:this.hero):car.interpolate(this.acc/STEP)
+    const pose=title?(cam.portrait?this.portraitHero:this.hero):car.interpolate(this.acc/STEP,this.drivePose)
     model.root.position.set(pose.x,pose.y+.006,pose.z)
     model.root.rotation.set(title?0:car.roadPitch,pose.yaw,title?0:car.roadRoll,'YXZ')
     if(this.promenade.active&&live)this.promenade.select(pose,traffic.near,cam)
