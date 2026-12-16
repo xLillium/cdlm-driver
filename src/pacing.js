@@ -1,3 +1,22 @@
+// Leave space for the GPU, the compositor and one frame being submitted.
+// On high-refresh displays unbounded submissions can block the browser for
+// two whole frames, followed by a burst of stale input and camera poses.
+// Never wait on the main thread. The next accepted tick gets its original
+// RAF timestamp, so physics and FrameTimes include the entire interval.
+export function presentationLoop(game){
+  if(game.stage.backend!=='WebGPU')return now=>game.loop(now)
+  let pending=0
+  const retire=()=>{pending--}
+  return now=>{
+    if(pending>=3&&!game.hold)return
+    const frame=game.frame
+    game.loop(now)
+    if(game.frame===frame)return
+    pending++
+    game.stage.renderer.backend.device.queue.onSubmittedWorkDone().then(retire,retire)
+  }
+}
+
 // Browser presentation intervals, including GPU/compositor delays. A
 // moving average of 1/dt overweights fast frames, so divide frames by the
 // actual elapsed interval instead. Retain every late sample in the totals.

@@ -4,7 +4,7 @@ import {siteBindings} from './site-bindings.js'
 import {instanceViews} from './instance-view.js'
 import {SoundStage} from './sound.js'
 import {readLevels} from './sound/mix.js'
-import {FrameTimes} from './pacing.js'
+import {FrameTimes,presentationLoop} from './pacing.js'
 import {DrivingResolution} from './driving-resolution.js'
 import {prepareDrive,primeDraw,finishUploads} from './warmup.js'
 import {Stage} from './stage.js'
@@ -262,7 +262,7 @@ class Langeais {
     this.loadMs=performance.now()-this.begin
     this.last=performance.now()
     console.info('Langeais ready',stage.backend,Math.round(this.loadMs)+' ms')
-    await stage.renderer.setAnimationLoop(t=>this.loop(t))
+    await stage.renderer.setAnimationLoop(presentationLoop(this))
   }
   get focus(){return this.walk?.active?this.walk:this.car}
   install(){

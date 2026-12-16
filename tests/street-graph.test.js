@@ -5,6 +5,33 @@ import {WaterView} from '../src/water-view.js'
 import {inShutter} from '../src/road-shutter.js'
 import {WetDepth} from '../src/wet-depth.js'
 import {ClusteredLights} from '../src/clustered-lights.js'
+import {FrameTimes,presentationLoop} from '../src/pacing.js'
+
+test('a saturated WebGPU queue preserves real elapsed time and leaves idle and WebGL frames alone',async()=>{
+  const ticks=[],fences=[],times=new FrameTimes()
+  const queue={onSubmittedWorkDone:()=>new Promise((resolve,reject)=>fences.push({resolve,reject}))}
+  const game={frame:0,stage:{backend:'WebGPU',renderer:{backend:{device:{queue}}}},
+    loop(t){if(!this.hold){ticks.push(t);times.record(t);this.frame++}}}
+  const draw=presentationLoop(game)
+  for(const time of [0,8,16,24,32])draw(time)
+  assert.deepEqual(ticks,[0,8,16])
+  assert.equal(fences.length,3)
+  fences[0].resolve()
+  await Promise.resolve()
+  draw(48)
+  assert.equal(times.worst,32)
+  fences[1].reject(new Error('device lost'))
+  await Promise.resolve()
+  game.hold=true
+  draw(56)
+  assert.equal(fences.length,4)
+  game.hold=false
+  draw(64)
+  assert.equal(fences.length,5)
+  game.stage={backend:'WebGL2'}
+  presentationLoop(game)(72)
+  assert.deepEqual(ticks,[0,8,16,48,64,72])
+})
 
 test('a parked camera reuses practical lists across rain and lamp strength changes, but never a pan or zoom',()=>{
   let dispatches=0

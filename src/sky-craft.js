@@ -8,6 +8,7 @@ import {Fn,Loop,If,Break,globalId,hash,textureStore,texture3DLevel,property,outp
 // Wrap the seed, never the displacement to the neighbour across the seam.
 function billowTile(renderer,noise){
   const tile=new T.Storage3DTexture(96,96,96)
+  tile.generateMipmaps=false
   tile.name='Nuages · Worley–Perlin'
   tile.wrapS=tile.wrapT=tile.wrapR=T.RepeatWrapping
   const bake=Fn(()=>{
