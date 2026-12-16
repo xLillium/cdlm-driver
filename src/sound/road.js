@@ -1,48 +1,80 @@
 import {Band, Noise, TAU, clamp01, decay, drive, pole} from './dsp.js'
 
+// Both axles read the same irregular rows of granite at different stations.
+// The rear tyre reaches a given joint even if speed changed in between.
+class Setts {
+  constructor(seed) {
+    this.rand = new Noise(seed)
+    this.next = .03
+  }
+  cross(distance) {
+    if (distance < this.next) return 0
+    this.next += .174 + .033 * this.rand.next()
+    return .84 + .51 * this.rand.next()
+  }
+}
+
 class Contact {
   constructor(rate, seed, side) {
     this.rand = new Noise(seed)
     this.rate = rate
     this.side = side
+    this.front = new Setts(seed + 13)
+    this.rear = new Setts(seed + 13)
     this.power = Math.sqrt(rate / 48000)
     this.tyre = new Band(176 + 11 * side, .86, rate)
     this.drum = new Band(81 - 4 * side, 1.24, rate)
+    this.sill = new Band(159 + 9 * side, 1.8, rate)
+    this.rim = new Band(516 + 33 * side, 1.15, rate)
+    this.steel = new Band(118 + 2 * side, 5.2, rate)
+    this.girder = new Band(69, 3.8, rate)
+    this.cable = new Band(264 + side * 17, 15, rate)
     this.grit = new Band(1840, .66, rate)
     this.wake = new Band(3460, .6, rate)
+    this.jet = new Band(1180, .79, rate)
     this.wind = new Band(349, .54, rate)
     this.rubber = new Band(924 + 73 * side, 3.18, rate)
-    this.screen = new Band(426, 1.83, rate)
+    this.screen = new Band(351, 2.36, rate)
+    this.lip = new Band(983 + side * 71, 2, rate)
     this.body = pole(488, rate)
     this.flutter = pole(21, rate)
     this.randomPitch = pole(68, rate)
-    this.fall = decay(.0026, rate)
+    this.fall = decay(.0021, rate)
+    this.bounce = decay(.0046, rate)
+    this.kick = decay(.0014, rate)
+    this.stone = this.joint = this.chatter = 0
+    this.dc = pole(24, rate)
+    this.mean = 0
     this.whistle = this.swirl = this.phase = this.drift = 0
-    this.road = this.pulse = this.felt = this.pitch = 0
+    this.pulse = this.felt = this.pitch = 0
   }
-  tick(v, speed, skid, rough, cobbles, wet, bridge, cabin, sweep) {
+  tick(v, road, base, joint) {
+    const {speed, skid, rough, cobbles, wet, bridge, cabin, sweep, blade, distance} = road
     const rand = this.rand, rate = this.rate
     const noise = rand.next() * this.power, noise2 = rand.next() * this.power
     this.swirl += this.flutter * (noise - this.swirl)
     const wind = this.wind.tick(noise) * (.79 + this.swirl * 3.8) * v * v
-    // Fine tread, broad panel resonance on the deck, and stones kicked up
-    // over gravel. A row joint is crossed roughly every 17 cm on setts.
-    this.road += speed / (.17 * rate)
-    let ridge = 0
-    if (this.road > 1) {
-      this.road -= 1 + .21 * rand.next()
-      ridge = cobbles * (1 + .61 * rand.next())
-    }
-    const grain = rand.next()
-    const loose = grain > 1 - 14 * speed / rate ? rough * (1.2 + noise * .7) : 0
-    this.pulse = this.pulse * this.fall + ridge + loose
+    const front = this.front.cross(distance), rear = this.rear.cross(distance - base)
+    const loose = rand.next() > 1 - 9 * speed / rate ? rough * (1.19 + .81 * rand.next()) : 0
+    this.stone = this.stone * this.kick + loose
+    this.pulse = this.pulse * this.fall + cobbles * (front + .79 * rear) + .64 * loose
+    this.chatter = this.chatter * this.bounce + cobbles * (rear + .46 * front)
     const roll = this.tyre.tick(noise2) * (1 + .42 * rough)
-    const deck = this.drum.tick(noise + this.pulse * .55)
-    const hard = this.grit.tick(noise2 + this.pulse * 1.4)
-    const dry = (.31 + .21 * bridge) * roll + (.19 + .52 * bridge + .47 * rough + .28 * cobbles) * deck
-    const coarse = (.039 + .081 * rough + .043 * cobbles) * hard
+    const deck = this.drum.tick(noise + .38 * this.pulse)
+    const hard = this.grit.tick(noise2 + this.stone * (1.4 + .91 * noise))
+    const dry = (.31 + .15 * bridge) * roll + (.19 + .28 * bridge + .47 * rough + .19 * cobbles) * deck
+    const coarse = (.039 + .075 * rough) * hard + .26 * this.sill.tick(this.chatter)
+      + .123 * this.rim.tick(this.pulse + .43 * noise2 * this.chatter)
+    // Both contact patches excite the same deck span, with short, different
+    // metal transients at each wheel. Cable song builds with air speed.
+    this.joint = this.joint * this.bounce + joint
+    const knock = this.joint * (4.4 + 1.15 * noise)
+    const steel = .57 * this.girder.tick(knock + .52 * bridge * v * noise)
+      + .36 * this.steel.tick(knock + .78 * bridge * v * noise2)
+    const wire = this.cable.tick(noise) * (.38 + 2.3 * this.swirl) * bridge * v * v
     this.drift += this.flutter * .165 * (noise2 - this.drift)
-    const spray = this.wake.tick(noise + .38 * noise2) * (.107 + .051 * v + .74 * this.drift) * wet
+    const spray = wet * (this.wake.tick(noise + .38 * noise2) * (.089 + .059 * v + .74 * this.drift)
+      + this.jet.tick(noise2) * (.084 + 1.8 * this.drift + .48 * this.swirl))
     let friction = 0
     if (skid > .001) {
       // The two patches break into stick/slip independently. Vary pitch at
@@ -57,10 +89,13 @@ class Contact {
       friction = skid * ((1 - .72 * wet) * (1 - .95 * rough) * (.069 * chirp + .086 * scrape) * (.91 + 3.9 * this.swirl)
         + (rough * .093 + .028 + wet * .067) * hard)
     }
-    const exterior = (.138 * wind + v * (dry + coarse + spray) + friction)
+    const exterior = .138 * wind + v * (dry + coarse + spray) + steel + wire + friction
     this.felt += this.body * (exterior - this.felt)
-    const wipe = this.screen.tick(noise2) * .065 * sweep
-    return .57 * drive(1.71 * (exterior + cabin * (.73 * this.felt - .94 * exterior + wipe)))
+    const wipe = (.187 * this.screen.tick(noise2) + .082 * this.lip.tick(noise))
+      * sweep * (1 + .53 * this.side * (blade - .5) + 2.6 * this.swirl)
+    const out = .57 * drive(1.71 * (exterior + cabin * (.73 * this.felt - .94 * exterior + wipe)))
+    this.mean += this.dc * (out - this.mean)
+    return out - this.mean
   }
 }
 
@@ -71,11 +106,25 @@ export class Road {
     this.tread = pole(11, rate)
     this.cabin = this.speed = this.skid = this.sweep = 0
     this.rough = this.cobbles = this.wet = this.bridge = 0
+    this.distance = this.blade = 0
+    this.span = -1
+    this.rate = rate
     this.target = null
   }
-  set(frame) { this.target = frame }
+  set(frame) {
+    const station = frame.deckStation
+    if (frame.bridge <= .5) this.span = -1
+    else if (this.span < 0 || frame.reverse !== this.target?.reverse ||
+        Math.abs(station - this.target?.deckStation) > 8) {
+      // Re-anchor on entry, reversal or a teleport. In between, integrate
+      // on the sample clock to avoid quantising impacts to video frames.
+      this.span = station == null ? 22.5 : (station + .5 * (frame.wheelbase ?? 2.613)) % 24
+    }
+    this.target = frame
+  }
   render(left, right) {
-    const {speed, skid, rough, cobbles, wet, bridge, cabin, sweep} = this.target
+    const {speed, skid, rough, cobbles, wet, bridge, cabin, sweep, blade = .5, wheelbase = 2.613} = this.target
+    const step = speed / this.rate
     const a = this.sides[0], b = this.sides[1]
     for (let i = 0; i < left.length; i++) {
       this.speed += this.track * (speed - this.speed)
@@ -86,9 +135,19 @@ export class Road {
       this.bridge += this.track * (bridge - this.bridge)
       this.cabin += this.track * (cabin - this.cabin)
       this.sweep += this.tread * (sweep - this.sweep)
+      this.blade += this.tread * (blade - this.blade)
       const v = clamp01(this.speed / (14 + .72 * this.speed))
-      left[i] = a.tick(v, this.speed, this.skid, this.rough, this.cobbles, this.wet, this.bridge, this.cabin, this.sweep)
-      right[i] = b.tick(v, this.speed, this.skid, this.rough, this.cobbles, this.wet, this.bridge, this.cabin, this.sweep)
+      this.distance += step
+      let joint = 0
+      if (this.span >= 0) {
+        const last = this.span
+        this.span += step
+        if (this.span >= 24) { this.span -= 24; joint = 1 }
+        else if (last < wheelbase && this.span >= wheelbase) joint = .81
+        joint *= .88 * v
+      }
+      left[i] = a.tick(v, this, wheelbase, joint)
+      right[i] = b.tick(v, this, wheelbase, joint)
     }
   }
 }

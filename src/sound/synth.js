@@ -21,7 +21,10 @@ export class DriveSynth {
         this.motor.set(data)
         this.road.set(data)
         this.weather.set(data)
-        if (data.voices) for (let i=0; i<this.sources.length; i++) this.sources[i].set(data.voices[i])
+        if (data.voices) for (let i = 0; i < this.sources.length; i++) {
+          const voice = data.voices[i] ?? data.places?.[i - data.voices.length]
+          if (voice) this.sources[i].set(voice, data)
+        }
         this.active = true
         break
       case 'hit':
@@ -41,6 +44,6 @@ export class DriveSynth {
     this.road.render(out[1][0], out[1][1])
     this.strikes.add(out[1][0], out[1][1])
     this.weather.render(out[2][0], out[2][1])
-    for (let i=3; i<out.length; i++) this.sources[i-3].render(out[i][0])
+    for (let i = 3; i < out.length; i++) this.sources[i - 3].render(out[i][0])
   }
 }

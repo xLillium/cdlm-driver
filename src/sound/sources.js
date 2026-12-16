@@ -1,4 +1,5 @@
 import {Band, Noise, TAU, clamp01, decay, drive, pole} from './dsp.js'
+import {AirGain} from './ambience.js'
 
 // Mono signals enter individual Web Audio panners after distance filtering.
 // Silent emitters don't run their oscillators, filters or random generators.
@@ -8,6 +9,7 @@ class Source {
     this.rand=new Noise(seed)
     this.colour=Math.sqrt(rate/48000)
     this.attack=pole(9,rate)
+    this.diffraction=pole(4.5,rate)
     this.gain=this.timbre=this.speed=this.power=0
     this.pitch=this.cutoff=1
     this.filterA=this.filterB=0
@@ -20,9 +22,9 @@ class Source {
   }
   render(out){
     const t=this.target
-    if(!t)return
-    if(t.gain<.00001&&this.gain<.00001){
+    if(!t||(!this.enabled&&t.gain<.00001)){
       this.enabled=false
+      out.fill(0)
       return
     }
     if(!this.enabled){
@@ -35,10 +37,17 @@ class Source {
       this.restart?.(t)
     }
     for(let i=0;i<out.length;i++){
+      // Sleep on the same sample regardless of the host quantum size.
+      if(t.gain<.00001&&this.gain<.00001){
+        this.enabled=false
+        this.gain=this.filterA=this.filterB=0
+        out.fill(0,i)
+        break
+      }
       this.gain+=this.attack*(t.gain-this.gain)
       this.pitch+=this.attack*(t.pitch-this.pitch)
       this.speed+=this.attack*(t.speed-this.speed)
-      this.cutoff+=this.attack*(this.tone-this.cutoff)
+      this.cutoff+=this.diffraction*(this.tone-this.cutoff)
       this.power+=this.attack*(t.power-this.power)
       this.timbre+=this.attack*(t.variant-this.timbre)
       const sample=this.tick()*this.gain
@@ -119,15 +128,17 @@ class Bell extends Source {
 }
 
 class Current extends Source {
-  constructor(rate){
-    super(rate,371)
+  constructor(rate,seed){
+    super(rate,seed)
     this.swell=new Band(131,.91,rate)
     this.breaking=new Band(671,.52,rate)
     this.lap=new Band(1428,1.72,rate)
     this.bubbles=new Band(2526,1.4,rate)
     this.wash=decay(.052,rate)
     this.burst=decay(.012,rate)
-    this.a=this.b=this.wave=this.splash=0
+    this.a=this.rand.next()
+    this.b=this.rand.next()
+    this.wave=this.splash=0
   }
   tick(){
     const a=this.rand.next(),b=this.rand.next()
@@ -139,11 +150,11 @@ class Current extends Source {
     if(b>1-78*dt)this.splash=.5+a*.48
     this.wave*=this.wash
     this.splash*=this.burst
-    const swell=this.swell.tick(a*this.colour)*.28
-    const white=this.breaking.tick(b*this.colour)*.117
+    const swell=this.swell.tick(a*this.colour)*.25
+    const white=this.breaking.tick(b*this.colour)*(.095+.034*this.timbre)
     const lap=this.lap.tick(a*this.colour*this.wave)
     const fizz=this.bubbles.tick(b*this.colour*this.splash)
-    return (swell*(1-.66*this.timbre)+white)*flow + (.069+.11*this.timbre)*lap + .125*fizz
+    return (swell*(1-.66*this.timbre)+white)*flow + (.084+.14*this.timbre)*lap + .138*fizz
   }
 }
 
@@ -172,6 +183,114 @@ class PassingCar extends Source {
   }
 }
 
+// Non-verbal terrace walla. Independent glottal pulses pass through two
+// changing vowel formants, with softer breath between syllables and pauses
+// after short groups. No recorded speech or loop boundaries.
+class Murmur {
+  constructor(rate,hz,seed){
+    this.rate=rate
+    this.hz=hz
+    this.rand=new Noise(seed)
+    this.first=new Band(520,2.4,rate)
+    this.second=new Band(1420,3.8,rate)
+    this.wait=rate*(.16+.15*this.rand.next())
+    this.length=this.age=this.count=this.throat=this.phase=0
+    this.note=this.lift=this.level=0
+    this.pulse=decay(.00068,rate)
+  }
+  tick(){
+    if(this.wait>0){this.wait--;return 0}
+    if(this.age>=this.length){
+      this.age=0
+      this.length=this.rate*(.173+.083*this.rand.next())
+      this.note=this.hz*(1+.19*this.rand.next())
+      this.lift=this.rand.next()*.23
+      this.level=.72+.27*this.rand.next()
+      this.first.tune(532+198*this.rand.next(),2.4,this.rate)
+      this.second.tune(1460+475*this.rand.next(),3.8,this.rate)
+      if(!this.count)this.count=4+Math.floor(3.9*this.rand.next())
+    }
+    const t=this.age++/this.length
+    if(this.age>=this.length&&--this.count===0)this.wait=this.rate*(.53+.39*this.rand.next())
+    this.phase+=this.note*(1+this.lift*t+.012*this.rand.next())/this.rate
+    this.throat*=this.pulse
+    if(this.phase>=1){this.phase--;this.throat=1}
+    const air=this.rand.next()
+    const voice=this.throat+.31*air
+    const syllable=this.first.tick(voice)+.53*this.second.tick(voice+air*.24)
+    return syllable*this.level*4*t*(1-t)
+  }
+}
+
+class Terrace extends Source {
+  constructor(rate){
+    super(rate,89117)
+    this.talkers=[111,137,182,214,158].map((hz,i)=>new Murmur(rate,hz,823+594*i))
+    this.square=new Band(336,.64,rate)
+    this.room=new Band(1060,.91,rate)
+    this.clink=decay(.048,rate)
+    this.bed=new AirGain(rate)
+    this.wait=.69*rate
+    this.energy=this.phase=this.step=0
+  }
+  set(frame,drive){
+    super.set(frame)
+    this.bed.set(drive)
+  }
+  tick(){
+    const air=this.rand.next()*this.colour
+    let voices=0
+    for(let i=0;i<this.talkers.length;i++)voices+=this.talkers[i].tick()
+    if(--this.wait<=0){
+      this.phase=0
+      this.step=TAU*(2240+460*this.rand.next())/this.rate
+      this.energy=.028+.009*this.rand.next()
+      this.wait=this.rate*(4.7+2.9*this.rand.next())
+    }
+    let cup=0
+    if(this.energy>.00001){
+      this.phase+=this.step*this.pitch
+      this.energy*=this.clink
+      cup=this.energy*(Math.sin(this.phase)+.56*Math.sin(1.48*this.phase))
+    }
+    const airBed=.153*this.square.tick(air)+.056*this.room.tick(air)
+    return this.bed.tick()*(airBed+.124*voices+cup)
+  }
+}
+
+// Saint-Jean-Baptiste. Split bronze partials beat slowly against one
+// another. The clapper and nominal die before the sustained hum and prime.
+class Belfry extends Source {
+  constructor(rate){
+    super(rate,37163)
+    this.wait=rate*.37
+    this.hum=decay(2.04,rate)
+    this.decay=decay(.91,rate)
+    this.clapper=decay(.046,rate)
+    this.stroke=new Band(1750,.75,rate)
+    this.ring=this.bronze=this.hit=this.phase=0
+  }
+  restart(){this.ring=0}
+  tick(){
+    if(--this.wait<=0&&this.gain>.07){
+      this.wait=this.rate*(87+18*this.rand.next())
+      this.ring=this.bronze=this.hit=1
+      this.phase=0
+    }
+    if(this.ring<.003)return 0
+    this.ring*=this.hum
+    this.bronze*=this.decay
+    this.hit*=this.clapper
+    this.phase+=TAU*193.6*this.pitch/this.rate
+    const p=this.phase
+    const body=.68*Math.sin(p)+Math.sin(2.006*p)+.33*Math.sin(2.011*p)
+    const rim=.65*Math.sin(2.399*p)+.43*Math.sin(3.014*p)+.68*Math.sin(4.033*p)
+    const blow=this.stroke.tick(this.rand.next())+.19*Math.sin(6.14*p)
+    return .035*Math.min(1,p/9)*(this.ring*body+this.bronze*rim+this.hit*blow)
+  }
+}
+
 export function spatialVoices(rate) {
-  return [new ElectricTrain(rate),new Bell(rate),new Current(rate),new PassingCar(rate,0),new PassingCar(rate,1)]
+  return [new ElectricTrain(rate),new Bell(rate),new Current(rate,371),new PassingCar(rate,0),
+    new PassingCar(rate,1),new Terrace(rate),new Belfry(rate),new Current(rate,733)]
 }
