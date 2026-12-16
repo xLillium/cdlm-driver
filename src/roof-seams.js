@@ -370,7 +370,7 @@ export function groundRoofFixtures(batches,flash,observe){
         stats.extended++
         if(kind!=='dormer')stats.shaftsExtended++
       }
-      observe?.(result)
+      observe?.(result,part,i)
       j+=(lead?144:kind==='legacy'?186:87)-3
     }
     if(lead){part.index=f.subarray(0,write);part.g.i=write}
