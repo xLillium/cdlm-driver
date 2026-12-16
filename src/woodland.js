@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {attribute,float,normalViewGeometry} from 'three/tsl'
 import {loadModel,compressed,tex} from './assets.js'
 import {clamp} from './math.js'
-import {crownTiles,FADE,GroundLayer,MARGIN,sprays,treeForm} from './thicket.js'
+import {brushHeight,crownTiles,FADE,GroundLayer,MARGIN,sprays,treeForm} from './thicket.js'
 import {PlantLight,canopyNormals,shadeLeaves} from './foliage-shading.js'
 import {bakeImpostors,brushQuad,octahedralImpostor} from './impostor-craft.js'
 import {Topiary,shadeBark,needleAtlas} from './foliage-craft.js'
@@ -136,7 +136,16 @@ export class Woodland {
         species.push({meshes:[crown,bole],tint:foliage.color,...bounds(crown)})
       }
       for(let i=0;i<3;i++){
-        const bush=canopyNormals(library.getObjectByName('Brush'+i+'Foliage').geometry)
+        const bush=library.getObjectByName('Brush'+i+'Foliage').geometry
+        // Shape the actual nursery sprays before baking. The impostor
+        // and the live mesh then share a rounded, asymmetric shoulder.
+        const p=bush.attributes.position
+        for(let j=0;j<p.count;j++){
+          const x=p.getX(j),y=p.getY(j),z=p.getZ(j)
+          const rim=Math.min(1,x*x+z*z)
+          p.setY(j,y+Math.max(0,y-.28)*(.082-.37*rim+.055*Math.sin(x*5+z*3+i)))
+        }
+        canopyNormals(bush)
         species.push({meshes:[bush],tint:thorns.color})
       }
       this.atlas=bakeImpostors(stage.renderer,species,atlasMap,bark.map)
@@ -253,6 +262,7 @@ export class Woodland {
     // substitute against a rendered wall is conspicuous at close range.
     const shrubs=transition(under,lit,under)
     this.coppice.visit(focus,outer,(x,y,z,h,r,style,b,d,id)=>{
+      if(lit)h=brushHeight(x,z,h,r)
       const [near,far]=this.brush[style]
       const use=d<shrubs.near2&&near.count<near.instanceMatrix.count
       if(use)write(near,x,y-.062,z,id*.568,r*.91,h*.945,r*.91,brushTint[style],b,-FADE,shrubs.end)

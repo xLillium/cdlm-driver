@@ -1,4 +1,4 @@
-import {float,positionViewDirection,normalViewGeometry,dot,vec4,output} from 'three/tsl'
+import {float,positionViewDirection,normalViewGeometry,normalGeometry,dot,vec4,output,smoothstep} from 'three/tsl'
 
 // Uncoated parallel glass interfaces. Calibrate Beer attenuation at normal
 // incidence against the artist's original alpha. The index is an estimate
@@ -11,7 +11,7 @@ export function paneCalibration(opacity,ior=1.52){
   return {f,ior,absorption:Math.min(1,absorption)}
 }
 
-export function solarGlass(m){
+export function solarGlass(m,{night,dusk}){
   const {f,ior,absorption}=paneCalibration(m.opacity)
   const c=dot(normalViewGeometry,positionViewDirection).abs().saturate()
   const inside=c.pow2().oneMinus().div(ior*ior).oneMinus().sqrt()
@@ -21,12 +21,17 @@ export function solarGlass(m){
   const front=s.pow2().add(p.pow2()).mul(.5)
   const through=front.oneMinus().pow2().mul(a).div(front.mul(a).pow2().oneMinus())
   const reflectance=front.mul(through.mul(a).add(1))
-  const alpha=through.oneMinus()
+  // The RIVE is built rearward along +X. Only the raked backlight has
+  // this local normal. Keep both interfaces intact at a glancing angle.
+  const rear=smoothstep(.15,.26,normalGeometry.x)
+  const clear=rear.mul(smoothstep(.24,.54,c)).mul(night.max(dusk))
+  const alpha=through.oneMinus().mul(clear.mul(-.61).add(1))
   // The physical shader already includes one interface and ordinary
   // transparent blending multiplies by alpha. Preserve specular energy.
   const schlick=c.oneMinus().pow(5).mul(1-f).add(f)
   m.ior=ior;m.metalness=0;m.color.setScalar(0)
   m.clearcoat=0;m.envMapIntensity=1
   m.opacityNode=alpha
-  m.outputNode=vec4(output.rgb.mul(reflectance.div(schlick.mul(alpha).max(.001))),output.a)
+  const coating=reflectance.mul(clear.mul(-.84).add(1))
+  m.outputNode=vec4(output.rgb.mul(coating.div(schlick.mul(alpha).max(.001))),output.a)
 }

@@ -137,7 +137,7 @@ function survey(){
   return {stage,net,clear}
 }
 
-test('the Rue Rabelais landing descends to bare ground and stops short of the walk',()=>{
+test('the Rue Rabelais flight meets the skewed walk across both cheeks and the bottom riser',()=>{
   const {stage,net}=survey(),door=new V(451.777,67.423,-709.956)
   for(const name of ['houses','land','enclosures'])for(const batch of readBatches(name)){
     const box=new Box3().setFromArray(batch.part.pos)
@@ -145,26 +145,36 @@ test('the Rue Rabelais landing descends to bare ground and stops short of the wa
   }
   const parts=name=>stage.batches.filter(b=>b.obj.name===name).map(b=>b.part)
   net.contact=new SurfaceIndex(stage.batches.filter(b=>b.obj.name.startsWith('land / ')).map(b=>b.part))
-  const steps=[]
+  const steps=[],cheeks=[]
   frontGardens(stage,net,{parts},(kind,a,w,h,d)=>{
     if(kind==='marche'&&a.distanceTo(door)<3)steps.push({a,w,h,d})
+    if(kind==='limon'&&a.distanceTo(door)<3)cheeks.push({a,w,h,d})
   },[])
   assert.equal(steps.length,7)
+  assert.equal(cheeks.length,14)
   const rise=steps[0].a.y-steps[1].a.y
-  assert.ok(Math.abs(rise-.138)<.001)
+  assert.ok(Math.abs(rise-.14)<.001)
   for(const [i,{a,w,h,d}] of steps.entries()){
     assert.ok(Math.abs(a.y+i*rise-67.437)<.001)
+    const [left,right]=cheeks.slice(i*2,i*2+2)
+    assert.ok(left.a.clone().add(left.w).distanceTo(a.clone().setY(a.y+.092))<1e-6)
+    assert.ok(right.a.distanceTo(a.clone().add(w).setY(a.y+.092))<1e-6)
+    assert.ok(w.length()>1.2)
     for(let j=0;j<=16;j++)for(const t of [0,.5,1.034]){
       const p=a.clone().addScaledVector(w,j/16).addScaledVector(d,t)
       const hit=net.contact.lookup(p.x,p.z)
-      assert.equal(hit.code,1)
+      assert.equal(hit.code,i===6&&t>1?4:1)
       assert.ok(p.y-h.y<hit.y)
     }
   }
+  for(const {a,w,d} of [steps.at(-1),...cheeks.slice(-2)])for(const t of [0,.25,.5,.75,1]){
+    const edge=a.clone().addScaledVector(w,t).add(d)
+    assert.equal(net.contact.lookup(edge.x,edge.z).code,4)
+    edge.addScaledVector(d,-.01/d.length())
+    assert.equal(net.contact.lookup(edge.x,edge.z).code,1)
+  }
   const {a,w,d}=steps.at(-1),toe=a.clone().addScaledVector(w,.5).add(d)
   assert.ok(Math.abs(toe.y-rise-net.contact.lookup(toe.x,toe.z).y)<.001)
-  const beyond=toe.addScaledVector(d,2)
-  assert.equal(net.contact.lookup(beyond.x,beyond.z).code,4)
 })
 
 test('stoops reject thin triangle crossings, transformed landmark LODs, solid interiors and pavement',()=>{

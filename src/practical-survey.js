@@ -230,8 +230,14 @@ export class PracticalSurvey {
         if(count!==4||!(Math.abs(f.w-1.236)<.003&&Math.abs(f.h-1.745)<.003||
             Math.abs(f.w-1.444)<.003&&Math.abs(f.h-1.939)<.003))return
         orient(f,[],centre)
-        const dye=swatch.setHex(c),scale=.67/Math.max(dye.r,dye.g,dye.b)
-        area(f,'poster',0,2.2,6,dye.toArray().map(v=>.33+scale*v))
+        // The small cases stand just proud of the limestone. Only those
+        // frames can return light to a pier behind the face of the print.
+        const mounted=f.w<1.3
+        if(mounted)f.reveal=.28
+        else f.footing=2.5
+        f.ceiling=f.p.y+f.h*.5+1.18
+        const dye=swatch.setHex(c),scale=.84/Math.max(dye.r,dye.g,dye.b)
+        area(f,'poster',0,mounted?5.4:4.7,mounted?5.6:4.35,dye.toArray().map(v=>.16+scale*v))
       })
       if(key==='Iron'&&name==='parvis')rectangles(mesh,(f,c)=>{
         if(c===0x2a3030&&f.n.x<-.9&&f.w>.8){
@@ -284,7 +290,7 @@ export class PracticalSurvey {
       const veranda=name==='fringale'
       // The three cool Allianz panels share one display. Meter them
       // together so the limestone and the recessed grout keep contrast.
-      const peak=veranda?5.6:f.k===5400?.88:f.k>4000?1.92:2.55
+      const peak=veranda?4.8:f.k===5400?.88:f.k>4000?1.92:2.55
       // Bound the far field by projected solid angle. A narrow recessed
       // door subtends much less of the street than a full-width display.
       const aperture=Math.min(f.w,Math.sqrt(f.w*f.h))
@@ -298,7 +304,7 @@ export class PracticalSurvey {
       // wider diffuse response across the street.
       const range=avenue?25:globe?15:name==='terrasses'?5.9:12
       this.lights.push({p,kind:'point',site:name,k:globe?3070:avenue?4110:2540,
-        peak:globe?127/5:avenue?208:59,range,radius})
+        peak:globe?127/5:avenue?208:59,range,radius,diffuser:name==='thiers'?1.65:0})
     }
   }
 }

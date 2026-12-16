@@ -310,11 +310,13 @@ function soilAt(net,blocked,x,z,hit,plot){
     if(d<(.28+(wall.feature.radius??0))**2)return
     if(d<16)garden=true
   }
+  let slope=0
   for(let i=0;i<probes.length;i++){
     const dx=probes[i][0],dz=probes[i][1]
     const a=x+dx*radius,b=z+dz*radius
     if(contact.lookup(a,b,null,sample)?.code!==1||Math.abs(sample.y-y)>.21||sample.y<RIVER_LEVEL+a*RIVER_SLOPE+.65||
         net.water[net.index(a,b)]||net.deckAt(a,b,null,hit.deck)||net.floorAt(a,b,sample.y)>sample.y+.02)return
+    slope=Math.max(slope,Math.abs(sample.y-y))
   }
   const road=net.nearestSegment(x,z,edgeOptions,y)
   let edge=100,town=false
@@ -338,6 +340,7 @@ function soilAt(net,blocked,x,z,hit,plot){
     if(s.square){plaza=true;break}
   }
   hit.y=y
+  hit.bank=plot?smooth(.14,.37,slope/radius)*plot:0
   hit.plaza=plaza
   hit.lawn=town||garden&&(!road||road.way.kind==='service'&&edge>3)
   hit.edge=edge
@@ -409,7 +412,11 @@ function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand},cell){
     const wild=lawn||fringe?0:smooth(1.19,2.1,edge+.68*(clump-.5))
     const growth=.49*rand.next()+.51*clump
     const cut=lawn?.105+.085*growth-plot*(.035+.01*growth):.125+.13*growth
+    // The mower misses steep, shaded margins next to a riser or wall.
+    // Use the existing four soil probes and the same clipped root span.
+    const bank=hit.bank*(fringe?1:.59)
     const height=(cut+wild*(.126+growth*.549-cut))*smooth(0,.9,density)*(fringe?.41+clump*.55:1)
+      +bank*(.069+.106*growth)
     const width=(.7+rand.next()*.49)*(lawn?.8+plot*(.19+.23*clump):1)*(.78+.22*density)
     const yaw=TAU*rand.next(),tone=.72*rand.next()+.28*clump
     const start=level===2?16+rand.next()*6:-8
@@ -418,7 +425,7 @@ function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand},cell){
     // Wider fans in the persistent layer fill the spaces between fine
     // tufts, especially across a lawn seen over a footpath.
     const span=level===1?width*(lawn?1.87-.46*plot:1.41):level===2?width*1.76:width
-    sow(turf,x,y,z,height,span,yaw,lawn,tone,start,end)
+    sow(turf,x,y,z,height,span*(1+.36*bank),yaw,lawn,tone,start,end)
     if(level!==1||density<.68)continue
     // Open, unmown banks carry little colonies of flowers above the
     // grass. In the shade the seed stalks persist far longer than blooms.

@@ -65,6 +65,14 @@ test('the town survey follows real glass, poster and luminaire primitives',async
   }
   assert.equal(match('anglade','poster').length,4)
   assert.equal(new Set(match('anglade','poster').map(l=>l.tint.join())).size,4)
+  const posters=match('anglade','poster')
+  assert.equal(posters.filter(l=>l.reveal).length,2)
+  for(const l of posters){
+    assert.ok(l.peak>4&&l.range<=6)
+    assert.ok(l.ceiling<l.p.y+l.h*.5+1.2)
+    assert.ok(l.reveal?l.reveal<.3:l.range<4.5&&l.footing===2.5)
+  }
+  assert.equal(lights.filter(l=>l.diffuser).length,2)
   for(const s of ['anglade','mairie','gare','office'])assert.ok(match(s,'entrance').length>0)
   for(const s of ['menu','advert'])assert.equal(match('parvis',s).length,1)
   assert.equal(match('boyer','point').length,10)

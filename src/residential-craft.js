@@ -1,4 +1,5 @@
 import {surveySteps} from './survey-steps.js'
+import {layFlight,walkLanding} from './stone-steps.js'
 import * as T from 'three/webgpu'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {uv,vec2,vec3,float,fwidth,dFdx,dFdy,dot,normalMap,normalViewGeometry,normalWorldGeometry,
@@ -177,8 +178,11 @@ function letterbox(){
   ])
 }
 function tread(){
-  const g=strip([[0,-1],[1,-1],[1,-.168],[1.026,-.143],[1.034,-.121],[1.034,-.029],
-    [1.01,0],[.013,0],[0,-.021]],stone,0xe5d6bd,3)
+  // A shallow dip and a rubbed, broken arris down the line of travel.
+  const section=wear=>[[0,-1],[1,-1],[1,-.168],[1.026,-.143],[1.034-wear,-.121],
+    [1.034-wear,-.029-wear],[1.01-wear,-wear],[.013,0],[0,-.021]]
+  const g=loft([[0,section(0),.78],[.12,section(.002),.95],[.42,section(.009)],
+    [.61,section(.012),1.04],[.87,section(.003),.96],[1,section(0),.78]],stone,0xe5d6bd,3)
   const {color,position}=g.attributes
   for(let i=0;i<position.count;i++){
     const y=position.getY(i)
@@ -213,6 +217,10 @@ function dormerCap(){
 const kits={
   boite:letterbox,
   marche:tread,
+  limon:()=>loft([[0,[[0,-1],[1,-1],[1,-.05],[.97,-.026],[0,-.026]],.78],
+    [.105,[[0,-1],[1,-1],[1,-.05],[.97,0],[0,0]]],
+    [.895,[[0,-1],[1,-1],[1,-.05],[.97,0],[0,0]]],
+    [1,[[0,-1],[1,-1],[1,-.05],[.97,-.026],[0,-.026]],.78]],stone,0xd7c6a9),
   lucarne:dormerCap,
   ardoise:()=>ridge(false),tuile:()=>ridge(true),
   solin:()=>strip([[-.003,-.012],[.023,-.012],[.023,.133],[.041,.149],
@@ -810,7 +818,7 @@ export function plotClearance(stage,net,cache=new WeakMap()){
     if(part.g.m==='ground'||part.g.m==='vista'||seen.has(part))return
     seen.add(part)
     const surface=tiles.has(part)||['sidewalk','road','paving','kerb','cobbles','path','gravel','parking'].includes(part.g.m)
-    add(box,{box,p:part.pos,f:part.index,surface})
+    add(box,{box,p:part.pos,f:part.index,surface,walk:part.g.m==='sidewalk'||part.g.m==='kerb'})
   }
   for(const {part,box} of stage.batches)register(part,box)
   for(const {x,z} of net.map.parked??[]){
@@ -846,7 +854,8 @@ export function plotClearance(stage,net,cache=new WeakMap()){
     add(box,{box,occupied:true})
   }
   const tri=new T.Triangle(),local=new T.Box3(),bounds=new T.Box3()
-  function clear(c,u,n,w,d,lo,hi,pad){
+  const accepted=new T.Box3()
+  function clear(c,u,n,w,d,lo,hi,pad,landing=false){
     const x=abs(u.x)*w+abs(n.x)*d,z=abs(u.z)*w+abs(n.z)*d
     const apron=pad*(abs(u.x)+abs(n.x))
     if(!Number.isFinite(lo+hi)||max(x,z)+apron>3.5||inside(c.x,c.z))return false
@@ -865,6 +874,9 @@ export function plotClearance(stage,net,cache=new WeakMap()){
       if(!row.spans)prepareTriangles(row)
       const {p,f}=row,r=row.surface?pad:0
       local.min.set(-w-r,test.min.y,-d-r);local.max.set(w+r,test.max.y,d+r)
+      // The pavement's buried retaining face is in the kerb stream.
+      // Admit only the measured toe joint, never a kerb across the run.
+      if(landing&&row.walk)local.max.z-=Math.abs(landing.skew)+.035
       for(const {box,i,end} of row.spans)if(test.intersectsBox(box)){
         for(let j=i;j<end;j+=3){
           vertex(tri.a,p,3*(f?f[j]:j))
@@ -883,14 +895,16 @@ export function plotClearance(stage,net,cache=new WeakMap()){
     for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
       const a=(2*i/nx-1)*w,b=(2*j/nz-1)*d
       const x=c.x+u.x*a+n.x*b,z=c.z+u.z*a+n.z*b
-      if(net.contact.lookup(x,z,null,hit)?.code!==1||net.deckAt(x,z)||net.water[net.index(x,z)])return false
+      const code=net.contact.lookup(x,z,null,hit)?.code
+      if((code!==1&&!(landing&&code===4))||net.deckAt(x,z)||net.water[net.index(x,z)])return false
       if(net.floorAt(x,z,hit.y)>hit.y+.02)return false
       for(const t of net.trees.at(x,z))if(hypot(x-t.x,z-t.z)<t.r+.17)return false
     }
+    accepted.copy(bounds)
     return true
   }
   function reserve(){
-    const b=bounds.clone().expandByScalar(.08)
+    const b=accepted.clone().expandByScalar(.08)
     reserved.rect(b.min.x,b.min.z,b.max.x,b.max.z,b,3.5)
   }
   return {clear,reserve,crowns,reserved}
@@ -943,16 +957,26 @@ function* gardenSteps(stage,net,s,put,gates){
         options.push({count,run,rise})
     }
     for(const {count,run,rise} of options.reverse()){
-      const beds=rows.slice(0,count).map((back,i)=>min(...back,...rows[i+1])-.125)
+      let beds=rows.slice(0,count).map((back,i)=>min(...back,...rows[i+1])-.125)
       const base=min(...beds)
-      if(!fit.clear(at(start+run*.5+.01),u,n,width*.5,run*.5+.01,base,level,.14))continue
-      fit.reserve()
-      for(let step=0;step<count;step++){
-        const depth=step?tread:landing,top=level-rise*step
-        const a=at(start+(step?landing+(step-1)*tread:0),-width*.5)
-        a.y=top
-        put('marche',a,u.clone().multiplyScalar(width),new V(0,top-beds[step],0),n.clone().multiplyScalar(depth))
+      const mid=at(start+run*.5+.01)
+      if(!fit.clear(mid,u,n,width*.5,run*.5+.01,base,level,.14))continue
+      // Retain a plain flight where the door or an overhang would
+      // intersect raised cheeks. Never sacrifice a surveyed entrance.
+      const cheeks=count>=3&&fit.clear(mid,u,n,width*.5,run*.5+.01,base,level+.092,.14)
+      const high=level+(cheeks?.092:0)
+      const origin=(d,t)=>at(start+d,t)
+      let walk=walkLanding(net.contact,origin,width,run,level,count)
+      if(walk){
+        const going=tread+walk.extra/(count-1)
+        const footings=beds.map((bed,i)=>min(bed,...cross(landing+i*going).map(y=>y-.125)))
+        const half=(run+walk.extra+.02)*.5
+        if(fit.clear(at(start+half),u,n,width*.5,half,min(...footings,walk.bed),high,0,walk))
+          beds=footings
+        else walk=null
       }
+      fit.reserve()
+      layFlight(put,origin,u,n,{width,landing,tread,level,beds,rise:walk?.rise??rise,walk,cheeks})
       gardens.push(w)
       stats.stoops++;stats.treads+=count
       break

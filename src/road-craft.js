@@ -244,9 +244,9 @@ function lanternSheen(stage,grain){
 // Keep the ordinary shadowed directional beam, GGX, probes, street lights
 // and bounced light. Mineral flashes and relief occlusion affect sun only.
 class StreetLight extends T.PhysicalLightingModel {
-  constructor(sun,visibility,quartz,powder){
+  constructor(sun,visibility,quartz,powder,matte){
     super()
-    Object.assign(this,{sun,visibility,quartz,powder})
+    Object.assign(this,{sun,visibility,quartz,powder,matte})
   }
   direct(data,builder){
     if(data.lightNode.light!==this.sun)return super.direct(data,builder)
@@ -259,6 +259,10 @@ class StreetLight extends T.PhysicalLightingModel {
     // The matte mineral fraction scatters more of the broad sky fill.
     // Apply this before the usual probe AO, with no emission in shadow.
     if(this.powder)builder.context.reflectedLight.indirectDiffuse.mulAssign(this.powder.add(1))
+  }
+  indirectSpecular(builder){
+    super.indirectSpecular(builder)
+    if(this.matte)builder.context.reflectedLight.indirectSpecular.mulAssign(this.matte.mul(-.52).add(1))
   }
 }
 
@@ -313,7 +317,12 @@ function carriageway(m,key,stage,surface,deck){
   m.colorNode=mix(materialColor.rgb,mix(mix(paving,paving.mul(.34),deck.bed),steel,deck.steel),up)
   m.metalnessNode=deck.steel.mul(.73)
   const worn=polish.mul(.255).add(tar.mul(.23)).add(patch.mul(.072).mul(inside)).sub(dust.mul(.13))
-  m.roughnessNode=mix(materialRoughness.mul(worn.oneMinus()).clamp(.19,.97),.38,deck.steel)
+  // At low sun the tyre lanes otherwise read as two wet silver bands.
+  // Gate the porous lobe before drainage so even damp roads keep their film.
+  const grazing=smoothstep(.13,.5,view.y.abs().div(distance)).oneMinus()
+  const matte=grazing.mul(stage.optics.dusk).mul(smoothstep(0,.0005,wet).oneMinus())
+    .mul(inside).mul(deck.bed.oneMinus()).mul(tar.oneMinus())
+  m.roughnessNode=mix(materialRoughness.mul(worn.oneMinus()).add(matte.mul(.13)).clamp(.19,.97),.38,deck.steel)
   m.normalNode=normalMap(texture(m.normalMap,uv()),vec2(m.normalScale.x).mul(polish.mul(-.21).add(1)))
   m.aoNode=shadow.mul(.64).oneMinus()
   // Only resolvable chips in direct light. Filtering the random grain
@@ -325,7 +334,7 @@ function carriageway(m,key,stage,surface,deck){
     .mul(sun.y.max(0)).mul(inside).mul(wet.mul(-.68).add(1))
   const powder=polish.oneMinus().mul(.32).add(dust.mul(.59)).mul(wet.oneMinus()).mul(tar.oneMinus()).mul(inside)
   m.emissiveNode=lanternSheen(stage,grit.a.mul(.78).add(polish).mul(up))
-  m.setupLightingModel=()=>new StreetLight(stage.sun,shadow.mul(.39).oneMinus(),sparkle,powder)
+  m.setupLightingModel=()=>new StreetLight(stage.sun,shadow.mul(.39).oneMinus(),sparkle,powder,matte)
   drainage(m,stage,surface,deck,up)
 }
 
@@ -391,7 +400,13 @@ function reinstatement(stage,surface,deck){
   const fracture=grit.sample(alternate.div(1.13)).rg.sub(.5)
   const depth=edge.x.min(edge.y).add(grain.mul(.058)).add(stress.mul(.071))
     .add(binder.mul(.064)).add(fracture.x.mul(.162))
-  const ribbon=smoothstep(.011,.093,depth).oneMinus().max(paint.r.lessThan(9.5/255).select(.43,0))
+  // The pour wanders over decimetres independently of the chipped cut.
+  // Both layers use world metres, even where an edge crosses a TIN split.
+  const flow=large.r.sub(.5).mul(.17).add(binder.mul(.14)).add(fracture.y.mul(.087))
+  const width=flow.add(.069).clamp(.032,.132)
+  const feather=fwidth(depth).mul(.46).clamp(.014,.055)
+  const ribbon=smoothstep(width.sub(feather),width.add(feather),depth).oneMinus()
+    .max(paint.r.lessThan(9.5/255).select(.24,0))
   const tar=ribbon.mul(grain.mul(.68).add(binder.mul(.38)).add(fracture.y.mul(1.22)).add(.79)).clamp()
   const worn=smoothstep(.022,.243,depth).oneMinus()
   const chips=texture(road.map,alternate.div(2.81)).rgb

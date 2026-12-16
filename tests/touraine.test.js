@@ -202,6 +202,14 @@ test('Martin and the three avenue runs sit on their actual TIN, clear of the ker
   const stop=fitted.filter(q=>q.district==='Martin')
   assert.equal(stop.filter(q=>q.type==='studs'&&q.code===4).length,1)
   assert.deepEqual(stop.filter(q=>q.mark).map(q=>q.mark).sort(),[1,2,3,3,4,4])
+  const zig=stop.find(q=>q.mark===1),bus=stop.find(q=>q.mark===2)
+  const along=q=>(q.x-zig.x)*zig.c-(q.z-zig.z)*zig.s
+  const across=q=>(q.x-zig.x)*zig.s+(q.z-zig.z)*zig.c
+  assert.ok(Math.abs(along(bus))<1e-6)
+  // The actual 45-degree stroke recedes to -1.25 m at the central fold.
+  assert.ok(across(bus)-bus.d-(bus.w-1.25)-.05*Math.SQRT2>.65)
+  const guide=stop.find(q=>q.mark===0&&Math.abs(along(q))<1.6&&q.d<.055)
+  assert.ok(across(guide)-guide.d-across(bus)-bus.d>.8)
   assert.ok(stop.filter(q=>q.code===8).length>=6)
   for(const street of ['Martin','39195804','109834634','109834635']){
     const rows=fitted.filter(q=>q.district.split('/')[0]===street)
