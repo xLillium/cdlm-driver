@@ -119,9 +119,10 @@ export class Atmosphere {
     this.celestial=new Celestial(volume.vault)
     this.celestial.update(stage.daylight)
     this.sky=this.scattering(volume.noise,volume.lut)
+    if(gpu)this.capture=this.scattering(volume.noise,volume.lut,true)
     stage.scene.backgroundNode=this.sky(normalWorldGeometry.normalize())
   }
-  scattering(noise,lut){
+  scattering(noise,lut,capture=false){
     const {width:w,height:h,depth:n}=lut.image
     const {overcast:rain,night}=this.lighting
     const {celestial}=this
@@ -132,7 +133,8 @@ export class Atmosphere {
       const elev=d.y.max(.00001)
       const projected=equirectUV(d)
       const st=vec2(projected.x,projected.y.oneMinus().mul(2).clamp(0,1))
-      const columns=mix(older.sample(st),newer.sample(st),phase)
+      const read=t=>capture?t.sample(st).level(0):t.sample(st)
+      const columns=mix(read(older),read(newer),phase)
       const visibility=smoothstep(.032,.199,elev).mul(this.cover)
       const optical=columns.r.mul(visibility)
       const throughput=mix(columns.g,columns.b,dusk.mul(night.oneMinus())).mul(visibility)
@@ -156,7 +158,7 @@ export class Atmosphere {
       const afterglow=mix(vec3(.009,.031,.087),vec3(.134,.118,.181),haze)
         .mul(light.w).mul(optical.mul(.38).oneMinus())
       const twilight=afterglow.add(dark.mul(night)).mul(rain.mul(-.39).add(1))
-      if(this.detail)return physicalSky(this,d,st,columns,visibility,radiance,sunColor,twilight)
+      if(this.detail)return physicalSky(this,d,read,columns,visibility,radiance,sunColor,twilight,capture)
 
       // Single-target WebGL2 sky.
       const stars=celestial.radiance(d,optical,rain)
@@ -180,9 +182,21 @@ export class Atmosphere {
       return mix(sunny,storm,rain).add(twilight).add(stars)
     })
   }
+  renderClouds(job){
+    const {renderer}=this.stage
+    const prev=renderer.getRenderTarget(),clear=renderer.autoClear
+    try{
+      renderer.autoClear=false
+      renderer.setRenderTarget(job)
+      this.quad.render(renderer)
+    }finally{
+      renderer.setRenderTarget(prev);renderer.autoClear=clear
+    }
+  }
   update(){
-    const {stage,maps,stripes,size,quad}=this
-    const {renderer,time,camera}=stage
+    const {stage,maps,stripes,size}=this
+    const {time,camera,skyIBL}=stage
+    const dt=time-this.elapsed.value
     this.celestial.update(stage.daylight)
     const eye=scratch.set(camera.position.x,camera.position.z)
     // Freeze the ray direction for all 96 stripes. A cut invalidates both
@@ -198,6 +212,13 @@ export class Atmosphere {
       this.lastEye.copy(camera.position)
       this.lastSun.copy(stage.sunVector)
       this.lastCover=stage.overcast;this.lastRain=stage.rain
+      // Repeated still frames must not advance the interpolation between
+      // two earlier wind positions, even if a stripe was in progress.
+      if(!reset&&dt===0){
+        this.clouds.update(stage,this.flowTime,this.cover.value)
+        skyIBL?.update(0)
+        return
+      }
     }
     const width=size/stripes
     const job=reset?maps[0]:maps[2]
@@ -220,16 +241,13 @@ export class Atmosphere {
       this.stripe.value.set(this.progress/stripes,1/stripes)
       job.viewport.set(width*this.progress,0,width,size/4)
     }
-    const prev=renderer.getRenderTarget(),clear=renderer.autoClear
-    try{
-      renderer.autoClear=false
-      renderer.setRenderTarget(job)
-      quad.render(renderer)
-    }finally{
-      renderer.setRenderTarget(prev);renderer.autoClear=clear
-    }
+    // Cuts require the full new hemisphere before any receiver can use it.
+    // In flight the stripe belongs to the NEXT pair. Do not serialize
+    // the probe behind the independent volume march on the graphics queue.
+    if(reset||!skyIBL)this.renderClouds(job)
     if(reset){
       this.progress=0;this.valid=false
+      this.revision=(this.revision??0)+1
       this.phase.value=0
     }else{
       if(++this.progress>=stripes){
@@ -248,6 +266,11 @@ export class Atmosphere {
       }
     }
     const a=maps[0].flowTime,b=maps[1].flowTime??a
-    this.clouds.update(stage,a+(b-a)*this.phase.value,this.cover.value)
+    this.flowTime=a+(b-a)*this.phase.value
+    this.clouds.update(stage,this.flowTime,this.cover.value)
+    skyIBL?.update(dt)
+    // At a rotation the last stripe belongs to maps[1] at exactly zero
+    // weight. It completes before the next interpolation step or sky draw.
+    if(!reset&&skyIBL)this.renderClouds(job)
   }
 }

@@ -50,7 +50,8 @@ function townMaterial(stage,light,ambient,shadowed=false){
       :vec3(1,.551,.247).mul(radiance)
     const water=dye.a.greaterThan(.16).and(dye.a.lessThan(.22))
     const glow=dye.a.mul(dye.a).mul(stage.lamps.strength).mul(vec3(5,2.77,1.19)).mul(water.select(0,1))
-    const soft=ambient.mul(n.y.mul(.35).add(.75)).mul(sky.r.mul(.55).add(.45))
+    const fill=stage.skyIBL?stage.skyIBL.diffuse(n):ambient.mul(n.y.mul(.35).add(.75))
+    const soft=fill.mul(sky.r.mul(.55).add(.45))
     const incident=light.mul(lit).mul(stage.optics.atmosphere.clouds.light).add(soft).add(practical)
     const river=ambient.mul(vec3(.44,.62,.75)).add(light.mul(.054))
     const surface=water.select(river,albedo.mul(incident).add(glow))
@@ -123,12 +124,12 @@ class ReflectedTrees extends T.Mesh {
 // uncorrected hit and intersect the reflected ray with that distance shell.
 // Reproject from the actual position on the bonnet, roof or rear glass.
 function environment(stage,probe){
-  const distant=pmremTexture(stage.scene.environment)
+  const distant=stage.skyIBL?.environment??pmremTexture(stage.scene.environment)
   const {origins,gain,maps,phase}=probe
   return Fn(builder=>{
     const dir=builder.context.getUV()
     const lobe=builder.context.getTextureLevel()
-    // The diffuse term keeps the full hemispherical prefilter.
+    // The diffuse term sees the same SH irradiance as the street.
     if(lobe.isConstNode)return distant
     const result=distant.toVar()
     If(gain.greaterThan(.0001).and(lobe.lessThan(.49)),()=>{
@@ -153,17 +154,23 @@ function environment(stage,probe){
         else if(stage.reflections.refine)q=solve(depth(q))
         // Symmetric cone over the reflection keeps slim details legible
         // without sharp shimmer or a full cubemap mip chain on every update.
-        const aa=sample(q.add(vec3(1,1,1).mul(width))).rgb
-        const bb=sample(q.add(vec3(1,-1,-1).mul(width))).rgb
-        const cc=sample(q.add(vec3(-1,1,-1).mul(width))).rgb
-        const dd=sample(q.add(vec3(-1,-1,1).mul(width))).rgb
+        const tap=offset=>{
+          const hit=sample(q.add(offset.mul(width)))
+          // A sky miss has unit range. Hand it back to the current GGX
+          // lobe, even if the staggered local capture is several ticks old.
+          return stage.skyIBL?mix(hit.rgb,result,smoothstep(captureDistance/256,.99,hit.a)):hit.rgb
+        }
+        const aa=tap(vec3(1,1,1))
+        const bb=tap(vec3(1,-1,-1))
+        const cc=tap(vec3(-1,1,-1))
+        const dd=tap(vec3(-1,-1,1))
         return aa.add(bb).add(cc).add(dd).mul(.25)
       }
       const local=vec3(0).toVar()
       If(phase.lessThan(1),()=>{local.assign(lookup(0))})
       If(phase.greaterThan(0),()=>{local.assign(mix(local,lookup(1),phase))})
       const amount=smoothstep(.04,.44,lobe).oneMinus().mul(.94)
-      result.assign(mix(result,local.mul(gain),amount))
+      result.assign(mix(result,stage.skyIBL?local:local.mul(gain),amount))
     })
     return result
   })()
@@ -205,8 +212,10 @@ export class Coachwork {
     const floor=this.ambient.mul(vec3(.145,.147,.105)).add(this.light.mul(.047))
     const distance=d.y.negate().max(.0042).reciprocal()
     const ground=vec4(floor,distance.div(256))
-    this.scene.backgroundNode=mix(ground,vec4(stage.scene.backgroundNode.min(3.35),1),mask)
-    const env=environment(stage,this).mul(stage.ambientGain)
+    const sky=stage.skyIBL?stage.skyIBL.specular(d,0):stage.scene.backgroundNode.min(3.35)
+    this.scene.backgroundNode=mix(ground,vec4(sky,1),mask)
+    const probe=environment(stage,this)
+    const env=stage.skyIBL?probe:probe.mul(stage.ambientGain)
     const converted=new Map()
     stage.player.traverse(mesh=>{
       if(!mesh.isMesh||(!/^01 |^13 /.test(mesh.material.name)&&!mesh.material.name.startsWith('RIVE · metal')))return

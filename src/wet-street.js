@@ -199,9 +199,11 @@ export class WetStreet {
       const fresnel=pow(facing.oneMinus(),4.3).mul(.74).add(.157)
       const reflected=this.trace(at,z,p,bounce,color,sceneAt,pool,point)
       if(gpu){
-        const sky=stage.skylight.sky.mul(mix(float(.31),float(.104),stage.optics.night))
-        // Continue a miss into the visible sky when available, falling
-        // back to diffuse vault irradiance at silhouettes and off screen.
+        // Off-screen rays continue in world space. Micro-rippled paving
+        // sees a broader sky lobe than a pool between the same stones.
+        const rough=pool.mul(-.235).add(.38)
+        const sky=stage.skyIBL.specular(viewToWorld.mul(bounce),rough)
+          .mul(mix(float(.34),float(.14),stage.optics.night))
         const q=bounce.xy.mul(focal).mul(vec2(.5,-.5)).div(bounce.z.negate().max(.1)).add(.5)
         const edge=smoothstep(.41,.5,abs(q.x.sub(.5)).max(abs(q.y.sub(.5)))).oneMinus()
         const distant=smoothstep(160,610,sceneAt(q)).mul(edge).mul(pool)

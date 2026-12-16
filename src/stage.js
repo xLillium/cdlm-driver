@@ -35,17 +35,11 @@ import {reflectionGeometry} from './reflection-geometry.js'
 import {solarSurvey} from './solar-survey.js'
 import {installRuns} from './ranges.js'
 import {WetStreet} from './wet-street.js'
-import {dressStreets} from './road-craft.js'
-import {dressPlazas} from './plaza-craft.js'
-import {dressLandscape} from './landscape-craft.js'
-import {dressTown} from './town-craft.js'
-import {dressResidential} from './residential-craft.js'
 import {heritageCraft} from './heritage-craft.js'
 import {surveyCommerce,tailorCanvas} from './commerce-craft.js'
 import {surveyCivic,trainFinish} from './civic-craft.js'
 import {Optics} from './optics.js'
 import {Practicals} from './night-craft.js'
-import {dressStreetscape} from './streetscape-craft.js'
 
 const V=T.Vector3
 // All vertices of the surveyed layers are already in the map frame.
@@ -88,7 +82,7 @@ export class Stage {
     this.resize()
   }
   async init(){
-    const [,sky,volume]=await Promise.all([this.renderer.init(),tex('touraine',true,false),cloudField()])
+    const [,volume]=await Promise.all([this.renderer.init(),cloudField()])
     this.backend=this.renderer.backend.isWebGPUBackend?'WebGPU':'WebGL2'
     this.transport=transportOptions(this.backend,this.renderer)
     this.reflections=reflectionOptions(this.backend)
@@ -110,20 +104,25 @@ export class Stage {
     this.splits=sunSplits(this)
     this.scene.add(this.sun,this.sun.target)
     this.hemisphere=new T.HemisphereLight(0xe4eeff,0xd4b68b,1.08)
-    this.scene.add(this.hemisphere)
     this.air=new ValleyLight(volume.lut)
     this.scene.fogNode=valleyFog(this,this.air)
-    sky.mapping=T.EquirectangularReflectionMapping
     this.optics=new Optics(this,volume,this.sunVector)
-    if(this.backend==='WebGPU')await this.optics.prepare()
-    this.scene.backgroundRotation.y=2.27
-    this.scene.environmentRotation.y=2.27
-    this.scene.environment=sky
-    // Scene environmentIntensity is resolved per material in Three. A
-    // changing sky would dirty the property block on every static surface.
-    // Instead apply the exposure to the shared prefiltered environment.
     this.ambientGain=uniform(.80).setGroup(renderGroup)
-    this.scene.environmentNode=pmremTexture(sky).mul(this.ambientGain)
+    if(this.backend==='WebGPU'){
+      const [{SkyIBL}]=await Promise.all([import('./sky-ibl.js'),this.optics.prepare()])
+      // The colour script still meters the bounce and small proxy captures.
+      // The live probe owns the entire sky contribution on the main scene.
+      this.skyIBL=new SkyIBL(this)
+      this.scene.environmentNode=this.skyIBL.environment
+    }else{
+      const sky=await tex('touraine',true,false)
+      sky.mapping=T.EquirectangularReflectionMapping
+      this.scene.add(this.hemisphere)
+      this.scene.backgroundRotation.y=2.27
+      this.scene.environmentRotation.y=2.27
+      this.scene.environment=sky
+      this.scene.environmentNode=pmremTexture(sky).mul(this.ambientGain)
+    }
   }
   async palette(net){
     const [palette,water,field,lamps,paint]=await Promise.all([
@@ -161,7 +160,13 @@ export class Stage {
     this.shops=new ShopLights(this.practicals)
     const places=[...sites,...(net.map.quarters??[])].filter(q=>!q.requires||net.map[q.requires])
     let assembled=0
-    await Promise.all([
+    // Load the WebGPU surface shaders alongside their survey archives.
+    // The fallback never constructs these receivers or the live probe.
+    const [surfaces]=await Promise.all([
+      this.skyIBL?Promise.all([
+        import('./streetscape-craft.js'),import('./road-craft.js'),import('./plaza-craft.js'),
+        import('./town-craft.js'),import('./residential-craft.js'),import('./landscape-craft.js')
+      ]):null,
       this.plants&&load('enclosures'),this.plants?.init(),
       net.map.highwayScene&&load('autoroute'),
       ...places.map(async q=>{
@@ -173,7 +178,8 @@ export class Stage {
     // Both the ground material and the tree batches now exist. Register
     // the grass before the river, mirrors and site bindings take their lists.
     let commerce
-    if(this.backend==='WebGPU'){
+    if(surfaces){
+      const [{dressStreetscape},{dressStreets},{dressPlazas},{dressTown},{dressResidential},{dressLandscape}]=surfaces
       repairRoofSeams(this.batches)
       for(const site of this.landmarks)this.practicals.survey(site)
       commerce=surveyCommerce(this)
@@ -258,6 +264,7 @@ export class Stage {
   }
   resetTime(weather){
     this.optics?.taa?.reset()
+    if(this.skyIBL)this.optics.atmosphere.progress=-1
     this.overcast=weather.overcast??weather.rain??0
     const sky=this.daylight.reset(weather)
     this.hour=sky.hour;this.dusk=sky.dusk

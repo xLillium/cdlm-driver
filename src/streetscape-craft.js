@@ -223,7 +223,14 @@ function finishes(stage){
   hard.metalnessNode=f.x
   hard.setupLightingModel=()=>new Finish()
   const leaves=new T.MeshStandardNodeMaterial({name:'Corolles et feuillage',vertexColors:true,side:T.DoubleSide})
-  leaves.colorNode=vec4(1)
+  // Dense overlapping petals intercept only a fraction of a lantern's
+  // downward flux. Preserve the warm directional light and stem shadows
+  // while rolling off the strongest red and white returns at night.
+  const night=stage.optics.night
+  const pigment=attribute('color','vec3')
+  const peak=pigment.r.max(pigment.g).max(pigment.b)
+  const absorption=peak.mul(1.35).add(.43).mul(night).add(1).reciprocal()
+  leaves.colorNode=vec4(vec3(absorption),1)
   leaves.positionNode=stage.wind.sway(0,.009,.22,0,attribute('leafShell','float'))
   shadeLeaves(stage,leaves)
   const shade=new T.MeshBasicMaterial({name:'Ombres de contact',transparent:true,vertexColors:true,depthWrite:false})

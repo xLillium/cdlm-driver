@@ -3,6 +3,7 @@ import {Fn,If,Loop,storage,int,attribute,bufferAttribute,positionWorld,normalWor
   uv,normalMap,texture,textureLoad,ivec2,vec2,vec3,float,dot,dFdx,dFdy,fwidth,mix,smoothstep} from 'three/tsl'
 import {tex} from './assets.js'
 import {townhouseWindows} from './artisan.js'
+import {satinLimit} from './commerce-craft.js'
 import {random} from './math.js'
 
 // The survey concatenates parts of each material in batch order. Supply
@@ -135,13 +136,14 @@ function folds(parts){
   return bufferAttribute(out,'vec3')
 }
 
-// Feed the broad vault return to the same indirect specular accumulator
-// as the PMREM. It then receives the normal sky and material occlusion.
+// Reuse the GGX incident radiance, including its filtered micro-normal
+// and roughness. The cleavage shares the material's sky occlusion.
 class SlateLight extends T.PhysicalLightingModel {
-  constructor(vault){super();this.vault=vault}
+  constructor(sheen){super();this.sheenWeight=sheen}
   indirectSpecular(builder){
     super.indirectSpecular(builder)
-    builder.context.reflectedLight.indirectSpecular.addAssign(this.vault)
+    const {radiance,reflectedLight}=builder.context
+    reflectedLight.indirectSpecular.addAssign(radiance.mul(this.sheenWeight))
   }
 }
 
@@ -206,8 +208,9 @@ function roof(source,parts,stage,clay){
   const sheen=grazing.mul(.34).add(clay?.018:.07).mul(clay?.39:1)
   const shine=tilt.y.mul(5.1).sub(grit.mul(.5)).add(silver.mul(.92)).add(1)
     .mul(overlap.oneMinus()).mul(moss.oneMinus())
-  const vault=stage.skylight.sky.mul(stage.skylight.openness).mul(shine).mul(sheen)
+  const vault=stage.skylight.openness.mul(shine).mul(sheen)
   m.setupLightingModel=()=>new SlateLight(vault)
+  satinLimit(m)
   return m
 }
 

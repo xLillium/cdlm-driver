@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {Fn,attribute,cameraPosition,diffuseColor,dot,faceDirection,float,fwidth,materialNormal,mix,
   normalView,normalViewGeometry,positionViewDirection,positionWorld,
-  renderGroup,smoothstep,texture,uniform,vec3,vec4} from 'three/tsl'
+  smoothstep,texture,vec3,vec4} from 'three/tsl'
 
 // Fit the light envelope once in nursery space. Instance normal matrices
 // stretch it with the measured crown. Retain the small lobes in the authored
@@ -126,7 +126,7 @@ class LeafLight extends PlantLight {
   indirect(builder){
     const sky=this.stage.skylight.sky
     super.indirect(builder)
-    const light=skyLeaf(sky,diffuseColor.rgb,this.shell)
+    const light=skyLeaf(sky,diffuseColor.rgb,this.shell).mul(this.stage.optics.night.mul(-.69).add(1))
     const {reflectedLight,ambientOcclusion}=builder.context
     reflectedLight.indirectDiffuse.addAssign(light.mul(ambientOcclusion))
   }
@@ -157,10 +157,6 @@ export function shadeLeaves(stage,mat,shell=attribute('leafShell','float'),wax=0
 // The directional light uses the full solar radiance. Skylight.sun has
 // already integrated the solar altitude for its ground bounce estimate.
 export function canopyLight(stage,n,ao,leaf){
-  const ground=uniform(new T.Vector3()).setGroup(renderGroup).onRenderUpdate((_,u)=>{
-    const h=stage.hemisphere
-    u.value.set(h.groundColor.r,h.groundColor.g,h.groundColor.b).multiplyScalar(h.intensity)
-  })
   return Fn(()=>{
     const {sunDir:l,atmosphere,wetness}=stage.optics
     const {sky,sun}=stage.skylight
@@ -178,8 +174,9 @@ export function canopyLight(stage,n,ao,leaf){
     const beam=base.mul(direct).add(scatter.mul(leaf)).mul(incident).div(Math.PI)
     // Low-frequency hemisphere and environmental return. The probe already
     // includes neighbouring crowns, façades and the slope of the coteau.
-    const diffuse=mix(ground,sky,n.y.mul(.5).add(.5)).add(sky.mul(.69))
-    const indirect=diffuse.mul(base).div(Math.PI).add(skyLeaf(sky,base,shell).mul(leaf))
+    const diffuse=stage.skyIBL.diffuse(n)
+    const through=skyLeaf(sky,base,shell).mul(leaf).mul(stage.optics.night.mul(-.69).add(1))
+    const indirect=diffuse.mul(base).add(through)
     const visibility=aperture.x.mul(.68).add(.32).mul(ao)
     return shoulder(beam.add(indirect.mul(visibility)))
   })()

@@ -171,8 +171,8 @@ function filtered(rough,slope){
 }
 
 // Keep all extra light scene-linear. Raking occlusion and canvas scatter
-// see the actual shadowed, cloud-attenuated beam. Only the glass replaces
-// PMREM with the two live cloud buffers and the opposite street probe.
+// see the actual shadowed, cloud-attenuated beam. Glass resolves the
+// opposite street separately from the rough sky reflection.
 class HeritageLight extends T.PhysicalLightingModel {
   constructor(stage,options){
     super()
@@ -223,9 +223,21 @@ class HeritageLight extends T.PhysicalLightingModel {
   }
   indirectSpecular(builder){
     super.indirectSpecular(builder)
-    const {indirectSpecular}=builder.context.reflectedLight
+    const {indirectSpecular,indirectDiffuse}=builder.context.reflectedLight
     if(this.glass)indirectSpecular.mulAssign(this.glass.oneMinus())
     if(this.sheen)indirectSpecular.addAssign(this.sheen)
+    if(this.skyWeight)indirectSpecular.addAssign(builder.context.radiance.mul(this.skyWeight))
+    if(this.cloth){
+      // Woven ecru scatters short wavelengths less efficiently on the
+      // return through the underside. Keep the direct yarn relief intact.
+      const {dusk,overcast}=this.stage.optics
+      const low=dusk.mul(overcast.oneMinus())
+      const fibre=mix(vec3(1.04,1.08,.78),vec3(1.53,1.22,.55),low)
+      const linen=diffuseColor.rgb.max(0).sqrt().mul(vec3(1,.86,.43))
+      const incident=this.stage.skylight.sky.mul(this.cloth).mul(low.mul(.29).add(.105))
+      indirectDiffuse.mulAssign(mix(vec3(1),fibre,this.cloth))
+      indirectDiffuse.addAssign(incident.mul(linen))
+    }
   }
 }
 
@@ -290,7 +302,7 @@ function slates(stage,base,cavity,rough,clay,st){
   const glare=smoothstep(.35,.76,n.y.abs()).mul(smoothstep(.78,.985,alignment))
   const gloss=rough.sub(mix(.147,.073,clay)).add(tilt.y.mul(.18)).add(lichen.mul(.24))
     .sub(stage.optics.wetness.mul(.115)).clamp(mix(.24,.59,glare),.91)
-  const sheen=stage.skylight.sky.mul(stage.skylight.openness).mul(rim.pow(3).mul(.27).add(.078))
+  const sheen=stage.skylight.openness.mul(rim.pow(3).mul(.24).add(.072))
     .mul(tilt.x.mul(.54).add(silver).add(1)).mul(cavity.oneMinus()).mul(lichen.oneMinus()).mul(clay.mul(-.73).add(1))
   return {pigment,gloss,sheen,tilt:tilt.mul(.112)}
 }
@@ -311,8 +323,8 @@ function glazing(stage,glass){
       const shade=back.y.mul(2.41).add(along.mul(.36)).sin().mul(.28).add(.56)
       const interior=stage.skylight.sky.mul(vec3(.083,.068,.054)).mul(shade).mul(reveal.mul(-.72).add(1))
       const high=smoothstep(.026,.38,ray.y)
-      const scatter=stage.skylight.sky.mul(high).mul(.73)
-      const sky=reflection.mul(high.mul(.19).add(.63)).add(scatter)
+      const vault=stage.skyIBL.specular(ray,.12)
+      const sky=mix(reflection.mul(.63),vault,high)
       result.assign(mix(interior,sky,fresnel).mul(glass))
     })
     return result
@@ -382,6 +394,7 @@ function panels(stage,m,maps,response,above){
     rough=mix(rough,slate.gloss,roof)
     slope=slope.add(slate.tilt.mul(roof))
     sheen=slate.sheen.mul(roof)
+    satinLimit(m,roof)
   }
   const shoulder=smoothstep(.02,.18,orm.r).oneMinus().mul(ashlar)
     .mul(smoothstep(.048,.17,finish.rg.sub(.5).length()))
@@ -393,7 +406,7 @@ function panels(stage,m,maps,response,above){
   m.metalnessNode=orm.b
   if(kinds.some(k=>['Tuffeau','Mineral','Soubassement','Crepi'].includes(k)))
     m.emissiveNode=stage.practicals.portals()
-  m.setupLightingModel=()=>new HeritageLight(stage,{shadow:ray.shadow,sheen})
+  m.setupLightingModel=()=>new HeritageLight(stage,{shadow:ray.shadow,skyWeight:sheen})
   return m
 }
 
@@ -483,7 +496,8 @@ function hardware(stage,m,panel,survey,civic=false){
   const {sky,openness}=stage.skylight
   const glint=wear.mul(.27).add(metal.mul(.022)).mul(n.y.mul(.28).add(.72))
   const fuzz=vec3(1,.69,.36).mul(cloth).mul(rim.pow(3).mul(.31).add(.061))
-  let sheen=sky.mul(openness.mul(.57).add(.43)).mul(fuzz.add(glint))
+  const access=openness.mul(.57).add(.43)
+  let sheen=sky.mul(access).mul(fuzz),skyWeight=glint.mul(access)
   m.aoNode=border.mul(glass).mul(-.49).add(1)
   let coat=metal.mul(.24).add(wear.mul(.39)).mul(smoothstep(12,46,distance).oneMinus()).mul(sheet.oneMinus())
   let commercial
@@ -497,13 +511,14 @@ function hardware(stage,m,panel,survey,civic=false){
     m.metalnessNode=choose(m.metalnessNode,f.metal)
     m.aoNode=choose(m.aoNode,f.ao)
     sheen=choose(sheen,sky.mul(openness.mul(.42).add(.58)).mul(f.fill).mul(f.civic.oneMinus()))
+    skyWeight=skyWeight.mul(f.active.oneMinus())
     cloth=choose(cloth,f.cloth)
     coat=choose(coat,f.coat)
     commercial=f
-    satinLimit(m,f.active)
   }
+  satinLimit(m,commercial?commercial.active.max(sheet):sheet)
   const optical=commercial?glass.add(commercial.optical):glass
-  m.setupLightingModel=()=>new HeritageLight(stage,{sheen,cloth,glass:optical,coat,commercial})
+  m.setupLightingModel=()=>new HeritageLight(stage,{sheen,skyWeight,cloth,glass:optical,coat,commercial})
   m.emissiveNode=glazing(stage,glass)
   if(commercial)m.emissiveNode=m.emissiveNode.add(commercial.fill.mul(commercial.civic))
   if(civic)m.emissiveNode=m.emissiveNode.add(stage.practicals.portals())

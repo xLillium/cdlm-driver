@@ -163,11 +163,31 @@ function shoulder(rgb){
   return rgb.mul(mapped.div(peak))
 }
 
-export function physicalSky(atmosphere,d,st,columns,visibility,radiance,sunColor,twilight){
+// A probe has neither a camera projection nor screen derivatives. Integrate
+// the same two stellar energies at its angular footprint and retain the
+// lunar aureole under the local cloud transmission. The key light already
+// supplies the collimated beam. Spread each unresolved disc over the probe
+// footprint instead of letting one texel switch on and off as the sky turns.
+function celestialCapture(c,d,opacity,cover,night){
+  const q=c.vault.mul(d)
+  const uv=q.xz.mul(.5/c.radius).div(q.y.add(1).max(.08).sqrt()).add(.5)
+  const field=c.stars.sample(uv).level(4).rg
+  const stars=vec3(.61,.79,1).mul(field.x).add(vec3(.69,.018,-.68).mul(field.y))
+    .mul(night.mul(1.86).add(.469)).mul(c.size.z).mul(smoothstep(.045,.29,d.y)).mul(opacity.oneMinus())
+  const mu=dot(d,c.moon).clamp()
+  const halo=mu.pow(36).mul(.014).add(mu.pow(628).mul(.056)).add(mu.pow(6650).mul(.123))
+  const phase=dot(c.sun,c.moon).oneMinus().mul(.5)
+  const face=mu.pow(9400).mul(phase).mul(c.size.y.pow2()).mul(9400).mul(opacity.oneMinus())
+  const moon=vec3(.59,.744,1).mul(halo).mul(opacity.mul(.784).oneMinus())
+    .add(vec3(1,.936,.781).mul(face)).mul(c.size.w).mul(smoothstep(0,.071,d.y))
+  return stars.add(moon).mul(cover.oneMinus().pow2())
+}
+
+export function physicalSky(atmosphere,d,read,columns,visibility,radiance,sunColor,twilight,capture){
   const {celestial,detail,phase:blend,lighting}=atmosphere
   const {sun,light,air}=celestial
   const dusk=light.y
-  const local=mix(detail[0].sample(st),detail[1].sample(st),blend).toVar()
+  const local=mix(read(detail[0]),read(detail[1]),blend).toVar()
   const mu=dot(d,sun).clamp(-1,1)
   const cosine=mu.max(0)
   const mie=phase(mu,.79).mul(.79).add(phase(mu,-.21).mul(.21))
@@ -211,7 +231,8 @@ export function physicalSky(atmosphere,d,st,columns,visibility,radiance,sunColor
   const stormView=visibility.mul(smoothstep(.065,.38,d.y).mul(.58).add(.42))
   const storm=mix(vec3(.324,.38,.454),scud,stormView)
     .mul(mix(vec3(1),vec3(.87,.64,.59),dusk)).mul(air.y)
-  const disc=celestial.disc(d).mul(28).mul(light.x).mul(a.mul(visibility).oneMinus())
+  const disk=capture?cosine.pow(5900).mul(celestial.size.x.pow2()).mul(2950):celestial.disc(d)
+  const disc=disk.mul(28).mul(light.x).mul(a.mul(visibility).oneMinus())
   const weather=mix(sunny,storm,lighting.overcast).add(twilight)
   // The cache already marched along the ephemeris Moon after handoff.
   // local.r is the premultiplied, live short-path integral. The two
@@ -231,6 +252,7 @@ export function physicalSky(atmosphere,d,st,columns,visibility,radiance,sunColor
   const valley=vec3(.017,.023,.032).mul(exp(d.y.max(0).mul(-9.8))).mul(night)
   const moonlit=weather.add(vapour.add(cirrus).mul(lunar)).add(valley)
   const opacity=a.mul(visibility).add(highIce.mul(night).mul(.83)).clamp()
-  const stars=celestial.radiance(d,opacity,lighting.overcast,night)
-  return shoulder(moonlit).add(sunColor.mul(disc).mul(lighting.overcast.oneMinus())).add(stars)
+  const direct=sunColor.mul(disc).mul(lighting.overcast.oneMinus())
+  if(capture)return moonlit.add(direct).add(celestialCapture(celestial,d,opacity,lighting.overcast,night))
+  return shoulder(moonlit).add(direct).add(celestial.radiance(d,opacity,lighting.overcast,night))
 }

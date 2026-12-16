@@ -3,7 +3,7 @@ import { interleaveAttributes } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
   Fn, If, attribute, cameraPosition, cameraViewMatrix, cameraWorldMatrix, dFdx, dFdy, dot, float, fwidth, materialReference,
   mix, modelWorldMatrix, negateOnBackSide, normalViewGeometry, positionGeometry, positionLocal,
-  positionWorld, reflect, renderGroup, smoothstep, texture, uniform, vec2, vec3, vec4,
+  positionWorld, reflect, smoothstep, texture, vec2, vec3, vec4,
 } from 'three/tsl'
 import { reflectedStreet } from './artisan.js'
 
@@ -229,21 +229,23 @@ function grain({ p, seed, range }, facing, paint) {
 
 function wrap(stage, body, n, facing, visibility, finish, glass, wet) {
   const ray = reflect(body.view.negate(), n)
-  const { sunDir, dusk } = stage.optics
-  const shoulder = uniform(stage.colour.shoulder).setGroup(renderGroup)
+  const { sunDir, night } = stage.optics
   const edge = facing.oneMinus()
   const fresnel = edge.pow(5).mul(.96).add(.04)
   const high = ray.y.add(dot(sunDir.xz, ray.xz).mul(.09))
   const card = smoothstep(.22,.40,high).mul(smoothstep(.52,.72,high).oneMinus())
   const street = reflectedStreet(stage, ray, n)
-  const neutral = dot(street,vec3(.2126,.7152,.0722))
-  const sky = mix(street,vec3(neutral),glass.mul(.22).add(.14))
-    .mul(mix(vec3(1),vec3(.97,.72,.56),dusk))
-  const horizon = shoulder.mul(card).mul(edge.pow2().mul(.36).add(.065))
+  // Keep the parallax-corrected shop fronts in the glass. Above the
+  // surveyed skyline use the same filtered return as the clearcoat.
+  const line = stage.skylight.openness.oneMinus().mul(.48).sub(.09)
+  const open = smoothstep(line.sub(.165),line.add(.14),ray.y)
+  const vault = stage.skyIBL.specular(ray,glass.mul(-.06).add(.155))
+  const sky = mix(street,vault,open)
+  const horizon = vault.mul(card).mul(edge.pow2().mul(.24).add(.044))
   const lamps = stage.lamps
   const glint = dot(ray, lamps.sample.xyz).saturate().pow(14).mul(lamps.sample.w)
   const reflected = sky.mul(fresnel.mul(.49).add(.013).mul(glass.mul(edge.mul(.91).sub(.21)).add(1)))
-    .add(horizon).add(lamps.color.mul(glint).mul(.38))
+    .add(horizon).mul(night.mul(-.47).add(1)).add(lamps.color.mul(glint).mul(.38))
   return reflected.mul(finish).mul(visibility).mul(wet.mul(.34).add(1))
 }
 
@@ -406,6 +408,11 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
   const turned = mix(.085, hub.y.div(radial.max(.012)).mul(.095).add(.205), wheel)
   const metalFill = turned.mul(alloy).mul(recess.mul(-.95).add(1)).add(disc.mul(.034))
   const silver = stage.skylight.sky.mul(metalFill).mul(visibility)
+  // The night camera opens up for the masonry. Compensate only the
+  // exposed roof and glazing in the sky return, leaving the incident
+  // beam, lamp glints and reflected shop fronts at their metered level.
+  const canopy = paint.mul(smoothstep(.22,.85,world.y)).max(glass)
+  const skyGain = mix(vec3(1),vec3(.62,.54,.48),canopy.mul(stage.optics.night))
   const bounded = Fn(([radiance]) => {
     const rgb = radiance.max(0).mul(visibility.mul(.31).add(.69))
     const knee = stage.optics.night.mul(-.34).add(.72)
@@ -418,6 +425,7 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
   })
   return {
     rollingSurface: moving ? alloy.add(tyre).add(disc).greaterThan(.5) : null,
+    envNode: stage.skyIBL.environment.mul(skyGain),
     colorNode: color, metalnessNode: metal, roughnessNode: rough.max(aa),
     clearcoatNode: coat, clearcoatRoughnessNode: clearRough.max(aa),
     normalNode: normal, clearcoatNormalNode: top, aoNode: visibility,

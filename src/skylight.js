@@ -43,7 +43,8 @@ export class Skylight {
     // These are common to every receiver in the view. Sharing the render
     // uniforms keeps changing daylight out of the per-mesh property buffer.
     const sun=this.sun=uniform(new T.Vector3()).setGroup(renderGroup)
-    const sky=this.sky=uniform(new T.Vector3()).setGroup(renderGroup)
+    const sky=this.sky=stage.skyIBL?stage.skyIBL.diffuse(vec3(0,1,0)).mul(1.16):
+      uniform(new T.Vector3()).setGroup(renderGroup)
     const amount=this.amount=uniform(1).setGroup(renderGroup)
     const bent=field.gb.sub(128/255).mul(2/1.28)
     const skyFraction=field.r.add(dot(bent,normalWorldGeometry.xz).mul(.47)).clamp(0,1)
@@ -119,7 +120,11 @@ export class Skylight {
     pipeline.getGI=(_,builder)=>{
       if(!applies(builder))return null
       const data=builder.material.userData
-      return data.surfaceFilm?street:data.polishedPaint?body:fixed
+      const local=data.surfaceFilm?street:data.polishedPaint?body:fixed
+      // Three's Lambert material does not evaluate the PBR environment.
+      if(stage.skyIBL&&builder.material.isMeshLambertMaterial)
+        return local.add(stage.skyIBL.diffuse(normalWorldGeometry).mul(Math.PI))
+      return local
     }
     this.update()
   }
@@ -127,7 +132,6 @@ export class Skylight {
     const {sun,hemisphere}=this.stage
     const direct=sun.intensity*(.38+.62*this.stage.sunVector.y)
     this.sun.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(direct)
-    const e=hemisphere.intensity
-    this.sky.value.copy(this.stage.colour.vault).multiplyScalar(e)
+    if(!this.stage.skyIBL)this.sky.value.copy(this.stage.colour.vault).multiplyScalar(hemisphere.intensity)
   }
 }
