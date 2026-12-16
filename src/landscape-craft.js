@@ -376,7 +376,6 @@ function concrete(stage,grain){
   const slope=fine.slope.mul(1.26).add(vec3(0,bead.mul(.68).add(bevel.mul(side).mul(.33)),0))
   mat.normalNode=tilt(slope)
   mat.roughnessNode=float(.867).sub(bead.mul(.31)).sub(stain.mul(.12)).sub(wet.mul(.277))
-  mat.emissiveNode=stage.practicals.spill().mul(recess.oneMinus())
   mat.rainFilm=wet.mul(.18).mul(recess.oneMinus())
 }
 

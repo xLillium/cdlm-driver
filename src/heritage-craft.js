@@ -491,8 +491,6 @@ function panels(stage,m,maps,response,above,loggia){
   const aa=loggia?fwidth(micro).length().mul(.28).min(.15).mul(housing):float(0)
   m.roughnessNode=mix(orm.g,filtered(rough.add(aa),vec3(slope,0).add(micro)),active.max(concrete))
   m.metalnessNode=orm.b
-  if(kinds.some(k=>['Tuffeau','Mineral','Soubassement','Crepi'].includes(k)))
-    m.emissiveNode=stage.practicals.portals()
   m.setupLightingModel=()=>new HeritageLight(stage,{shadow:ray.shadow,skyWeight:sheen})
   return m
 }
@@ -608,7 +606,6 @@ function hardware(stage,m,panel,survey,civic=false){
   m.setupLightingModel=()=>new HeritageLight(stage,{sheen,skyWeight,cloth,glass:optical,coat,commercial})
   m.emissiveNode=glazing(stage,glass)
   if(commercial)m.emissiveNode=m.emissiveNode.add(commercial.fill.mul(commercial.civic))
-  if(civic)m.emissiveNode=m.emissiveNode.add(stage.practicals.portals())
   return m
 }
 

@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,If,Loop,Break,storage,attribute,positionWorld,cameraPosition,normalWorldGeometry,negateOnBackSide,uv,
+import {Fn,If,Loop,Break,storage,attribute,positionWorld,positionGeometry,cameraPosition,normalWorldGeometry,negateOnBackSide,uv,
   materialReference,materialColor,materialRoughness,normalMap,texture,vec2,vec3,
   int,float,vec4,mix,dot,cross,dFdx,dFdy,fwidth,smoothstep,normalWorld,reflect} from 'three/tsl'
 import {clamp,random,smooth} from './math.js'
@@ -609,12 +609,32 @@ function stone(m,stage,height,surface,grain,deck){
   m.normalNode=normalMap(vec3(micro.xy.sub(.5).mul(.78).add(.5).add(slope),micro.z.max(.65)),vec2(m.normalScale.x))
   m.aoNode=joint.mul(-.65).add(1)
   m.emissiveNode=lanternSheen(stage,joint.oneMinus().mul(up).mul(mottling.r.add(.46)))
-    .add(stage.practicals.spill().mul(up))
   m.setupLightingModel=()=>new StreetLight(stage.sun,hit.z.mul(-.74).add(1))
   drainage(m,stage,surface,deck,up,joint)
 }
 
+// The drain bars and raised lettering are rubbed through to bright iron.
+// The daylight kit already has a painted highlight. Resolve the exposed
+// conductor in lamp light on the raised faces only, leaving the oxide in
+// the recesses. Keep the casting's own grain, AA and wet roughness.
+function castings(stage){
+  let iron
+  for(const mesh of stage.scene.children){
+    if(!mesh.name.startsWith('Ville fleurie / Voirie'))continue
+    if(!iron){
+      const source=mesh.material
+      iron=source.clone()
+      iron.setupLightingModel=source.setupLightingModel
+      const relief=smoothstep(.0047,.007,positionGeometry.y)
+      const wear=attribute('finish','vec2').x.mul(relief).mul(stage.optics.night)
+      iron.colorNode=source.colorNode.mul(vec4(vec3(wear.mul(2.85).add(1)),1))
+    }
+    mesh.material=iron
+  }
+}
+
 export function dressStreets(stage,net){
+  castings(stage)
   const {mats,batches}=stage
   const sample=fieldSample(roadField(net,batches.map(t=>t.part)))
   const grain=dressing(),deck=suspensionDeck(net.deck)

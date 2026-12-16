@@ -40,7 +40,6 @@ import {heritageCraft} from './heritage-craft.js'
 import {surveyCommerce,tailorCanvas} from './commerce-craft.js'
 import {kioskDisplay,surveyCivic,trainFinish} from './civic-craft.js'
 import {Optics} from './optics.js'
-import {Practicals} from './night-craft.js'
 
 const V=T.Vector3
 // All vertices of the surveyed layers are already in the map frame.
@@ -157,7 +156,10 @@ export class Stage {
     this.wind=new Wind()
     this.woodland=new Woodland(this,net)
     if(net.map.enclosures)this.plants=new Planting(this)
-    if(this.backend==='WebGPU')this.practicals=new Practicals(this)
+    if(this.backend==='WebGPU'){
+      const {Practicals}=await import('./night-craft.js')
+      this.practicals=new Practicals(this,net.map)
+    }
     this.shops=new ShopLights(this.practicals)
     const places=[...sites,...(net.map.quarters??[])].filter(q=>!q.requires||net.map[q.requires])
     let assembled=0
@@ -186,6 +188,7 @@ export class Stage {
       const roofs=groundRoofFixtures(this.batches,(a,b,grade)=>seams.push([a,b,grade]))
       const hedges=fitHedges(this)
       for(const site of this.landmarks)this.practicals.survey(site)
+      await this.practicals.install(net)
       commerce=surveyCommerce(this)
       this.streetscape=dressStreetscape(this,net)
       const streets=dressStreets(this,net)
@@ -221,6 +224,7 @@ export class Stage {
     // binding path so each draw sees the latest planar camera and current.
     const resident=this.views.filter(mesh=>mesh.material!==this.water.inland)
     this.resident=this.resident&&installRuns(this.renderer.backend,resident)
+    if(this.resident)this.practicals?.clustered.occluders(resident)
     await pause(48,'Casting shadows')
     if(this.resident&&this.sunSurvey!=='off')this.solar=solarSurvey(this,this.sunSurvey==='inspect')
     this.region=new SurveyRegion(this.surfaces,this.solar?.combined)
@@ -364,6 +368,7 @@ export class Stage {
     if(this.transport.stagger)this.splits?.update(this.sunVector,this.focus,
       this.mirrorFrame===this.frame||this.water.image.frame===this.frame)
     this.visibility?.update(this.camera)
+    this.practicals?.clustered.update()
     this.optics.render()
   }
   get stats(){
