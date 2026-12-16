@@ -71,7 +71,7 @@ export class Skylight {
     // Ambient occlusion affects both diffuse sky and grazing reflections.
     // It never reduces the direct beam already tested by the sun depth map.
     const visibility=obstruction.mul(amount).mul(-.76).add(1).toVar()
-    const bounce=Fn(()=>{
+    const bounce=Fn(builder=>{
       const towardSun=dot(bent,stage.optics.sunDir.xz)
       const openSide=smoothstep(-.27,.39,towardSun)
       const green=field.a.mul(.54).div(field.r.oneMinus().max(.012)).clamp(0,1)
@@ -79,6 +79,11 @@ export class Skylight {
       const albedo=mix(vec3(.59,.456,.303),vec3(.125,.196,.068),green)
       const factor=obstruction.mul(.87).mul(albedo)
       const share=openSide.mul(.44).add(.095).mul(stage.optics.atmosphere.clouds.light)
+      const reflected=(light,beam=1)=>{
+        if(stage.canopy&&!builder.material.alphaTest&&!builder.material.alphaToCoverage)
+          light=light.add(stage.canopy.bounce(field,sun).mul(beam))
+        return light.mul(amount).div(visibility)
+      }
       if(stage.transport.field){
         // A wall sees both the ground and the opposite frontage. Evaluate a
         // second horizon out in the facing hemisphere so that the light at
@@ -95,13 +100,13 @@ export class Skylight {
         const wall=sky.mul(visibleSky.mul(.55).add(.45))
           .add(sun.mul(share.mul(.54).add(faceSun.mul(beam).mul(.69).mul(stage.optics.atmosphere.clouds.light))))
         const one=wall.mul(factor).add(below.mul(ground).mul(floor))
-        return one.mul(factor.mul(.52).add(1)).mul(amount).div(visibility)
+        return reflected(one.mul(factor.mul(.52).add(1)),beam)
       }
       const first=sky.add(sun.mul(share)).mul(factor)
       const second=first.mul(factor).mul(.57)
       // The room factor above already masks the bounce. Three applies
       // material AO to the resulting incident irradiance once more.
-      return first.add(second).mul(amount).div(visibility)
+      return reflected(first.add(second))
     })()
     const applies=builder=>{
       const m=builder.material

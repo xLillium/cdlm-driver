@@ -100,7 +100,7 @@ export function sunSplits(stage){
   Object.defineProperty(far.shadow,'autoUpdate',{get:()=>refresh&&sun.shadow.autoUpdate,configurable:true})
   const focus=uniform(new Vector3()).setGroup(renderGroup)
   const detail=shadow(sun),valley=shadow(far)
-  sun.shadow.shadowNode=Fn(()=>{
+  sun.shadow.shadowNode=Fn(builder=>{
     const delta=positionWorld.sub(focus),r2=dot(delta,delta).toVar()
     // Evaluate each cascade in a single place. All overlap pixels still
     // use exactly the two original samples and smoothstep endpoints.
@@ -115,6 +115,7 @@ export function sunSplits(stage){
         result.assign(mix(remote,result,smoothstep(113*113,139*139,r2)))
       })
     })
+    if(!builder.material.alphaTest&&!builder.material.alphaToCoverage)stage.canopy?.shade(result,r2)
     return result
   })()
   return {far,focus,update(dir,point,capture=false){

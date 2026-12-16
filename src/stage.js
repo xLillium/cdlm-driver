@@ -320,6 +320,10 @@ export class Stage {
     if(this.skyIBL){
       await pause(51,'Preparing the tree canopy')
       shadeLandmarkPlanting(this)
+      if(this.splits){
+        const {canopyLight}=await import('./light-gobos.js')
+        this.canopy=canopyLight(this)
+      }
     }
   }
   async landmark({asset:name,position,yaw=0,range:distance=450},[high,low]){
@@ -444,6 +448,7 @@ export class Stage {
       this.region.update(focus,this.quality==='performance'?.65:this.quality==='ultra'?1.32:1)
     }
     this.wind.update(this,dt)
+    this.canopy?.update()
     this.woodland.update(focus,stream)
     this.parking?.update(focus,195,this.quality==='performance'?35:58)
     this.plants?.update(focus)
