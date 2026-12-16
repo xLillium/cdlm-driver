@@ -121,6 +121,14 @@ async function submitFirstUse(stage,observation,progress){
   }
 }
 
+// Compile the entire transport group (including both GTAO dispatches) on
+// the same nodes and bindings as the first frame, even on a dry launch.
+export async function primeKernels({renderer,optics,practicals}){
+  const kernels=[...optics.kernels,...(optics.lens.kernels??[])]
+  if(practicals?.clustered)kernels.push(practicals.clustered.pass)
+  if(kernels.length)await renderer.compileComputeAsync(kernels)
+}
+
 // A street corner is too late to allocate a skinned character or compile its
 // material for the first time. Prepare the real scene with the same camera,
 // light set and MSAA targets used by the game. No test frame is displayed.
@@ -153,9 +161,7 @@ export async function prepareDrive(stage,model,observation,progress){
         // Queue the real camera kernels asynchronously. A synchronous
         // burst of first dispatches can block the compositor even while
         // the JS thread is idle. No history or exposure advances here.
-        const kernels=[...optics.kernels,...(optics.lens.kernels??[])]
-        if(stage.practicals?.clustered)kernels.push(stage.practicals.clustered.pass)
-        if(kernels.length)await renderer.compileComputeAsync(kernels)
+        await primeKernels(stage)
       }
       const {image}=optics
       if(stage.backend!=='WebGPU'||image.contextNode!=null){

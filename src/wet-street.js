@@ -181,7 +181,7 @@ export class WetStreet {
     return {normal,pool,film}
   }
 
-  compose(color,at,z,sceneAt,lost=null){
+  compose(color,at,z,sceneAt,lost=null,sheen=null){
     const {focal,viewToWorld,eye,up,stage}=this
     const {wetness}=stage.optics
     const pixel=stage.optics.viewport.surface(color,at)
@@ -215,7 +215,8 @@ export class WetStreet {
         const q=bounce.xy.mul(focal).mul(vec2(.5,-.5)).div(bounce.z.negate().max(.1)).add(.5)
         const edge=smoothstep(.41,.5,abs(q.x.sub(.5)).max(abs(q.y.sub(.5)))).oneMinus()
         const distant=smoothstep(160,610,sceneAt(q)).mul(edge).mul(pool)
-        const ambient=mix(mix(pixel.rgb,sky,.58),color.sample(q).level(0).rgb.min(.83),distant.mul(.68))
+        const skyFill=sheen?sheen(sky,facing,rough,pool):sky
+        const ambient=mix(mix(pixel.rgb,skyFill,.58),color.sample(q).level(0).rgb.min(.83),distant.mul(.68))
         const reflection=mix(ambient,reflected.rgb,reflected.a.mul(.95))
         const weight=film.mul(fresnel.add(pool.mul(.135))).mul(storm.mul(.12).add(1)).min(.89)
         pixel.rgb.assign(mix(pixel.rgb,reflection,weight))

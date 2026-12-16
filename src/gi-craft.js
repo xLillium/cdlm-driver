@@ -1,6 +1,7 @@
 import {Node,StorageTexture,NearestFilter,HalfFloatType,UnsignedByteType,Vector2,Vector3} from 'three/webgpu'
 import {wgslFn,uniform,texture,storageTexture,globalId,ivec2,vec2,vec3,vec4,
   smoothstep,dot,cross,dFdx,dFdy,metalness,roughness,emissive,mix} from 'three/tsl'
+import {addGTAO,microContact,skyVisibility,multiBounce,cavitySheen} from './gtao-craft.js'
 
 // Keep the diffuse accumulator (including the probe field) intact. Qualify
 // its coverage while the actual per-fragment PBR finish is still available.
@@ -9,7 +10,13 @@ class DiffuseGate extends Node {
   constructor(light){super('vec4');this.light=light}
   setup(builder){
     const m=builder.material,light=this.light
-    if(m.transparent||m.roughness===undefined)return light
+    // Only the transmitted interior may lose diffuse light through a pane.
+    // The attachment blends sqrt(radiance), so use sqrt(transmittance).
+    // The main glass colour, Fresnel reflection and opacity stay intact.
+    if(m.transparent)return m.envNode&&m.opacityNode?
+      vec4(0,0,0,m.opacityNode.oneMinus().saturate().sqrt().oneMinus()):light
+    if(m.alphaTest||m.alphaToCoverage)return vec4(light.rgb,light.a.mul(.805))
+    if(m.roughness===undefined)return light
     // The top quarter of UNORM8 is above 3/4 MSAA coverage. Encode
     // lights at .78 and the smooth diffuse response between .82 and 1.
     const body=m.userData.polishedPaint||m.userData.fleetSeed!==undefined||m.clearcoatNode
@@ -132,14 +139,12 @@ fn giHorizon(cell: vec2i, extent: vec2f, focal: vec2f, up: vec3f,
   var axis = vec2f(cos(phi),sin(phi));
   var incoming = vec3f(0);
   var obscured = 0.0;
-  var contact = 0.0;
   var moment = vec3f(0);
   var link = vec4f(0);
   for (var side=0; side<directions; side++) {
     let jitter = fract(radial + f32(side)*.381966);
     var radius = 1.14 + jitter*.56;
     var mask = 0u;
-    var horizon = 0.0;
     for (var j=0; j<16; j++) {
       let p = pixel+axis*radius;
       if (any(p<vec2f(0)) || any(p>=size)) { break; }
@@ -191,16 +196,12 @@ fn giHorizon(cell: vec2i, extent: vec2f, focal: vec2f, up: vec3f,
       let local = weight * (.74 + .26*dot(L,up)) / (1.0 + r2*.88);
       obscured += local;
       moment += L*local;
-      // At grazing incidence a kerb can cover less than one angular
-      // sector. Keep the continuous cosine integral of its near horizon.
-      horizon = max(horizon,ndl*ndl * (1.0-smoothstep(.13,1.46,distance)) * edge);
     }
-    contact += horizon;
     axis = vec2f(-axis.y,axis.x);
   }
   let bent = normalize(N - moment*.72);
   let skyVis = saturate(1.0-obscured + .36*dot(bent-N,up));
-  textureStore(result,cell,vec4f(incoming,max(1.0-skyVis,contact*(1.38/f32(directions)))));
+  textureStore(result,cell,vec4f(incoming,1.0-skyVis));
   textureStore(links,cell,link);
 }`)
 
@@ -309,9 +310,12 @@ export class StreetGI {
     const {renderer,camera,wetStreet:{focal},optics:{night}}=stage
     const up=uniform(new Vector3())
     const mrt=image.getMRT()
+    stage.skylight.streetMRT=mrt
     mrt.outputNodes.bounce=new DiffuseGate(mrt.get('bounce'))
     const hdr=image.getTexture('output'),depth=image.renderTarget.depthTexture,bounce=image.getTexture('bounce')
     const extent=this.extent=uniform(new Vector2()),clip=uniform(new Vector2())
+    const contact=microContact(renderer.logarithmicDepthBuffer,renderer.samples>1)
+    this.contact=(at,z,n,edge)=>contact(at,z,n,edge,extent,focal,clip,read(depth))
     const levels=[2,4,8,16].map(s=>[target('radiance /'+s),target('guide /'+s,UnsignedByteType)])
     const [light,guide]=levels[0]
     this.light=light;this.guide=guide
@@ -339,7 +343,8 @@ export class StreetGI {
     add('scatter',scatter,[extent,night,read(b),read(links),read(light),read(bounce),write(a)])
     filter(a,b,2)
     filter(b,a,4)
-    this.result=a
+    addGTAO(add,extent,focal,light,guide,links,a,b)
+    this.result=b
 
     // Same resolved scene as wet reflections. Allocate to canvas size but
     // dispatch only the live viewport, including the last odd row/column.
@@ -373,14 +378,16 @@ export class StreetGI {
   lighting(stage,at,z,color,bounce,irradiance){
     const {focal}=stage.wetStreet,{night}=stage.optics
     const p=vec3(at.sub(.5).mul(vec2(2,-2)).div(focal),-1).mul(z)
-    const face=cross(dFdx(p),dFdy(p))
+    const dx=dFdx(p),dy=dFdy(p)
+    const face=cross(dx,dy)
     const normal=face.div(dot(face,face).max(1e-20).sqrt())
     const gi=reconstruct(at,z,normal,this.extent,focal,read(this.result),read(this.light),read(this.guide)).toVar()
     const luma=vec3(.2126,.7152,.0722)
     const y=dot(irradiance,luma)
     const neutral=irradiance.r.min(irradiance.g).min(irradiance.b).div(y.max(.001))
     const leaf=smoothstep(.92,1.28,irradiance.g.div(irradiance.r.max(irradiance.b).max(.001)))
-    const gate=bounce.sample(at).level(0).a.sub(.82).div(.18).saturate()
+    const material=bounce.sample(at).level(0).a
+    const gate=material.sub(.82).div(.18).saturate()
       .mul(mix(smoothstep(.011,.056,y),smoothstep(.002,.012,y),night))
       .mul(smoothstep(.08,.31,neutral).max(leaf))
       .mul(smoothstep(58,96,z).oneMinus()).mul(smoothstep(.52,1.3,z))
@@ -396,9 +403,12 @@ export class StreetGI {
     // they leave the frame their confidence and the debit both go to zero.
     const confidence=energy.div(energy.add(.035)).mul(night.oneMinus())
     const prior=irradiance.mul(sky.div(dot(sky,luma).max(.08))).mul(confidence).mul(.21)
-    const occlusion=gi.a.mul(.72).min(.55).mul(smoothstep(.15,1.1,z)).mul(smoothstep(69,99,z).oneMinus())
-    const exchange=incident.sub(prior).mul(shade).mul(occlusion.oneMinus().pow2())
-    const skyLoss=irradiance.min(color.sample(at).level(0).rgb.max(0)).mul(occlusion)
-    return exchange.mul(gate).sub(skyLoss).toVar()
+    const micro=this.contact(at,z,normal,dx.z.abs().max(dy.z.abs()))
+    const visibility=skyVisibility(gi.a,micro,material,z).toVar()
+    const exchange=incident.sub(prior).mul(shade).mul(visibility.pow2())
+    const loss=multiBounce(visibility,diffuse).oneMinus()
+    const skyLoss=irradiance.min(color.sample(at).level(0).rgb.max(0)).mul(loss)
+    const sheen=(sky,nv,rough,pool)=>cavitySheen(sky,nv,visibility,rough,pool)
+    return {light:exchange.mul(gate).sub(skyLoss).toVar(),sheen}
   }
 }

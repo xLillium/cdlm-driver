@@ -5,7 +5,6 @@ import {volumetricLight} from './volumetric-light.js'
 import {NightAir} from './night-air.js'
 import {WetDepth} from './wet-depth.js'
 import {ScreenBounce} from './screen-bounce.js'
-import {StreetGI} from './gi-craft.js'
 import {transportBuffers,bounceAt} from './transport.js'
 import {ContactNormal} from './contact-light.js'
 import {SceneViewport} from './scene-viewport.js'
@@ -35,13 +34,15 @@ export class Optics {
   }
   async prepare(){
     // Load the WebGPU camera kernels together, outside the WebGL bundle.
-    const [craft,glass,motion,rain,mist]=await Promise.all([
+    const [craft,glass,motion,rain,mist,transport]=await Promise.all([
       this.stage.transport.show?null:import('./camera-craft.js'),
       import('./bokeh-craft.js'),
       this.stage.transport.show?null:import('./motion-craft.js'),
-      this.stage.transport.show?null:import('./rain-glass.js'),import('./valley-mist.js')
+      this.stage.transport.show?null:import('./rain-glass.js'),import('./valley-mist.js'),
+      import('./gi-craft.js')
     ])
     this.CameraCraft=craft?.CameraCraft
+    this.StreetGI=transport.StreetGI
     this.RainGlass=rain?.RainGlass
     this.ValleyMist=mist.ValleyMist
     if(motion)this.shutter=new motion.MotionCraft()
@@ -61,7 +62,7 @@ export class Optics {
     stage.mist.connect(image,view)
     if(stage.backend==='WebGPU')stage.wetStreet.hierarchy=new WetDepth(stage,image,view)
     const gi=stage.backend==='WebGPU'&&bounce&&!screenBounce&&!stage.transport.none&&!stage.transport.show?
-      new StreetGI(stage,image,view):null
+      new this.StreetGI(stage,image,view):null
     if(gi)this.kernels.push(...gi.kernels)
     const coverage=gi?gi.coverage(bounce):bounce
     if(!gi){
@@ -104,10 +105,10 @@ export class Optics {
       const attenuation=lost&&contact?lost.add(contact):lost??contact
       // Reflections sit on top of diffusely lit paving. Complete the whole
       // linear light path before exposing the camera's HDR resolve.
-      const light=gi?gi.lighting(stage,at,surfaceZ,color,bounce,irradiance):null
+      const {light,sheen}=gi?gi.lighting(stage,at,surfaceZ,color,bounce,irradiance):{}
       const film=gi?color.sample(at).level(0).a.lessThan(-.035).and(this.wetness.greaterThan(.0005)):null
       const underFilm=gi?attenuation.sub(film.select(light,vec3(0))):attenuation
-      const wet=stage.wetStreet.compose(radiance,ray,surfaceZ,distance,underFilm)
+      const wet=stage.wetStreet.compose(radiance,ray,surfaceZ,distance,underFilm,sheen)
       const surface=gi?wet.add(film.select(vec3(0),light)).max(0):wet
       const street=stage.mist.compose(stage.transport.none||bounce?surface:surface.mul(visibility),at,z,depthAt)
       const shafts=sunlight?sunlight(street,at,z):street
