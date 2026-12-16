@@ -1,9 +1,10 @@
 import * as T from 'three/webgpu'
-import {Fn,If,Loop,Break,storage,positionWorld,cameraPosition,normalWorldGeometry,negateOnBackSide,uv,
+import {Fn,If,Loop,Break,storage,attribute,positionWorld,cameraPosition,normalWorldGeometry,negateOnBackSide,uv,
   materialReference,materialColor,materialRoughness,normalMap,texture,vec2,vec3,
   int,float,vec4,mix,dot,cross,dFdx,dFdy,fwidth,smoothstep,normalWorld,reflect} from 'three/tsl'
 import {clamp,random,smooth} from './math.js'
 import {laneOffset} from './network.js'
+import {satinLimit} from './commerce-craft.js'
 
 // The land TIN has arbitrary chords, even through the middle of a bend.
 // Keep a small read-only list per 6 m square instead of interpolating
@@ -380,6 +381,87 @@ function carriageway(m,key,stage,surface,deck){
   drainage(m,stage,surface,deck,up)
 }
 
+// markings.py clips each utility cut and then its narrow bitumen bead to
+// the road TIN. Fit one oriented chart to the two consecutive triangle
+// runs together. No new faces, and no discontinuity on internal diagonals.
+export function repairCharts({pos,uv,color}){
+  const count=pos.length/3
+  let charts=0
+  for(let first=0;first<count;){
+    let end=first
+    // The resin is 48..52 sRGB, the asphalt 64..84. The archive stores
+    // the linear byte value. A tile boundary can leave just the seal.
+    while(end<count&&color[4*end]>9)end+=3
+    while(end<count&&color[4*end]<=9)end+=3
+    const x=pos[first*3],z=pos[first*3+2]
+    let best=Infinity,angle=0,ox,oz,w,d
+    function fit(a){
+      const c=Math.cos(a),s=Math.sin(a)
+      let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity
+      for(let i=first;i<end;i++){
+        const dx=pos[i*3]-x,dz=pos[i*3+2]-z,u=dx*c-dz*s,v=dx*s+dz*c
+        l=Math.min(l,u);r=Math.max(r,u);b=Math.min(b,v);t=Math.max(t,v)
+      }
+      const area=(r-l)*(t-b)
+      if(area>=best)return
+      best=area;angle=a;ox=(l+r)/2;oz=(b+t)/2;w=(r-l)/2;d=(t-b)/2
+    }
+    // Refine from 7.5 degrees to 0.1. A covariance fit would be biased
+    // by the uneven density of TIN intersections along a long edge.
+    let step=Math.PI/24
+    for(let i=0;i<12;i++)fit(i*step)
+    for(let j=0;j<4;j++){
+      step/=3
+      const a=angle
+      for(const i of [-2,-1,1,2])fit(a+i*step)
+    }
+    const c=Math.cos(angle),s=Math.sin(angle)
+    for(let i=first;i<end;i++){
+      const dx=pos[i*3]-x,dz=pos[i*3+2]-z
+      uv[i*2]=(dx*c-dz*s-ox)/Math.max(w,.0001)
+      uv[i*2+1]=(dx*s+dz*c-oz)/Math.max(d,.0001)
+      // The material only needs the original grey level (red). Store
+      // half-dimensions in centimetres in the redundant colour channels.
+      color[4*i+1]=Math.min(255,Math.round(w*100))
+      color[4*i+2]=Math.min(255,Math.round(d*100))
+    }
+    charts++
+    first=end
+  }
+  return charts
+}
+
+function reinstatement(stage,surface,deck){
+  const {grit,detail,large,alternate}=surface
+  const road=stage.mats.road,wet=stage.optics.wetness
+  const m=new T.MeshStandardNodeMaterial({name:'Voirie · reprise en enrobé'})
+  const paint=attribute('color','vec4')
+  const edge=uv().abs().oneMinus().mul(paint.gb).mul(2.55)
+  const grain=grit.a.sub(.5),binder=detail.g.sub(.5),stress=grit.r.sub(.5)
+  // Additional centimetre-scale erosion within the original saw cut.
+  // Vary the width of the poured seal independently of its reflectance.
+  const fracture=grit.sample(alternate.div(1.13)).rg.sub(.5)
+  const depth=edge.x.min(edge.y).add(grain.mul(.058)).add(stress.mul(.071))
+    .add(binder.mul(.064)).add(fracture.x.mul(.162))
+  const ribbon=smoothstep(.011,.093,depth).oneMinus().max(paint.r.lessThan(9.5/255).select(.43,0))
+  const tar=ribbon.mul(grain.mul(.68).add(binder.mul(.38)).add(fracture.y.mul(1.22)).add(.79)).clamp()
+  const worn=smoothstep(.022,.243,depth).oneMinus()
+  const chips=texture(road.map,alternate.div(2.81)).rgb
+  const aggregate=grain.mul(.47).add(stress.mul(.42)).add(binder.mul(.39)).add(large.g.mul(.32))
+  const dye=paint.r.mul(2.35).add(.325).add(aggregate.mul(.84)).add(fracture.y.mul(.59)).max(.22)
+  // Burst holes along chipped arrises expose the real underlying aggregate.
+  m.maskNode=depth.add(grain.mul(.055)).greaterThan(.012)
+  m.colorNode=chips.mul(dye).mul(tar.mul(-.57).add(worn.mul(.17)).add(1))
+  m.normalNode=normalMap(texture(road.normalMap,alternate.div(2.81)),vec2(.73).mul(tar.mul(-.56).add(1)))
+  m.roughnessNode=grain.mul(.117).sub(tar.mul(.28)).add(.959).clamp(.3,.99)
+  m.aoNode=tar.mul(-.41).add(1)
+  const powder=tar.oneMinus().mul(.48).mul(wet.oneMinus())
+  m.setupLightingModel=()=>new StreetLight(stage.sun,float(.87),null,powder)
+  drainage(m,stage,surface,deck,float(1))
+  satinLimit(m)
+  return m
+}
+
 // The archive retains colour, normal and (sometimes) roughness, not
 // displacement. Recover the eroded joint network from local contrast on
 // the actual chart. A dark replacement stone is not itself a depression.
@@ -553,7 +635,14 @@ export function dressStreets(stage,net){
     if(!charts.has(m.map))charts.set(m.map,heights(m.map))
     stone(m,stage,charts.get(m.map),surface,grain,deck)
   }
-  for(const {obj} of batches)if(replacements.has(obj.material))obj.material=replacements.get(obj.material)
+  const repair=reinstatement(stage,surface,deck)
+  for(const {obj,part} of batches){
+    if(replacements.has(obj.material))obj.material=replacements.get(obj.material)
+    if(obj.name==='roadwork / repair'){
+      repairCharts(part)
+      obj.material=repair
+    }
+  }
   const paths=fieldSample(roadField(net,[],true))(surface.drift).toVar()
   return {surface,grain,paths,lanternSheen,tile}
 }

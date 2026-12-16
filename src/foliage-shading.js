@@ -16,9 +16,9 @@ export function canopyNormals(geometry,clipped=false,grove=false){
   for(let i=0;i<position.count;i++){
     p.fromBufferAttribute(position,i).sub(center).divide(radii)
     if(clipped){
-      // The hedge modules join end to end. Only bend their top shoulder,
-      // never darken each module at the joint.
-      p.x=0
+      // Only actual cut-face sprays point along the run. Give them sky
+      // exposure without introducing a dark stripe on the long flanks.
+      p.x=normal.getX(i)*clampEnd(position.getX(i))*Math.max(0,1-(position.getZ(i)/.45)**2)
       // Same 0.9 m nursery profile for core and shoots, independent of
       // the few longest twigs at either side of the bounding box.
       p.z=position.getZ(i)/.45
@@ -36,6 +36,8 @@ export function canopyNormals(geometry,clipped=false,grove=false){
   geometry.setAttribute('leafShell',new T.BufferAttribute(shell,1))
   return geometry
 }
+
+function clampEnd(x){return Math.min(1,Math.max(0,(Math.abs(x)-.93)*4.5))}
 
 // Forward scattering through the thinner, outer leaves. All directions must
 // be in the same space (view for the light loop, world for the impostors).

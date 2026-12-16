@@ -36,7 +36,7 @@ function limewash(bytes,random){
 }
 
 function detailAtlas(){
-  const stride=size*size*4,bytes=new Uint8Array(stride*4)
+  const stride=size*size*4,bytes=new Uint8Array(stride*5)
   let seed=37370
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const grain=Float32Array.from({length:size},rand)
@@ -114,8 +114,38 @@ function detailAtlas(){
   }
   rect(24,282,336,78,'#b63522');type('COMMANDER',333,34,'#fff2dc')
   store(2)
-  limewash(bytes.subarray(3*stride),rand)
-  const atlas=new T.DataArrayTexture(bytes,size,size,4)
+  limewash(bytes.subarray(3*stride,4*stride),rand)
+
+  // Timetable in its actual 276 : 1007 aspect. Print into the civic array
+  // so the glass and the enamel share its sampler and anisotropic mip chain.
+  ctx.save();ctx.scale(1,.274)
+  const ink='#133e6b',paper='#f2f0e2',blue='#005292',yellow='#f9c637'
+  function label(text,y,h,c,x=192){
+    ctx.fillStyle=c;ctx.font='bold '+h+'px Arial, sans-serif'
+    ctx.textAlign='center';ctx.fillText(text,x,y,340)
+  }
+  rect(0,0,384,1410,ink);rect(8,8,368,1388,paper)
+  rect(8,8,368,214,blue);rect(8,208,368,14,yellow)
+  label('Rémi',153,131,'#ffffff')
+  label('Kiosque',341,101,ink)
+  label('LANGEAIS',406,38,blue)
+  rect(23,446,338,88,ink);label('HORAIRES',508,48,paper)
+  for(let j=0;j<3;j++){
+    const y=561+j*216
+    rect(24,y,336,47,blue)
+    label(['Lundi au vendredi','Samedi','Dimanche et fêtes'][j],y+34,30,'#ffffff')
+    for(let i=0;i<5;i++){
+      rect(24,y+49+i*28,336,26,i%2?'#d2dee1':paper)
+      for(let k=0;k<4;k++){
+        rect(36+k*84,y+57+i*28,21,8,ink)
+        rect(61+k*84,y+57+i*28,24,8,'#426178')
+      }
+    }
+  }
+  rect(23,1218,338,11,yellow);label('Centre-Val de Loire',1301,35,blue)
+  label('Réseau de mobilité',1351,25,ink)
+  ctx.restore();store(4)
+  const atlas=new T.DataArrayTexture(bytes,size,size,5)
   atlas.name='Langeais · émail, zinc, bois, opaline et distributeur'
   atlas.wrapS=atlas.wrapT=T.RepeatWrapping
   atlas.magFilter=T.LinearFilter
@@ -136,7 +166,8 @@ const COACH=32,SCREEN=33,SALOON=34,SEAT=35,WINDOW=36,LOBBY=37,CANOPY=38,
   POSTER=39,NOTICE=40,MENU=41,ADVERT=42,LENS=43,MARKER=44,TYRE=45,TRIM=46,
   RIM=47,CAST=48,STEEL=49,FRAME=50,BRASS=51,CASE=52,SIGN=53,OAK=54,
   KIOSK=55,CHUTE=56,CARD=57,KICK=58,DESTINATION=59,
-  HOOP=60,VERGE=61,CLAY=62,LIME=63,JOINERY=64,BEAM=65,RAIL=66,LINER=67
+  HOOP=60,VERGE=61,CLAY=62,LIME=63,JOINERY=64,BEAM=65,RAIL=66,LINER=67,
+  TIMETABLE=68,COBALT=69,PLINTH=70
 const roadPaint=new Set([0xba2724,0x234d88,0xeeeede,0xb72421,0xe8e7d8,0x194484,
   0x283c62,0x283449,0x263e62,0x26373e,0x202c2e])
 const casting=new Set([0x304240,0x34433e,0x343233,0x272b2c])
@@ -149,6 +180,24 @@ const ironOnly=new Set(['halles_boyer','office','thiers','pellet','fringale','ga
 const housing=site=>site==='residence'||site==='motte'
 const swatch=new T.Color()
 const colour=(a,i)=>swatch.fromBufferAttribute(a,i).getHex()
+
+// Retire the individual ink strips only on the two faces of Arrêt Kiosque.
+// The aluminium case, its shadow, the base and both paper planes stay put.
+export function kioskDisplay(root){
+  const v=new T.Vector3()
+  root.traverse(mesh=>{
+    if(!mesh.isMesh||!mesh.material.name.match(/ \| (Paint|Matte)$/))return
+    const g=mesh.geometry,{index,attributes:{position,color}}=g,keep=[]
+    for(let i=0;i<index.count;i+=3){
+      const a=index.getX(i)
+      v.fromBufferAttribute(position,a).applyMatrix4(mesh.matrixWorld)
+      if(Math.hypot(v.x-295.069,v.z-56.315)<.19&&v.y>43.6&&v.y<44.67&&
+        [0x233d5b,0x3e94ae,0x586884].includes(colour(color,a)))continue
+      keep.push(a,index.getX(i+1),index.getX(i+2))
+    }
+    if(keep.length!==index.count)g.setIndex(keep)
+  })
+}
 
 export function surveyCivic(stage,net){
   stage.civicAtlas=detailAtlas()
@@ -222,6 +271,7 @@ function role(site,key,c,vertical,w,h,count,nx){
   }
   if(key==='Iron'){
     if(site==='parvis'){
+      if(c===0x475553)return PLINTH
       if(c===0x2a3030){
         if(vertical&&w>.8&&nx<-.9)return ADVERT
         return KIOSK
@@ -242,6 +292,7 @@ function role(site,key,c,vertical,w,h,count,nx){
   }
   if(key==='Bronze'&&(site==='anglade'||site==='gare'))return c===0x705238||c===0x858073?BRASS:CASE
   if(key==='Matte'){
+    if(site==='parvis'&&c===0xf2eee3&&Math.abs(w-.276)<.003&&Math.abs(h-1.007)<.003)return TIMETABLE
     if(site==='college'&&count>150&&h>.8&&h<1.4)return CANOPY
     if(site==='parvis'&&c===0x222925)return CHUTE
     if(site==='parvis'&&[0xebece9,0xe8e5d6,0xf2eee3].includes(c))return NOTICE
@@ -262,7 +313,8 @@ function role(site,key,c,vertical,w,h,count,nx){
     if(c===0x1b395c)return SIGN
   }
   if(site==='college'&&[0xc4b8a2,0x928976,0xd5cdb8,0x9eabaf,0xcbc4af,0xdbdacc,0xbdc3c2].includes(c))return FRAME
-  if(site==='parvis'&&[0x233d5b,0x2764a5,0x3b443b,0x1f6b8f].includes(c))return SIGN
+  if(site==='parvis'&&c===0x2764a5)return h<1.22&&w<.35?COBALT:SIGN
+  if(site==='parvis'&&[0x233d5b,0x3b443b,0x1f6b8f].includes(c))return SIGN
   if(vertical&&roadPaint.has(c))return SIGN
   if(site==='avenue'&&(fences.has(c)||posts.has(c)))return STEEL
 }
@@ -360,7 +412,7 @@ export function markCivic(survey,mesh,key,data,start,streams){
     const sheet=sheets.find(s=>ids.every(s.contains))
     const tag=sheet?POSTER:slats.has(mesh)?(site==='office'?BEAM:OAK):role(site,key,c,vertical,w,h,ids.length,nx)
     if(!tag)return
-    const ground=tag===STEEL||tag===CAST||tag===COACH||tag===HOOP
+    const ground=tag===STEEL||tag===CAST||tag===COACH||tag===HOOP||tag===PLINTH
     // Sample both ends of a long coach panel on its grade. For repeated
     // short steel sections a single ground lookup per face is sufficient.
     const floor=ground&&tag!==COACH?net.height(world.getX(start+a),world.getZ(start+a)):0
@@ -535,6 +587,46 @@ fn mobilier(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
       tilt+=v*(roll-.5)*bar;
       fill=mix(fill*(1.-.39*shadow),tintBar*(.068+.47*roll)*(.22+.78*day),bar);
     }
+  }else if(id==${TIMETABLE}){
+    let margin=min(q,1.-q)*vec2f(.276,1.007);
+    let lip=min(margin.x,margin.y);
+    let gasket=1.-smoothstep(.001,.009+pixel,lip);
+    let channel=1.-smoothstep(.0,.0017+pixel,abs(lip-.003));
+    let lens=.051+.57*fresnel+.027*wet;
+    rgb=art*(.87-lens)*(1.-.6*gasket);
+    fill=env*vec3f(.78,.93,1.)*lens+sky*(art*(.083+.066*q.y)+.14*channel*near);
+    tilt=rolled*.14+u*((q.x-.5)*.021);
+    coat=.31;metal=.61*channel;rough=.164+.13*gasket-.026*wet;
+  }else if(id==${COBALT}){
+    let seal=1.-smoothstep(.0,.003+pixel,abs(min(q.y,1.-q.y)*detail.y-.017));
+    let offset=min(q,1.-q)*detail-vec2f(.019,.032);
+    let fastener=(1.-smoothstep(.004,.006+pixel,length(offset)))*near;
+    rgb=mix(vec3f(.011,.074,.223),vec3f(.28,.291,.302),fastener);
+    rgb*=1.+.095*brush+.18*edge-.31*seal;
+    metal=.62;rough=.324+.09*brush-.069*wet;
+    rolling=.81;coat=.38;
+    tilt=rolled*.23+u*brush*.026+(u*offset.x+v*offset.y)*fastener*66.;
+    fill=sky*vec3f(.028,.071,.105)*(.39+.67*edge+.46*rim+.83*fastener);
+  }else if(id==${PLINTH}){
+    // Rust collects along the recessed casting joint and around the nuts.
+    let local=p.xz-vec2f(295.069,56.315);
+    let foot=abs(vec2f(dot(local,vec2f(.665,-.747)),dot(local,vec2f(.747,.665))));
+    let delta=foot-vec2f(.232,.158);
+    let head=max(abs(delta.x),dot(abs(delta),vec2f(.5,.866)));
+    let up=smoothstep(.46,.93,n.y);
+    let bolt=(1.-smoothstep(.014,.016+pixel,head))*up*near;
+    let washer=(1.-smoothstep(.022,.026+pixel,length(delta)))*up*near;
+    let line=1.-smoothstep(.003,.008+pixel,abs(detail.x-.165));
+    let toe=1.-smoothstep(.012,.097,detail.x);
+    let pits=.47*grain.a+.24*grain.g+.29*grain.b;
+    let oxide=smoothstep(.55,.83,pits+.21*toe+.18*line+.14*washer);
+    rgb=mix(vec3f(.038,.049,.051),vec3f(.177,.071,.024),oxide);
+    rgb=mix(rgb,vec3f(.178,.151,.117),bolt);
+    metal=.74-.45*oxide;
+    rough=.46+.16*oxide+.097*brush-.086*wet;
+    ao=1.-.53*toe-.49*line-.58*(washer-bolt);
+    tilt=rolled*.28+(grain.arg-.5)*.117;
+    fill=sky*(.027+.069*edge+.063*bolt+.021*up)*ao;
   }else if(id==${POSTER}||id==${NOTICE}){
     let poster=id==${POSTER};
     let reveal=1.-smoothstep(.0,2.1,min(px.x,px.y));
@@ -698,7 +790,8 @@ fn mobilier(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
 export function civicFinish(stage,panel,dye,shopLayers){
   const tag=panel.x.mul(255).round()
   const active=tag.greaterThanEqual(COACH)
-  const optical=tag.greaterThanEqual(SCREEN).and(tag.lessThanEqual(ADVERT))
+  const timetable=tag.equal(TIMETABLE)
+  const optical=tag.greaterThanEqual(SCREEN).and(tag.lessThanEqual(ADVERT)).or(timetable)
   const detail=attribute('siteFinish','vec2'),q=panel.yz
   const {night,wetness,sunDir}=stage.optics
   const layers=Fn(()=>{
@@ -707,7 +800,7 @@ export function civicFinish(stage,panel,dye,shopLayers){
     const blur=aa.toVar()
     If(active,()=>{
       const reflection=vec3(0).toVar(),art=vec3(0).toVar()
-      If(tag.lessThanEqual(ADVERT),()=>{
+      If(tag.lessThanEqual(ADVERT).or(timetable),()=>{
         // A single, continuous cubic wrap across the entire screen.
         // Silhouette, pitch and seat overlays remain in the survey mesh.
         const x=q.x.mul(2).sub(1),wrap=x.pow2().mul(x).mul(.072)
@@ -725,16 +818,18 @@ export function civicFinish(stage,panel,dye,shopLayers){
         })
       })
       const ad=tag.equal(ADVERT)
-      If(ad.or(tag.equal(MENU)),()=>{
+      If(ad.or(tag.equal(MENU)).or(timetable),()=>{
         const st=ad.select(q.sub(vec2(.037,.067)).div(vec2(.926,.679)),q)
-        const lod=width.length().mul(size*.8).max(1).log2()
+        const lod=width.length().mul(timetable.select(size*.39,size*.8)).max(1).log2()
         art.assign(texture(stage.civicAtlas,vec2(st.x,st.y.oneMinus()).clamp(.015,.985))
-          .depth(ad.select(1,2).toInt()).level(lod).rgb)
+          .depth(timetable.select(4,ad.select(1,2)).toInt()).level(lod).rgb)
       })
       const oak=tag.equal(OAK)
       const beam=tag.equal(BEAM)
       const fibres=vec2(p.y.mul(1.86).add(p.z.mul(.067)),p.x.add(p.z).mul(.29))
-      const st=oak.select(vec2(q.x.mul(.123).add(detail.y),p.y.mul(.527)),beam.select(fibres,plane.mul(1.47)))
+      const casting=tag.equal(PLINTH).select(vec2(p.x.add(p.z).mul(4.5),p.y.mul(3.7)),plane.mul(1.47))
+      const metal=tag.equal(COBALT).select(vec2(p.y.mul(.24),q.x.mul(detail.x).mul(2.4)),casting)
+      const st=oak.select(vec2(q.x.mul(.123).add(detail.y),p.y.mul(.527)),beam.select(fibres,metal))
       const grain=field(stage,st).level(pixel.mul(size*1.35).max(1).log2())
       result.assign(civic(p,n,eye,panel,width,pixel,dye,detail,grain,art,reflection,
         stage.skylight.sky,sunDir,wetness,night,stage.practicals.apartments))

@@ -17,7 +17,7 @@ function leafMaterial(source){
 // On metre-wide cards the laurel leaves read as fins. Use the nursery's
 // finer silhouette while retaining the local pigment and the original
 // flower and grass tiles. Both atlases use padded half-width tiles.
-function fineShoots(stage,mat,cedar=null){
+function fineShoots(stage,mat,cedar=null,whorls=false){
   // The shadow pass multiplies map alpha by colorNode alpha. Own the
   // cutout here so that it sees exactly the same silhouette as the street.
   const original=texture(mat.map).bias(-.32).mul(vec4(materialColor,1))
@@ -25,23 +25,120 @@ function fineShoots(stage,mat,cedar=null){
   mat.colorNode=Fn(()=>{
     // Keep the veined, broad leaf tile on short terminal shoots.
     const fine=cedar?float(1):attribute('leafTraits','vec2').x.oneMinus()
-    const conifer=cedar??float(0)
+    const conifer=cedar??(whorls?attribute('plantRange','vec4').w.lessThan(0).select(1,0):float(0))
     const tile=uv().x.greaterThan(.5).select(.005,.505)
-    const origin=mix(vec2(tile,.005),vec2(.505,.505),conifer)
-    const tuft=texture(stage.woodland.sprays,uv().mul(2).fract().mul(.49).add(origin)).bias(-.42)
-    const tint=mix(original.rgb,tuft.rgb,conifer.mul(.68).add(.32))
+    const origin=mix(vec2(tile,.005),vec2(1.005,tile),conifer)
+    const coords=uv().mul(2).fract().mul(.49).add(origin).mul(vec2(2/3,1))
+    const tuft=texture(stage.woodland.sprays,coords).bias(-.42)
+    const tint=mix(original.rgb,tuft.rgb.mul(mix(vec3(1),vec3(.62,.85,1.21),conifer)),conifer.mul(.68).add(.32))
     // Soften the red petals only in the nursery's Abelia tile. Preserve
     // all authored flower colours in the landmark planters.
     const blush=cedar?original:vec4(mix(original.rgb,vec3(.91,.57,.53),
       smoothstep(.18,.56,original.r.sub(original.g)).mul(.65)),original.a)
-    return mix(blush,vec4(tint,tuft.a),uv().y.greaterThan(.5).select(fine,conifer))
+    return mix(blush,vec4(tint,tuft.a),uv().y.greaterThan(.5).select(fine.max(conifer),conifer))
   })()
 }
 
 // The station cedars are authored in the landmark, outside the tree
 // instances. Their blue-green Buis fans are solid triangular supports for
 // the Rameaux sprays. Fit the shoots to the axes from parvis.py / martin_site.py.
-const cedars=[[290.479,52.762],[293.816,51.439]]
+const cedars=[[290.479,52.762,53.5718],[293.816,51.439,51.9606]]
+
+// parvis.py exports a split-normal, capped beam (24 vertices) per bough.
+// Retain the surveyed insertions and azimuths. Reuse those same 24 slots
+// for four five-sided rings with a UV seam, before packing *any* camera
+// or sun geometry. Both exports retain their own independent silhouette.
+export function stationCedars(root,low=false){
+  const pads=[],rng=random(37701)
+  root.traverse(mesh=>{
+    if(mesh.isMesh&&mesh.material.name.endsWith(' | Rameaux')){
+      // The twelve original sprays per bough all stand vertically. Fold
+      // them into spreading plumes instead of a wall of upright tufts.
+      const {position:p,color}=mesh.geometry.attributes
+      const rand=random(721)
+      for(let i=0;i+3<p.count;i+=4){
+        if(color.getZ(i)<color.getY(i)*1.04||color.getY(i)<color.getX(i)*1.01)continue
+        const y=Math.min(...[0,1,2,3].map(j=>p.getY(i+j)))
+        const a=new T.Vector3().fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld)
+        const [x,z,top]=cedars.reduce((s,t)=>Math.hypot(a.x-s[0],a.z-s[1])<Math.hypot(a.x-t[0],a.z-t[1])?s:t)
+        const phi=Math.atan2(a.z-z,a.x-x)+(rand()-.5)*1.8
+        const pitch=.25+rand()*.45,reach=.38+rand()*.41,limit=top-mesh.matrixWorld.elements[13]
+        for(let j=i;j<i+4;j++){
+          const v=p.getY(j)-y
+          p.setXYZ(j,p.getX(j)+Math.cos(phi)*reach*v,Math.min(y+.19+v*pitch,limit),p.getZ(j)+Math.sin(phi)*reach*v)
+        }
+      }
+      mesh.geometry.computeBoundingBox();mesh.geometry.computeBoundingSphere()
+    }
+    if(!mesh.isMesh||!mesh.material.name.endsWith(low?' | Matte':' | Chene'))return
+    const g=mesh.geometry,{position,normal,color,uv}=g.attributes
+    const changed=new Uint8Array(position.count),indices=[]
+    const point=i=>new T.Vector3().fromBufferAttribute(position,i)
+    const centre=i=>{
+      const p=new T.Vector3()
+      for(let j=0;j<12;j++)p.add(point(i+j))
+      return p.multiplyScalar(1/12)
+    }
+    // Preserve the actual lathed trunks. Break up the varnished oak tint
+    // and repeat its grain along each of the eleven bark flutes.
+    if(!low)for(let i=0;i<position.count;i++){
+      if(Math.abs(color.getX(i)-.638)>.003)continue
+      const p=point(i).applyMatrix4(mesh.matrixWorld)
+      const trunk=cedars.find(([x,z])=>Math.hypot(p.x-x,p.z-z)<.303)
+      if(!trunk)continue
+      const phi=Math.atan2(p.z-trunk[1],p.x-trunk[0])
+      const tone=.357+.111*Math.sin(phi*4+p.y*.47)+.067*Math.cos(phi*3)
+      color.setXYZ(i,tone*.92,tone,tone*1.09)
+      uv.setXY(i,uv.getX(i)*2.8,uv.getY(i)*1.51)
+    }
+    for(let i=0;i+23<position.count;i++){
+      if(Math.abs(color.getX(i)-(low?.188:.723))>.002)continue
+      const a=centre(i),b=centre(i+12),p=a.clone().applyMatrix4(mesh.matrixWorld)
+      const tree=cedars.find(([x,z])=>Math.hypot(p.x-x,p.z-z)<.004)
+      if(!tree||Math.abs(a.y-b.y-.211)>.002)continue
+      const axis=b.clone().sub(a),length=axis.length()
+      const across=new T.Vector3(-axis.z,0,axis.x).normalize()
+      const curl=(rng()-.5)*.117*length
+      function rail(t){
+        const q=a.clone().lerp(b,t).addScaledVector(across,curl*Math.sin(Math.PI*t))
+        q.y+=length*(.046*Math.sin(6.28*t)-.048*t+.136*t**5)
+        return q
+      }
+      for(let k=0;k<4;k++){
+        const t=[0,.31,.627,.928][k],at=rail(t)
+        const tangent=rail(t+.01).sub(rail(t-.01)).normalize()
+        const up=new T.Vector3().crossVectors(tangent,across).normalize()
+        const side=new T.Vector3().crossVectors(up,tangent)
+        for(let j=0;j<=5;j++){
+          const id=i+6*k+j,phi=j*Math.PI*.4
+          const n=side.clone().multiplyScalar(Math.cos(phi)).addScaledVector(up,Math.sin(phi))
+          const v=at.clone().addScaledVector(n,[.048,.035,.019,.004][k]*Math.min(1,.52+length*.21))
+          position.setXYZ(id,v.x,v.y,v.z)
+          normal.setXYZ(id,n.x,n.y,n.z)
+          uv?.setXY(id,j/5,t*length*.46)
+          changed[id]=1
+          if(k&&j)indices.push(id-7,id-6,id,id-7,id,id-1)
+        }
+      }
+      if(!low)for(let k=0;k<12;k++){
+        const t=(k+.54)/12,side=k%2?1:-1
+        const at=rail(t).addScaledVector(across,side*(.04+rng()*.14))
+        const n=across.clone().multiplyScalar(side*.61).addScaledVector(axis,.23)
+        n.y=.64+rng()*.36
+        pads.push({at:at.applyMatrix4(mesh.matrixWorld),n:n.normalize(),top:tree[2],size:(1.29+rng()*.79)*(1-.31*t)})
+      }
+      i+=23
+    }
+    if(!indices.length)return
+    for(let i=0;i<g.index.count;i+=3){
+      const j=g.index.getX(i)
+      if(!changed[j])indices.push(j,g.index.getX(i+1),g.index.getX(i+2))
+    }
+    g.setIndex(indices)
+    g.computeBoundingBox();g.computeBoundingSphere()
+  })
+  return pads
+}
 function stationBoughs(stage,mesh,core){
   const {position,normal,color}=mesh.geometry.attributes
   const parvis=stage.landmarks.find(site=>site.name==='parvis')
@@ -125,7 +222,11 @@ export class Planting extends District {
       alphaTest:.386,alphaToCoverage:true,vertexColors:true,side:T.DoubleSide,
       roughness:.824,...(lit?{}:{emissive:0x101905,emissiveIntensity:.529})
     })
-    leaves.positionNode=this.stage.wind.sway(1.775,.071,.321,0,lit?attribute('leafShell','float'):null)
+    // Keep clipped shoots inside fitHedges' 52 mm pier allowance at full
+    // storm force. The two free-growing forms retain their longer sway.
+    const wax=lit?attribute('leafTraits','vec2').y:null
+    leaves.positionNode=this.stage.wind.sway(1.775,lit?wax.lessThan(.05).select(.012,.071):.071,
+      .321,0,lit?attribute('leafShell','float'):null)
     const source=library.getObjectByName('TroeneCore').material
     const core=lit?leafMaterial(source):source
     const distant=lit?leafMaterial(source):source
@@ -138,8 +239,7 @@ export class Planting extends District {
       this.whorls.alphaTest=.39
       this.whorls.alphaToCoverage=true
       this.whorls.positionNode=this.stage.wind.sway(0,.024,.39,0,attribute('leafShell','float'))
-      fineShoots(this.stage,this.whorls)
-      const wax=attribute('leafTraits','vec2').y
+      fineShoots(this.stage,this.whorls,null,true)
       shadeLeaves(this.stage,this.whorls,undefined,wax)
       leaves.normalScale.setScalar(.29)
       fineShoots(this.stage,leaves)

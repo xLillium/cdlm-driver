@@ -76,9 +76,10 @@ function limestone(tile){
 
 // Four local 128 m charts. Unlike the repeating grain these never wrap.
 // R: plinths / hedge feet, G: turning tyres, B: approaches to doorways.
-// A is independent: bare shoulders beside the surveyed Allée du Lac.
+// A is independent: bare shoulders at the lake and coach wheels at Martin.
 const charts=[[158,-40],[285,-24],[143,-287],[-582,-388]]
 const lake=[810,-615]
+const turning=[240,6]
 function contacts(net){
   const size=2048,bytes=new Uint8Array(size*size*4)
   function stroke(origin,slot,channel,x,z,u,v,r,strength=1){
@@ -156,6 +157,31 @@ function contacts(net){
   }
   for(const w of net.map.ways)if(w.name==='Allée du Lac'&&w.route)
     for(const e of w.route.edges)stroke(lake,0,3,e.x,e.z,e.x+e.dx,e.z+e.dz,w.width*.5+4)
+
+  // The repeated sweep of a coach from the Kiosque kerb into the turning
+  // apron. Offset the wheels along the tangent normal, including the rear
+  // axle's tighter track. This channel affects only asphalt fragments.
+  function sweep(control,strength){
+    const path=new T.CatmullRomCurve3(control.map(([x,z])=>new T.Vector3(x,0,z)))
+    for(const offset of [-1.01,1.01,-.74,.81]){
+      let a
+      for(let i=0;i<=72;i++){
+        const t=i/72,b=path.getPoint(t),n=path.getTangent(t)
+        const rear=abs(offset)<1
+        const track=offset+(rear?.53:0)*sin(Math.PI*t)
+        b.x-=track*n.z;b.z+=track*n.x
+        const weight=strength*(rear?.53:1)*smooth(0,.15,t)*(1-smooth(.79,1,t))
+        if(a){
+          stroke(turning,1,3,a.x,a.z,b.x,b.z,.65,weight*.44)
+          stroke(turning,1,3,a.x,a.z,b.x,b.z,.296,weight)
+        }
+        a=b
+      }
+    }
+  }
+  sweep([stop.at(24,1.53),stop.at(9.7,1.54),[282.4,59.25],[276.6,65.9],[279.1,72.4],
+    [288.3,73.43],gare.at(-49,-15.38)],.94)
+  sweep([[267.5,74.62],[281,73.3],[290,68.45],[299.3,65.38],gare.at(-36,-16.53)],.61)
   const map=new T.DataTexture(bytes,size,size)
   map.name='Langeais · seuils et circulation'
   map.magFilter=map.minFilter=T.LinearFilter
@@ -170,7 +196,8 @@ function contacts(net){
     slot.equal(0).select(vec2(...charts[0]),vec2(...charts[1]))))
   const q=p.sub(origin).div(128),offset=vec2(slot.mod(2),slot.div(2).floor())
   const fade=fall(.49,.5,centred(q.x).abs().max(centred(q.y).abs()))
-  return {site:texture(map,q.add(offset).mul(.5)).rgb.mul(fade),lake:read(lake,0).a,civic:fade}
+  return {site:texture(map,q.add(offset).mul(.5)).rgb.mul(fade),lake:read(lake,0).a,civic:fade,
+    wheels:read(turning,1).a}
 }
 
 function aggregate(map,grain){
@@ -335,7 +362,7 @@ function grave(m,stage,street,detail,site,lot){
 }
 
 function paving(stage,net,street,detail){
-  const {mats,batches}=stage,{site,lake:bank,civic:plaza}=contacts(net)
+  const {mats,batches}=stage,{site,lake:bank,civic:plaza,wheels}=contacts(net)
   const {slope,chip,dust,fines}=detail
   const wet=stage.optics.wetness
   const replace=new Map()
@@ -373,6 +400,15 @@ function paving(stage,net,street,detail){
     if(g.m==='parking'&&g.finish==='road')obj.material=mats.parking
   }
   const parking=mats.parking
+  const road=mats.road
+  const {large,detail:grain,grit,field}=street.surface
+  const tread=wheels.mul(grain.g.mul(.57).add(dust.mul(.59)).add(.71)).clamp()
+  const verge=fall(.022,.31,field.y).mul(centred(grit.r).add(.78))
+  const binder=centred(large.r).mul(.39).add(centred(grain.g).mul(.26))
+  const fragments=chip.mul(.58).add(dust.mul(.29)).mul(fall(.018,.105,detail.px))
+  road.colorNode=road.colorNode.mul(binder.add(fragments).add(1).sub(tread.mul(.41)).sub(verge.mul(.18)))
+  road.roughnessNode=road.roughnessNode.sub(tread.mul(.118)).add(chip.mul(.073)).clamp(.27,.98)
+  limitMineral(road)
   parking.color.setRGB(.86,.855,.84)
   parking.colorNode=parking.colorNode.mul(chip.mul(.48).add(.99))
   parking.roughnessNode=parking.roughnessNode.max(wet.mul(-.43).add(.73))
@@ -443,21 +479,48 @@ function intersect(q,p,a,b,c,pad){
   return poly
 }
 
+// Check the complete horizontal polygon, including a footprint fully
+// enclosed by a solid, against our thin installation height interval.
+function reserveSolids(grid,quarters){
+  for(const district of quarters??[])for(const {ring,top,base} of district.solids??[]){
+    let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity
+    for(const [x,z] of ring){l=min(l,x);r=max(r,x);t=min(t,z);b=max(b,z)}
+    for(let i=floor(l/2);i<=floor(r/2);i++)for(let j=floor(t/2);j<=floor(b/2);j++){
+      const list=grid.buckets.get(i+j*65536)
+      if(!list)continue
+      for(const q of list){
+        if(q.blocked||top<q.minY-.035||base>q.maxY+.12||l>q.x+q.rx+.015||r<q.x-q.rx-.015||
+           t>q.z+q.rz+.015||b<q.z-q.rz-.015)continue
+        let loop=ring.map(([x,z])=>[(x-q.x)*q.c-(z-q.z)*q.s,(x-q.x)*q.s+(z-q.z)*q.c,0])
+        for(const sign of [-1,1]){
+          loop=clip(loop,0,sign*(q.w+.014),sign)
+          loop=clip(loop,1,sign*(q.d+.014),sign)
+        }
+        if(loop.length)q.blocked=true
+      }
+    }
+  }
+}
+
 // Invert the usual spatial query: index just the proposed footprints, then
 // stream the scene once. This includes faces spanning a tile with no vertex
 // inside it. The temporary index and all source streams die after assembly.
-function survey(stage,net,requests){
+export function surveyPlaza(stage,net,requests){
   const grid=new Grid(2),cars=new Grid(6)
+  const reach=requests.reduce((r,q)=>max(r,q.rx,q.rz),0)
   for(const car of net.map.parked??[]){
     const spec=trafficSpecs[car.id],{x,z,yaw}=car
     const box=footprint(x,z,0,cos(yaw),sin(yaw),spec.width*.5+.09,spec.length*.5+.04)
     box.car=car
-    cars.rect(x-3,z-3,x+3,z+3,box,3)
+    cars.rect(x-box.rx,z-box.rz,x+box.rx,z+box.rz,box,reach)
   }
   for(const q of requests){
     const {x,z,rx,rz}=q
+    q.minY=q.maxY=q.y
     if(cars.at(x,z).some(b=>b.car!==q.car&&!separate(q,b)&&!separate(b,q)))q.blocked=true
-    else grid.rect(x-rx,z-rz,x+rx,z+rz,q,.015)
+    // Include a casting's half-diagonal on paint. This makes its centre
+    // query conservative even when overlapping corners cross grid cells.
+    else grid.rect(x-rx,z-rz,x+rx,z+rz,q,q.type==='resin'?.43:.015)
   }
   const bounds=new T.Box3()
   function nearby(box){
@@ -479,24 +542,28 @@ function survey(stage,net,requests){
         const list=grid.buckets.get(k+j*65536)
         if(!list)continue
         for(const q of list){
-          if(q.blocked||q.last===stamp||y0>q.y+.35||y1<q.y-.35||
+          if(q.blocked||q.last===stamp||y0>q.y+.58||y1<q.y-.58||
             x0>q.x+q.rx+.015||x1<q.x-q.rx-.015||z0>q.z+q.rz+.015||z1<q.z-q.rz-.015)continue
           q.last=stamp
-          if(ground&&q.type==='scatter')continue
+          if(ground&&ground!==q.code)continue
           const poly=intersect(q,p,a,b,c,ground?0:.014)
           if(!poly.length)continue
           if(!ground){
-            if(poly.some(v=>v[2]>=q.y-.025)&&poly.some(v=>v[2]<=q.y+.095))q.blocked=true
+            if(poly.some(v=>v[2]>=q.minY-.025)&&poly.some(v=>v[2]<=q.maxY+.095))q.blocked=true
             continue
           }
-          if(ground!==q.code||poly.some(v=>abs(v[2]-q.y)>.28))continue
+          if(poly.some(v=>abs(v[2]-q.y)>.46))continue
+          for(const [u,v,h] of poly){
+            q.minY=min(q.minY,h);q.maxY=max(q.maxY,h)
+            if(q.type==='scatter'&&abs(h-q.y-u*q.dx-v*q.dz)>.0012)q.blocked=true
+          }
           const [u,v]=poly[0]
           for(let t=2;t<poly.length;t++){
             let l=poly[t-1],r=poly[t]
             const cross=(l[0]-u)*(r[1]-v)-(r[0]-u)*(l[1]-v)
             if(abs(cross)<1e-8)continue
             if(cross>0)[l,r]=[r,l]
-            q.vertices.push(poly[0],l,r)
+            q.vertices?.push(poly[0],l,r)
             q.area+=abs(cross)*.5
           }
         }
@@ -504,14 +571,20 @@ function survey(stage,net,requests){
     }
   }
   const classes=new Map(net.contact.tiles.map(t=>[t.pos,t.code]))
+  // Collect elevation bounds before testing vertical clearances. The
+  // ends of a long marking can be on quite different grades.
+  const obstacles=[]
   for(const {part,box} of stage.batches){
     if(!part||!nearby(box))continue
     const code=classes.get(part.pos)
     // The valley and vista are distant duplicate LODs. Neither carries
     // contact geometry. Painted lines remain blockers for surface details.
     if(!code&&['vista','ground','skyline'].includes(part.g.m))continue
-    scan(part.pos,part.index,code)
+    if(code)scan(part.pos,part.index,code)
+    else obstacles.push(part)
   }
+  reserveSolids(grid,net.map.quarters)
+  for(const part of obstacles)scan(part.pos,part.index)
   function mesh(g,m){
     if(!g.boundingBox)g.computeBoundingBox()
     if(!nearby(bounds.copy(g.boundingBox).applyMatrix4(m)))return
@@ -519,7 +592,7 @@ function survey(stage,net,requests){
     copyPositions(p,0,pos,m)
     scan(p,g.index?.array)
   }
-  for(const {high} of stage.landmarks)high.traverse(o=>{
+  for(const {high,low} of stage.landmarks)for(const obj of [high,low])obj?.traverse(o=>{
     if(o.isMesh&&o.layers.mask!==(1<<SUN_LAYER))mesh(o.geometry,o.matrixWorld)
   })
   // Dynamic LOD may hide the close hedge or a whole furniture group.
@@ -530,10 +603,88 @@ function survey(stage,net,requests){
   for(const o of stage.scene.children)if(o.isInstancedMesh&&o.name.startsWith('Ville fleurie / ')){
     for(let i=0;i<o.count;i++){o.getMatrixAt(i,matrix);mesh(o.geometry,matrix)}
   }
+  // Reject incomplete TIN coverage even on the smallest gutter chip.
+  // Curvature can bring a grate into a neighbouring edge dash on a bend.
+  for(const q of requests)if(q.code&&abs(q.area-4*q.w*q.d)>.000001)q.blocked=true
+  for(const q of requests)if(q.type==='grate'&&!q.blocked){
+    if(grid.at(q.x,q.z).some(b=>b!==q&&!b.blocked&&b.vertices&&!separate(q,b)&&!separate(b,q)))q.blocked=true
+  }
+}
+
+// Metric kerb frame from the two ends of NORD in martin.py. Local X runs
+// toward the station, positive Z out into the carriageway.
+const stop=frame(...gare.at(-61.143,-32.846),Math.atan2(gare.s,gare.c)-Math.atan2(12.438,23.641))
+const LINE=0,ZIGZAG=1,BUS=2,TAXIS=3,ARROW=4
+const avenues=new Set([39195804,109834634,109834635])
+
+export function transitLayout(net){
+  const rows=[]
+  function place(f,u,v,w,d,mark=LINE,tone=.64,type='resin',district='Martin',code=2){
+    const [x,z]=f.at(u,v),hit=net.contact.lookup(x,z)
+    if(hit?.code!==code)return
+    const q=footprint(x,z,hit.y,f.c,f.s,w*.5,d*.5,type)
+    rows.push(Object.assign(q,{code,mark,tone,district,vertices:[],area:0}))
+  }
+  // IISR 118-3. Three full 45° pitches, 2.50 m deep, 2u yellow resin.
+  place(stop,11.3,1.52,15.14,2.65,ZIGZAG,1)
+  place(stop,10.72,4.03,2.94,2.04,BUS,1)
+  // Short junction guides follow the splay out of Place du 14 Juillet
+  // and into the measured kink in way 171603657.
+  for(let i=0;i<7;i++){
+    const t=i/6
+    const a=stop.at(1.69+i*3,5.47+.41*(t-.5)**2)
+    place(frame(...a,-.069-.046*(t-.5)),0,0,1.48,.105,LINE,.51)
+  }
+  place(stop,9.69,-.61,3.06,.518,LINE,1,'studs','Martin',4)
+  // SAUF TAXIS is at (-76.987,-11.925), just inside the south footway.
+  place(gare,-71.96,-15.71,11.46,.1)
+  for(const u of [-77.64,-71.96,-66.28])place(gare,u,-14.5,.1,2.27)
+  for(const u of [-74.8,-69.12])place(gare,u,-14.48,2.65,2.01,TAXIS,.86)
+  // Complete the short surveyed OUEST strokes on both sides of the gap
+  // at the fence. Stop before the existing 1.29 m paint at the nose.
+  for(const [a,b,n] of [[-24.195,-14.879,4],[-10.91,4.125,6]])for(let i=0;i<=n;i++){
+    const v=a+(b-a)*i/n,u=-91.357+.033*v
+    place(gare,u+5.33,v,.09,.69)
+    if(i>0&&i<n)place(gare,u+2.01,v,3.56,.087,LINE,.64,'resin','Martin',8)
+  }
+  // Keep the turning fan open. Pick up the surveyed station centre line
+  // after the flare, with one arrow in each direction across the apron.
+  for(let i=0;i<8;i++)place(gare,-80.35+6.5*i,-17.38+.06*i,3,.104,LINE,.58)
+  place(gare,-55.72,-15.13,3.82,1.19,ARROW,.76)
+  const west=frame(...gare.at(-64.1,-19.36),Math.atan2(gare.s,gare.c)+Math.PI)
+  place(west,0,0,3.82,1.19,ARROW,.7)
+  function grate(f,u,v,district){
+    place(f,u,v,.687,.431,LINE,1,'grate',district)
+  }
+  for(const u of [2.28,20.54,25.24])grate(stop,u,.337,'Martin')
+  for(const u of [-60.32,-49.24,-39.08])grate(gare,u,-13.36-(u+78.36)*.0085,'Martin')
+
+  // The COSEC approach is on Clos Christophe, across the plateau from
+  // Champ de la Motte. Follow all three surveyed routes and their grades.
+  for(const {id,width,route} of net.map.ways){
+    if(!avenues.has(id)||!route)continue
+    for(const side of [-1,1])for(let s=5.8;s<route.length-3;s+=6.5){
+      const district=id+'/'+floor(s/96)
+      const at=(d,gap)=>route.at(d,side*(width*.5-gap))
+      const a=at(s-1.5,.285),b=at(s+1.5,.285)
+      const yaw=Math.atan2(a.z-b.z,b.x-a.x)
+      // Interrupt edge paint at mouths, crossings and dropped kerbs.
+      const edge=at(s,-.18)
+      if(net.contact.lookup(edge.x,edge.z)?.code!==4)continue
+      const f=frame((a.x+b.x)*.5,(a.z+b.z)*.5,yaw)
+      place(f,0,0,3,.096,LINE,id===39195804?.46:.34,'resin',district)
+      const phase=(id===109834635?1:0)+(side<0?2:0)
+      if((Math.round((s-5.8)/6.5)+phase)%4===0){
+        const q=at(s+2.97,.335)
+        grate(frame(q.x,q.z,q.yaw+Math.PI*.5),0,0,district)
+      }
+    }
+  }
+  return rows
 }
 
 function proposals(stage,net){
-  const requests=[],rand=random(371317)
+  const requests=transitLayout(net),rand=random(371317)
   function patch(f,u,v,w,d,type,car){
     const [x,z]=f.at(u,v),hit=net.contact.lookup(x,z)
     if(!hit||hit.code!==(car?8:4))return
@@ -571,24 +722,25 @@ function proposals(stage,net){
   patch(gare,0,-7.03,9.96,.518,'studs')
   patch(gare,8.48,-9.41,3.1,.38,'apron')
   patch(mairie,-75.32,-1.7,3.05,.37,'apron')
-  const reserved=requests.filter(q=>!q.car)
+  const reserved=new Grid(3)
+  for(const q of requests)if(!q.car)reserved.rect(q.x-q.rx,q.z-q.rz,q.x+q.rx,q.z+q.rz,q,.075)
   const used=new Grid(.24)
   function scatter(x,z,mode){
-    const leaf=rand()<(mode==='bed'?.36:.105)
+    const leaf=rand()<(mode==='bed'?.36:mode==='gutter'?.23:.105)
     const length=leaf?.052+rand()*.063:.021+rand()**2*.058
     const r=length*.52
     const hit=net.contact.lookup(x,z)
-    if(!hit||![1,3,4,5,6,8].includes(hit.code))return
+    if(!hit||(mode==='gutter'?hit.code!==2:![1,3,4,5,6,8].includes(hit.code)))return
     if(mode==='bay'&&hit.code!==8)return
     if(mode==='lake'&&hit.code!==1&&hit.code!==6)return
     if(mode!=='bed'&&hit.code===5)return
-    if(hit.code!==4){
+    if(hit.code!==4&&mode!=='gutter'){
       const road=net.nearest(x,z,{byEdge:true})
       if(road&&road.edge<r+.08)return
     }
     if(used.at(x,z).some(b=>(b.x-x)**2+(b.z-z)**2<(b.w+r)**2))return
     const q=footprint(x,z,hit.y,1,0,r,r,'scatter')
-    if(reserved.some(b=>!separate(q,b)&&!separate(b,q)))return
+    if(reserved.at(x,z).some(b=>!separate(q,b)&&!separate(b,q)))return
     // Reject even a tiny discontinuity or a face change at the corners.
     const sample=(u,v)=>{
       const h=net.contact.lookup(x+u,z+v)
@@ -599,13 +751,14 @@ function proposals(stage,net){
     for(const i of [-r,r])for(const j of [-r,r])
       if(!(abs(sample(i,j)-hit.y-i*dx-j*dz)<.0012))return
     Object.assign(q,{dx,dz,leaf,length,angle:rand()*Math.PI*2,tone:rand(),scale:rand()})
+    if(mode==='gutter')Object.assign(q,{code:hit.code,area:0})
     requests.push(q)
     used.rect(x,z,x,z,q,.14)
   }
   function windrow(x,z,u,v,mode,inside=0){
     const dx=u-x,dz=v-z,len=hypot(dx,dz)
     if(len<.01)return
-    const count=floor(rand()+len*(mode==='lake'?2.35:.87))
+    const count=floor(rand()+len*(mode==='lake'?2.35:mode==='gutter'?1.68:.87))
     for(let i=0;i<count;i++){
       const centre=rand(),side=inside||(rand()<.5?1:-1)
       const n=2+floor(rand()*6)
@@ -647,6 +800,22 @@ function proposals(stage,net){
       windrow(x,z,x+e.dx,z+e.dz,'lake',side)
     }
   }
+  // Sweep gravel against the road side of the actual kerbs, including
+  // returns where the footway widens away from the mapped centreline.
+  for(const {part} of stage.batches)if(part.g.m==='kerb'){
+    const p=part.pos
+    kerbEdges(part,(a,b)=>{
+      const x=p[a*3],z=p[a*3+2],u=p[b*3],v=p[b*3+2]
+      const martin=x>265&&x<315&&z>51&&z<89
+      if(!martin&&!net.roads.at(x,z).some(e=>avenues.has(e.way.id)))return
+      const length=hypot(u-x,v-z)
+      if(length<.01)return
+      for(const sign of [-1,1]){
+        const m=(x+u)*.5-(v-z)*sign*.19/length,n=(z+v)*.5+(u-x)*sign*.19/length
+        if(net.contact.lookup(m,n)?.code===2)windrow(x,z,u,v,'gutter',sign)
+      }
+    })
+  }
   return requests
 }
 
@@ -655,7 +824,8 @@ function decals(stage,detail,type,rows,materials){
   for(const q of rows){
     const {x,z,c,s,car}=q
     const rand=random(car?.seed),spec=car&&trafficSpecs[car.id]
-    const data=spec?[spec.width*.433,spec.wheelbase*.5,rand(),rand()]:[c,s,q.w,q.d]
+    const data=spec?[spec.width*.433,spec.wheelbase*.5,rand(),rand()]:
+      type==='resin'?[q.mark,q.tone,q.w,q.d]:[c,s,q.w,q.d]
     for(const [u,v,y] of q.vertices){
       xyz.push(x+c*u+s*v,y+.0008,z-s*u+c*v)
       coords.push(u,v)
@@ -674,6 +844,28 @@ function decals(stage,detail,type,rows,materials){
   return mesh
 }
 
+// One mipmapped mask for both elongated logotypes and the straight arrow.
+// Vertical stencil breaks remain open in the fine mips. The letters have
+// no baked lighting or wear, so exposure follows the local asphalt.
+function stencils(){
+  const canvas=new OffscreenCanvas(512,1536),c=canvas.getContext('2d')
+  c.fillStyle='black';c.fillRect(0,0,512,1536)
+  c.font='900 260px Arial, sans-serif';c.textAlign='center'
+  for(const [index,text] of ['BUS','TAXIS'].entries()){
+    const b=c.measureText(text)
+    c.save();c.translate(256,512*index+476)
+    c.scale(480/b.width,440/b.actualBoundingBoxAscent)
+    c.fillStyle='white';c.fillText(text,0,0);c.restore()
+    c.fillStyle='black';c.fillRect(0,index*512+251,512,7)
+  }
+  c.fillStyle='white';c.translate(0,1024);c.beginPath()
+  for(const [x,y] of [[256,14],[482,195],[300,153],[300,499],[212,499],[212,153],[30,195]])c.lineTo(x,y)
+  c.fill()
+  const map=new T.CanvasTexture(canvas)
+  map.flipY=false;map.anisotropy=8
+  return map
+}
+
 function decalMaterial(stage,detail,type){
   const wet=stage.optics.wetness
   const a=attribute('survey','vec4'),q=uv(),{chip,dust,slope}=detail
@@ -681,7 +873,29 @@ function decalMaterial(stage,detail,type){
   // avoids a visible depth step in screen-space contact shadows at grazing.
   const bias={polygonOffset:true,polygonOffsetFactor:-.12,polygonOffsetUnits:-1}
   let m
-  if(type==='bay'){
+  if(type==='resin'){
+    m=new T.MeshStandardNodeMaterial(bias)
+    const mark=a.x.round(),yellow=mark.equal(ZIGZAG).or(mark.equal(BUS))
+    const edge=a.zw.sub(q.abs())
+    const coord=q.div(a.zw).mul(.5)
+    // Westbound BUS, eastbound TAXIS. Arrows inherit the direction of
+    // the local frame. Clamp atlas taps outside the lettering as well.
+    const st=mark.equal(BUS).select(vec2(coord.y.negate(),coord.x),vec2(coord.y,coord.x.negate())).add(.5)
+    const ink=texture(stencils(),vec2(st.x,st.y.add(mark.sub(BUS).clamp(0,2)).div(3))).r
+    const wave=centred(q.x.add(7.5).div(5).fract()).abs().mul(5).sub(1.25)
+    const zed=q.y.sub(wave).abs().mul(-.7071).add(.05)
+    const rim=mark.equal(ZIGZAG).select(zed,edge.x.min(edge.y))
+    const distress=chip.add(dust.mul(.59)).add(centred(detail.fines.g).mul(.72))
+    const scuff=centred(detail.fines.r).mul(.43).add(detail.fines.b.mul(.18))
+    const lettering=mark.equal(BUS).or(mark.equal(TAXIS))
+    const loss=smoothstep(.091,.39,distress.add(scuff).mul(lettering.select(.71,1)))
+    const inside=mark.lessThan(BUS).select(rim.greaterThan(distress.mul(.025)),ink.greaterThan(.49))
+    m.maskNode=inside.and(loss.lessThan(.976))
+    const resin=yellow.select(vec3(.94,.539,.026),vec3(.69,.67,.614))
+    const pigment=a.y.mul(chip.mul(.56).add(.915).sub(scuff)).mul(loss.mul(-.72).add(1))
+    m.colorNode=mix(vec3(.069,.066,.062),resin,pigment.clamp()).mul(wet.mul(-.28).add(1))
+    matte(m,stage,loss.mul(.16).add(.73),slope.mul(.49),float(.23))
+  }else if(type==='bay'){
     // Multiply the lit substrate directly. Keep the existing alpha (negative
     // wet-street return), even on pixels with strong chassis occlusion.
     m=new T.MeshBasicNodeMaterial({...bias,transparent:true,depthWrite:false,fog:false,
@@ -794,23 +1008,37 @@ function fragments(stage){
   }
 }
 
+// Seat the entire casting on a TIN tangent, including all clipped vertices
+// along internal diagonals. A steep change of grade rejects the fixture.
+export function gratePose(q){
+  const corner=(u,v)=>q.vertices.find(p=>abs(p[0]-u)<.00001&&abs(p[1]-v)<.00001)?.[2]
+  const {w,d,x,y,z,c,s}=q
+  const a=corner(-w,-d),b=corner(w,-d),f=corner(-w,d),g=corner(w,d)
+  const du=(b+g-a-f)/(4*w),dv=(f+g-a-b)/(4*d)
+  if(!(hypot(du,dv)<.14))return
+  if(q.vertices.some(([u,v,h])=>abs(y+u*du+v*dv-h)>.0012))return
+  return new T.Matrix4().set(-s,0,c,x, -dv,1,du,y+.0012, -c,0,-s,z, 0,0,0,1)
+}
+
 export function dressPlazas(stage,net,street){
   const detail=aggregate(limestone(street.tile),street.grain)
   const {bank,plaza}=paving(stage,net,street,detail)
   const rows=proposals(stage,net)
-  survey(stage,net,rows)
+  surveyPlaza(stage,net,rows)
   const groups=new Map(),materials=new Map(),debris=fragments(stage),meshes=[]
   for(const q of rows){
-    if(q.blocked||q.vertices&&abs(q.area-4*q.w*q.d)>.001)continue
-    const key=q.type+':'+(q.leaf?1:0)+':'+floor(q.x/64)+':'+floor(q.z/64)
+    if(q.blocked)continue
+    if(q.type==='grate'&&!(q.pose=gratePose(q)))continue
+    const key=q.type+':'+(q.leaf?1:0)+':'+(q.district??(floor(q.x/64)+':'+floor(q.z/64)))
     if(!groups.has(key))groups.set(key,[])
     groups.get(key).push(q)
   }
   for(const batch of groups.values()){
     const {type,leaf}=batch[0],small=type==='scatter'
-    const mesh=small?debris(batch,leaf):decals(stage,detail,type,batch,materials)
-    if(!small)mesh.geometry.computeBoundingSphere()
-    const sphere=small?mesh.boundingSphere:mesh.geometry.boundingSphere
+    const mesh=type==='grate'?stage.streetscape.grates(batch):
+      small?debris(batch,leaf):decals(stage,detail,type,batch,materials)
+    if(!mesh.isInstancedMesh)mesh.geometry.computeBoundingSphere()
+    const sphere=mesh.isInstancedMesh?mesh.boundingSphere:mesh.geometry.boundingSphere
     mesh.matrixAutoUpdate=false
     stage.scene.add(mesh)
     // The kiosk crossing is visible down the length of Place du 14 Juillet.

@@ -4,7 +4,7 @@ Called from woodland.py so the materials and scene remain a single library.
 from mathutils import Vector
 from math import sin,cos,pi,sqrt
 import bpy,random
-def grow(Geo,limb,spray,bark,sc):
+def grow(Geo,limb,spray,bark,sc,collar):
     r=random.Random(631320)
     rand=r.uniform
     Z=Vector((0,0,1))
@@ -41,19 +41,45 @@ def grow(Geo,limb,spray,bark,sc):
             a=i*2.39996+rand(-.128,.128)
             ht=1.097+u*8.342
             extent=rand(1.922,2.69)*(1.053-u)**.784
-            start=Vector((.061,.12,ht))
-            tip=start+v(a,extent,rand(-.33,.16)+u*.326)
-            joint=start+v(a+.031,extent*.516,-.239+u*.238)
-            if high or i%3==0:limb(g,[start,joint,tip],[.047,.031,.009],4 if high else 3)
-            for k in range(5 if high else 2):
-                at=(.41+.153*k) if high else (.48+.442*k)
-                q=start.lerp(tip,at)+v(a+(1 if k%2 else -1),.23*(1.-u),rand(-.14,.093))
-                size=(1.376-.8*u) if high else (3.256-1.812*u)
-                fan(f,q,a+rand(-.439,.439),rand(1.1,1.746),size*1.22,size,3,start-Z*.37,.713+.249*u,high,True)
-                if high and k%2:
-                    fan(f,q,a+pi*.55,rand(-.61,.62),size*.86,size*.64,2,start-Z*.47,.88,high,True)
+            start=collar(trunk,ht)
+            # Low whorls sweep down under load. New leaders turn upright.
+            # Evaluate the very same curve for sapwood and needle insertion.
+            sag=extent*rand(.16,.29)*(1-u)
+            rise=rand(.09,.21)+.36*u
+            bend=rand(-.19,.19)
+            def rail(t):
+                turn=max(0.,(t-.64)/.36)
+                return start+v(a+bend*(1-t),extent*t,
+                    rise*t-sag*sin(2.42*t)+(.13+.064*u)*turn*turn)
+            flex=.53+.32*u
+            g.attach(start,flex)
+            if high:
+                limb(g,[start,rail(.23),rail(.54),rail(.76),rail(.91)],
+                     [.047-.022*u,.032-.013*u,.019,.011,.003],4)
+            elif i%3==0:
+                limb(g,[start,rail(.46),rail(.81)],[.039,.021,.005],3)
+            for k,at in enumerate((.145,.305,.465,.63,.79,.955) if high else (.16,.55,.92)):
+                fork=rail(at)
+                side=1 if (k+i)%2 else -1
+                size=(1.23-.67*u if high else 2.64-1.44*u)*(1.08-.18*at)
+                q=fork+v(a+side*pi*.5,size*rand(.036,.131),rand(-.058,.061))
+                f.attach(start,flex,fork,.47+.41*at)
+                light=(.65+.24*u+.17*at)*rand(.91,1.11)
+                tilt=rand(1.46,2.13)-.32*u-.64*at**3
+                fan(f,q,a+side*rand(.14,.46),tilt,size*1.21,size,3,start-Z*.31,light,high,True)
+                # Pendant lateral fans close the gaps seen from the road
+                # below the tree. Never leave a run of coplanar shelves.
+                if high or k==1:
+                    q=fork+v(a-side*1.32,size*.167,-.036)
+                    fan(f,q,a+side*1.07,rand(-.78,.74),size*.95,size*rand(.49,.72),
+                        1,start-Z*.29,light*.93,high,True)
+        f.attach(trunk[-1],.46)
         for k in range(4):fan(f,trunk[-1],k*1.931,.287,.75,.91,3,trunk[-2],.994,high,True)
         g.output(name+'Bole',bark,p);f.output(name+'Crown',spray,p)
+    # Keep the original three brush silhouettes independent of subsequent
+    # conifer edits. The legacy seed consumed 21 and 10 draws per bough.
+    r.seed(631320)
+    for _ in range(61*21+20*10):r.random()
     for variant in range(3):
         name='Brush'+str(variant)
         p=parent(name,variant*4,17)

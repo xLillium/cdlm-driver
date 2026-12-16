@@ -349,7 +349,15 @@ function batches(stage){
       mesh.boundingSphere.radius+=.05
       stage.scene.add(mesh);meshes.push(mesh)
     }
-    return {update(eye){
+    return {grates(rows){
+      if(!kits.has('Voirie · Avaloir'))kits.set('Voirie · Avaloir',drain())
+      const mesh=new T.InstancedMesh(kits.get('Voirie · Avaloir'),materials.hard,rows.length)
+      mesh.name='Ville fleurie / Voirie · Avaloir'
+      rows.forEach(({pose},i)=>mesh.setMatrixAt(i,pose))
+      mesh.receiveShadow=true
+      mesh.computeBoundingSphere()
+      return mesh
+    },update(eye){
       for(let i=0;i<meshes.length;i++){
         const m=meshes[i],b=m.boundingSphere
         m.visible=b.center.distanceToSquared(eye)<(b.radius+53)**2
