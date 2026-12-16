@@ -7,6 +7,7 @@ import {reflectedStreet} from './artisan.js'
 import {markCommerce,commercialFinish,satinLimit} from './commerce-craft.js'
 import {markCivic,civicFinish,masts} from './civic-craft.js'
 import {Grid} from './math.js'
+import {lanternLight,stoneLight} from './stone-light.js'
 
 // Peak-to-trough relief in metres. The UV Jacobian supplies the actual
 // scale of the cut, including the stretched blocks around tapered piers.
@@ -487,6 +488,7 @@ function panels(stage,m,maps,response,above,loggia){
     slope=slope.mul(housing.mul(.29).add(1))
   }
   if(loggia||kinds.includes('Ardoise')||kinds.includes('Tuile'))satinLimit(m,roof.max(housing))
+  if(kinds.includes('Tuffeau'))stoneLight(m,lanternLight(stage).mul(is('Tuffeau')),cavity)
   const shoulder=smoothstep(.02,.18,orm.r).oneMinus().mul(ashlar)
     .mul(smoothstep(.048,.17,finish.rg.sub(.5).length()))
   m.colorNode=pigment.mul(tint).mul(shoulder.mul(.18).add(1))

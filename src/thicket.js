@@ -34,6 +34,15 @@ function fadeSamples(mat,coverage,root,branches=false){
 export const FADE=6, MARGIN=4
 const plant=attribute('plantRange','vec4')
 
+// Tall coppice is clipped at 4.2 m in the inventory. Restore an uneven
+// crown line, keeping the narrow outer shoots below the broad stools.
+export function brushHeight(x,z,h,r){
+  const mature=Math.min(1,Math.max(0,(h-2.6)/1.4))
+  const spread=Math.min(1,r/2.5)
+  const growth=Math.sin(x*.67+z*.31)*.127+Math.cos(x*2.71-z*1.17)*.095
+  return h*(1+mature*(growth-.43*(1-spread)))
+}
+
 // Both nursery tiers and their projections share these exact survey values.
 export function treeForm(row,id,tree,out={}){
   const x=row[0],z=row[1],w=row[4]/tree.r

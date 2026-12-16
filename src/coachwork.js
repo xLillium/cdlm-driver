@@ -227,7 +227,7 @@ export class Coachwork {
         node=stage.renderer.library.fromMaterial(original)
         if(!node)return
         node.envNode=env
-        if(stage.reflections.glass&&original.name.startsWith('13 '))solarGlass(node)
+        if(stage.reflections.glass&&original.name.startsWith('13 '))solarGlass(node,stage.optics)
         converted.set(original,node)
       }
       mesh.material=node

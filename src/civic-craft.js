@@ -483,6 +483,7 @@ fn mobilier(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
     let canopy=id==${CANOPY};
     let f=.044+.956*fresnel;
     let transmission=1.-2.*f/(1.+f);
+    var reflectionGain=1.11;
     let border=select(.0,1.-smoothstep(.02,.036+width.x*.5,min(min(q.x,1.-q.x),min(q.y,1.-q.y))),cab);
     let frit=max(border,select(.0,edge*.89,detail.y>.53 && !cab && !canopy));
     let back=p-eye*(.61/max(abs(dot(eye,n)),.36));
@@ -551,13 +552,20 @@ fn mobilier(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
       let shutter=1.-smoothstep(.019,.056+pixel,head);
       inside=mix(room+lamp*lit*bulb*.43,voile,veil*.84)*(1.-.61*under);
       inside=mix(inside,vec3f(.28,.276,.25)*sky*slat,shutter);
+      // The rebate stays dark around each surveyed opening, including
+      // when the near jamb hides the room at an oblique angle.
+      let recess=1.-smoothstep(.0,.049+pixel,min(min(q.x,1.-q.x)*detail.x,min(q.y,1.-q.y)*detail.y));
+      let oblique=smoothstep(.04,.63,rim);
+      inside*=1.-day*(.32+.24*oblique+.25*recess);
+      reflectionGain=1.48+day*(.32+1.24*oblique);
+      reflectionGain*=1.-day*.74*recess;
     }else if(hall||id==${WINDOW}){
       let warm=vec3f(.123,.063,.021)*(.33+.67*night);
       let jamb=smoothstep(.27,.46,abs(fract(along*.78)-.5));
       inside+=warm*(1.-jamb)*select(.27,.98,hall);
     }
     let tint=select(vec3f(.76,.941,1.),vec3f(.46,.606,.659),bus);
-    let plate=env*tint*(1.-transmission)*select(select(1.11,1.48,id==${WINDOW} && profile>=4),.76,bus);
+    let plate=env*tint*(1.-transmission)*select(reflectionGain,.76,bus);
     fill=(inside*transmission+plate*select(1.,.51,seat))*(1.-frit*.94);
     rgb=select(vec3f(.006,.011,.014),vec3f(.002,.003,.004),bus);
     if(canopy){
@@ -814,7 +822,10 @@ export function civicFinish(stage,panel,dye,shopLayers){
         reflection.assign(mix(light,stage.skylight.sky.mul(.54),blur.pow2()))
         If(tag.equal(WINDOW).and(panel.w.greaterThan(3.5/255)),()=>{
           const vault=stage.skyIBL.specular(ray,blur.add(.055))
-          reflection.assign(mix(street.mul(.61),vault,smoothstep(-.12,.14,ray.y)))
+          const daylight=night.oneMinus()
+          const skyline=smoothstep(-.12,.14,ray.y)
+          const horizon=mix(skyline,smoothstep(-.025,.081,ray.y),daylight)
+          reflection.assign(mix(street.mul(daylight.mul(-.19).add(.61)),vault,horizon))
         })
       })
       const ad=tag.equal(ADVERT)

@@ -3,6 +3,7 @@ import * as T from 'three/webgpu'
 import {attribute,cameraPosition,cameraViewMatrix,dFdx,dFdy,dot,float,fwidth,materialColor,materialReference,mix,normalMap,normalViewGeometry,
   normalWorldGeometry,output,positionWorld,smoothstep,texture,uv,vec2,vec3,vec4} from 'three/tsl'
 import {Grid,clamp,random,smooth} from './math.js'
+import {stoneLight} from './stone-light.js'
 import {copyPositions} from './landmark-streams.js'
 import {boundaryEdges,kerbEdges} from './road-craft.js'
 import {SUN_LAYER} from './shadows.js'
@@ -283,6 +284,7 @@ function dalles(m,stage,street,detail,site,axis,kind){
   const micro=slope.mul(.45).sub(lip.mul(.36)).mul(up)
   matte(m,stage,dye.mul(.089).add(.849).sub(site.b.mul(.067)),micro,
     joint.mul(.14).add(.235).add(contact.mul(.12)).mul(up))
+  if(kind==='parvis')stoneLight(m,stage.optics.night,joint)
   if(kind==='concrete'){
     const original=normalMap(texture(m.normalMap,uv()),vec2(m.normalScale.x))
     m.normalNode=mix(original,m.normalNode,up).normalize()
@@ -619,7 +621,8 @@ export function transitLayout(net){
   }
   // IISR 118-3. Three full 45° pitches, 2.50 m deep, 2u yellow resin.
   place(stop,11.3,1.52,15.14,2.65,ZIGZAG,1)
-  place(stop,10.72,4.03,2.94,2.04,BUS,1)
+  // Centre on the middle return, where the chevron recedes to the kerb.
+  place(stop,11.3,3.54,2.94,2.04,BUS,1)
   // Short junction guides follow the splay out of Place du 14 Juillet
   // and into the measured kink in way 171603657.
   for(let i=0;i<7;i++){
@@ -879,9 +882,9 @@ function decalMaterial(stage,detail,type){
     const rim=mark.equal(ZIGZAG).select(zed,edge.x.min(edge.y))
     const distress=chip.add(dust.mul(.59)).add(centred(detail.fines.g).mul(.72))
     const scuff=centred(detail.fines.r).mul(.43).add(detail.fines.b.mul(.18))
-    const lettering=mark.equal(BUS).or(mark.equal(TAXIS))
-    const loss=smoothstep(.091,.39,distress.add(scuff).mul(lettering.select(.71,1)))
-    const inside=mark.lessThan(BUS).select(rim.greaterThan(distress.mul(.025)),ink.greaterThan(.49))
+    const loss=smoothstep(.091,.39,distress.add(scuff).mul(mark.equal(TAXIS).select(.71,1)))
+    const cut=mark.equal(BUS).select(distress.mul(.34).add(.49),.49)
+    const inside=mark.lessThan(BUS).select(rim.greaterThan(distress.mul(.025)),ink.greaterThan(cut))
     m.maskNode=inside.and(loss.lessThan(.976))
     const resin=yellow.select(vec3(.94,.539,.026),vec3(.69,.67,.614))
     const pigment=a.y.mul(chip.mul(.56).add(.915).sub(scuff)).mul(loss.mul(-.72).add(1))

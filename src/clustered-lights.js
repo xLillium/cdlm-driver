@@ -5,6 +5,7 @@ import {Fn,If,Loop,storage,uniform,renderGroup,wgslFn,instanceIndex,positionView
 import {spectrum} from './practical-survey.js'
 import {appendShadows,sectors,chassisHalfHeight} from './practical-shadows.js'
 import {ltcFrame,rectangle,punctual} from './ltc-lights.js'
+import {posterFooting} from './poster-spill.js'
 import {STREET_LAYER} from './survey.js'
 
 // 3 slices per octave to 128 m. Zero to the end of slice 0 is one
@@ -49,7 +50,8 @@ function culling(buffer,offset,count,view,focal){
       If(dot(gap,gap).lessThanEqual(light.w.pow2()),()=>{
         const axis=records.element(id.add(1)).toVar()
         const n=view.mul(vec4(axis.xyz,0)).xyz
-        const reach=dot(n,lo.add(size).sub(p)).add(dot(n.abs(),size))
+        const reveal=records.element(id.add(3)).w.min(0)
+        const reach=dot(n,lo.add(size).sub(p)).add(dot(n.abs(),size)).sub(reveal)
         // The cone lies inside the forward half-space too. Use the
         // closest possible distance for a conservative cone-plane test.
         If(reach.greaterThan(axis.w.negate().max(0).mul(gap.length())).or(axis.w.equal(0)),()=>{
@@ -124,6 +126,7 @@ fn practicalVisible(base:f32,ray:vec3f,d2:f32)->bool{
   }
   return true;
 }`,[bucket,intercept])
+const posterReturn=posterFooting(visible)
 
 // Hardware bilinear equivalent in storage, including Hill's two Fresnel
 // coefficients. Evaluate once per receiver, not per rectangular emitter.
@@ -176,10 +179,20 @@ fn ${coated?'coatedLights':'streetLights'}(head:u32,row:vec4f,fit:u32,P:vec3f,V:
       let front=-dot(axis.xyz,delta);
       // The recessed jambs limit the throw beyond each edge.
       let across=max(0.,abs(delta.x*axis.z-delta.z*axis.x)-axis.w);
-      let distance=d2+across*across*lampInfo.w;
-      if(front<=.008||P.y>=lampInfo.y||distance>=r2){continue;}
+      let distance=d2+across*across*max(0.,lampInfo.w);
+      let mounted=lampInfo.w<0. && lampInfo.w> -1.;
+      if(front<=select(.008,lampInfo.w,mounted)||P.y>=lampInfo.y||distance>=r2){continue;}
       if(!practicalVisible(lampInfo.x,-delta,d2)){continue;}
       let rgb=practicals.value[id+2u];
+      // Narrow diffuse return around the rim of a wall-mounted lightbox.
+      // Keep the forward LTC lobe on its actual side of the glass.
+      if(mounted && front<.08){
+        let edge=length(vec2f(across,max(0.,abs(delta.y)-rgb.w)));
+        let facing=smoothstep(.45,.94,dot(N,axis.xyz));
+        let rim=smoothstep(.01,.13,edge)*(1.-smoothstep(.12,1.14,edge));
+        diffuse+=rgb.rgb*(.046*rim*facing*(1.-smoothstep(-.09,.08,front)));
+      }
+      if(front<=.008){continue;}
       let ratio=distance/r2;
       let t=ratio*ratio;
       let fall=1.-select(t,t*t,lampInfo.w>0.);
@@ -215,11 +228,13 @@ fn ${coated?'coatedLights':'streetLights'}(head:u32,row:vec4f,fit:u32,P:vec3f,V:
       smoothstep(-axis.w,axis.w*(-.14)+.86,-dot(axis.xyz,delta)*inv),axis.w<0.);
     let nl=dot(L,N);
     if(${coated?'(nl<=0.&&(coat<=0.||dot(L,C)<=0.))':'nl<=0.'}||beam<=0.){continue;}
-    if(!practicalVisible(practicals.value[id+3u].x,-delta,d2)){continue;}
+    let lampInfo=practicals.value[id+3u];
+    if(!practicalVisible(lampInfo.x,-delta,d2)){continue;}
     let rgb=practicals.value[id+2u];
     let ratio=d2/r2;
     let fall=1.-ratio*ratio;
-    let flux=rgb.rgb*(beam*(fall*fall)*.64/(d2+1.52));
+    let diffuser=lampInfo.z*(1.-smoothstep(.42,6.25,d2));
+    let flux=rgb.rgb*(beam*(fall*fall)*.64/(d2+1.52+diffuser));
     let rim=1.-saturate(nl);
     let detail=(rim*rim*.14+.045)/(d2*.048+1.);
     diffuse+=flux*max(nl,0.)*detail/${Math.PI};
@@ -246,7 +261,7 @@ function pack({lights,walls,screens}){
     const rgb=(l.tint??spectrum(l.k)).map(x=>x*peak)
     const record=[p.x,p.y,p.z,range,axis?.x??0,axis?.y??-1,axis?.z??0,
       kind==='rect'?l.w*.5:kind==='spot'?-l.cos:0,...rgb,l.h?l.h*.5:l.radius??.12,
-      base,ceiling,l.tread??0,l.role==='shop'?5:0]
+      base,ceiling,l.tread??l.diffuser??0,l.role==='shop'?5:-(l.reveal??l.footing??0)]
     for(let k=0;k<16;k++)data[i*16+k]=record[k]
   }
   const counts={}
@@ -261,6 +276,7 @@ export class ClusteredLights {
   constructor(stage,survey,coefficients){
     const {data,counts}=pack(survey)
     this.counts=counts
+    this.diffusers=survey.lights.filter(l=>l.diffuser).map(l=>l.p)
     this.size=survey.lights.length+1
     // The highest-detail street already binds seven storage buffers.
     // Static records, LTC fit and disjoint writable cluster rows share
@@ -279,8 +295,9 @@ export class ClusteredLights {
     context.getGI=(value,builder)=>{
       const gi=getGI(value,builder),m=builder.material
       if(!gi||builder.camera!==stage.camera||m.lights===false||m.roughness===undefined||
-        m.alphaToCoverage||m.name.endsWith(' | Lampes'))return gi
-      return Fn(({context})=>this.shade(context,gi))()
+        m.name.endsWith(' | Lampes'))return gi
+      if(m.alphaToCoverage&&m.name!=='Val de Loire | Rameaux')return gi
+      return Fn(({context})=>this.shade(context,gi,m.alphaToCoverage))()
     }
   }
   // Prime the main view's existing multisampled depth attachment with
@@ -334,10 +351,24 @@ export class ClusteredLights {
   // This executes in the native PBR lighting context, before the fog,
   // contact decals and lens passes. The baked irradiance passes through
   // unchanged. Only direct accumulators receive the additional light.
-  shade(context,gi){
+  shade(context,gi,planting){
     const {strength,data}=this
     const {lightingModel,reflectedLight}=context
     If(strength.greaterThan(0),()=>{
+      const depth=positionView.z.negate().max(.001)
+      const focal=vec2(cameraProjectionMatrix[0].x,cameraProjectionMatrix[1].y)
+      const clip=positionView.xy.mul(focal).div(depth)
+      const tile=clip.mul(.5).add(.5).mul(vec2(nx,ny)).clamp(0,vec2(nx-1,ny-1)).floor()
+      const slice=depth.max(1).log2().mul(3).floor().min(nz-1)
+      const head=uint(tile.x.add(tile.y.mul(nx)).add(slice.mul(tiles))).mul(this.size).add(this.offset)
+      const row=data.element(head).toVar(),count=uint(row.x)
+      if(planting){
+        If(row.y.greaterThan(0).and(depth.lessThan(128)),()=>{
+          const light=posterReturn(head,uint(row.y),positionWorld,normalWorld)
+          reflectedLight.directDiffuse.addAssign(diffuseContribution.mul(light).mul(strength))
+        })
+        return
+      }
       // Take derivatives in uniform control flow, before the cluster
       // lookup. Both the base finish and the outer varnish have their
       // own normals, filtered roughness, Fresnel and energy partition.
@@ -348,13 +379,6 @@ export class ClusteredLights {
         const n=cameraWorldMatrix.mul(vec4(clearcoatNormalView,0)).xyz.toVar()
         coat={n,r:filter(n,clearcoatRoughness),f0:vec3(.04)}
       }
-      const depth=positionView.z.negate().max(.001)
-      const focal=vec2(cameraProjectionMatrix[0].x,cameraProjectionMatrix[1].y)
-      const clip=positionView.xy.mul(focal).div(depth)
-      const tile=clip.mul(.5).add(.5).mul(vec2(nx,ny)).clamp(0,vec2(nx-1,ny-1)).floor()
-      const slice=depth.max(1).log2().mul(3).floor().min(nz-1)
-      const head=uint(tile.x.add(tile.y.mul(nx)).add(slice.mul(tiles))).mul(this.size).add(this.offset)
-      const row=data.element(head).toVar(),count=uint(row.x)
       If(count.greaterThan(0).and(depth.lessThan(128)),()=>{
         const v=cameraPosition.sub(positionWorld).normalize().toVar()
         const args=[head,row,uint(this.fit),positionWorld,v,base.n,base.r,base.f0]
@@ -362,7 +386,11 @@ export class ClusteredLights {
         const diffuse=light[0].mul(diffuseContribution),specular=light[1],varnish=light[2]
         const sum=diffuse.add(specular)
         const total=coat?sum.add(varnish.mul(clearcoat)):sum
-        const peak=total.r.max(total.g).max(total.b).max(.38)
+        // Meter the hot core partly before albedo. A shoulder driven
+        // solely by the reflected colour equalises pale slabs and grout.
+        const incident=light[0].r.max(light[0].g).max(light[0].b)
+        const pale=smoothstep(.18,.48,diffuseContribution.r)
+        const peak=total.r.max(total.g).max(total.b).max(incident.mul(.53).mul(pale)).max(.38)
         const excess=peak.sub(.38)
         const shoulder=excess.mul(.37).div(excess.add(.37)).add(.38).div(peak)
         const gain=smoothstep(90,128,depth).oneMinus().mul(strength).mul(shoulder)

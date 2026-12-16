@@ -5,6 +5,7 @@ import {Fn,If,Loop,attribute,cameraPosition,cameraViewMatrix,cross,dFdx,dFdy,dot
   positionLocal,positionWorld,renderGroup,smoothstep,storage,storageTexture,texture,textureLoad,
   uniform,uv,vec2,vec3,vec4} from 'three/tsl'
 import {lawnSurvey,vergeSurvey} from './verges.js'
+import {pathTufts} from './footpath.js'
 export {lawnSurvey}
 import {pasture,riverMargin,rotateField,sward} from './terrain.js'
 import {Grid,TAU,project,random,smooth} from './math.js'
@@ -143,7 +144,11 @@ function alluvium(stage,street,rock,edge){
   const apron=fade(.17,1.18,lane.add(breakup.mul(.43))).mul(grass.mul(.72).oneMinus()).mul(fade(1,1.35,edge.x))
   // Signed metres into the sward. At the shared edge both meshes have
   // exactly the same noisy coverage, even along a very narrow towpath.
-  const loose=d=>fade(-.28,.19,d.add(scatter.mul(1.47)).add(breakup.mul(.58))).max(apron)
+  // Resolve the compacted edge in centimetres. Leave a narrow strip
+  // of rooted soil on the inside of the survey line for overhanging tufts.
+  const upland=smoothstep(50,65,p.y)
+  const loose=d=>mix(fade(-.28,.19,d.add(scatter.mul(1.47)).add(breakup.mul(.58))),
+    fade(-.17,.012,d.add(scatter.mul(.86)).add(breakup.mul(.34))),upland).max(apron)
   const verge=loose(edge.y).mul(plaza.oneMinus()).max(lake).mul(river.shore.oneMinus())
 
   // Keep the full fitted ballast shoulders along the twin railway axes.
@@ -188,11 +193,17 @@ function alluvium(stage,street,rock,edge){
   const trail=sward(fields,p.xz,p.y)
   const returnToSoil=trail.base.mul(trail.detail).mul(mix(1,sheen,trail.grass))
   const middle=fade(.03,.23,walk.add(scatter)).mul(trail.grass).mul(swept.oneMinus())
+  const flake=texture(rock,rotateField(p.xz,.387,.922).div(.74)).depth(0)
+  const pebble=centre(flake.a).mul(.84).add(centre(flake.b).mul(.47)).add(chip.mul(.42))
+  const crushed=horizontal(rotateField(centre(flake.rg),.387,-.922))
+  const path=fade(.76,.999,walk).mul(upland)
+  const aggregate=gravelSlope.add(crushed.mul(path.mul(.91)))
   for(const m of [mats.path,mats.gravel]){
     const gravelBed=mix(m.colorNode.mul(.71),calcite,.64).mul(swept.mul(-.28).add(1))
-    const trace=mix(gravelBed,returnToSoil,middle.mul(.35))
+    const compact=gravelBed.mul(mix(vec3(1),vec3(.94,.89,.82).mul(pebble.add(1).max(.38)),path))
+    const trace=mix(compact,returnToSoil,middle.mul(path.mul(-.2).add(.35)))
     const shoulder=mix(gravel,trace,interior.mul(smoothstep(.3,.85,lane)))
-    const relief=mix(horizontal(fibres.mul(1.69)),gravelSlope.mul(swept.mul(-.47).add(1)),mineral)
+    const relief=mix(horizontal(fibres.mul(1.69)),aggregate.mul(swept.mul(-.47).add(1)),mineral)
     m.colorNode=mix(mix(returnToSoil,shoulder,mineral).mul(shade),m.colorNode,plaza)
     m.normalNode=mix(tilt(relief),m.normalNode,plaza).normalize()
     m.roughnessNode=mix(limeRough.sub(swept.mul(.119)),m.roughnessNode,plaza)
@@ -847,5 +858,6 @@ export async function dressLandscape(stage,net,street,yieldFrame,coverageJob){
   railway(stage,net,street.grain,rock,stock)
   await yieldFrame()
   sowBanks(net,edges.filter(e=>!e.walk),blocked,stock)
+  pathTufts(net,edges,lawn,blocked,stock)
   return {blocked,lawn,update:stock.update,car:stock.car,elevation:stock.elevation}
 }

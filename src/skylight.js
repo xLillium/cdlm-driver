@@ -1,8 +1,18 @@
 import * as T from 'three/webgpu'
-import {Fn,uniform,renderGroup,texture,texture3DLevel,vec2,vec3,positionWorld,normalWorldGeometry,
+import {Fn,If,uniform,renderGroup,texture,texture3DLevel,vec2,vec3,positionWorld,cameraPosition,normalWorldGeometry,
   dot,mix,log2,smoothstep} from 'three/tsl'
 import {compressed} from './assets.js'
 import {SkyAccess} from './sky-access.js'
+import {smooth} from './math.js'
+
+// Horizontal displacement of the shadow of a point on the crown.
+// Bound the cotangent at the horizon, retiring the extension at noon.
+export function crownShadow(sun,height,out=new T.Vector3()){
+  const horizontal=Math.hypot(sun.x,sun.z)
+  const reach=height/Math.max(sun.y,horizontal/3.6,.001)
+  const weight=smooth(.025,.12,sun.y)*(1-smooth(.22,.53,sun.y))
+  return out.set(-sun.x*reach,weight,-sun.z*reach)
+}
 
 function linear(image,name){
   image.name=name
@@ -30,11 +40,18 @@ export async function lightField(net){
     const at=p.xz.sub(vec2(x-spacing*.5,z-spacing*.5)).div(vec2(spacing*w,spacing*h))
     return texture3DLevel(volume,vec3(at,level.add(.5).div(d)),0)
   })
-  return {sample,access:new SkyAccess(net,bytes)}
+  // The volume is already ground-relative. Trace the solar ray through
+  // the measured leaf fraction at successively higher crown sections.
+  const leaves=(p,height)=>{
+    const at=p.sub(vec2(x-spacing*.5,z-spacing*.5)).div(vec2(spacing*w,spacing*h))
+    const slice=Math.log(1+(height-first)/base)/Math.log(ratio)
+    return texture3DLevel(volume,vec3(at,(slice+.5)/d),0).a
+  }
+  return {sample,leaves,access:new SkyAccess(net,bytes)}
 }
 
 export class Skylight {
-  constructor(stage,{sample,access}){
+  constructor(stage,{sample,leaves,access}){
     this.access=access
     // Offset out of the wall, then interpolate eight surrounding probes.
     this.at=sample
@@ -46,6 +63,7 @@ export class Skylight {
     const sky=this.sky=stage.skyIBL?stage.skyIBL.diffuse(vec3(0,1,0)).mul(1.16):
       uniform(new T.Vector3()).setGroup(renderGroup)
     const amount=this.amount=uniform(1).setGroup(renderGroup)
+    const shadow=this.shadow=uniform(new T.Vector3()).setGroup(renderGroup)
     const bent=field.gb.sub(128/255).mul(2/1.28)
     const skyFraction=field.r.add(dot(bent,normalWorldGeometry.xz).mul(.47)).clamp(0,1)
     this.openness=skyFraction
@@ -90,6 +108,9 @@ export class Skylight {
       return (m.isMeshStandardMaterial||m.isMeshStandardNodeMaterial||
         m.isMeshPhysicalNodeMaterial||m.isMeshLambertMaterial)&&m!==stage.mats.river
     }
+    const bank=builder=>stage.backend==='WebGPU'&&
+      [stage.mats.ground,stage.mats.vista,stage.mats.valley].includes(builder.material)
+    const tap=h=>leaves(positionWorld.xz.sub(shadow.xz.mul(h)),h)
     // The survey integrated sin²(horizon elevation) over 24 bearings.
     // Leaves occlude 54% of that integral. Alpha retains their unscaled
     // contribution. Subtract the first open-sky harmonic on the solar
@@ -102,8 +123,17 @@ export class Skylight {
       const threshold=altitude.mul(.58).add(.105)
       const toward=dot(bent,s.xz)
       const canopy=field.a.sub(toward.mul(2.15))
-      const trees=smoothstep(threshold.sub(.09),threshold.add(.28),canopy)
+      let trees=smoothstep(threshold.sub(.09),threshold.add(.28),canopy)
         .mul(smoothstep(.035,.19,field.a)).mul(.78)
+      if(bank(builder)){
+        const shade=trees.toVar()
+        If(shadow.y.greaterThan(0),()=>{
+          const plume=tap(2).max(tap(4.5)).max(tap(7)).max(tap(10))
+          const projected=smoothstep(.18,.56,plume).mul(.96)
+          shade.assign(mix(shade,shade.mul(.48).max(projected),shadow.y))
+        })
+        trees=shade
+      }
       const solid=field.r.oneMinus().sub(field.a.mul(.54))
       const streets=smoothstep(threshold,threshold.add(.42),solid.sub(toward))
         .mul(smoothstep(.09,.33,solid)).mul(.57)
@@ -112,7 +142,24 @@ export class Skylight {
       return trees.max(streets).mul(ground).mul(amount).oneMinus()
     })()
     const pipeline=stage.renderer.contextNode.value
-    pipeline.getAO=(ao,builder)=>applies(builder)?(ao?ao.mul(visibility):visibility):ao
+    // At sunset the warm sky is a directional source too. Shift part of
+    // the canopy occlusion out from under the trunk beyond the depth maps.
+    const bankSky=Fn(()=>{
+      const delta=positionWorld.sub(cameraPosition),r2=dot(delta,delta)
+      const access=visibility.add(0).toVar()
+      If(shadow.y.greaterThan(0).and(r2.greaterThan(113*113)),()=>{
+        const crown=smoothstep(.16,.54,tap(3.25).max(tap(8.75)))
+        const shift=field.a.mul(.28).sub(crown.mul(.56))
+        const fade=smoothstep(113*113,139*139,r2).mul(shadow.y).mul(amount)
+        access.mulAssign(shift.mul(fade).add(1))
+      })
+      return access
+    })()
+    pipeline.getAO=(ao,builder)=>{
+      if(!applies(builder))return ao
+      const light=bank(builder)?bankSky:visibility
+      return ao?ao.mul(light):light
+    }
     const illumination=moving=>bounce.add(stage.lamps.diffuse.add(moving).div(visibility))
     const fixed=illumination(stage.passing.solid)
     const street=illumination(stage.passing.paving)
@@ -130,6 +177,7 @@ export class Skylight {
   }
   update(){
     const {sun,hemisphere}=this.stage
+    crownShadow(this.stage.daylight.sun,1,this.shadow.value)
     const direct=sun.intensity*(.38+.62*this.stage.sunVector.y)
     this.sun.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(direct)
     if(!this.stage.skyIBL)this.sky.value.copy(this.stage.colour.vault).multiplyScalar(hemisphere.intensity)
