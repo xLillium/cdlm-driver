@@ -1,7 +1,8 @@
 import sites from './landmarks.json'
 import * as T from 'three/webgpu'
 import {sunSplits} from './sun-splits.js'
-import {repairRoofSeams} from './roof-seams.js'
+import {groundRoofFixtures,repairRoofSeams} from './roof-seams.js'
+import {fitHedges} from './foliage-craft.js'
 import {clearEntrance} from './gateway.js'
 import {transportOptions} from './transport.js'
 import {pmremTexture,renderGroup,uniform} from 'three/tsl'
@@ -181,13 +182,17 @@ export class Stage {
     if(surfaces){
       const [{dressStreetscape},{dressStreets},{dressPlazas},{dressTown},{dressResidential},{dressLandscape}]=surfaces
       repairRoofSeams(this.batches)
+      const seams=[]
+      const roofs=groundRoofFixtures(this.batches,(a,b,grade)=>seams.push([a,b,grade]))
+      const hedges=fitHedges(this)
       for(const site of this.landmarks)this.practicals.survey(site)
       commerce=surveyCommerce(this)
       this.streetscape=dressStreetscape(this,net)
       const streets=dressStreets(this,net)
       this.plazas=dressPlazas(this,net,streets)
       await dressTown(this,net)
-      this.residential=dressResidential(this,net)
+      this.residential=dressResidential(this,net,seams)
+      Object.assign(this.residential,{roofs,hedges})
       this.landscape=dressLandscape(this,net,streets)
       this.water.inlandSurvey()
       this.woodland.groundCover()

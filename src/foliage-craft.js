@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {Fn,attribute,float,mix,normalMap,positionGeometry,positionLocal,renderGroup,
   smoothstep,texture,uniform,uv,vec2,vec3,vec4} from 'three/tsl'
-import {clamp,mix as lerp,random,TAU} from './math.js'
+import {clamp,Grid,lineSegment,mix as lerp,project,random,TAU} from './math.js'
 
 // Bake a periodic tangent-space field once. The nursery unwraps each
 // branch around U, with V following the limb at 0.49 turns per metre.
@@ -174,9 +174,12 @@ const pigments={
 export function nursery(name,core,foliage,clipped){
   const rng=random(617+Object.keys(pigments).indexOf(name))
   const shoots=new Shoots(),tint=pigments[name]
-  if(name==='Abelia'){
+  if(name==='Abelia'||clipped){
     // Reserve blossoms for the short terminal sprays. On a full-size
     // nursery card the same painted flowers would be nearly 15 cm wide.
+    // Charmille also exports flower cards, including on the vertical
+    // flanks. Their pale diagonal petals repeat every 2.4 m. Move the
+    // complete cards to the leaf quadrant, including their alpha masks.
     const {uv}=foliage.attributes
     for(let i=0;i<uv.count;i++)if(uv.getY(i)<.5)uv.setY(i,uv.getY(i)+.5)
   }
@@ -203,7 +206,112 @@ export function nursery(name,core,foliage,clipped){
   }
   core.computeBoundingSphere()
   const wax=name==='Laurier'?.115:name==='Abelia'?.089:name==='Troene'?.047:.018
-  return shoots.geometry(foliage,wax)
+  const tips=shoots.geometry(foliage,wax)
+  if(clipped){
+    // Roll the projecting end sprays back into the cut face. Reserve
+    // 1.28 local metres either side of the centre for the solid and tips.
+    const p=tips.attributes.position
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),z=p.getZ(i)
+      if(Math.abs(x)>1.19)p.setX(i,Math.sign(x)*(1.19+.09*Math.tanh((Math.abs(x)-1.19)/.09)))
+      if(Math.abs(z)>.47)p.setZ(i,Math.sign(z)*(.47+.09*Math.tanh((Math.abs(z)-.47)/.09)))
+    }
+  }
+  return tips
+}
+
+// Intersect the actual oriented lid with the swath swept by the leaves.
+// Projecting the entire wall onto the hedge trims metres off acute joins.
+function wallInterval(p,i,x,z,u,v,width){
+  let l=Infinity,r=-Infinity
+  let a,b
+  for(let k=0;k<=4;k++){
+    const j=i+48+3*(k%4),dx=p[j]-x,dz=p[j+2]-z,s=dx*u+dz*v,d=dz*u-dx*v
+    if(Math.abs(d)<=width){l=Math.min(l,s);r=Math.max(r,s)}
+    if(k)for(const edge of [-width,width])if((d<edge)!==(b<edge)){
+      const hit=a+(s-a)*(edge-b)/(d-b)
+      l=Math.min(l,hit);r=Math.max(r,hit)
+    }
+    a=s;b=d
+  }
+  if(l<=r)return [l-.052,r+.052]
+}
+
+// Each clipped module is a graded 2.4 m run. The foundation exported by
+// enclosures.py shares its centre and bearing. Inset that prism inside the
+// root collar. Independent walls and piers instead stop the living run.
+export function fitHedges({plants,batches}){
+  const counts={footings:0,ends:0,splits:0,occluded:0}
+  if(!plants)return counts
+  const masonry=new Grid(5)
+  for(const {obj,part:{pos:p}} of batches){
+    if(!/^enclosures \/ (gardenWall|rubble)$/.test(obj.name))continue
+    for(let i=0;i+59<p.length;i+=60){
+      const a=i+48,x=(p[a]+p[a+6])*.5,z=(p[a+2]+p[a+8])*.5
+      const w=Math.hypot(p[a]-p[a+3],p[a+2]-p[a+5])
+      const length=Math.hypot(p[i+3]-p[i],p[i+5]-p[i+2])
+      masonry.rect(x,z,x,z,{p,i,w,x,z},Math.hypot(w,length)*.5+2.6)
+    }
+  }
+  for(const cell of plants.cells.values())for(const {x,z,group,matrix} of cell){
+    if(group>1)continue
+    const m=matrix.elements,half=1.2*Math.hypot(m[0],m[2]),width=Math.hypot(m[8],m[10])
+    const u=m[0]*1.2/half,v=m[2]*1.2/half
+    // Shear the slope along the baseline instead of leaning the crown
+    // through the next gate pier. Both LODs share this exact transform.
+    m[5]=Math.hypot(m[4],m[5],m[6]);m[4]=m[6]=0
+    for(const wall of masonry.at(x,z)){
+      const {p,i,w,x:a,z:b}=wall
+      if(Math.abs(p[i+10]-p[i+1]-.405)<.0003&&Math.hypot(a-x,b-z)<.001){
+        wall.footing=true
+        const shrink=Math.max(0,1-.42*width/w)
+        if(shrink>0){
+          for(let j=i;j<i+60;j+=3){
+            const d=((p[j+2]-z)*u-(p[j]-x)*v)*shrink
+            p[j]+=v*d;p[j+2]-=u*d
+          }
+          counts.footings++
+        }
+      }
+    }
+  }
+  for(const [id,cell] of plants.cells){
+    const fitted=[]
+    for(const row of cell){
+      const {x,z,group,matrix}=row
+      if(group>1){fitted.push(row);continue}
+      const m=matrix.elements,scale=Math.hypot(m[0],m[2]),half=1.28*scale
+      const u=m[0]/scale,v=m[2]/scale,width=.56*Math.hypot(m[8],m[10])+.052
+      const rise=Math.abs(m[1])*1.28
+      let spans=[[-half,half]]
+      for(const {p,i,footing} of masonry.at(x,z)){
+        if(footing||Math.min(p[i+1],p[i+4])>m[13]+rise+m[5]*1.85||
+           Math.max(p[i+7],p[i+10])<m[13]-rise-.05)continue
+        const cut=wallInterval(p,i,x,z,u,v,width)
+        if(!cut||cut[0]>=half||cut[1]<=-half)continue
+        const next=[]
+        for(const [a,b] of spans){
+          if(cut[0]-a>.21)next.push([a,Math.min(cut[0],b)])
+          if(b-cut[1]>.21)next.push([Math.max(cut[1],a),b])
+        }
+        spans=next
+      }
+      if(!spans.length){counts.occluded++;continue}
+      if(spans.length===1&&spans[0][0]===-half&&spans[0][1]===half){fitted.push(row);continue}
+      counts.ends++
+      counts.splits+=spans.length-1
+      for(const [a,b] of spans){
+        const transform=matrix.clone(),t=transform.elements
+        for(let j=0;j<3;j++){
+          t[12+j]+=(a+b)*.5/scale*m[j]
+          t[j]*=(b-a)*.5/half
+        }
+        fitted.push({...row,x:t[12],z:t[14],matrix:transform})
+      }
+    }
+    plants.cells.set(id,fitted)
+  }
+  return counts
 }
 
 // Read the packed, world-space Buis stream once. Store a compact row for
@@ -224,6 +332,18 @@ export class Topiary {
     const active=smoothstep(root.w.sub(6),root.w,distance).oneMinus()
     material.positionNode=mix(root.xyz,material.positionNode??positionLocal,active)
     this.mesh=woodland.batch(sprays.geometry(),material,16384,true)
+    // Landmark boxwood is a separate growth layer. Account for the full
+    // spun spray, including the 34 mm coping overhang and wind excursion.
+    this.radius=0
+    for(let i=0;i<sprays.position.length;i+=3)
+      this.radius=Math.max(this.radius,p.fromArray(sprays.position,i).length())
+    this.walls=new Grid(4)
+    for(const q of woodland.net.map.quarters??[])for(const solid of q.solids){
+      if(!['Muret','Pilier','Portail'].includes(solid.name))continue
+      const {ring}=solid
+      for(let i=0;i<ring.length;i++)
+        this.walls.segment(lineSegment(...ring[i],...ring[(i+1)%ring.length],solid),this.radius*1.29+.08)
+    }
   }
   seed(mesh,cedar){
     const rng=random(1367),{color}=mesh.geometry.attributes
@@ -233,13 +353,21 @@ export class Topiary {
         const x=Math.floor(p.x/8),z=Math.floor(p.z/8),key=x+z*65536
         let cell=this.cells.get(key)
         if(!cell)this.cells.set(key,cell={x:x*8+4,z:z*8+4,rows:[]})
-        const s=.71+.58*rng(),c=.64+.48*color.getY(i)
-        cell.rows.push(p.x,p.y,p.z,n.x,n.y,n.z,rng()*TAU,s,
+        let s=.71+.58*rng()
+        const c=.64+.48*color.getY(i),spin=rng()*TAU
+        for(const wall of this.walls.at(p.x,p.z)){
+          const t=project(wall,p.x,p.z),{base,top}=wall.feature
+          const gap=Math.hypot(wall.x+t*wall.dx-p.x,wall.z+t*wall.dz-p.z,Math.max(0,base-p.y,p.y-top-.06))
+          s=Math.min(s,(gap-.076)/this.radius)
+        }
+        if(s<.105)return
+        cell.rows.push(p.x,p.y,p.z,n.x,n.y,n.z,spin,s,
           c*(.7+.29*color.getX(i)),c,c*(.78+.22*color.getZ(i)))
       })
     }
   }
   pack(){
+    this.walls=null
     for(const cell of this.cells.values())cell.rows=new Float32Array(cell.rows)
   }
   update(focus){

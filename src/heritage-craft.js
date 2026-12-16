@@ -6,6 +6,7 @@ import {Fn,If,Loop,Break,Return,attribute,globalId,storageTexture,texture,textur
 import {reflectedStreet} from './artisan.js'
 import {markCommerce,commercialFinish,satinLimit} from './commerce-craft.js'
 import {markCivic,civicFinish,masts} from './civic-craft.js'
+import {Grid} from './math.js'
 
 // Peak-to-trough relief in metres. The UV Jacobian supplies the actual
 // scale of the cut, including the stretched blocks around tapered piers.
@@ -350,7 +351,61 @@ function leaded(stage,m){
   return m
 }
 
-function panels(stage,m,maps,response,above){
+// Bake distance to the first real overhang in metres. Balcony ceilings,
+// return sills and the eave slab have downward-facing triangles in the
+// two mineral streams. A probe 22 mm outside the wall cannot hit itself.
+// Do this before the high LOD is merged into the town-wide atlas.
+function housingContact(parts,streams,survey){
+  if(!parts)return
+  const owns=m=>['residence','motte'].includes(survey.names.get(m))&&
+    ['Crepi','Beton'].includes(kindOf(m.material))
+  if(!parts.some(({mesh})=>owns(mesh)))return
+  const ceilings=new Grid(4),rows=[]
+  const {position,normal,color}=streams
+  const points=position.array
+  const marks=new Float32Array(position.count*2)
+  let start=0
+  for(const {mesh} of parts){
+    const end=start+mesh.geometry.attributes.position.count
+    if(owns(mesh)){
+      rows.push({mesh,start,end})
+      const f=mesh.geometry.index.array
+      for(let j=0;j<f.length;j+=3){
+        if(normal.getY(start+f[j])>-.8)continue
+        const a=3*(start+f[j]),b=3*(start+f[j+1]),c=3*(start+f[j+2])
+        const x=points[a],z=points[a+2],dx=points[b]-x,dz=points[b+2]-z
+        const u=points[c]-x,v=points[c+2]-z,det=dx*v-dz*u
+        if(Math.abs(det)<.013)continue
+        ceilings.rect(x+Math.min(0,dx,u),z+Math.min(0,dz,v),x+Math.max(0,dx,u),z+Math.max(0,dz,v),
+          {x,z,dx,dz,u,v,det,y:points[a+1],dy:points[b+1]-points[a+1],h:points[c+1]-points[a+1]},.025)
+      }
+    }
+    start=end
+  }
+  const plinth=new Set([0xc4bcad,0xcac1ae,0xd1a968,0xc69e5b]),dye=new T.Color()
+  for(const {mesh,start,end} of rows){
+    const slab=kindOf(mesh.material)==='Beton'
+    for(let i=start;i<end;i++){
+      dye.fromBufferAttribute(color,i)
+      const red=dye.r>.24&&dye.g<dye.r*.43&&dye.b<dye.g
+      marks[2*i]=slab?3:plinth.has(dye.getHex())?4:red?2:1
+      const x=position.getX(i)+.022*normal.getX(i),z=position.getZ(i)+.022*normal.getZ(i)
+      const y=position.getY(i)
+      let gap=12
+      if(Math.abs(normal.getY(i))<.12)for(const t of ceilings.at(x,z)){
+        const a=x-t.x,b=z-t.z,s=(a*t.v-b*t.u)/t.det,r=(b*t.dx-a*t.dz)/t.det
+        if(s<-.002||r<-.002||s+r>1.002)continue
+        const delta=t.y+t.dy*s+t.h*r-y
+        if(delta>-.015)gap=Math.min(gap,Math.max(0,delta))
+      }
+      marks[2*i+1]=gap
+    }
+  }
+  streams.siteLoggia=new T.BufferAttribute(marks,2)
+  return attribute('siteLoggia','vec2')
+}
+
+function panels(stage,m,maps,response,above,loggia){
   const {kinds,color,detail}=maps
   const style=color.isDataArrayTexture?attribute('siteLayer','vec2').toVarying().setInterpolation('flat'):null
   const layer=style?.x.toInt()
@@ -364,12 +419,14 @@ function panels(stage,m,maps,response,above){
     height=height.add(is(key).mul(relief[key]))
     active=active.add(is(key))
   }
+  const housing=loggia?smoothstep(0,.5,loggia.x):float(0)
+  const concrete=is('Beton').mul(housing)
   const ray=reliefRay(response,layer,height,stage.optics.sunDir)
   const base=ray.read(color).rgb,finish=ray.read(detail).rgb,orm=ray.read(response)
   const plaster=is('Crepi')
   const cavity=orm.a.mul(active).mul(plaster.mul(-.91).add(1))
   const wall=active.sub(roof)
-  const micro=grain(stage,mix(vec3(.81),vec3(2.31,.23,2.31),wood)).mul(wall)
+  let micro=grain(stage,mix(vec3(.81),vec3(2.31,.23,2.31),wood)).mul(wall)
   const lime=mix(base,vec3(.765,.735,.668),plaster.mul(.61))
   const stone=facade(stage,above,lime,cavity,ashlar,wood,micro)
   // Four embedded rack feet, at the surveyed pitch on the brick apron.
@@ -394,15 +451,45 @@ function panels(stage,m,maps,response,above){
     rough=mix(rough,slate.gloss,roof)
     slope=slope.add(slate.tilt.mul(roof))
     sheen=slate.sheen.mul(roof)
-    satinLimit(m,roof)
   }
+  if(loggia){
+    const accent=loggia.x.sub(2).abs().lessThan(.25).select(1,0)
+    const baseCourse=loggia.x.greaterThan(3.5).select(1,0)
+    const structural=concrete.max(baseCourse)
+    const vertical=smoothstep(.09,.47,n.y.abs()).oneMinus()
+    const soffit=smoothstep(.58,.93,n.y.negate())
+    const overhang=smoothstep(0,.29,loggia.y).oneMinus().pow2().mul(vertical)
+    const toe=smoothstep(.01,.24,above).oneMinus().mul(vertical)
+    const joint=smoothstep(.01,.128,above).oneMinus().mul(vertical)
+    // Keep broad walls clean. The only runs in the mineral paint begin
+    // at a measured overhead edge or the contact with the garden soil.
+    const along=vec3(n.z,0,n.x.negate())
+    const s=vec2(dot(p,along),p.y)
+    const drip=texture(stage.mats.render.map,s.mul(vec2(1.69,.13))).g
+    const damp=overhang.mul(.08).add(toe.mul(.125)).mul(smoothstep(.71,.91,drip).oneMinus())
+    const falloff=overhang.mul(.28).add(soffit.mul(.24)).add(joint.mul(.28)).add(damp).min(.62)
+    const sand=texture(stage.civicAtlas,mix(p.xz,s,vertical).mul(.81)).depth(3)
+    const pores=along.mul(sand.r.sub(.5)).add(vec3(0,sand.g.sub(.5),0))
+    micro=micro.add(pores.mul(housing).mul(vertical).mul(structural.mul(.37).add(1.16)))
+    const plasterTone=vec3(.779,.754,.704).mul(sand.b.sub(.5).mul(.26).add(1))
+    const render=mix(plasterTone,vec3(.824,.68,.573),accent)
+    const cement=mix(base,vec3(.479,.462,.421),baseCourse.mul(.57).add(concrete.mul(.27)))
+    const finishTone=mix(render,cement,structural).mul(falloff.oneMinus())
+    const grit=sand.a.sub(.5).mul(structural.mul(.29).add(.08))
+    pigment=mix(pigment,finishTone.mul(grit.add(1)),housing)
+    ao=mix(ao,falloff.mul(-.87).add(1),housing)
+    rough=mix(rough,orm.g.mul(.34).add(.584).sub(damp.mul(.24)).sub(grit.mul(.61)),housing)
+    slope=slope.mul(housing.mul(.29).add(1))
+  }
+  if(loggia||kinds.includes('Ardoise')||kinds.includes('Tuile'))satinLimit(m,roof.max(housing))
   const shoulder=smoothstep(.02,.18,orm.r).oneMinus().mul(ashlar)
     .mul(smoothstep(.048,.17,finish.rg.sub(.5).length()))
   m.colorNode=pigment.mul(tint).mul(shoulder.mul(.18).add(1))
   m.aoNode=ao
   const tangent=normalMap(vec3(slope.mul(.5).add(.5),finish.b),vec2(m.normalScale.x,m.normalScale.y))
   m.normalNode=tangent.add(toView(micro).mul(.93)).normalize()
-  m.roughnessNode=mix(orm.g,filtered(rough,vec3(slope,0).add(micro)),active)
+  const aa=loggia?fwidth(micro).length().mul(.28).min(.15).mul(housing):float(0)
+  m.roughnessNode=mix(orm.g,filtered(rough.add(aa),vec3(slope,0).add(micro)),active.max(concrete))
   m.metalnessNode=orm.b
   if(kinds.some(k=>['Tuffeau','Mineral','Soubassement','Crepi'].includes(k)))
     m.emissiveNode=stage.practicals.portals()
@@ -555,7 +642,7 @@ export function heritageCraft(stage,net,survey){
         for(const t of [maps.color,maps.detail,maps.response])stage.renderer.initTexture(t)
         fields.set(maps.response,reliefField(maps))
       }
-      panels(stage,m,maps,fields.get(maps.response).dst,above)
+      panels(stage,m,maps,fields.get(maps.response).dst,above,housingContact(parts,streams,survey.civic))
     }
     dressed.set(source,m)
     return m
