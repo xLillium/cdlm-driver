@@ -34,6 +34,9 @@ export class RoadShutter {
   frame=0
 
   track(camera,pose,d,enabled,mode,dt=1/60,model,active){
+    // Sample the pose and FOV on the same tick, independent of wet-street
+    // or mirror updates. Three's Camera also rebuilds matrixWorldInverse.
+    camera.updateMatrixWorld()
     const t=this.travel.value.set(0,0,0,0)
     this.count=0
     const expose=enabled&&dt>0&&dt<.25
@@ -45,7 +48,10 @@ export class RoadShutter {
     // A held pose (also used for fixed exposures) has no two distinct
     // positions. Reconstruct the translation from the signed body velocity.
     const held=cut||this.centre.set(pose.x,pose.y,pose.z).equals(this.lastCentre)
-    const moving=smooth(held?4:1.5,13,speed)
+    // Shorten the physical exposure through town. Even at 9 m/s the near
+    // verge can travel 30 pixels a frame. Keep the full high-speed sweep
+    // and the independent response to a deliberate camera pan.
+    const moving=smooth(held?4:1.5,13,speed)*(.17+.83*smooth(8,16,speed))
     // Let the chase spring settle after a cut without opening the shutter
     // for subpixel pitch corrections. A deliberate look-around still pans.
     const opening=Math.max(moving,smooth(.16,.6,angular))

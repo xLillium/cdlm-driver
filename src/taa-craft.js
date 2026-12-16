@@ -46,6 +46,7 @@ fn taaHistory(q: vec2f, inv: vec2f, src: texture_2d<f32>, tap: sampler) -> vec3f
 
 const resolve=wgslFn(`
 fn taaResolve(p: vec2i, size: vec2f, c: vec4f, center: vec3f, sum: vec3f, square: vec3f,
+              low: vec3f, high: vec3f, farthest: f32,
               at: vec2f, clip: vec4f, layer: f32, nearest: f32, phase: vec4f, offset: vec2f,
               src: texture_2d<f32>, tap: sampler) -> vec4f {
   // History is always on the unjittered native grid. Subtract the motion
@@ -77,19 +78,24 @@ fn taaResolve(p: vec2i, size: vec2f, c: vec4f, center: vec3f, sum: vec3f, square
     let mean = sum/9.;
     let sigma = sqrt(max(square/9.-mean*mean,vec3f(0)));
     let moving = smoothstep(.035,.95,speed);
+    let travel = smoothstep(.35,.85,speed);
+    let fast = smoothstep(2.,11.,speed);
     // Test the footprint, not an interpolated range. A cable against
     // the sky may occupy just one of these four previous depth samples.
     let depths = textureGather(3,src,tap,q/size);
     let dz = abs(depths-clip.w);
     let zError = min(min(dz.x,dz.y),min(dz.z,dz.w))/(.023+.012*nearest);
-    let edge = smoothstep(.02,.12,(c.a-nearest)/nearest);
+    // Detect both sides of a thin moving silhouette. A single matching
+    // depth in the gather does not make the rest of that footprint valid.
+    let edge = smoothstep(.025,.12,(farthest-nearest)/nearest);
+    let mixed = smoothstep(.035,.16,max(max(dz.x,dz.y),max(dz.z,dz.w))/nearest);
     // A subpixel cable can change the MSAA depth sample on a static
     // camera. Its neighbourhood still supports it. A moving foreground
     // or a newly exposed plain wall has no such correspondence.
     let contrast = abs(center.x-history.x);
     let residual = abs(history.x-mean.x);
     let unsupported = smoothstep(1.6,3.8,residual/(sigma.x+.004));
-    let disoccluded = smoothstep(.65,2.,zError);
+    let disoccluded = smoothstep(.65,2.,zError*(1.+travel));
     let reject = disoccluded*max(moving,unsupported);
     let change = smoothstep(.008,.066,contrast);
     // Fine moving leaves and particles can have the correct camera
@@ -97,17 +103,20 @@ fn taaResolve(p: vec2i, size: vec2f, c: vec4f, center: vec3f, sum: vec3f, square
     let leaf = smoothstep(.001,.012,center.z)*smoothstep(.012,.062,sigma.x);
     let reactive = change*max(max(phase.w,.34*leaf),unsupported);
     let dynamic = select(0.,.81,layer>=13.);
-    let traffic = select(0.,.31,layer>0. && layer<13.);
-    let boundary = edge*moving*select(.16,.76,layer!=0.);
+    let traffic = select(0.,.31+.25*travel,layer>0. && layer<13.);
+    let boundary = travel*max(edge*(.56+.38*change),mixed*(.42+.5*change));
     let risk = max(max(dynamic,traffic),max(reactive,boundary));
-    let gamma = mix(mix(2.78,1.34,moving),.79,risk);
+    let gamma = mix(mix(mix(2.78,1.34,moving),.98,travel),.79,risk);
     // Clip along a ray in opponent space to preserve the hue of lamps.
     let radius = sigma*gamma+vec3f(.002,.0016,.0016);
     let diff = history-mean;
-    let r = abs(diff)/radius;
+    // Intersect the variance box with actual observations in the
+    // direction of the history ray. Retain the wide stationary window.
+    let bound = select(mean-low,high-mean,diff>vec3f(0));
+    let r = abs(diff)/mix(radius,min(radius,max(bound,vec3f(.00001))),travel);
     history = mean+diff/max(1.,max(r.x,max(r.y,r.z)));
-    let response = mix(.0625,.19,moving)+.075*smoothstep(3.,22.,speed);
-    alpha = max(alpha,min(.46,response*confidence));
+    let response = mix(.0625,.19,moving)+.54*fast;
+    alpha = max(alpha,min(.46+.32*fast,response*confidence));
     alpha = mix(alpha,1.,max(reject,risk));
   }
   let v = mix(history,center,alpha);
@@ -128,6 +137,7 @@ function kernel(stage,image,hdr,size,lens,count,phase,history,dst,grid){
     const c=textureLoad(hdr.value,p).toVar()
     const center=encode(c.rgb).toVar()
     const sum=center.toVar(),square=center.mul(center).toVar()
+    const low=center.toVar(),high=center.toVar(),farthest=c.a.toVar()
     const closest=vec3(pixel,c.a).toVar()
     // Share nine HDR reads for depth dilation and both colour moments.
     // Keep ties at the centre, important for flat signs and the horizon.
@@ -138,6 +148,9 @@ function kernel(stage,image,hdr,size,lens,count,phase,history,dst,grid){
       const v=encode(s.rgb).toVar()
       sum.addAssign(v)
       square.addAssign(v.mul(v))
+      low.assign(low.min(v))
+      high.assign(high.max(v))
+      farthest.assign(farthest.max(s.a))
       closest.assign(s.a.lessThan(closest.z).select(vec3(vec2(q),s.a),closest))
     }
     // At a continuous slope the centre's own depth is a better velocity
@@ -149,7 +162,8 @@ function kernel(stage,image,hdr,size,lens,count,phase,history,dst,grid){
     const mask=textureLoad(scene,ivec2(texel)).a.toVar()
     const {clip,layer}=previous(at,guide.z.max(.01),mask,lens)
     const offset=raster(pixel).add(.5).div(scale).add(jitter.xy.mul(size)).sub(pixel.add(.5))
-    const result=resolve(p,size,c,center,sum,square,at,clip,layer,guide.z,phase,offset,history,sampler(history))
+    const result=resolve(p,size,c,center,sum,square,low,high,farthest,
+      at,clip,layer,guide.z,phase,offset,history,sampler(history))
     textureStore(dst,p,result).toWriteOnly()
   })().compute(grid,[8,8,1]).setName('Temporal AA')
 }
