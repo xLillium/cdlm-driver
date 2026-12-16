@@ -138,11 +138,17 @@ export function plumeMaterial(mat,stage,map,depth,viewport){
     const thickness=field.a.mul(field.b.mul(water.select(1.64,.94)).add(water.select(.21,.56)))
     const facing=dot(n,sunlight.xyz).mul(.5).add(.5)
     const rim=n.z.oneMinus().mul(.76).add(field.a.oneMinus().mul(.41))
-    const transmit=exp(thickness.mul(facing.oneMinus()).mul(smoke.select(-3.48,-2.44)))
+    // Occlude the direct beam along the sun-facing column. The underside
+    // sees less sky but retains cool diffuse fill through the shadow.
+    const height=turn(local,basis.x,basis.y).y
+    const underside=smoothstep(-.28,.27,height.add(n.y.mul(.18))).oneMinus()
+    const path=smoke.select(facing.oneMinus().mul(4.62).add(underside.mul(.89)),facing.oneMinus().mul(2.44))
+    const transmit=exp(thickness.mul(path).negate())
     const day=night.oneMinus()
     const direct=day.mul(overcast.mul(-.69).add(1))
     const sky=mix(vec3(.39,.47,.59),vec3(.022,.038,.068),night)
       .mul(n.y.mul(smoke.select(.49,.34)).add(.89)).mul(rain.mul(-.13).add(1))
+      .mul(smoke.select(underside.mul(-.46).add(1.11),1))
     const key=vec3(.79,.74,.66).add(vec3(.12,-.22,-.38).mul(dusk))
     const sun=key.mul(facing.add(rim.mul(smoke.select(.81,.6))).add(sunlight.w.mul(.13))).mul(transmit).mul(direct)
     const pigment=dust.select(vec3(.99,.713,.42),water.select(vec3(.93,.978,1),vec3(.94,.955,.98)))
@@ -159,7 +165,10 @@ export function plumeMaterial(mat,stage,map,depth,viewport){
     // Once the core disperses, the same mass covers a larger projected
     // area. Without dilution a car turning through its own wake whites out.
     const dilution=radius.sub(.79).max(0).mul(1.63).pow2().add(1).reciprocal()
-    const dry=dust.select(2.82,thickness.mul(1.89).add(6.96)).mul(dilution)
+    // Concentrate the extra extinction in dense, newly released columns.
+    // The smoke dispersing behind the car retains its original falloff.
+    const fresh=smoothstep(.096,.38,wake.z).oneMinus().mul(smoothstep(.12,.74,thickness))
+    const dry=dust.select(2.82,thickness.mul(1.89).add(6.96).add(fresh.mul(8.7))).mul(dilution)
     const density=props.y.mul(thickness).mul(water.select(3.03,dry))
     let opacity=exp(density.negate()).oneMinus().mul(near)
     if(depth){

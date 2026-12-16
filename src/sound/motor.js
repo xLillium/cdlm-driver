@@ -67,6 +67,8 @@ export class Motor {
     this.air = new Band(920, .84, rate)
     this.cover = new Band(186, 1.35, rate)
     this.cam = new Band(1820, 1.7, rate)
+    this.presenceL = new Band(1980, 1.18, rate)
+    this.presenceR = new Band(1980, 1.18, rate)
     this.glass = pole(574, rate)
     this.glassL = this.glassR = 0
     this.inlet = this.whine = this.biasL = this.biasR = this.note = 0
@@ -75,6 +77,7 @@ export class Motor {
     this.slide = pole(5.2, rate)
     this.lift = decay(.38, rate)
     this.nextPop = this.combustion = 0
+    this.afterfire = false
     this.fuel = new Noise(seed + 626)
     this.shiftTime = this.down = this.overrun = this.load = this.lastGas = 0
     this.rev = 940
@@ -94,7 +97,10 @@ export class Motor {
     // unburned charge before metering it back out on the sample clock.
     const lift = this.lastGas - throttle
     if (lift > 0 && rpm > 2300 && !frame.park) {
-      if (this.overrun < .1) this.nextPop = this.rate * (.053 + this.fuel.next() * .018)
+      if (this.overrun < .1) {
+        this.nextPop = this.rate * (.063 + this.fuel.next() * .035)
+        this.afterfire = false
+      }
       this.overrun = Math.min(1, this.overrun + lift * (.67 + .43 * clamp01((rpm - 2300) / 2800)))
     } else if (throttle > .56 || rpm < 1700 || frame.park) this.overrun = 0
     this.lastGas = throttle
@@ -105,6 +111,7 @@ export class Motor {
     if (this.down && this.rev > 1650) {
       this.overrun = Math.max(.68, this.overrun)
       this.nextPop = this.shiftTime + this.rate * .024
+      this.afterfire = false
     }
   }
   render(left, right) {
@@ -148,11 +155,15 @@ export class Motor {
       // the same line as the cylinders, followed by a short turbulent burn.
       if (this.overrun > .14 && --this.nextPop <= 0 && this.load < .4 && !shifting) {
         const side = this.fuel.next() < 0 ? 0 : 1
-        const charge = (.54 + this.overrun) * (1.34 + .73 * this.fuel.next())
+        const charge = (.54 + this.overrun) * (1.31 + .81 * this.fuel.next()) * (this.afterfire ? .67 : 1)
+        pipes[side].burn = decay(.0108 + .0053 * this.fuel.next(), rate)
         pipes[side].pop += charge
-        impulse[side][this.head] += charge * 1.19
+        impulse[side][this.head] += charge * (1.15 + .23 * this.fuel.next())
+        // A pocket left in the collector can light once more before the
+        // next charge arrives. Lengthen the quiet gaps as the pipes cool.
+        this.afterfire = !this.afterfire && this.overrun > .24 && this.fuel.next() < -.32
         const gap = .5 + .5 * this.fuel.next()
-        this.nextPop = rate * (.024 + gap * gap * (.29 - .14 * this.overrun))
+        this.nextPop = rate * (this.afterfire ? .021 + .026 * gap : .061 + gap * gap * (.338 - .133 * this.overrun))
         this.overrun *= .92
       }
       const l = impulse[0][this.head], r = impulse[1][this.head]
@@ -179,8 +190,13 @@ export class Motor {
       const scale = this.level * (.366 - .089 * revs + .09 * this.load * this.load)
       const width = .196 - .125 * this.cabin
       const middle = centre + .5 * (a + b) * (1 - .24 * this.bonnet)
-      const outL = scale * drive(middle + (a - b) * width)
-      const outR = scale * drive(middle - (a - b) * width)
+      // Take the edge off the combined cam and port resonance after
+      // saturation. Leave the low firing orders and part throttle alone.
+      const soften = .32 * clamp01((this.load - .64) / .36) * clamp01((revs - .59) / .33)
+      const rawL = scale * drive(middle + (a - b) * width)
+      const rawR = scale * drive(middle - (a - b) * width)
+      const outL = rawL - soften * this.presenceL.tick(rawL)
+      const outR = rawR - soften * this.presenceR.tick(rawR)
       // Filter the entire interior mix including induction and gear mesh.
       this.glassL += this.glass * (outL - this.glassL)
       this.glassR += this.glass * (outR - this.glassR)

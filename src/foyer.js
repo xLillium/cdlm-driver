@@ -92,7 +92,7 @@ function room(kind,w,h,depth){
   for(let j=0;j<depth;j+=74){
     top.rect(0,j,w,17,'#513023');top.rect(0,j+14,w,2,'#855c39')
   }
-  floor.light(w*.57,depth*.43,180,'#ffca8866')
+  floor.light(w*.57,depth*.43,180,vault?'#ffca8866':'#fff0d766')
   back.masonry()
   const {rect,light,line,poster,map,label}=back
   if(vault){
@@ -116,10 +116,10 @@ function room(kind,w,h,depth){
     }
     label('ACCUEIL',310,97,16,'#f8da88')
   }else if(attic){
-    rect(0,0,w,h,'#694127')
-    for(let i=0;i<w;i+=12)rect(i,0,1.5,h,'#40281d')
+    rect(0,0,w,h,'#806d58')
+    for(let i=0;i<w;i+=12)rect(i,0,1.5,h,'#4e4034')
     for(const x of [84,286]){
-      light(x,76,108,'#ffb044');light(x,76,43,'#fff8bc')
+      light(x,76,108,'#ffe9c9');light(x,76,43,'#fffdf3')
       line([[x-85,140],[x-24,0]],'#341e15',12)
     }
   }else{
@@ -128,7 +128,7 @@ function room(kind,w,h,depth){
     map(363,79)
     poster(593,79,'#226d73','LA LOIRE');poster(739,73,'#a04232','TOURAINE')
     poster(959,76,'#335978','LANGEAIS');poster(853,76,'#bc7335','VILLANDRY')
-    for(const x of [130,455,689,934])light(x,74,177,'#ffdf965e')
+    for(const x of [130,455,689,934])light(x,74,177,'#fff3db5e')
   }
   const cube=new T.CubeTexture([side.canvas,side.canvas,top.canvas,floor.canvas,back.canvas,back.canvas])
   cube.name='Loire · '+kind

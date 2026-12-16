@@ -121,7 +121,15 @@ function glazing(stage){
     const room=attic.select(base,layer(hall.select(base,desk),art.pendants,.86))
     const {night,dusk}=stage.optics
     const lamps=night.add(dusk.mul(.68)).clamp()
-    const wash=mix(vec3(.158,.176,.221),kelvin(2950).mul(.414),lamps)
+    // Remove the warm bounce painted into the office before applying
+    // the lamp once in linear light. The separate vaulted hall keeps its
+    // own illumination and the daylight transmission is unchanged.
+    // The oak returns bounce more amber into the outer bays than the
+    // pale map and lime walls in the centre of the room.
+    const oak=smoothstep(.55,3.23,start.x.abs())
+    const balance=attic.select(vec3(1,.614,.393),mix(vec3(1,.935,.478),vec3(1,.777,.415),oak))
+    const gold=kelvin(2900).div(balance).mul(.396)
+    const wash=mix(vec3(.158,.176,.221),hall.select(kelvin(2950).mul(.414),gold),lamps)
     const well=smoothstep(.03,1.36,depth).mul(.43).add(.57)
     const lintel=span.y.sub(q.y)
     const shade=smoothstep(.015,.38,lintel).mul(.42).add(.58)
@@ -144,7 +152,8 @@ function glazing(stage){
     const sky=stage.skylight.sky.mul(high.mul(.86).add(.31))
     const image=mix(street,sky,blur).mul(vec3(1.19,1.46,1.77)).add(sky.mul(.57))
     const f=dot(eye,surface).abs().clamp().oneMinus().pow(5).mul(.958).add(.042)
-    const fresnel=f.mul(2).div(f.add(1))
+    const endBay=id.equal(0).and(pane.w.greaterThan(3))
+    const fresnel=f.mul(2).div(f.add(1)).mul(endBay.select(lamps.mul(.19).add(.81),1))
     const seal=smoothstep(.002,.122,distance).mul(.65).add(.35)
     const glint=sky.mul(lip).mul(.21)
     return mix(inside.mul(seal),image,fresnel).add(glint)

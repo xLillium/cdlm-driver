@@ -125,7 +125,7 @@ export class CameraRig {
     const corner=moving*handsFree
     const outside=clamp(ay*.096+omega*.91-slip*.84,-.95,.95)
     const swing=this.swing.follow(corner*outside,10.8,dt,snap)
-    const angleLimit=cockpit?.209:wide?.177:.19
+    const angleLimit=cockpit?.162:wide?.177:.19
     const intent=Math.tanh(steer*1.94+omega*1.21+ay*.109+slip*.83)
     const lead=this.gaze.follow(corner*angleLimit*intent,16,dt,snap)
 
@@ -157,10 +157,11 @@ export class CameraRig {
         // Brace against the seat as the driver turns to the apex. Limit
         // forward belt travel here so the wheel badge stays in frame even
         // under trail braking, without changing the horizontal sightline.
-        const brace=smooth(.035,.158,Math.abs(lead))
+        const left=smooth(.018,.112,lead)
+        const brace=Math.max(left,smooth(.035,.158,Math.abs(lead)))
         const drop=vertical*.39-.27*heave+pitch*.13
-        pos.x+=clamp(swing*.029+side*.36,-.03,.03)
-        pos.y+=clamp(drop-Math.min(0,drop)*brace*.42,-.023,.017)
+        pos.x+=clamp(swing*.029+side*.36+.009*left,-.03,.03)
+        pos.y+=clamp(drop-Math.min(0,drop)*brace*.42-.011*left,-.023,.017)
         pos.z+=clamp(mix(lag*.054,.031,brace*.94)+shift*.009,-.045,.032)
       }else{
         pos.x+=clamp(side*.48,-.018,.018)
@@ -169,6 +170,10 @@ export class CameraRig {
       model.root.updateWorldMatrix(true,false)
       cam.position.copy(pos.applyMatrix4(model.root.matrixWorld))
       fov=cockpit?73+push*6+force*.95:65+push*9+force*1.6
+      // The fuel bezel is only 46 cm ahead of the eye. At the left apex
+      // even a fully braced eye runs out of horizontal field at 16:9.
+      // Ease into the wider sightline with the gaze, before full lock.
+      if(cockpit)fov=mix(fov,Math.max(fov,80.5),smooth(.03,.147,lead))
       // Isolate head rotation from the high-frequency travel of the seat.
       // Below shutter opening speed keep this pair below .12 rad/s combined.
       const limit=dt*(.081+.51*smooth(11.12,19,speed))

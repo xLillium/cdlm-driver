@@ -36,6 +36,12 @@ class Contact {
     this.rubber = new Band(924 + 73 * side, 3.18, rate)
     this.screen = new Band(351, 2.36, rate)
     this.lip = new Band(983 + side * 71, 2, rate)
+    this.flex = new Band(223 + side * 14, 2.16, rate)
+    this.bladeNoise = new Noise(seed + 317)
+    this.flipDecay = decay(.014, rate)
+    this.release = decay(.00089, rate)
+    this.strain = this.slip = this.flip = 0
+    this.grip = .75
     this.body = pole(488, rate)
     this.flutter = pole(21, rate)
     this.randomPitch = pole(68, rate)
@@ -91,8 +97,23 @@ class Contact {
     }
     const exterior = .138 * wind + v * (dry + coarse + spray) + steel + wire + friction
     this.felt += this.body * (exterior - this.felt)
-    const wipe = (.187 * this.screen.tick(noise2) + .082 * this.lip.tick(noise))
-      * sweep * (1 + .53 * this.side * (blade - .5) + 2.6 * this.swirl)
+    let wipe = 0
+    if (sweep > .0001 || this.flip > .0001) {
+      // The rubber loads with distance travelled. Each small release
+      // excites the edge independently on the two halves of the glass.
+      this.strain += sweep * (294 + 22 * this.side) / rate
+      if (this.strain >= this.grip) {
+        this.strain -= this.grip
+        this.slip = this.grip
+        this.grip = .91 + .58 * this.bladeNoise.next()
+      }
+      this.slip *= this.release
+      this.flip *= this.flipDecay
+      const edge = this.lip.tick(noise * (.78 + 1.65 * this.slip) + .68 * this.slip)
+      const turn = this.flex.tick(this.flip * (.83 + 1.18 * noise2))
+      const hiss = (.178 * this.screen.tick(noise2) + .093 * edge) * sweep
+      wipe = (hiss * (1 + 2.6 * this.swirl) + .22 * turn) * (1 + .53 * this.side * (blade - .5))
+    }
     const out = .57 * drive(1.71 * (exterior + cabin * (.73 * this.felt - .94 * exterior + wipe)))
     this.mean += this.dc * (out - this.mean)
     return out - this.mean
@@ -107,11 +128,22 @@ export class Road {
     this.cabin = this.speed = this.skid = this.sweep = 0
     this.rough = this.cobbles = this.wet = this.bridge = 0
     this.distance = this.blade = 0
+    this.direction = 0
     this.span = -1
     this.rate = rate
     this.target = null
   }
   set(frame) {
+    // Sample the measured blade travel, not the audio block boundary.
+    // The soft blade flip sits underneath the linkage sound in Strikes.
+    const travel = (frame.blade ?? 0) - (this.target?.blade ?? 0)
+    if (Math.abs(travel) > .0001) {
+      if (frame.cabin && travel * this.direction < 0 && (frame.blade < .13 || frame.blade > .87)) {
+        const pressure = frame.blade > .5 ? .68 : .86
+        for (const side of this.sides) side.flip = pressure * (1 + .16 * side.bladeNoise.next())
+      }
+      this.direction = Math.sign(travel)
+    }
     const station = frame.deckStation
     if (frame.bridge <= .5) this.span = -1
     else if (this.span < 0 || frame.reverse !== this.target?.reverse ||

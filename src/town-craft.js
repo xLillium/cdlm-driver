@@ -254,7 +254,7 @@ class Pavement {
   walls(parts){
     const data=new Float32Array(count(parts)*4),corners=new Float32Array(count(parts)*2)
     let base=0
-    for(const {pos:p,g,normal,index:f} of parts){
+    for(const {pos:p,g,normal,index:f,roofSteps} of parts){
       // Some unrelated land batches share the ashlar and gable materials.
       // Keep those and horizontal coping faces out of the moisture mask.
       const start=base
@@ -297,10 +297,11 @@ class Pavement {
         if(quad){
           const left=Math.max(p[i+10],p[i+1]),right=Math.max(p[i+7],p[i+4])
           write(i,0,left);write(i+3,1,right);write(i+6,1,right);write(i+9,0,left)
-          // On roof steps preserve the lower rake as well as the eave.
+          // The sign marks a surveyed roof return. All four vertices
+          // carry it, so the distance to the lower rake stays affine.
           if(g.m==='gables')for(let k=0;k<4;k++){
             const bottom=k===0||k===3?Math.min(p[i+1],p[i+10]):Math.min(p[i+4],p[i+7])
-            data[4*(start+id+k)+3]=1+p[i+3*k+1]-bottom
+            data[4*(start+id+k)+3]=(1+p[i+3*k+1]-bottom)*(roofSteps?.[id/4]?-1:1)
           }
           join(i,id,0);join(i+9,id+3,0)
           join(i+3,id+1,1);join(i+6,id+2,1)
@@ -462,13 +463,26 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
   m.roughnessNode=(plaster?mineral.negate():grain.mul(.27)).sub(damp.mul(wet).mul(.32)).add(joint.mul(.081))
     .mul(active).add(m.roughness).clamp(.39,.98)
   const strength=stone?.89:plaster?.24:.99
-  const slope=normal.rg.sub(.5).mul(2*strength).add(micro.mul(plaster?1.12:.39)).add(tooth).add(bevel)
+  let slope=normal.rg.sub(.5).mul(2*strength).add(micro.mul(plaster?1.12:.39)).add(tooth).add(bevel)
   const original=normal.rg.sub(.5).mul(2*m.normalScale.x)
-  m.normalNode=normalMap(vec3(mix(original,slope,active).mul(.5).add(.5),normal.b))
   if(key==='gables'){
-    const foot=location.w.sub(1)
+    const foot=location.w.abs().sub(1)
     const returnShadow=smoothstep(.04,.44,foot).oneMinus().pow2().mul(active)
     m.aoNode=m.aoNode.mul(returnShadow.mul(-.53).add(1))
+    // Narrow vertical tracks in the limewash, confined to flashing,
+    // cornice and true corners. Continuous rakes share the same metre UVs.
+    const step=location.w.lessThan(-.5).select(active,0)
+    const runs=texture(m.map,uv().mul(vec2(2.31,.149))).g
+    const streak=smoothstep(.68,.87,runs).oneMinus()
+    const corner=smoothstep(.012,.49,corners.x.min(corners.y)).oneMinus()
+    const flashing=smoothstep(.035,streak.mul(.31).add(.46),foot).oneMinus()
+    const dripZone=smoothstep(.06,streak.mul(.86).add(.42),top).oneMinus()
+    const contact=flashing.max(dripZone).max(corner.mul(.77)).mul(step)
+    const patina=contact.mul(streak.mul(.182).add(.059).sub(grain.mul(.29)))
+    const seam=smoothstep(.035,.14,foot).oneMinus().mul(step)
+    m.colorNode=m.colorNode.mul(vec3(.82,.99,1.21).mul(patina).add(seam.mul(.31)).oneMinus())
+    m.roughnessNode=m.roughnessNode.sub(patina.mul(wet).mul(.45))
+    slope=slope.add(micro.mul(contact).mul(1.47)).add(vec2(0,seam.mul(.19)))
     // The millstream coping also uses this material, on the street layer
     // only. Limit capillary staining to its surveyed water level.
     const quay=positionWorld.x.greaterThan(129).and(positionWorld.x.lessThan(142))
@@ -478,6 +492,7 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
     m.colorNode=m.colorNode.mul(mix(vec3(1),vec3(.39,.54,.42),wetLine))
     m.roughnessNode=mix(m.roughnessNode,.31,wetLine)
   }
+  m.normalNode=normalMap(vec3(mix(original,slope,active).mul(.5).add(.5),normal.b))
   return m
 }
 
