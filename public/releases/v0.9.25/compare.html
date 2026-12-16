@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Langeais · v0.9.25 · Living Touraine Spatial Audio, Multi-Zone Convolution Reverb &amp; RIVE 37 GT Soundscape</title>
+<style>
+:root{color-scheme:dark;--gold:#f4dbae;--muted:#afc3c4;--line:#526269;--ink:#101d23}
+*{box-sizing:border-box}
+body{margin:auto;padding:clamp(16px,3vw,48px) 3vw;max-width:1400px;background:var(--ink);color:#f8f2e7;font:14px/1.5 system-ui,sans-serif}
+h1{font-size:clamp(22px,3vw,32px);line-height:1.16;font-weight:550;letter-spacing:-.03em;margin:8px 0}
+p,small,summary{color:var(--muted)}
+p{margin:8px 0 16px}
+small{font-size:12px;letter-spacing:.08em}
+nav,footer,.row,#stats{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,.drive,#stats span{background:transparent;color:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font:550 13px system-ui,sans-serif;text-decoration:none}
+button[aria-pressed=true],#play{background:var(--gold);color:var(--ink);border-color:var(--gold)}
+button:hover,.drive:hover{border-color:var(--gold)}
+:focus-visible{outline:2px solid #fac874;outline-offset:3px}
+main,.players{display:grid;grid-template-columns:1.65fr 1fr;gap:clamp(16px,2vw,30px);align-items:center;margin:16px 0}
+img,audio{display:block;width:100%;border-radius:8px}
+section,.players div{min-width:0}
+h2{font-size:19px;line-height:1.3;margin:0 0 8px;font-weight:550}
+#versions button{flex:1;padding:12px 4px;white-space:nowrap}
+#play{min-width:78px}
+input{accent-color:var(--gold);cursor:pointer;width:100%;margin:12px 0;height:24px}
+output{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted)}
+#stats{margin-top:16px;gap:5px}
+#stats span{cursor:auto;font:12px/1.4 system-ui;padding:5px 8px;color:var(--muted);border-radius:6px}
+details{border-block:1px solid var(--line);padding:12px 0;margin-bottom:16px}
+summary{cursor:pointer}
+.players{grid-template-columns:1fr 1fr}
+audio{margin-top:6px}
+a{color:var(--gold)}
+footer>a:last-child{margin-left:auto}
+@media(max-width:920px){main,.players{grid-template-columns:1fr}body{max-width:740px}footer>a:last-child{margin-left:0}button,.drive{font-size:12px;padding:9px}}
+</style>
+</head>
+<body>
+<header>
+<small>LANGEAIS &nbsp;·&nbsp; v0.9.25 &nbsp; / &nbsp; 48 kHz STEREO</small>
+<h1>Living Touraine Spatial Audio, Multi-Zone Convolution Reverb &amp; RIVE 37 GT Soundscape</h1>
+<p>Headphones recommended. Start low with After, the louder mix. Press Play and switch versions mid-drive to hear the same moment.</p>
+</header>
+<nav aria-label="Acoustic scene">
+<button aria-pressed="true">1 · Rue Thiers Canyon</button>
+<button aria-pressed="false">2 · SNCF Underpass</button>
+<button aria-pressed="false">3 · Château, Bridge &amp; Cockpit Rain</button>
+</nav>
+<main>
+<img src="canyon.webp" alt="The teal RIVE between limestone shopfronts on Rue Thiers">
+<section aria-label="Synchronized comparison">
+<div aria-live="polite"><h2></h2><p id="guide"></p></div>
+<div class="row" id="versions">
+<button aria-pressed="false">v0.9.24 BEFORE</button>
+<button aria-pressed="true">v0.9.25 AFTER</button>
+</div>
+<input type="range" min="0" value="0" step="0.001" aria-label="Playback position in seconds">
+<div class="row"><button id="play">Play</button><button id="loop" aria-pressed="false">Loop</button><output></output></div>
+<div id="stats"></div>
+<div role="status"></div>
+</section>
+</main>
+<details open>
+<summary>Individual recordings · play or scrub each WAV separately</summary>
+<div class="players">
+<div>Before · v0.9.24<audio aria-label="Before v0.9.24" controls preload="metadata" src="before_1.wav"></audio></div>
+<div>After · v0.9.25<audio aria-label="After v0.9.25" controls preload="metadata" src="after_1.wav"></audio></div>
+</div>
+</details>
+<footer>
+<a class="drive" href="https://cdlm-driver.vercel.app/?drive&amp;place=thiers">Drive Rue Thiers</a>
+<a class="drive" href="https://cdlm-driver.vercel.app/?drive&amp;place=chateau">Drive Château</a>
+<a class="drive" href="https://cdlm-driver.vercel.app/?drive&amp;place=bridge">Drive Pont suspendu</a>
+<a href="https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.25">Release notes ↗</a>
+</footer>
+<script>
+const scenes = [
+  {image:'canyon', alt:'The teal RIVE between limestone shopfronts on Rue Thiers', frames:311296,
+   title:'Idle → Full throttle → Lift-off → Braking',
+   guide:'Follow the V8 up the street. When the throttle closes, listen for the exhaust pops bouncing off the limestone.',
+   rms:'−28.0 → −20.3', peak:'−7.5 L / −7.7 R', zone:'Rue Thiers · 0.914 street / 0.086 valley'},
+  {image:'underpass', alt:'The RIVE approaching the concrete SNCF railway underpass', frames:327680,
+   title:'Open valley → Railway arch → Exit',
+   guide:'Listen for the low notes swelling under the concrete arch. Catch the instant the sound opens back out on the far side.',
+   rms:'−25.4 → −17.8', peak:'−6.9 L / −5.1 R', zone:'Underpass · 0.980–1.000 tunnel'},
+  {image:'chateau', alt:'The RIVE on Place Pierre de Brosse beside the Château de Langeais', frames:376832,
+   title:'Château idle → Bridge → Cockpit in rain',
+   guide:'Pick out the birds behind the idle, then the rhythm of the bridge joints. Listen for the rain softening inside the cabin.',
+   rms:'−27.4 → −19.6', peak:'−8.0 L / −7.5 R', zone:'Château · 0.477 street / 0.523 valley', bridge:'Pont suspendu · 1.000 valley'}
+]
+const q = s => document.querySelector(s)
+const all = s => [...document.querySelectorAll(s)]
+const tabs = all('nav button'), versions = all('#versions button'), native = all('audio')
+const play = q('#play'), seek = q('input'), loop = q('#loop'), message = q('[role=status]')
+let ctx, buffers, nodes = [], selected = 1, looping = false, offset = 0, startTime, request = 0, frame
+const duration = () => +seek.max
+function paint(){
+  seek.value = offset
+  q('output').textContent = offset.toFixed(2)+' / '+duration().toFixed(2)+' s'
+}
+function tick(){
+  const elapsed = Math.max(0, ctx.currentTime - startTime)
+  offset = looping ? elapsed % duration() : Math.min(duration(), elapsed)
+  paint()
+  frame = requestAnimationFrame(tick)
+}
+function stop(){
+  request++
+  cancelAnimationFrame(frame)
+  for(const {source,gain} of nodes){
+    source.onended = null
+    source.stop()
+    source.disconnect()
+    gain.disconnect()
+  }
+  nodes = []
+  play.textContent = 'Play'
+}
+function start(pair){
+  if(offset >= duration()) offset = 0
+  // Schedule both streams on one clock. Only the gains change during a flip.
+  nodes = pair.map((buffer,i)=>{
+    const source = ctx.createBufferSource(), gain = ctx.createGain()
+    source.buffer = buffer
+    source.loop = looping
+    gain.gain.value = Number(selected === i)
+    source.connect(gain).connect(ctx.destination)
+    return {source,gain}
+  })
+  nodes[0].source.onended = ()=>{stop(); offset = duration(); paint()}
+  const when = ctx.currentTime + 0.015
+  startTime = when - offset
+  nodes.forEach(({source})=>source.start(when,offset))
+  play.textContent = 'Pause'
+  tick()
+}
+async function load(player){
+  const response = await fetch(player.src)
+  if(!response.ok) throw Error('Recording unavailable')
+  return ctx.decodeAudioData(await response.arrayBuffer())
+}
+play.onclick = async ()=>{
+  if(nodes.length || play.textContent === 'Cancel'){stop(); return}
+  native.forEach(player=>player.pause())
+  const id = ++request
+  message.textContent = ''
+  play.textContent = 'Cancel'
+  try{
+    ctx ??= new (window.AudioContext || window.webkitAudioContext)()
+    await ctx.resume()
+    if(id !== request) return
+    buffers ??= Promise.all(native.map(load))
+    const pair = await buffers
+    if(id === request) start(pair)
+  }catch{
+    if(id !== request) return
+    buffers = null
+    stop()
+    message.textContent = 'Sync unavailable. Use the individual players below.'
+    q('details').open = true
+  }
+}
+function select(buttons,index){
+  buttons.forEach((button,i)=>button.setAttribute('aria-pressed',i === index))
+}
+versions.forEach((button,i)=>button.onclick = ()=>{
+  selected = i
+  select(versions,i)
+  if(!nodes.length) return
+  const now = ctx.currentTime
+  nodes.forEach(({gain},j)=>gain.gain.setTargetAtTime(Number(j === i),now,0.003))
+})
+loop.onclick = ()=>{
+  looping = !looping
+  loop.setAttribute('aria-pressed',looping)
+  if(nodes.length){
+    const pair = nodes.map(n=>n.source.buffer)
+    stop()
+    start(pair)
+  }
+}
+seek.oninput = ()=>{
+  offset = +seek.value
+  paint()
+  if(nodes.length){
+    const pair = nodes.map(n=>n.source.buffer)
+    stop()
+    if(offset < duration()) start(pair)
+  }
+}
+native.forEach(player=>player.onplay = ()=>{
+  stop()
+  native.forEach(other=>{if(other !== player) other.pause()})
+})
+function show(i){
+  stop()
+  buffers = null
+  offset = 0
+  message.textContent = ''
+  select(tabs,i)
+  const s = scenes[i]
+  seek.max = s.frames / 48000
+  paint()
+  q('img').src = s.image+'.webp'
+  q('img').alt = s.alt
+  q('h2').textContent = s.title
+  q('#guide').textContent = s.guide
+  const stats = ['Left RMS '+s.rms+' dBFS','After peak '+s.peak+' dBFS',s.zone,s.bridge]
+  q('#stats').replaceChildren(...stats.filter(Boolean).map(text=>{
+    const chip = document.createElement('span')
+    chip.textContent = text
+    return chip
+  }))
+  native.forEach((player,j)=>{
+    player.pause()
+    player.src = (j ? 'after_' : 'before_')+(i+1)+'.wav'
+  })
+}
+tabs.forEach((button,i)=>button.onclick = ()=>show(i))
+show(0)
+</script>
+</body>
+</html>
