@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,If,uniform,renderGroup,texture,texture3DLevel,vec2,vec3,positionWorld,cameraPosition,normalWorldGeometry,
+import {Fn,If,uniform,renderGroup,texture,texture3DLevel,vec2,vec3,positionWorld,cameraPosition,normalWorldGeometry,diffuseColor,diffuseContribution,
   dot,mix,log2,smoothstep} from 'three/tsl'
 import {compressed} from './assets.js'
 import {SkyAccess} from './sky-access.js'
@@ -165,14 +165,26 @@ export class Skylight {
       const light=bank(builder)?bankSky:visibility
       return ao?ao.mul(light):light
     }
-    const illumination=moving=>bounce.add(stage.lamps.diffuse.add(moving).div(visibility))
+    const illumination=moving=>stage.lamps.diffuse.add(moving).div(visibility)
     const fixed=illumination(stage.passing.solid)
     const street=illumination(stage.passing.paving)
     const body=illumination(stage.passing.body)
     pipeline.getGI=(_,builder)=>{
       if(!applies(builder))return null
       const data=builder.material.userData
-      const local=data.surfaceFilm?street:data.polishedPaint?body:fixed
+      const lamps=data.surfaceFilm?street:data.polishedPaint?body:fixed
+      // These lights share the probe lookup but are direct sources. On
+      // the StreetGI MRT put their Lambert return in the direct accumulator
+      // before the ambient tap, retaining material AO and dielectric loss.
+      const local=this.streetMRT&&builder.renderer.getMRT()===this.streetMRT?
+        Fn(({context})=>{
+          const {lightingModel:model,reflectedLight,ambientOcclusion}=context
+          const brdf=model.singleScatteringDielectric?
+            diffuseContribution.mul(model.singleScatteringDielectric.add(model.multiScatteringDielectric).oneMinus()):
+            diffuseColor.rgb
+          reflectedLight.directDiffuse.addAssign(lamps.mul(brdf).mul(ambientOcclusion).div(Math.PI))
+          return bounce
+        })():bounce.add(lamps)
       // Three's Lambert material does not evaluate the PBR environment.
       if(stage.skyIBL&&builder.material.isMeshLambertMaterial)
         return local.add(stage.skyIBL.diffuse(normalWorldGeometry).mul(Math.PI))
