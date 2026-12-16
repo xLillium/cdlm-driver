@@ -45,7 +45,7 @@ export function pasture(grain,p){
   return {wash,flow,clump,flood}
 }
 
-export function sward({cover,turf,wet,grain},p,y){
+export function sward({cover,turf,wet,grain},p,y,lawn=null){
   const {wash,flow,clump,flood}=pasture(grain,p)
   const site=texture(cover,p.sub(vec2(-3500,1700)).div(vec2(6300,-4400))).rgb
   const bent=p.add(flood.mul(1.47)).add(clump.mul(.19))
@@ -58,11 +58,23 @@ export function sward({cover,turf,wet,grain},p,y){
   const breakup=fine.b.sub(.49).mul(.47).add(clump.y.mul(.51)).add(flood.x.mul(.22))
   const fall=y.sub(p.x.mul(RIVER_SLOPE).add(RIVER_LEVEL))
   const hollow=smoothstep(2.9,6.6,fall.add(wash.mul(3.2))).oneMinus()
-  const grass=smoothstep(.063,.48,site.r.add(breakup.mul(.84)))
-  const green=smoothstep(.04,.88,site.b.mul(.76).add(.19).add(wash.mul(.98)).add(hollow.mul(.24)).add(breakup.mul(.38)))
+  let grass=smoothstep(.063,.48,site.r.add(breakup.mul(.84)))
+  let green=smoothstep(.04,.88,site.b.mul(.76).add(.19).add(wash.mul(.98)).add(hollow.mul(.24)).add(breakup.mul(.38)))
   const hay=mix(vec3(.296,.216,.075),vec3(.177,.19,.05),flow.add(.5).clamp())
   const clover=mix(vec3(.10,.158,.037),vec3(.046,.108,.031),hollow.mul(.45).add(flow).add(.34).clamp())
-  const canopy=mix(hay,clover,green)
+  let canopy=mix(hay,clover,green)
+  if(lawn){
+    // The metre mask erodes small garden strips from both sides. Recover
+    // the mat on actual earth, retaining dry hairs and irregular clover
+    // patches where shallow shade holds the moisture after mowing.
+    const leaf=smoothstep(-.19,.25,breakup.add(flow.mul(.46)).add(site.g.mul(.21)))
+    const rye=mix(vec3(.168,.188,.052),vec3(.079,.143,.033),wash.mul(1.47).add(.58).clamp())
+    const moss=mix(vec3(.105,.157,.038),vec3(.041,.107,.026),leaf)
+    const greenPatch=leaf.mul(.67).add(green.mul(.19)).add(.12)
+    canopy=mix(canopy,mix(rye,moss,greenPatch),lawn)
+    grass=grass.max(lawn.mul(leaf.mul(.117).add(.874)))
+    green=mix(green,greenPatch.mul(.56).add(.39),lawn)
+  }
   const soil=mix(vec3(.181,.145,.096),vec3(.301,.259,.188),flow.add(.5).clamp())
   const base=mix(soil,canopy,grass)
   const fibre=mix(fine.g,fine.r,grass)

@@ -8,8 +8,35 @@ import {gateway} from './gateway.js'
 // One mip chain per slice avoids bleeding across the repeat seams of the
 // physical fields. Linear data throughout, including the two illustrations.
 const size=384
+
+// Periodic combed sand and the shallow displaced lip left by each pass
+// of the steel float. RG are slopes, B is mineral value, A is aggregate.
+function limewash(bytes,random){
+  const field=new Float32Array(size*size)
+  const at=(x,y)=>(x+size)%size+size*((y+size)%size)
+  for(let i=0;i<field.length;i++)field[i]=(random()-.5)*.51
+  for(let j=0;j<1750;j++){
+    const x=random()*size,y=random()*size,a=random()*Math.PI*2
+    const radius=33+74*random(),length=7+22*random(),pressure=.11+.22*random()
+    for(let i=-length;i<length;i++){
+      const u=Math.cos(a+i/radius),v=Math.sin(a+i/radius)
+      const h=pressure*(1-Math.abs(i)/length)
+      for(let d=-2;d<=1;d++)
+        field[at(Math.floor(x+u*(radius+d)),Math.floor(y+v*(radius+d)))]+=d<0?-h*.33:h*.67
+    }
+  }
+  const pack=a=>Math.min(255,Math.max(0,128+a*127))
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=at(x,y),j=4*i
+    bytes[j]=pack(field[at(x-1,y)]-field[at(x+1,y)])
+    bytes[j+1]=pack(field[at(x,y-1)]-field[at(x,y+1)])
+    bytes[j+2]=pack(field[i]*1.73)
+    bytes[j+3]=255*random()
+  }
+}
+
 function detailAtlas(){
-  const stride=size*size*4,bytes=new Uint8Array(stride*3)
+  const stride=size*size*4,bytes=new Uint8Array(stride*4)
   let seed=37370
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const grain=Float32Array.from({length:size},rand)
@@ -87,7 +114,8 @@ function detailAtlas(){
   }
   rect(24,282,336,78,'#b63522');type('COMMANDER',333,34,'#fff2dc')
   store(2)
-  const atlas=new T.DataArrayTexture(bytes,size,size,3)
+  limewash(bytes.subarray(3*stride),rand)
+  const atlas=new T.DataArrayTexture(bytes,size,size,4)
   atlas.name='Langeais · émail, zinc, bois, opaline et distributeur'
   atlas.wrapS=atlas.wrapT=T.RepeatWrapping
   atlas.magFilter=T.LinearFilter
@@ -108,7 +136,7 @@ const COACH=32,SCREEN=33,SALOON=34,SEAT=35,WINDOW=36,LOBBY=37,CANOPY=38,
   POSTER=39,NOTICE=40,MENU=41,ADVERT=42,LENS=43,MARKER=44,TYRE=45,TRIM=46,
   RIM=47,CAST=48,STEEL=49,FRAME=50,BRASS=51,CASE=52,SIGN=53,OAK=54,
   KIOSK=55,CHUTE=56,CARD=57,KICK=58,DESTINATION=59,
-  HOOP=60,VERGE=61,CLAY=62,LIME=63,JOINERY=64,BEAM=65
+  HOOP=60,VERGE=61,CLAY=62,LIME=63,JOINERY=64,BEAM=65,RAIL=66,LINER=67
 const roadPaint=new Set([0xba2724,0x234d88,0xeeeede,0xb72421,0xe8e7d8,0x194484,
   0x283c62,0x283449,0x263e62,0x26373e,0x202c2e])
 const casting=new Set([0x304240,0x34433e,0x343233,0x272b2c])
@@ -116,8 +144,9 @@ const posts=new Set([0x9ca5a3,0x767c7b,0xa3a5a4,0x69716f,0x858985,0x9a9e99,0xb0a
 const fences=new Set([0x2d4237,0x314f42,0x233e30,0x334a3e,0x38594b,0x284637,0x293d33,
   0x274435,0x2e4a3e,0x22453b,0x203a2d,0x284f43,0x1f382c])
 const civicSites=new Set(['autocar','college','gare','avenue','parvis','boyer','juillet',
-  'anglade','residence'])
-const ironOnly=new Set(['halles_boyer','office','thiers','motte','pellet','fringale','gambetta'])
+  'anglade','residence','motte'])
+const ironOnly=new Set(['halles_boyer','office','thiers','pellet','fringale','gambetta'])
+const housing=site=>site==='residence'||site==='motte'
 const swatch=new T.Color()
 const colour=(a,i)=>swatch.fromBufferAttribute(a,i).getHex()
 
@@ -143,7 +172,8 @@ export function surveyCivic(stage,net){
     })
     if(wood&&matte){slats.add(wood);wood.material=matte}
   }
-  return {names,slats,net}
+  stage.apertures={residence:0,motte:0}
+  return {names,slats,net,apertures:stage.apertures}
 }
 
 function coachRole(key,c,count,w,h){
@@ -169,6 +199,14 @@ function coachRole(key,c,count,w,h){
 // signal and the yellow school safety plaque are separate lifted faces.
 function role(site,key,c,vertical,w,h,count,nx){
   if(site==='autocar')return coachRole(key,c,count,w,h)
+  if(housing(site)){
+    if(key==='Glass')return WINDOW
+    if(key==='Iron'&&(c===0x323d40||c===0x44484a||c===0x9b998e||w<.12||h<.12))return RAIL
+    // The opening return and the roller are both Paint. The intermediate
+    // posts in the Racan survey have a 49 x 97 mm extrusion.
+    if(key==='Paint'&&vertical&&h>.73&&(Math.abs(w-.049)<.006||Math.abs(w-.097)<.006))return RAIL
+    if(key==='Paint'&&vertical&&h>.16&&(w<.12||c>0xa0a0a0))return LINER
+  }
   if(site==='office'){
     if(key==='Iron'&&(c===0x653c32||c===0x7d4630))return HOOP
     if(key==='Iron'&&c===0x596060)return FRAME
@@ -250,14 +288,58 @@ function posterSheets(mesh){
   return sheets
 }
 
+// One projection per opening, across mullions AND the three narrow voile
+// strips that the Blender source sets 8 mm forward of the glass. Projecting
+// a separate room into every strip would make the curtains swim on approach.
+function apartmentBays(mesh){
+  const rows=[],bays=[],frames=new Map()
+  const normal=new T.Vector3()
+  panels(mesh,(ids,pos,n)=>{
+    const a=ids[0]
+    if(Math.abs(n.getY(a))>.03)return
+    // Double-sided glazing has alternating winding within the same
+    // opening. Match the sign of the world tangent used by mobilier().
+    normal.fromBufferAttribute(n,a).transformDirection(mesh.matrixWorld)
+    const sign=(Math.abs(normal.x)>.5?normal.x:normal.z)<0?-1:1
+    const x=n.getX(a)*sign,z=n.getZ(a)*sign
+    const s=i=>pos.getX(i)*z-pos.getZ(i)*x
+    const l=Math.min(...ids.map(s)),r=Math.max(...ids.map(s))
+    const b=Math.min(...ids.map(i=>pos.getY(i))),t=Math.max(...ids.map(i=>pos.getY(i)))
+    if(t-b<.18||r-l<.004)return
+    const px=pos.getX(a),pz=pos.getZ(a)
+    rows.push({a,x,z,l,r,b,t,px,pz,d:px*x+pz*z})
+  })
+  rows.sort((a,b)=>(b.r-b.l)-(a.r-a.l))
+  for(const row of rows){
+    const {x,z,px,pz,b,t,l,r}=row
+    // At the ends of the block even a small quantisation error on a
+    // narrow strip normal can change its apparent depth by centimetres.
+    // Evaluate separation in the wider pane's frame, close to the glass.
+    let bay=bays.find(q=>Math.abs(x-q.x)+Math.abs(z-q.z)<.007&&
+      Math.abs(q.d-px*q.x-pz*q.z)<.021&&Math.abs(q.b-b)+Math.abs(q.t-t)<.091&&
+      l<q.r+.172&&r>q.l-.172)
+    if(!bay){
+      bay={...row,seed:4+Math.floor((row.a*.61803399%1)*252)}
+      bays.push(bay)
+    }
+    const offset=px*(bay.z-z)-pz*(bay.x-x)
+    bay.l=Math.min(bay.l,l+offset);bay.r=Math.max(bay.r,r+offset)
+    frames.set(row.a,bay)
+  }
+  return {frames,count:bays.length}
+}
+
 export function markCivic(survey,mesh,key,data,start,streams){
   const {names,slats,net}=survey,site=names.get(mesh)
   if(!site)return
   const sheets=site==='anglade'&&key==='Matte'?posterSheets(mesh):[]
+  const bays=housing(site)&&key==='Glass'?apartmentBays(mesh):null
+  if(bays)survey.apertures[site]+=bays.count
   const {siteFinish:finish,position:world}=streams
   panels(mesh,(ids,pos,normals,colours)=>{
     const a=ids[0],c=colour(colours,a)
-    let nx=normals.getX(a),nz=normals.getZ(a)
+    const bay=bays?.frames.get(a)
+    let nx=bay?.x??normals.getX(a),nz=bay?.z??normals.getZ(a)
     const vertical=Math.abs(normals.getY(a))<.035
     const windscreen=site==='autocar'&&key==='Glass'&&ids.length>90
     if(windscreen){
@@ -273,6 +355,7 @@ export function markCivic(survey,mesh,key,data,start,streams){
       const x=u(i),y=pos.getY(i)
       l=Math.min(l,x);r=Math.max(r,x);b=Math.min(b,y);t=Math.max(t,y)
     }
+    if(bay)({l,r,b,t}=bay)
     const w=r-l,h=t-b
     const sheet=sheets.find(s=>ids.every(s.contains))
     const tag=sheet?POSTER:slats.has(mesh)?(site==='office'?BEAM:OAK):role(site,key,c,vertical,w,h,ids.length,nx)
@@ -282,7 +365,7 @@ export function markCivic(survey,mesh,key,data,start,streams){
     // short steel sections a single ground lookup per face is sufficient.
     const floor=ground&&tag!==COACH?net.height(world.getX(start+a),world.getZ(start+a)):0
     const door=site==='gare'&&tag===WINDOW&&w>1.58&&h>3.64&&ids.length>20
-    const profile=door?3:tag===SIGN&&ids.length>20?2:vertical&&w>.012&&h>.012?1:0
+    const profile=bay?.seed??(door?3:tag===SIGN&&ids.length>20?2:vertical&&w>.012&&h>.012?1:0)
     const seed=(a*.61803399)%1
     for(const i of ids){
       const j=start+i,k=j*4
@@ -305,7 +388,7 @@ export function markCivic(survey,mesh,key,data,start,streams){
 const civic=wgslFn(`
 fn mobilier(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
             dye:vec3f,detail:vec2f,grain:vec4f,art:vec3f,env:vec3f,sky:vec3f,
-            sun:vec3f,wet:f32,night:f32)->mat4x4f {
+            sun:vec3f,wet:f32,night:f32,lamps:f32)->mat4x4f {
   let id=i32(round(panel.x*255.));
   let q=panel.yz;
   let v=vec3f(0.,1.,0.);
@@ -369,13 +452,60 @@ fn mobilier(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
         inside+=vec3f(.042,.056,.064)*day*smoothstep(.26,.86,q.y);
         inside*=1.-.76*seats;
       }
+    }else if(id==${WINDOW} && profile>=4){
+      // Box-project the view ray in the measured bay frame. Project the
+      // room faces, furniture and the voile at separate metric depths.
+      // A repeated central perspective in UV space would break at grazing.
+      let seed=f32(profile-4)/252.;
+      let dyeKey=fract(seed*17.73);
+      let sill=clamp(2.24-detail.y,.065,1.28);
+      let start=vec3f((q.x-.5)*detail.x,sill+q.y*detail.y,0.);
+      let across=select(-u,u,select(n.z,n.x,abs(n.x)>.5)>=0.);
+      let ray=vec3f(-dot(eye,across),-eye.y,max(.015,abs(dot(eye,n))));
+      let size=vec3f(max(1.43,detail.x*.5+.52),max(2.59,sill+detail.y+.28),3.1+1.36*seed);
+      let bounds=select(vec3f(-size.x,0.,0.),size,ray>=vec3f(0.));
+      let travel=abs(bounds-start)/max(abs(ray),vec3f(.0001));
+      let dist=min(travel.x,min(travel.y,travel.z));
+      let hit=start+ray*dist;
+      let card=select(hit.x,hit.z-size.z*.5,travel.x<travel.z);
+      let pixelSpan=clamp(pixel*(1.+dist*.49),.013,.32);
+      let corner=min((size.x-abs(hit.x))+(size.z-hit.z),min(hit.y,size.y-hit.y));
+      let wall=mix(vec3f(.155,.123,.082),vec3f(.113,.149,.158),dyeKey);
+      let plane=select(wall,select(vec3f(.043,.027,.014),vec3f(.216,.2,.17),ray.y>0.),dist==travel.y);
+      let trim=1.-smoothstep(.043,.095+pixelSpan,hit.y);
+      let frame=abs(vec2f(card+.51-seed,hit.y-1.54))-vec2f(.36,.29);
+      let painting=1.-smoothstep(-pixelSpan,pixelSpan,max(frame.x,frame.y));
+      let back=plane*(1.-.49*trim-.62*painting)*(.52+.48*smoothstep(.04,.75,corner));
+      let shelf=start+ray*(1.56/ray.z);
+      let cabinet=abs(shelf.x+.63-seed)-.61;
+      let furniture=(1.-smoothstep(-pixelSpan,pixelSpan,max(cabinet,shelf.y-.87)))*step(1.56,hit.z);
+      let shade=length((shelf.xy-vec2f(.96-seed,1.29))*vec2f(1.,1.4));
+      let lamp=(1.-smoothstep(.13,.21+pixelSpan,shade))*step(1.56,hit.z);
+      let lit=lamps*smoothstep(.35,.52,fract(seed*7.39+.08));
+      let bulb=mix(vec3f(1.,.486,.193),vec3f(1.,.735,.41),dyeKey);
+      let bounce=sky*.54+vec3f(.163,.19,.228)*day+bulb*lit*(1.39+.87*lamp);
+      let room=mix(back,vec3f(.039,.024,.016),furniture)*bounce;
+      let cloth=start.xy+ray.xy*(.105/ray.z);
+      let fold=cloth.x*46.+.36*sin(cloth.y*3.+seed*12.);
+      let pleat=cos(fold)*(1.-smoothstep(.019,.078,pixel));
+      let gap=(.084+.37*fract(seed*11.37))*detail.x;
+      let hem=abs(cloth.x+(seed-.5)*.11)-gap+.024*pleat;
+      let veil=smoothstep(-pixel-.016,pixel+.032,hem);
+      let linen=mix(vec3f(.24,.216,.19),vec3f(.156,.187,.21),seed)*(.89+.25*pleat);
+      let voile=linen*(sky*1.03+vec3f(.56)*day+bulb*lit*.95);
+      let head=(1.-q.y)*detail.y;
+      let under=1.-smoothstep(.014,.108+pixel,head);
+      let slat=.74+.15*cos(head*154.)*(1.-smoothstep(.012,.036,pixel));
+      let shutter=1.-smoothstep(.019,.056+pixel,head);
+      inside=mix(room+lamp*lit*bulb*.43,voile,veil*.84)*(1.-.61*under);
+      inside=mix(inside,vec3f(.28,.276,.25)*sky*slat,shutter);
     }else if(hall||id==${WINDOW}){
       let warm=vec3f(.123,.063,.021)*(.33+.67*night);
       let jamb=smoothstep(.27,.46,abs(fract(along*.78)-.5));
       inside+=warm*(1.-jamb)*select(.27,.98,hall);
     }
     let tint=select(vec3f(.76,.941,1.),vec3f(.46,.606,.659),bus);
-    let plate=env*tint*(1.-transmission)*select(1.11,.76,bus);
+    let plate=env*tint*(1.-transmission)*select(select(1.11,1.48,id==${WINDOW} && profile>=4),.76,bus);
     fill=(inside*transmission+plate*select(1.,.51,seat))*(1.-frit*.94);
     rgb=select(vec3f(.006,.011,.014),vec3f(.002,.003,.004),bus);
     if(canopy){
@@ -484,6 +614,20 @@ fn mobilier(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
     tilt=rolled*.19+u*brush*.029;
     ao=1.-.64*foot;
     fill=sky*(.01+.045*top+.084*edge+.061*fresnel)*ao;
+  }else if(id==${RAIL} || id==${LINER}){
+    let rail=id==${RAIL};
+    let charcoal=mix(vec3f(.037,.048,.053),dye,.27);
+    let frame=mix(vec3f(.61,.613,.581),dye,.62);
+    let blind=select(0.,1.-smoothstep(.011,.026,pixel),!rail && detail.x>.49);
+    let blade=(1.-q.y)*detail.y*149.6;
+    rgb=select(frame,charcoal,rail)*(1.+.12*brush+.042*blind*cos(blade));
+    metal=select(.13,.66,rail);
+    rough=select(.426,.344,rail)+.078*brush-.052*wet;
+    tilt=rolled*.21+v*(brush*.046+sin(blade)*.097*blind);
+    ao=1.-.28*(1.-smoothstep(.015,.083+pixel,min(q.x,1.-q.x)*detail.x));
+    coat=.36;
+    rolling=.74;
+    fill=sky*(.009+.052*edge+.037*fresnel)*ao;
   }else if(id==${OAK}){
     let growth=grain.b-.5;
     let joint=1.-smoothstep(.01,.14,min(q.x,1.-q.x));
@@ -575,6 +719,10 @@ export function civicFinish(stage,panel,dye,shopLayers){
         const horizon=smoothstep(-.032,.137,ray.y)
         const light=street.mul(horizon.mul(.63).add(.37))
         reflection.assign(mix(light,stage.skylight.sky.mul(.54),blur.pow2()))
+        If(tag.equal(WINDOW).and(panel.w.greaterThan(3.5/255)),()=>{
+          const vault=stage.skyIBL.specular(ray,blur.add(.055))
+          reflection.assign(mix(street.mul(.61),vault,smoothstep(-.12,.14,ray.y)))
+        })
       })
       const ad=tag.equal(ADVERT)
       If(ad.or(tag.equal(MENU)),()=>{
@@ -589,7 +737,7 @@ export function civicFinish(stage,panel,dye,shopLayers){
       const st=oak.select(vec2(q.x.mul(.123).add(detail.y),p.y.mul(.527)),beam.select(fibres,plane.mul(1.47)))
       const grain=field(stage,st).level(pixel.mul(size*1.35).max(1).log2())
       result.assign(civic(p,n,eye,panel,width,pixel,dye,detail,grain,art,reflection,
-        stage.skylight.sky,sunDir,wetness,night))
+        stage.skylight.sky,sunDir,wetness,night,stage.practicals.apartments))
     })
     return result
   })().toVar()

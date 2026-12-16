@@ -96,6 +96,13 @@ export class Practicals {
     this.stage=stage
     this.night=stage.optics.night
   }
+  get apartments(){
+    const {stage}=this
+    // Same clock as the street circuit. A rain-only rise in the lamp
+    // demand must not switch on a whole row of apartments at noon.
+    return smoothstep(.04,.77,stage.lamps.strength)
+      .mul(this.night.add(stage.optics.dusk.mul(.86)).clamp())
+  }
   survey({name,high}){
     if(name==='bridge')projectors(high,this.lamps)
     high.traverse(mesh=>{

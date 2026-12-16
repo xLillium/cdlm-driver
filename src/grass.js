@@ -73,6 +73,9 @@ class Shoots {
 }
 
 const leaf=[0,0,0],ivory=[.77,.712,.51],pollen=[.71,.395,.035],chicory=[.16,.33,.62]
+// Mown crowns fit a smaller diamond beside a kerb. The CPU exclusion,
+// four ground probes and vertex displacement use the same metre span.
+const vergeTrim=.112
 function tuft(near){
   const g=new Shoots()
   if(near){
@@ -109,7 +112,7 @@ function fescue(){
 
 // A shallow radial crown on branching pedicels for wild carrot. Individual
 // ray florets for chicory, five-petalled gold stars and lawn daisies.
-function flowers(color,rays,radius,umbel=false){
+function flowers(color,rays,radius,umbel=false,clover=false){
   const g=new Shoots()
   g.stalk(0,0,0,.012,.58,0,.0045,leaf)
   g.stalk(.012,.58,0,.036,.91,.016,.0035,leaf)
@@ -127,6 +130,25 @@ function flowers(color,rays,radius,umbel=false){
       }
       const j=center+1+i*2
       g.indices.push(center,j,j+1)
+    }
+  }
+  if(clover){
+    // Two low trifoliate rosettes at the collar of a lawn daisy.
+    // Fold each leaflet along its pale chevron and notch the tip.
+    for(const side of [-1,1]){
+      const x=.044*side,z=-.037,y=.44+.092*side
+      g.stalk(0,0,0,x,y,z,.0023,leaf)
+      for(let k=0;k<3;k++){
+        const a=side+k*TAU/3,u=Math.cos(a),v=Math.sin(a)
+        const point=(d,w,h,c)=>g.point(x+d*u-w*v,y+h,z+d*v+w*u,.26*u,1,.26*v,.71,c)
+        const base=point(0,0,0,[.052,.124,.026])
+        for(const t of [-1,1]){
+          const i=point(.021,.016*t,.047,[.089,.179,.033])
+          point(.034,.009*t,.067,[.121,.211,.047])
+          point(.029,0,.026,[.066,.136,.027])
+          g.indices.push(base,i,i+2,i,i+1,i+2)
+        }
+      }
     }
   }
   return g.geometry()
@@ -169,7 +191,8 @@ function material(stage,focus,car,elevation){
     // Keep even storm gusts and compressed stems inside the diamond tested
     // by the four survey probes, including diagonals along a kerb.
     const span=offset.abs()
-    const scale=fade.mul(span.x.add(span.y).max(.228).reciprocal()).mul(.228)
+    const radius=form.x.sub(1).max(0).mul(-vergeTrim).add(.228)
+    const scale=fade.mul(span.x.add(span.y).max(radius).reciprocal()).mul(radius)
     const xz=p.add(offset.mul(scale))
     const y=reach.mul(press.mul(-.94).add(1)).mul(fade).sub(mix(.032,.004,smoothstep(0,.27,h)))
     return vec3(xz.x,root.y.add(y),xz.y)
@@ -182,12 +205,13 @@ function material(stage,focus,car,elevation){
   // Their product at the collar is .47, with full skylight at the tip.
   mat.aoNode=mix(tip.mul(.31).add(.69),1,far)
   mat.colorNode=Fn(()=>{
-    const {base,detail,green,shade,canopy}=sward(fields,root.xz,root.y)
-    const fresh=green.mul(.61).add(form.x.mul(.25)).add(form.y.mul(.31)).clamp()
+    const lawn=form.x.sub(1).max(0)
+    const {base,detail,green,shade,canopy}=sward(fields,root.xz,root.y,lawn)
+    const fresh=green.mul(.61).add(form.x.min(1).mul(.25)).add(form.y.mul(.31)).clamp()
     const blade=mix(vec3(.246,.197,.047),vec3(.057,.147,.033),fresh)
-    const straw=smoothstep(.62,1,tip).mul(smoothstep(.63,1,form.y)).mul(form.x.mul(-.81).add(1))
+    const straw=smoothstep(.62,1,tip).mul(smoothstep(.63,1,form.y)).mul(form.x.min(1).mul(-.81).add(1))
     const top=mix(blade,vec3(.435,.326,.091),straw.mul(.72))
-    const stem=mix(base.mul(detail).mul(.68),top.mul(form.y.mul(.66).add(.79)),smoothstep(0,.91,tip))
+    const stem=mix(base.mul(detail).mul(lawn.mul(.24).add(.68)),top.mul(form.y.mul(.66).add(.79)),smoothstep(0,.91,tip))
     return mix(mix(stem,canopy.mul(detail),far.mul(.91)),floret.rgb,floret.r.greaterThan(0)).mul(shade)
   })()
   mat.setupLightingModel=()=>new GrassLight(stage,tip.mul(far.oneMinus()))
@@ -253,7 +277,7 @@ function inside(ring,x,z){
 }
 
 const edgeOptions={byEdge:true}
-const probes=[[.24,0],[-.24,0],[0,.24],[0,-.24]]
+const probes=[[1,0],[-1,0],[0,1],[0,-1]]
 // Keep a similar number of probes in each work unit. The denser skirt
 // only needs to fill the first few metres below the driver's eye.
 const bands=[
@@ -268,8 +292,9 @@ function capacity({size,grid,radius}){
   return Math.ceil(Math.PI*((radius+2+Math.SQRT2*size)*grid/size)**2)
 }
 
-function soilAt(net,blocked,x,z,hit){
-  if(net.water[net.index(x,z)]>0||net.deckAt(x,z)||blocked(x,z,.233))return
+function soilAt(net,blocked,x,z,hit,plot){
+  const radius=.24-vergeTrim*plot
+  if(net.water[net.index(x,z)]>0||net.deckAt(x,z)||blocked(x,z,radius-.007))return
   const {contact}=net
   if(contact.lookup(x,z,null,hit)?.code!==1)return
   const y=hit.y
@@ -282,7 +307,7 @@ function soilAt(net,blocked,x,z,hit){
     if(d<16)garden=true
   }
   for(const [dx,dz] of probes){
-    const a=x+dx,b=z+dz
+    const a=x+dx*radius,b=z+dz*radius
     if(contact.lookup(a,b,null,hit)?.code!==1||Math.abs(hit.y-y)>.21||hit.y<RIVER_LEVEL+a*RIVER_SLOPE+.65||
         net.water[net.index(a,b)]||net.deckAt(a,b)||net.floorAt(a,b,hit.y)>hit.y+.02)return
   }
@@ -321,10 +346,10 @@ function sow(rows,x,y,z,height,width,yaw,lawn,tone,start,end){
   turn.toArray(rows.matrices,i*16)
   const {collar,growth}=rows
   collar[o]=x;collar[o+1]=y;collar[o+2]=z;collar[o+3]=height
-  growth[o]=lawn?1:0;growth[o+1]=tone;growth[o+2]=start;growth[o+3]=end
+  growth[o]=Number(lawn);growth[o+1]=tone;growth[o+2]=start;growth[o+3]=end
 }
 
-function scatter({net,blocked,cover,bars,scratch},cell){
+function scatter({net,blocked,cover,bars,scratch,managed},cell){
   const {x:x0,z:z0,level}=cell
   const {grid,radius,size}=bands[level],step=size/grid
   const rand=random(Math.imul(x0,73856093)^Math.imul(z0,19349663)^Math.imul(level+1,83492791))
@@ -338,9 +363,11 @@ function scatter({net,blocked,cover,bars,scratch},cell){
     const a=x-u+.5,b=z-v+.5,i=4*(Math.floor(a)+130*Math.floor(b))
     const dx=a%1,dz=b%1
     const vegetation=sample(data,i,dx,dz)
-    let density=smooth(.061,.34,vegetation)
-    if(density<.1||rand()>.36+.64*density||!soilAt(net,blocked,x,z,hit))continue
-    const {y,lawn,edge}=hit
+    const weight=managed(x,z,net.groundAt(x,z)),plot=weight>.08?weight:0
+    let density=Math.max(smooth(.061,.34,vegetation),plot*.95)
+    if(density<.1||rand()>.36+.64*density||!soilAt(net,blocked,x,z,hit,plot))continue
+    const {y,edge}=hit
+    const lawn=plot?1+plot:hit.lawn
     if(hit.plaza){
       density=smooth(.38,.66,vegetation)
       if(density<.2)continue
@@ -357,23 +384,23 @@ function scatter({net,blocked,cover,bars,scratch},cell){
     const fringe=blocked(x,z,.62)
     const wild=lawn||fringe?0:smooth(1.19,2.1,edge+.68*(clump-.5))
     const growth=.49*rand()+.51*clump
-    const cut=lawn?.105+.085*growth:.125+.13*growth
+    const cut=lawn?.105+.085*growth-plot*(.035+.01*growth):.125+.13*growth
     const height=(cut+wild*(.126+growth*.549-cut))*smooth(0,.9,density)*(fringe?.41+clump*.55:1)
-    const width=(.7+rand()*.49)*(lawn?.8:1)*(.78+.22*density)
+    const width=(.7+rand()*.49)*(lawn?.8+plot*(.19+.23*clump):1)*(.78+.22*density)
     const yaw=TAU*rand(),tone=.72*rand()+.28*clump
     const start=level===2?16+rand()*6:-8
     const end=radius-rand()*(level===2?22:level===1?5:3)
     // Keep fine mown turf legible once individual blades become subpixel.
     // Wider fans in the persistent layer fill the spaces between fine
     // tufts, especially across a lawn seen over a footpath.
-    const span=level===1?width*(lawn?1.87:1.41):level===2?width*1.76:width
+    const span=level===1?width*(lawn?1.87-.46*plot:1.41):level===2?width*1.76:width
     sow(turf,x,y,z,height,span,yaw,lawn,tone,start,end)
     if(level!==1||density<.68)continue
     // Open, unmown banks carry little colonies of flowers above the
     // grass. In the shade the seed stalks persist far longer than blooms.
     const chance=rand(),sun=1-smooth(.26,.83,shade)
     if(lawn){
-      if(chance<.006)sow(scratch[6],x,y,z,height*1.25,.84,yaw,true,tone,-8,end)
+      if(chance<.006+.079*plot*clump*clump*sun)sow(scratch[6],x,y,z,height*1.49,.94,yaw,lawn,tone,-8,end)
     }else if(wild>.6){
       const heads=.07+.24*clump
       const flowers=clump*clump*sun*.173
@@ -491,6 +518,7 @@ export class Grass {
     this.stage=stage
     this.net=net
     this.blocked=stage.landscape.blocked
+    this.managed=stage.landscape.lawn
     const {cover,bars}=stage.mats.ground.sward
     this.cover=new CoverMap(cover)
     this.bars=new CoverMap(bars)
@@ -503,7 +531,7 @@ export class Grass {
       add(flowers(ivory,6,.019,true),1600,'Carotte sauvage'),
       add(flowers(pollen,5,.029),1200,'Millepertuis'),
       add(flowers(chicory,11,.033),600,'Chicorée sauvage'),
-      add(flowers(ivory,9,.021),600,'Pâquerette')
+      add(flowers(ivory,9,.021,false,true),1050,'Pâquerette')
     ]
     this.scratch=this.parts.map(workBuffer)
   }

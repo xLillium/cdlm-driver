@@ -1,9 +1,11 @@
 import * as T from 'three/webgpu'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {uv,vec2,vec3,float,fwidth,dFdx,dFdy,dot,normalMap,normalViewGeometry,normalWorldGeometry,
   positionViewDirection,positionWorld,texture,mix,smoothstep} from 'three/tsl'
 import {Grid,clamp,random} from './math.js'
 import {STREET_LAYER} from './survey.js'
 import {copyPositions} from './landmark-streams.js'
+import {footprints} from './grass.js'
 
 const {min,max,abs,hypot,floor,round,ceil}=Math
 const V=T.Vector3,up=new V(0,1,0)
@@ -86,16 +88,17 @@ function finish(stage,sheet,kind){
   const p=positionWorld
   // Existing presses retain their source vertex colours. Only tagged
   // strips use metal or ceramic response, never brick flues or mortar.
-  const active=existing?uv().y.greaterThan(1.5).select(1,0):float(1)
+  const active=existing?uv().y.abs().greaterThan(1.5).select(1,0):float(1)
+  const fired=existing?uv().y.lessThan(-1.5).select(1,0):float(0)
   const ridge=kind==='capping'?uv().y.greaterThan(5).select(1,0):float(0)
   const t=existing?uv().y.sub(2).sub(ridge.mul(4)).max(0):uv().y
-  const band=gate?float(iron):t.floor()
+  const band=gate?float(iron):mix(t.floor(),stone,fired)
   // Keep the chisel grain at one physical scale on long courses, narrow
   // pier tops and headers of alternating length. Derive before wrapping.
   const n=normalWorldGeometry.abs()
   const plane=n.y.greaterThan(.75).select(p.xz,vec2(n.x.greaterThan(n.z).select(p.z,p.x),p.y))
   const local=vec2(uv().x,t.fract())
-  const s=gate?plane.mul(2.4):existing?local:band.equal(stone).select(plane.mul(1.83),local)
+  const s=gate?plane.mul(2.4):band.equal(stone).select(plane.mul(1.83),local)
   const st=vec2(s.x,band.add(s.y.fract().mul(.78).add(.11)).mul(.25))
   const scale=vec2(1,.195)
   const sample=map=>texture(map,st).grad(dFdx(s).mul(scale),dFdy(s).mul(scale))
@@ -108,6 +111,16 @@ function finish(stage,sheet,kind){
     const resolve=smoothstep(.08,.47,width).oneMinus().mul(ridge)
     mortar=smoothstep(.009,width.mul(.46).add(.039),phase.abs()).oneMinus().mul(resolve)
     bevel=vec2(mortar.mul(phase.sign()).mul(.17),s.y.sub(.48).mul(.61).mul(ridge))
+    // Alternate stretcher courses only on the terracotta shafts. Fade
+    // each joint over its own pixel footprint before it can sparkle.
+    const course=plane.y.mul(13),bond=plane.x.mul(4.39).add(course.floor().mul(.5))
+    const beds=vec2(bond,course).add(.5).fract().sub(.5)
+    const footprint=fwidth(plane).mul(vec2(4.39,13)).max(.003)
+    const line=smoothstep(vec2(.006,.026),footprint.add(vec2(.036,.09)),beds.abs()).oneMinus()
+      .mul(smoothstep(vec2(.12),vec2(.49),footprint).oneMinus())
+    const brick=uv().y.lessThan(-3).select(1,0).mul(n.y.oneMinus())
+    bevel=bevel.add(line.mul(beds.sign()).mul(brick.mul(.17)))
+    mortar=mortar.max(line.x.max(line.y).mul(brick))
   }
   if(gate){
     const d=uv().sub(.5),w=fwidth(uv()).max(.0001)
@@ -195,10 +208,63 @@ function pipe(){
   return loft([[0,circle(.044),.55],[.13,circle(.044),.68],[.14,circle(.037)],
     [.98,circle(.037)],[1,circle(.043)]],zinc,0x899193,5).rotateZ(Math.PI/2)
 }
+function letterbox(){
+  // Folded return on the lid, recessed flap, porcelain name slip and
+  // circular escutcheon. Local zero is the rear fixing plane on the pier.
+  const rail=(width,profile,band,color)=>loft([[-width,profile],[width,profile]],band,color,3)
+  const lock=Array.from({length:10},(_,i)=>[.011*Math.cos(.2*Math.PI*i),.011*Math.sin(.2*Math.PI*i)])
+  return mergeGeometries([
+    rail(.144,[[0,-.146],[.118,-.146],[.126,-.138],[.126,.137],[0,.137]],iron,0x354845),
+    rail(.154,[[-.001,.134],[.139,.119],[.143,.127],[.143,.14],[0,.156]],iron,0x455b57),
+    rail(.118,[[.126,.036],[.129,.036],[.129,.083],[.126,.083]],iron,0x171c1a),
+    rail(.119,[[.126,.046],[.149,.048],[.146,.055],[.126,.087]],zinc,0xa9aea4),
+    rail(.068,[[.126,-.042],[.132,-.04],[.132,-.013],[.126,-.013]],stone,0xf3ebd7),
+    loft([[.126,lock],[.136,lock]],zinc,0xc0ad7b).rotateY(-Math.PI/2).translate(0,-.095,0)
+  ])
+}
+function tread(){
+  const g=strip([[0,-1],[1,-1],[1,-.168],[1.026,-.143],[1.034,-.121],[1.034,-.029],
+    [1.01,0],[.013,0],[0,-.021]],stone,0xe5d6bd,3)
+  const {color,position}=g.attributes
+  for(let i=0;i<position.count;i++){
+    const y=position.getY(i)
+    const gain=y<-.9?.54:y<-.14?.76:y<-.12?.92:1
+    color.setXYZ(i,color.getX(i)*gain,color.getY(i)*gain,color.getZ(i)*gain)
+  }
+  return g
+}
+
+// The measured lucarnes have a 1.20 m stone front and a 1.52 m folded
+// roof. Return the zinc over the exposed rear arris as well as the front.
+// One instance contains the two drips, rolled crown and standing seams.
+function dormerCap(){
+  const across=(profile,band,color,a=-1.16,b=.8)=>loft([[a,profile],[b,profile]],band,color,2)
+    .rotateY(-Math.PI/2)
+  const pieces=[across([[-.064,.617],[0,.655],[.064,.617],[.069,.636],[.023,.702],
+    [0,.713],[-.023,.702],[-.069,.636]],zinc,0x899093)]
+  for(const sign of [-1,1]){
+    const side=profile=>sign<0?profile:profile.map(([x,y])=>[-x,y]).reverse()
+    pieces.push(across(side([[.593,-.088],[.627,-.088],[.648,-.053],[.652,.001],
+      [.613,.076],[.593,.076]]),stone,0xe5d6bc,-.59,.59))
+    pieces.push(across(side([[.713,-.061],[.747,-.109],[.771,-.103],[.771,-.059],
+      [.735,-.034],[.712,-.034]]),zinc,0x757e83))
+    for(const z of [-1.144,-.622,-.102,.421,.778]){
+      const fold=y=>[[z-.017,y-.013],[z+.017,y-.013],[z+.014,y+.022],[z,y+.03],[z-.014,y+.022]]
+      const rings=[[0,fold(.68)],[.756*sign,fold(-.066)]]
+      pieces.push(loft(sign>0?rings:rings.reverse(),zinc,0x7d8486))
+    }
+  }
+  return mergeGeometries(pieces)
+}
 const kits={
+  boite:letterbox,
+  marche:tread,
+  lucarne:dormerCap,
   ardoise:()=>ridge(false),tuile:()=>ridge(true),
   solin:()=>strip([[-.003,-.012],[.023,-.012],[.023,.133],[.041,.149],
     [.041,.169],[.017,.18],[-.003,.18]],zinc,0x777e81,5),
+  bavette:()=>strip([[-.004,-.043],[.087,-.043],[.087,.008],[.079,.018],
+    [.017,.022],[.017,.122],[.03,.136],[.023,.147],[-.004,.147]],zinc,0x858d92,3),
   rive:()=>strip([[-.014,-.169],[.024,-.169],[.043,-.149],[.043,-.033],[.055,-.028],[.055,0],[-.014,0]],zinc,0x64686a,4),
   larmier:()=>strip([[-.083,-.092],[-.019,-.092],[.002,-.071],[.002,-.034],[.018,-.028],[.018,0],[0,0],[-.083,-.054]],zinc,0x998473,4),
   corniche:()=>strip([[0,-.157],[.042,-.157],[.056,-.142],[.056,-.116],[.046,-.104],
@@ -289,6 +355,7 @@ const plan=p=>p.x+','+p.z
 const vertex=p=>plan(p)+','+p.y
 const edgeKey=(a,b)=>a<b?a+'|'+b:b+'|'+a
 const rgb=(c,k,r,g,b)=>c[k]===r&&c[k+1]===g&&c[k+2]===b
+const paired=(f,j)=>f[j+1]===f[j]+1&&f[j+2]===f[j]+2&&f[j+3]===f[j]&&f[j+4]===f[j+2]&&f[j+5]===f[j]+3
 
 // Work in the facade's own metre frame. An axis-aligned bounding box
 // cannot tell an opening from a return on a diagonal corner.
@@ -303,40 +370,46 @@ function wall(a,b){
 // One landmark material can span an entire neighbourhood. Build a lazy
 // second level over short runs of adjacent triangles, then test the actual
 // survey mesh. Release the index with the rest of the fitting data.
-function landmarkClearance(sites){
+function meshRow(mesh,cache){
+  if(cache.has(mesh))return cache.get(mesh)
+  const box=mesh.worldBox??new T.Box3().setFromObject(mesh,true)
+  const row={box,mesh,f:mesh.geometry.index?.array}
+  cache.set(mesh,row)
+  return row
+}
+
+function prepareTriangles(row){
+  if(row.mesh){
+    const a=row.mesh.geometry.attributes.position
+    row.p=new Float32Array(3*a.count)
+    copyPositions(row.p,0,a,row.mesh.matrixWorld)
+  }
+  const {p,f}=row,count=f?.length??p.length/3,step=192,point=new V()
+  row.spans=[]
+  for(let i=0;i<count;i+=step){
+    const box=new T.Box3(),end=min(i+step,count)
+    for(let j=i;j<end;j++)box.expandByPoint(point.fromArray(p,3*(f?f[j]:j)))
+    row.spans.push({box,i,end})
+  }
+}
+
+function landmarkClearance(sites,cache){
   const box=new T.Box3(),tri=new T.Triangle(),regions=[]
   for(const {high,box} of sites){
     const rows=[]
-    high.traverse(m=>{if(m.worldBox&&m.layers.isEnabled(0))rows.push({m})})
+    high.traverse(m=>{if(m.worldBox&&m.layers.isEnabled(0))rows.push(meshRow(m,cache))})
     regions.push({box,rows})
-  }
-  const step=192
-  function prepare(row){
-    const {geometry:g,matrixWorld}=row.m
-    const position=g.attributes.position
-    const p=row.p=new Float32Array(position.count*3)
-    copyPositions(p,0,position,matrixWorld)
-    const f=row.f=g.index?.array
-    row.count=f?f.length:position.count
-    row.boxes=[]
-    const point=new V()
-    for(let i=0;i<row.count;i+=step){
-      const bounds=new T.Box3(),end=min(i+step,row.count)
-      for(let j=i;j<end;j++)bounds.expandByPoint(point.fromArray(p,3*(f?f[j]:j)))
-      row.boxes.push(bounds)
-    }
   }
   return (a,b,r,low,high)=>{
     box.setFromPoints([a,b]).expandByScalar(r)
     box.min.y=low;box.max.y=high
     for(const region of regions)if(box.intersectsBox(region.box))for(const row of region.rows){
-      if(!box.intersectsBox(row.m.worldBox))continue
-      if(!row.boxes)prepare(row)
-      const {p,f,boxes,count}=row
-      for(let i=0;i<boxes.length;i++){
-        if(!box.intersectsBox(boxes[i]))continue
-        const end=min((i+1)*step,count)
-        for(let j=i*step;j<end;j+=3){
+      if(!box.intersectsBox(row.box))continue
+      if(!row.spans)prepareTriangles(row)
+      const {p,f}=row
+      for(const {box:span,i,end} of row.spans){
+        if(!box.intersectsBox(span))continue
+        for(let j=i;j<end;j+=3){
           tri.a.fromArray(p,3*(f?f[j]:j))
           tri.b.fromArray(p,3*(f?f[j+1]:j+1))
           tri.c.fromArray(p,3*(f?f[j+2]:j+2))
@@ -352,7 +425,7 @@ function survey(stage,net){
   const walls=new Grid(8),openings=new Grid(6),caps=new Grid(6),obstacles=new Grid(6)
   const starts=new Map(),ends=new Map(),faces=[],flashing=new Map(),gutters=new Set()
   const parts=name=>stage.batches.filter(b=>b.obj.name===name).map(b=>b.part)
-  const offSite=landmarkClearance(stage.landmarks)
+  const cache=new WeakMap(),offSite=landmarkClearance(stage.landmarks,cache)
   // Check the actual contact surface under the centre and outer edge
   // of each span. Reject a raised road deck or kerb through the profile.
   const hit={}
@@ -399,7 +472,7 @@ function survey(stage,net){
   for(const mat of ['render','stone','gables'])for(const {pos:p,index:f} of parts('houses / '+mat)){
     for(let j=0;j<f.length;){
       const i=f[j]*3
-      if(f[j+3]!==f[j]){j+=3;continue}
+      if(f[j+3]!==f[j]||mat==='gables'&&!paired(f,j)){j+=3;continue}
       j+=6
       const a=point(p,i),b=point(p,i+3),base=min(a.y,b.y)
       a.y=max(a.y,p[i+10]);b.y=max(b.y,p[i+7])
@@ -429,7 +502,10 @@ function survey(stage,net){
         continue
       }else if(seam||terra){
         block(caps,d,e,min(a.y,b.y,d.y,e.y)-.09,max(a.y,b.y,d.y,e.y)+.09,.16)
-      }else if(!rgb(c,k,59,61,57)&&!rgb(c,k,25,25,25)){
+      }else if(rgb(c,k,33,28,25))continue // retired horizontal lead sleeve
+      else if(!rgb(c,k,59,61,57)&&!rgb(c,k,25,25,25)){
+        const brick=c[k]>c[k+1]*2
+        for(let j=0;j<4;j++)q[i*2/3+2*j+1]=brick?-4:-2
         block(obstacles,a,e,min(a.y,b.y,d.y,e.y),max(a.y,b.y,d.y,e.y),.16)
         continue
       }
@@ -437,8 +513,9 @@ function survey(stage,net){
     }
   }
   for(const {pos:p,color:c,uv:q} of parts('houses / gutter')){
-    // Flues have triangular end fans among the quads. Their untagged UVs
-    // are left alone. Zinc is a run of four parallel surveyed folds.
+    // Turned pots have triangular end fans among the quads. Preserve
+    // the dark flue opening. Zinc is a run of four parallel folds.
+    for(let i=0;i<c.length;i+=4)if(rgb(c,i,81,25,9)||rgb(c,i,110,39,16))q[i/2+1]=-2
     for(let i=0;i+47<p.length;i+=3){
       const k=i*4/3
       if(!rgb(c,k,59,61,57)||!rgb(c,k+48,59,61,57)||abs(p[i+10]-p[i+1]+.083)>.002)continue
@@ -448,7 +525,7 @@ function survey(stage,net){
       i+=45
     }
   }
-  return {walls,faces,starts,ends,flashing,parts,gutters,caps,obstacles,openings,clear,offSite,pavement,conflicts,block}
+  return {walls,faces,starts,ends,flashing,parts,gutters,caps,obstacles,openings,clear,offSite,pavement,conflicts,block,cache}
 }
 
 // Preserve the source tint and index layout. Encode the physical seam
@@ -520,7 +597,10 @@ function ridgesAndEaves(s,put){
   // Return a folded zinc upstand onto tall party walls. The first pair
   // follows the source facet, the second the opposing pitch. Reverse both
   // the run and its outward normal when the second pitch is higher.
-  for(const {pos:p} of s.parts('houses / gables'))for(let i=0;i+11<p.length;i+=12){
+  for(const {pos:p,index:f} of s.parts('houses / gables'))for(let j=0;j+5<f.length;j+=3){
+    if(!paired(f,j))continue
+    const i=3*f[j]
+    j+=3
     const a=p[i+1]-p[i+10],b=p[i+4]-p[i+7]
     if(a*b<=0||min(abs(a),abs(b))<.32)continue
     const start=point(p,i+(a>0?6:0)),end=point(p,i+(a>0?9:3))
@@ -736,10 +816,12 @@ function boundaries(s,put){
   // Shared gate / wall ends can carry two overlapping survey tablets.
   // Crown the highest support once. Stop the coping at the pier shaft.
   piers.sort((a,b)=>b.mid.y-a.mid.y)
+  const gates=[]
   for(const {mid,w,width} of piers){
     const r=width*.5+.039
     if(heads.at(mid.x,mid.z).some(o=>hypot(o.mid.x-mid.x,o.mid.z-mid.z)<r+o.r))continue
     heads.rect(mid.x,mid.z,mid.x,mid.z,{mid,r},.96)
+    if(abs(width-.324)<.001)gates.push({mid,w})
     put('chapeau',mid,w.u.clone().multiplyScalar(2*r),up,w.n.clone().multiplyScalar(2*r))
   }
   for(const {w,width} of runs){
@@ -755,15 +837,229 @@ function boundaries(s,put){
     const a=w.at(l),b=w.at(r)
     put('chaperon',a,axis(a,b),up,w.n.clone().multiplyScalar(width+.073))
   }
+  return gates
 }
 
-export function dressResidential(stage,net){
+// Test the complete volume in its own axes. Resolve all indexed faces
+// (including triangle soups) and both landmark LODs. A lazy second level
+// keeps a street-length batch from requiring a scan at each front door.
+export function plotClearance(stage,net,cache=new WeakMap()){
+  const grid=new Grid(12),reserved=new Grid(4),inside=footprints(net.map)
+  const add=(box,item)=>grid.rect(box.min.x,box.min.z,box.max.x,box.max.z,item,3.5)
+  const seen=new Set(),tiles=new Set(net.contact.tiles)
+  function register(part,box){
+    // Land/vista is the decimated copy of the ground, also a support
+    // surface. Roads, kerbs, walls and the building skyline remain solid.
+    if(part.g.m==='ground'||part.g.m==='vista'||seen.has(part))return
+    seen.add(part)
+    const surface=tiles.has(part)||['sidewalk','road','paving','kerb','cobbles','path','gravel','parking'].includes(part.g.m)
+    add(box,{box,p:part.pos,f:part.index,surface})
+  }
+  for(const {part,box} of stage.batches)register(part,box)
+  for(const {x,z} of net.map.parked??[]){
+    const box=new T.Box3(new V(x-3,-Infinity,z-3),new V(x+3,Infinity,z+3))
+    add(box,{box,occupied:true})
+  }
+  for(const part of tiles)if(!seen.has(part)&&part.g.m!=='ground')register(part,new T.Box3().setFromArray(part.pos))
+  for(const {high,low} of stage.landmarks)for(const model of [high,low])model?.traverse(mesh=>{
+    if(!mesh.isMesh)return
+    const row=meshRow(mesh,cache)
+    add(row.box,row)
+  })
+  for(const q of net.map.quarters??[])for(const {ring,base,top} of q.solids){
+    const p=[],f=[]
+    for(let i=0;i<ring.length;i++){
+      const [x,z]=ring[i],a=2*i,b=(a+2)%(2*ring.length)
+      p.push(x,base,z,x,top,z)
+      f.push(a,b,b+1,a,b+1,a+1)
+    }
+    const box=new T.Box3().setFromArray(p)
+    add(box,{box,p,f})
+  }
+  const crowns=stage.plants?.groups.map(tiers=>{
+    const box=new T.Box3()
+    for(const {meshes} of tiers)for(const {geometry:g} of meshes){
+      if(!g.boundingBox)g.computeBoundingBox()
+      box.union(g.boundingBox)
+    }
+    return box
+  })
+  for(const cell of stage.plants?.cells.values()??[])for(const row of cell){
+    const box=crowns[row.group].clone().applyMatrix4(row.matrix).expandByScalar(.08)
+    add(box,{box,occupied:true})
+  }
+  const tri=new T.Triangle(),local=new T.Box3(),bounds=new T.Box3()
+  function clear(c,u,n,w,d,lo,hi,pad){
+    const x=abs(u.x)*w+abs(n.x)*d,z=abs(u.z)*w+abs(n.z)*d
+    const apron=pad*(abs(u.x)+abs(n.x))
+    if(!Number.isFinite(lo+hi)||max(x,z)+apron>3.5||inside(c.x,c.z))return false
+    bounds.min.set(c.x-x,lo,c.z-z);bounds.max.set(c.x+x,hi,c.z+z)
+    for(const box of reserved.at(c.x,c.z))if(box.intersectsBox(bounds))return false
+    const margin=bounds.clone().expandByScalar(apron)
+    margin.min.y-=1.5
+    function vertex(v,p,j){
+      const dx=p[j]-c.x,dz=p[j+2]-c.z
+      v.set(dx*u.x+dz*u.z,p[j+1],dx*n.x+dz*n.z)
+    }
+    for(const row of grid.at(c.x,c.z)){
+      const test=row.surface?margin:bounds
+      if(!test.intersectsBox(row.box))continue
+      if(row.occupied)return false
+      if(!row.spans)prepareTriangles(row)
+      const {p,f}=row,r=row.surface?pad:0
+      local.min.set(-w-r,test.min.y,-d-r);local.max.set(w+r,test.max.y,d+r)
+      for(const {box,i,end} of row.spans)if(test.intersectsBox(box)){
+        for(let j=i;j<end;j+=3){
+          vertex(tri.a,p,3*(f?f[j]:j))
+          vertex(tri.b,p,3*(f?f[j+1]:j+1))
+          vertex(tri.c,p,3*(f?f[j+2]:j+2))
+          if(local.intersectsTriangle(tri))return false
+        }
+      }
+    }
+    // Sample road contact even below a wall-mounted fitting. The exact
+    // triangle test above catches thin crossings between contact probes.
+    const hit={},nx=ceil(2*w/.19),nz=ceil(2*d/.19)
+    for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
+      const a=(2*i/nx-1)*w,b=(2*j/nz-1)*d
+      const x=c.x+u.x*a+n.x*b,z=c.z+u.z*a+n.z*b
+      if(net.contact.lookup(x,z,null,hit)?.code!==1||net.deckAt(x,z)||net.water[net.index(x,z)])return false
+      if(net.floorAt(x,z,hit.y)>hit.y+.02)return false
+      for(const t of net.trees.at(x,z))if(hypot(x-t.x,z-t.z)<t.r+.17)return false
+    }
+    return true
+  }
+  function reserve(){
+    const b=bounds.clone().expandByScalar(.08)
+    reserved.rect(b.min.x,b.min.z,b.max.x,b.max.z,b,3.5)
+  }
+  return {clear,reserve,crowns,reserved}
+}
+
+// The inset sill is a separate Wall.block, 165 mm from the render and
+// 142 mm beyond the door card. Recover it from the triangles so an
+// untrimmed entrance can also have a landing flush against the wall.
+export function frontGardens(stage,net,s,put,gates){
+  const fit=plotClearance(stage,net,s.cache),thresholds=new Grid(3),doors=new Grid(4)
+  const stats={stoops:0,treads:0,postboxes:0,shrubs:0}
+  const gardens=[]
+  for(const {pos:p,index:f} of s.parts('houses / detail')){
+    for(let i=0;i+5<f.length;i+=3){
+      const j=3*f[i]
+      if(!paired(f,i)||abs(p[j+7]-p[j+1]-.108)>.001)continue
+      const mid=between(point(p,j),point(p,j+3),.5)
+      thresholds.rect(mid.x,mid.z,mid.x,mid.z,mid,.25)
+    }
+  }
+  for(const {pos:p,uv:q} of s.parts('houses / facades'))for(let i=0;i<p.length;i+=12){
+    if(floor((1-q[i*2/3+1])*4096/384)!==1||p[i+7]-p[i+1]<1.76)continue
+    const w=wall(point(p,i),point(p,i+3)),{u,n}=w
+    const door=w.at(w.length*.5)
+    doors.rect(door.x,door.z,door.x,door.z,door,3.5)
+    if(w.length<.8||w.length>1.28)continue
+    const sill=thresholds.at(door.x,door.z).some(a=>move(door,n,.142,-.082).distanceTo(a)<.002)
+    const start=sill?.143:-.021,level=door.y+(sill?.014:-.025),width=w.length+.265
+    const at=(d,t=0)=>move(move(door,n,d),u,t)
+    const height=p=>net.contact.lookup(p.x,p.z)?.y
+    const tread=.295,landing=.56
+    const drop=level-height(at(start+landing))
+    if(!(drop>.139&&drop<1.17))continue
+    // Continue down a bank until the slope eases. Then back off whole
+    // courses until even the nosing clears the walk and its root joint.
+    const cross=d=>[-.5,0,.5].map(t=>height(at(start+d,t*width)))
+    const rows=[cross(0)],options=[]
+    for(let count=1;count<=7;count++){
+      const run=landing+(count-1)*tread,front=cross(run)
+      if(!front.every(Number.isFinite)||max(...front)-min(...front)>.186)break
+      if(options.length&&rows.at(-1)[1]-front[1]<.066)break
+      rows.push(front)
+      const rise=(level-front[1])/count
+      if(rise>.107&&rise<.187&&rows.every((row,i)=>max(...row)<=level-i*rise+.102))
+        options.push({count,run,rise})
+    }
+    for(const {count,run,rise} of options.reverse()){
+      const beds=rows.slice(0,count).map((back,i)=>min(...back,...rows[i+1])-.125)
+      const base=min(...beds)
+      if(!fit.clear(at(start+run*.5+.01),u,n,width*.5,run*.5+.01,base,level,.14))continue
+      fit.reserve()
+      for(let step=0;step<count;step++){
+        const depth=step?tread:landing,top=level-rise*step
+        const a=at(start+(step?landing+(step-1)*tread:0),-width*.5)
+        a.y=top
+        put('marche',a,u.clone().multiplyScalar(width),new V(0,top-beds[step],0),n.clone().multiplyScalar(depth))
+      }
+      gardens.push(w)
+      stats.stoops++;stats.treads+=count
+      break
+    }
+  }
+  // Apartment entrance volumes and garden portals include their own
+  // approach space, even where no concrete walk was mapped.
+  for(const q of net.map.quarters??[])for(const {name,ring} of q.solids)
+    if(name==='Hall'||name==='Portail')for(const [x,z] of ring)
+      doors.rect(x,z,x,z,{x,z},3.5)
+  const nearDoor=(p,r)=>doors.at(p.x,p.z).some(d=>hypot(d.x-p.x,d.z-p.z)<r)
+  const mail=new Grid(5)
+  for(const {mid,w} of gates){
+    if(nearDoor(mid,2.4)||mail.at(mid.x,mid.z).some(a=>a.distanceTo(mid)<5))continue
+    const road=net.nearest(mid.x,mid.z,{byEdge:true})
+    if(!road||road.edge>7)continue
+    const side=Math.sign(w.depth(road)),u=w.u.clone().multiplyScalar(side),n=w.n.clone().multiplyScalar(side)
+    const a=move(mid,n,.133)
+    const ground=net.contact.lookup(a.x,a.z)
+    if(ground?.code!==1||mid.y-ground.y<1.41)continue
+    a.y=ground.y+1.068
+    if(!fit.clear(move(a,n,.075),u,n,.156,.076,a.y-.15,a.y+.16,.32))continue
+    fit.reserve()
+    mail.rect(a.x,a.z,a.x,a.z,a,5)
+    put('boite',a,u,up,n)
+    stats.postboxes++
+  }
+  const rng=random(3804)
+  function shrub(p){
+    if(!stage.plants||nearDoor(p,2.25))return
+    const hit=net.contact.lookup(p.x,p.z)
+    if(hit?.code!==1)return
+    const shape=rng()<.73?2:3,size=.24+.146*rng()
+    const m=new T.Matrix4().makeRotationY(rng()*Math.PI*2)
+    m.scale(new V(size,size*(.68+.34*rng()),size)).setPosition(p.x,hit.y-.053,p.z)
+    const box=fit.crowns[shape].clone().applyMatrix4(m).expandByScalar(.11)
+    const c=box.getCenter(new V()),span=box.getSize(new V()).multiplyScalar(.5)
+    if(!fit.clear(c,new V(1,0,0),new V(0,0,1),span.x,span.z,box.min.y,box.max.y,.41))return
+    fit.reserve()
+    stage.plants.add(shape,m,new T.Color(.76,.87,.64).multiplyScalar(.88+.21*rng()))
+    stats.shrubs++
+  }
+  for(const w of gardens)for(const sign of [-1,1])if(rng()<.43)
+    shrub(move(w.at(w.length*.5+sign*2.52),w.n,1.18))
+  for(const q of net.map.quarters??[])if(['residence','motte'].includes(q.asset))
+    for(const {ring,top,base} of q.solids)if(top-base>7)for(let i=0;i<ring.length;i++){
+      const vertex=([x,z])=>new V(x,base,z)
+      const w=wall(vertex(ring[i]),vertex(ring[(i+1)%ring.length]))
+      for(let t=2;t<w.length-1.6;t+=4+rng()*6)for(const side of [-1,1]){
+        const a=move(w.at(t),w.n,side*(2.62+rng()*.56))
+        shrub(a);shrub(move(a,w.u,1.43))
+      }
+    }
+  return {stats,plots:fit.reserved}
+}
+
+export function dressResidential(stage,net,seams){
   const sheet=trimSheet(),s=survey(stage,net)
   const {put,install}=catalogue(stage,finish(stage,sheet,'taille'))
   mouldings(s)
+  for(const {pos:p,dormers} of s.parts('houses / detail'))for(const id of dormers??[]){
+    const w=wall(point(p,id*3+9),point(p,id*3+6))
+    put('lucarne',move(w.at(w.length*.5),w.n,-.59),w.u,up,w.n)
+  }
+  for(const [a,b,grade] of seams){
+    const start=new V(...a),run=axis(start,new V(...b)),out=lateral(run)
+    out.y=grade
+    put('bavette',start,run,up,out)
+  }
   ridgesAndEaves(s,put)
   masonry(s,put)
-  boundaries(s,put)
+  const plots=frontGardens(stage,net,s,put,boundaries(s,put))
   for(const key of ['fretwork','gutter','capping']){
     const source=stage.mats[key]
     if(!source)continue
@@ -771,5 +1067,5 @@ export function dressResidential(stage,net){
     stage.mats[key]=m
     for(const {obj} of stage.batches)if(obj.material===source)obj.material=m
   }
-  return install()
+  return {...install(),...plots}
 }

@@ -6,7 +6,7 @@ import {Fn,If,Loop,attribute,cameraPosition,cameraViewMatrix,cross,dFdx,dFdy,dot
   uniform,uv,vec2,vec3,vec4} from 'three/tsl'
 import {boundaryEdges} from './road-craft.js'
 import {pasture,riverMargin,rotateField,sward} from './terrain.js'
-import {Grid,TAU,project,random} from './math.js'
+import {Grid,TAU,lineSegment,project,random,smooth} from './math.js'
 import {shadeLeaves} from './foliage-shading.js'
 import {footprints} from './grass.js'
 import {copyPositions} from './landmark-streams.js'
@@ -79,7 +79,8 @@ function margins(net){
   const {contact}=net,hit={},edges=[]
   for(const part of contact.tiles){
     const {g,pos,code}=part
-    if(g.finish||![2,3,6].includes(code))continue
+    const walk=g.m==='sidewalk'&&(!g.finish||g.finish==='sidewalk')
+    if(!walk&&(g.finish||![2,3,6].includes(code)))continue
     boundaryEdges(part,(a,b)=>{
       a*=3;b*=3
       const x=pos[a],z=pos[a+2],y=pos[a+1]
@@ -90,10 +91,51 @@ function margins(net){
       const left=side(.042),right=side(-.042)
       const other=left===code?right:right===code?left:0
       if(other!==1&&!(code===2&&(other===3||other===6)))return
-      edges.push({x,z,y,u,v,len,grade:(pos[b+1]-y)/len,road:code===2,soil:other===1,sign:left===code?-1:1})
+      edges.push({x,z,y,u,v,len,grade:(pos[b+1]-y)/len,road:code===2,walk,soil:other===1,sign:left===code?-1:1})
     })
   }
   return edges
+}
+
+// Use the ground mesh's two obsolete thatch UVs as continuous yard and
+// rail weights. No new fragment sampler. The roots query the same metric
+// segments, including the back gardens beyond the first pavement strip.
+export function lawnSurvey(net,edges){
+  const town=new Grid(12),rail=new Grid(16)
+  const add=(a,b)=>town.segment(lineSegment(...a,...b),12)
+  for(const {walk,x,z,u,v,len} of edges)if(walk)add([x,z],[x+u*len,z+v*len])
+  const plot=ring=>{
+    for(let i=1;i<ring.length;i++)add(ring[i-1],ring[i])
+    if(ring.length)add(ring.at(-1),ring[0])
+  }
+  for(const b of net.map.buildings)if(b.h>2.65)plot(b.pts)
+  for(const q of net.map.quarters??[])if(['residence','motte'].includes(q.asset))
+    for(const s of q.solids)if(s.top-s.base>3)plot(s.ring)
+  for(const axis of net.map.railway.axes)for(let i=1;i<axis.length;i++){
+    const [x,z]=axis[i-1],[a,b]=axis[i]
+    rail.segment(lineSegment(x,z,a,b),18)
+  }
+  function near(grid,x,z,inner,outer){
+    let best=outer*outer
+    for(const s of grid.at(x,z)){
+      const t=project(s,x,z)
+      best=min(best,(s.x+t*s.dx-x)**2+(s.z+t*s.dz-z)**2)
+      if(best<=inner*inner)return 1
+    }
+    return 1-smooth(inner,outer,Math.sqrt(best))
+  }
+  const lawn=(x,z,y,bank=near(rail,x,z,12,18))=>{
+    const fall=y-RIVER_LEVEL-x*RIVER_SLOPE
+    return smooth(4.4,8,fall)*(1-bank)*near(town,x,z,6,12)
+  }
+  for(const {g,pos:p,uv:q} of net.contact.tiles)if(g.m==='ground'){
+    for(let i=0;i<g.v;i++){
+      const x=p[3*i],z=p[3*i+2],bank=near(rail,x,z,12,18)
+      q[i*2]=lawn(x,z,p[3*i+1],bank)
+      q[i*2+1]=bank
+    }
+  }
+  return lawn
 }
 
 // CSR lists are shared by the asphalt, loose mineral and grass passes.
@@ -104,7 +146,7 @@ function marginField(net,edges){
   const starts=new Uint32Array(nx*nz+1)
   let data
   for(let pass=0;pass<2;pass++){
-    for(const {x,z,y,u,v,len,grade,road} of edges){
+    for(const {x,z,y,u,v,len,grade,road,walk} of edges){
       const a=max(0,floor((x-west+min(0,u*len)-pad)/size))
       const b=min(nx-1,floor((x-west+max(0,u*len)+pad)/size))
       const c=max(0,floor((z-north+min(0,v*len)-pad)/size))
@@ -113,7 +155,7 @@ function marginField(net,edges){
         if(pass){
           const i=--starts[k]*8
           data[i]=x;data[i+1]=z;data[i+2]=u;data[i+3]=v
-          data[i+4]=len;data[i+5]=y;data[i+6]=grade;data[i+7]=road?1:0
+          data[i+4]=len;data[i+5]=y;data[i+6]=grade;data[i+7]=walk?2:road?1:0
         }else starts[k]++
       }
     }
@@ -127,13 +169,14 @@ function marginField(net,edges){
   return Fn(()=>{
     const cell=p.xz.sub(vec2(west,north)).div(size).floor().clamp(vec2(0),vec2(nx-1,nz-1))
     const key=int(cell.x.add(cell.y.mul(nx)))
-    const best=vec2(pad*pad).toVar()
+    const best=vec3(pad*pad).toVar()
     Loop({start:int(cells.element(key)),end:int(cells.element(key.add(1))),type:'int',condition:'<'},({i})=>{
       const s=lines.element(i.mul(2)).toVar(),m=lines.element(i.mul(2).add(1)).toVar()
       const q=p.xz.sub(s.xy),t=dot(q,s.zw).clamp(0,m.x)
       const d=q.sub(s.zw.mul(t)),dy=p.y.sub(m.y.add(t.mul(m.z))).abs().sub(.46).max(0)
       const r=dot(d,d).add(dy.pow2())
-      best.assign(best.min(m.w.greaterThan(.5).select(vec2(r,4),vec2(4,r))))
+      best.assign(best.min(m.w.greaterThan(1.5).select(vec3(4,4,r),
+        m.w.greaterThan(.5).select(vec3(r,4,4),vec3(4,r,4)))))
     })
     return best.sqrt()
   })().toVar()
@@ -165,7 +208,8 @@ function alluvium(stage,street,rock,edge){
   const {chip,slope,dust,fines}=detail
   const soil=mats.ground,fields=soil.sward,wet=fields.wet
   fields.grain=street.grain
-  const turf=sward(fields,p.xz,p.y)
+  const lawn=uv().x,rail=uv().y
+  const turf=sward(fields,p.xz,p.y,lawn)
   const {fibres,base,shade,grass,fall,breakup,flow,wash,fine,hollow}=turf
   const river=riverMargin(fields,p.xz,fall,breakup,fine,vec2(wash,flow).add(.5))
   const grit=texture(rock,rotateField(p.xz,.753,.658).div(1.63)).depth(0)
@@ -191,9 +235,11 @@ function alluvium(stage,street,rock,edge){
   const loose=d=>fade(-.28,.19,d.add(scatter.mul(1.47)).add(breakup.mul(.58))).max(apron)
   const verge=loose(edge.y).mul(plaza.oneMinus()).max(lake).mul(river.shore.oneMinus())
 
-  // Blend by height as well as grade: pale fractured marl protrudes
-  // through thin, dry grass. Runoff collects below the stone shoulders.
-  const talus=smoothstep(.006,.081,n.y.oneMinus()).mul(smoothstep(1.9,4.4,fall))
+  // Keep the full fitted ballast shoulders along the twin railway axes.
+  // Away from them only steep exposed cuts carry fractured limestone.
+  const grade=n.y.oneMinus()
+  const pitch=mix(smoothstep(.142,.286,grade),smoothstep(.006,.081,grade),rail)
+  const talus=pitch.mul(smoothstep(1.9,4.4,fall)).mul(fade(.015,.22,lawn))
   const scree=triplanar(rock,p.div(4.29))
   const fissure=fade(.12,.58,scree.field.b)
   const bare=smoothstep(.12,.77,talus.mul(.52).add(flow.mul(.92)).add(breakup)
@@ -207,7 +253,8 @@ function alluvium(stage,street,rock,edge){
   const sheen=dot(p.xz,vec2(.73,-.34)).add(flow.mul(4)).sub(wind.mul(2.51)).sin().mul(.022).add(.974)
   const body=river.color(loam,turf.detail.mul(mix(1,sheen,grass)),shade)
   soil.colorNode=mix(body,gravel.mul(shade),verge)
-  soil.aoNode=bare.mul(fissure).mul(-.35).sub(gap.mul(verge).mul(.21)).add(1)
+  const root=fade(.012,.148,edge.z.add(breakup.mul(.052))).mul(lawn)
+  soil.aoNode=bare.mul(fissure).mul(-.35).sub(gap.mul(verge).mul(.21)).sub(root.mul(.48)).add(1)
   const rough=materialRoughness.add(centre(fine.g).mul(.09)).sub(hollow.mul(.059)).sub(grass.mul(.044))
   soil.roughnessNode=mix(mix(rough.min(1),river.sheen,river.film),limeRough,verge)
   soil.normalNode=tilt(mix(mix(horizontal(fibres.mul(1.69)),scree.slope.mul(1.57),bare),gravelSlope,verge))
@@ -225,8 +272,11 @@ function alluvium(stage,street,rock,edge){
   const swept=fade(.03,.46,walk).mul(.23).max(tracks)
   const interior=smoothstep(.015,.39,edge.y)
   const mineral=loose(edge.y.negate())
-  const returnToSoil=base.mul(turf.detail).mul(mix(1,sheen,grass))
-  const middle=fade(.03,.23,walk.add(scatter)).mul(grass).mul(swept.oneMinus())
+  // Path UVs still belong to the gravel survey. Never read them as lawn
+  // weights, even when crossing a plot or connecting two pavements.
+  const trail=sward(fields,p.xz,p.y)
+  const returnToSoil=trail.base.mul(trail.detail).mul(mix(1,sheen,trail.grass))
+  const middle=fade(.03,.23,walk.add(scatter)).mul(trail.grass).mul(swept.oneMinus())
   for(const m of [mats.path,mats.gravel]){
     const gravelBed=mix(m.colorNode.mul(.71),calcite,.64).mul(swept.mul(-.28).add(1))
     const trace=mix(gravelBed,returnToSoil,middle.mul(.35))
@@ -567,6 +617,8 @@ function exclusion(stage,net){
   }
   return (x,z,r)=>{
     if(x-r<=west||z-r<=north||x+r>=east||z+r>=south)return true
+    for(const b of stage.residential.plots.at(x,z))
+      if(x+r>b.min.x&&z+r>b.min.z&&x-r<b.max.x&&z-r<b.max.z)return true
     const a=floor((x-west-r)*8),b=floor((x-west+r)*8)
     const c=floor((z-north-r)*8),d=floor((z-north+r)*8)
     for(let j=c>>5;j<=d>>5;j++)for(let i=a>>5;i<=b>>5;i++){
@@ -881,9 +933,10 @@ function sowBanks(net,edges,blocked,stock){
 
 export function dressLandscape(stage,net,street){
   const rock=fracture(stage.renderer,stage.mats.ground),edges=margins(net)
+  const lawn=lawnSurvey(net,edges)
   alluvium(stage,street,rock,marginField(net,edges))
   const blocked=exclusion(stage,net),stock=nursery(stage,rock,street.grain)
   railway(stage,net,street.grain,rock,stock)
-  sowBanks(net,edges,blocked,stock)
-  return {blocked,update:stock.update,car:stock.car,elevation:stock.elevation}
+  sowBanks(net,edges.filter(e=>!e.walk),blocked,stock)
+  return {blocked,lawn,update:stock.update,car:stock.car,elevation:stock.elevation}
 }
