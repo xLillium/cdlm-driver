@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Langeais · v0.9.31 · Forward Clustered Practicals &amp; LTC Area Lights</title><style>
+:root{--font-sans:system-ui,sans-serif;--foreground:#f8f2e7;--primary:#f4dbae;--primary-foreground:#16232a;--muted-foreground:#afc3c4;--border:#526269;--ring:#fac874;--radius:8px}html{background:#101d23;padding:clamp(12px,3vw,48px) 2vw}body{max-width:min(1500px,139vh);margin-inline:auto!important}h1{font-size:clamp(22px,3vw,32px);font-weight:550;margin:0 0 .45em;letter-spacing:-.03em}p{color:#afc3c4;line-height:1.55}a{color:#f4dbae}
+
+*{box-sizing:border-box}body{margin:0;font:14px var(--font-sans);color:var(--foreground)}nav,footer{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 9px}button{background:transparent;color:inherit;padding:7px 10px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font:550 13px var(--font-sans)}button[aria-pressed=true]{color:var(--primary-foreground);background:var(--primary);border-color:var(--primary)}button:hover{border-color:var(--primary)}:focus-visible{outline:2px solid var(--ring)}
+figure{margin:0;position:relative;overflow:hidden;border-radius:var(--radius);aspect-ratio:16/9;--p:50%}img{position:absolute;inset:0;width:100%;height:auto}img.right{clip-path:inset(0 0 0 var(--p))}figure b{position:absolute;bottom:10px;left:10px;font-size:12px;letter-spacing:.04em;border-radius:6px;color:white;background:#091822cb;padding:5px 10px}figure b:last-of-type{left:auto;right:10px}
+#line{position:absolute;left:var(--p);inset-block:0;width:2px;background:#fff;box-shadow:0 0 5px #0008;transform:translateX(-1px)}#line i{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-style:normal;color:#162227;background:#fff;border-radius:30px;box-shadow:0 1px 5px #0003;padding:4px 7px;font-size:17px}
+input{width:100%;margin:11px 0;accent-color:var(--primary);cursor:ew-resize}
+footer{justify-content:space-between;font-size:12px;color:var(--muted-foreground)}small{font-size:12px;margin-left:auto;color:var(--muted-foreground)}@media(max-width:500px){small{display:none}button{font-size:12px;padding:5px 8px}figure b{font-size:11px}}
+</style></head><body><h1>Langeais &nbsp;·&nbsp; v0.9.31 &nbsp;·&nbsp; Forward Clustered Practicals &amp; LTC Area Lights</h1>
+<p>Drag across a matched frame or focus the slider and use the arrow keys.</p>
+<nav aria-label="View">
+<button aria-pressed="true" data-caption="Start at the red chairs on the right. Follow the warm light from La Fringale across the wooden terrace to the curve of the RIVE’s right rear wing.">1 · Place du Kiosque · La Fringale</button>
+<button aria-pressed="false" data-caption="Slide across the manhole at the bottom left, then check the grates along both kerbs and the ridges of the shutter beneath Le Reinitas.">2 · Rue Thiers</button>
+<button aria-pressed="false" data-caption="Look under the five globes on the left. Trace the bright edges of the parked cars against the dry gravel, then compare the posters flanking the cinema doors.">3 · Cinéma Jean-Hugues Anglade · Place Léon Boyer</button>
+<small>WebGPU · Native 1080p</small></nav>
+<figure>
+<img src="view1-before.webp" alt="Bright conservatory windows behind a dark terrace at La Fringale · v0.9.30" class="left" draggable="false">
+<img src="view1-after.webp" alt="Warm light across the red chairs, terrace boards and emerald rear wing · v0.9.31" class="right" draggable="false">
+<img src="view2-before.webp" alt="A dark manhole cover and blue shutter on Rue Thiers · v0.9.30" class="left" draggable="false" hidden>
+<img src="view2-after.webp" alt="Light catches the cast-iron pattern and the steel shutter at Le Reinitas · v0.9.31" class="right" draggable="false" hidden>
+<img src="view3-before.webp" alt="Cars parked under the five globes opposite Cinéma Jean-Hugues Anglade · v0.9.30" class="left" draggable="false" hidden>
+<img src="view3-after.webp" alt="Gold rims along the parked cars above matte gravel on Place Léon Boyer · v0.9.31" class="right" draggable="false" hidden>
+<b>v0.9.30</b><b>v0.9.31</b><span id="line"><i>↔</i></span></figure>
+<input type="range" min="0" max="100" value="50" step="0.1" aria-label="Percentage of the frame showing v0.9.30 on the left">
+<footer><button id="a">Before · v0.9.30</button><button id="split">Split view</button><button id="b">After · v0.9.31</button></footer>
+<p id="caption" aria-live="polite">Start at the red chairs on the right. Follow the warm light from La Fringale across the wooden terrace to the curve of the RIVE’s right rear wing.</p>
+<p><a class="drive" href="/?drive&amp;place=kiosque&amp;night">Drive Place du Kiosque at night</a>
+<a class="drive" href="/?drive&amp;place=thiers&amp;night" hidden>Drive Rue Thiers at night</a>
+<a class="drive" href="/?drive&amp;place=cinema&amp;night" hidden>Drive Place Léon Boyer at night</a>
+ &nbsp; · &nbsp; <a href="https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.31">Release notes</a></p>
+<script>
+const q=s=>document.querySelector(s),buttons=[...document.querySelectorAll('nav button')],images=[...document.images],bar=q('input'),pane=q('figure')
+const drives=document.querySelectorAll('.drive')
+buttons.forEach((b,j)=>b.onclick=()=>{
+  drives.forEach((link,i)=>link.hidden=i!==j)
+  q('#caption').textContent=b.dataset.caption
+  buttons.forEach((x,i)=>x.setAttribute('aria-pressed',j===i))
+  images.forEach((x,i)=>x.hidden=Math.floor(i/2)!==j)
+})
+function move(p){bar.value=p;p=+bar.value;pane.style.setProperty('--p',p+'%');q('#line').hidden=p<1||p>99;q('figure b').hidden=p<22;q('figure b:last-of-type').hidden=p>78}
+move(+bar.value)
+bar.oninput=()=>move(+bar.value)
+q('#a').onclick=()=>move(100);q('#b').onclick=()=>move(0);q('#split').onclick=()=>move(50)
+pane.style.touchAction='pan-y';pane.style.cursor='ew-resize'
+function slide(e){const r=pane.getBoundingClientRect();move(Math.min(100,Math.max(0,100*(e.clientX-r.left)/r.width)))}
+pane.onpointerdown=e=>{e.preventDefault();pane.setPointerCapture(e.pointerId);slide(e)};pane.onpointermove=e=>{if(pane.hasPointerCapture(e.pointerId))slide(e)}
+</script></body></html>
