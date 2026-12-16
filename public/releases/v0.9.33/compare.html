@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Langeais · v0.9.33 · Fast Cold Boot, Zero-Hitch PSO Precaching, Draw Batching &amp; Render-Graph Optimization</title><style>
+:root{--font-sans:system-ui,sans-serif;--foreground:#f8f2e7;--primary:#f4dbae;--primary-foreground:#16232a;--muted-foreground:#afc3c4;--border:#526269;--ring:#fac874;--radius:8px}html{background:#101d23;padding:clamp(12px,3vw,48px) 2vw}body{max-width:min(1500px,139vh);margin-inline:auto!important}h1{font-size:clamp(22px,3vw,32px);font-weight:550;margin:0 0 .45em;letter-spacing:-.03em}p{color:#afc3c4;line-height:1.55}a{color:#f4dbae}
+
+*{box-sizing:border-box}body{margin:0;font:14px var(--font-sans);color:var(--foreground)}nav,footer{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 9px}button{background:transparent;color:inherit;padding:7px 10px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font:550 13px var(--font-sans)}button[aria-pressed=true]{color:var(--primary-foreground);background:var(--primary);border-color:var(--primary)}button:hover{border-color:var(--primary)}:focus-visible{outline:2px solid var(--ring)}
+figure{margin:0;position:relative;overflow:hidden;border-radius:var(--radius);aspect-ratio:16/9;--p:50%}img{position:absolute;inset:0;width:100%;height:auto}img.right{clip-path:inset(0 0 0 var(--p))}figure b{position:absolute;bottom:10px;left:10px;font-size:12px;letter-spacing:.04em;border-radius:6px;color:white;background:#091822cb;padding:5px 10px}figure b:last-of-type{left:auto;right:10px}
+#line{position:absolute;left:var(--p);inset-block:0;width:2px;background:#fff;box-shadow:0 0 5px #0008;transform:translateX(-1px)}#line i{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-style:normal;color:#162227;background:#fff;border-radius:30px;box-shadow:0 1px 5px #0003;padding:4px 7px;font-size:17px}
+input{width:100%;margin:11px 0;accent-color:var(--primary);cursor:ew-resize}
+footer{justify-content:space-between;font-size:12px;color:var(--muted-foreground)}small{font-size:12px;margin-left:auto;color:var(--muted-foreground)}@media(max-width:500px){small{display:none}button{font-size:12px;padding:5px 8px}figure b{font-size:11px}}
+</style></head><body><h1>Langeais &nbsp;·&nbsp; v0.9.33 &nbsp;·&nbsp; Fast Cold Boot, Zero-Hitch PSO Precaching, Draw Batching &amp; Render-Graph Optimization</h1>
+<p>Drag across the frame or use the arrow keys on the slider. Both builds use the same camera and light. Check the fine details as the divider passes over them.</p>
+<nav aria-label="View">
+<button aria-pressed="false" data-caption="Rue Thiers daylight visual parity: identical tuffeau stonework, shopfront glazing, signage, cobblestones, and RIVE 37 GT reflections at -47.3% draw calls (1,066 → 562) and -11.2% GPU frame time (8.41 → 7.47 ms).">1 · Rue Thiers (Daylight)</button>
+<button aria-pressed="false" data-caption="Pont suspendu dusk visual parity: identical gothic arches, golden-hour clouds, crepuscular shafts, railing shadows, and Loire reflections at -45.7% draw calls (411 → 223) and -9.6% GPU frame time (7.17 → 6.48 ms).">2 · Pont suspendu (Dusk)</button>
+<button aria-pressed="true" data-caption="Place du Kiosque night visual parity: identical La Fringale LTC area lighting, terrace spill, bandstand ironwork, and starlit sky at -56.8% draw calls (660 → 285), -19.8% GPU time (11.71 → 9.39 ms), and zero off-screen river reflection overhead.">3 · Place du Kiosque (Night)</button>
+<small>WebGPU High · Native 1080p · 4× MSAA</small></nav>
+<figure>
+<img src="view1-before.webp" alt="1 · Rue Thiers (Daylight) · v0.9.32" class="left" draggable="false" hidden>
+<img src="view1-after.webp" alt="1 · Rue Thiers (Daylight) · v0.9.33" class="right" draggable="false" hidden>
+<img src="view2-before.webp" alt="2 · Pont suspendu (Dusk) · v0.9.32" class="left" draggable="false" hidden>
+<img src="view2-after.webp" alt="2 · Pont suspendu (Dusk) · v0.9.33" class="right" draggable="false" hidden>
+<img src="view3-before.webp" alt="3 · Place du Kiosque (Night) · v0.9.32" class="left" draggable="false">
+<img src="view3-after.webp" alt="3 · Place du Kiosque (Night) · v0.9.33" class="right" draggable="false">
+<b>v0.9.32</b><b>v0.9.33</b><span id="line"><i>↔</i></span></figure>
+<input type="range" min="0" max="100" value="50" step="0.1" aria-label="Percentage of the frame showing v0.9.32 on the left">
+<footer><button id="a">Before · v0.9.32</button><button id="split">Split view</button><button id="b">After · v0.9.33</button></footer>
+<p id="caption" aria-live="polite">Place du Kiosque night visual parity: identical La Fringale LTC area lighting, terrace spill, bandstand ironwork, and starlit sky at -56.8% draw calls (660 → 285), -19.8% GPU time (11.71 → 9.39 ms), and zero off-screen river reflection overhead.</p>
+<p><a class="drive" href="/?drive&amp;place=thiers" hidden>Drive Rue Thiers in daylight</a>
+<a class="drive" href="/?drive&amp;place=bridge&amp;evening" hidden>Drive Pont suspendu at dusk</a>
+<a class="drive" href="/?drive&amp;place=kiosque&amp;night">Drive Place du Kiosque at night</a>
+ &nbsp; · &nbsp; <a href="https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.33">Release notes</a></p>
+<script>
+const q=s=>document.querySelector(s),buttons=[...document.querySelectorAll('nav button')],images=[...document.images],bar=q('input'),pane=q('figure')
+const drives=document.querySelectorAll('.drive')
+buttons.forEach((b,j)=>b.onclick=()=>{
+  drives.forEach((link,i)=>link.hidden=i!==j)
+  q('#caption').textContent=b.dataset.caption
+  buttons.forEach((x,i)=>x.setAttribute('aria-pressed',j===i))
+  images.forEach((x,i)=>x.hidden=Math.floor(i/2)!==j)
+})
+function move(p){bar.value=p;p=+bar.value;pane.style.setProperty('--p',p+'%');q('#line').hidden=p<1||p>99;q('figure b').hidden=p<22;q('figure b:last-of-type').hidden=p>78}
+move(+bar.value)
+bar.oninput=()=>move(+bar.value)
+q('#a').onclick=()=>move(100);q('#b').onclick=()=>move(0);q('#split').onclick=()=>move(50)
+pane.style.touchAction='pan-y';pane.style.cursor='ew-resize'
+function slide(e){const r=pane.getBoundingClientRect();move(Math.min(100,Math.max(0,100*(e.clientX-r.left)/r.width)))}
+pane.onpointerdown=e=>{e.preventDefault();pane.setPointerCapture(e.pointerId);slide(e)};pane.onpointermove=e=>{if(pane.hasPointerCapture(e.pointerId))slide(e)}
+</script></body></html>

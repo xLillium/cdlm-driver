@@ -1,1 +1,26 @@
-{"name":"langeais-rive-37","private":true,"version":"0.9.32","type":"module","scripts":{"dev":"vite --host 127.0.0.1","build":"vite build","preview":"vite preview --host 127.0.0.1","test":"node --test","verify:fast":"node scripts/verify-fast.mjs","check:delivery":"node qa/delivery.mjs","check:quarters":"node qa/quarters.mjs","check:map":"node qa/quarters.mjs && node qa/skylight.mjs && node qa/lamplight.mjs && node qa/streets.mjs && node qa/deck.mjs && node qa/towpath.mjs && node qa/douve.mjs && node qa/walk.mjs && node qa/rail.mjs && node qa/tours.mjs && node qa/traffic.mjs && node qa/parking.mjs && node qa/residence.mjs && node qa/centre.mjs"},"dependencies":{"three":"^0.187.0"},"devDependencies":{"@playwright/test":"^1.66.0","meshoptimizer":"^1.3.0","playwright":"^1.66.0","pngjs":"^7.0.0","vite":"^6.4.6"}}
+{
+  "name": "langeais-rive-37",
+  "private": true,
+  "version": "0.9.33",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test",
+    "verify:fast": "node scripts/verify-fast.mjs",
+    "check:delivery": "node qa/delivery.mjs",
+    "check:quarters": "node qa/quarters.mjs",
+    "check:map": "node qa/quarters.mjs && node qa/skylight.mjs && node qa/lamplight.mjs && node qa/streets.mjs && node qa/deck.mjs && node qa/towpath.mjs && node qa/douve.mjs && node qa/walk.mjs && node qa/rail.mjs && node qa/tours.mjs && node qa/traffic.mjs && node qa/parking.mjs && node qa/residence.mjs && node qa/centre.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "meshoptimizer": "^1.3.0",
+    "playwright": "^1.66.0",
+    "pngjs": "^7.0.0",
+    "vite": "^6.4.6"
+  }
+}
