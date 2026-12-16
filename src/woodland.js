@@ -5,7 +5,6 @@ import {clamp} from './math.js'
 import {crownTiles,FADE,GroundLayer,MARGIN,sprays,treeForm} from './thicket.js'
 import {PlantLight,canopyNormals,shadeLeaves} from './foliage-shading.js'
 import {bakeImpostors,brushQuad,octahedralImpostor} from './impostor-craft.js'
-import {shadeLandmarkPlanting} from './planting.js'
 import {Topiary,shadeBark,needleAtlas} from './foliage-craft.js'
 import {Grass} from './grass.js'
 
@@ -150,6 +149,7 @@ export class Woodland {
       // The brush colorNode samples only the octahedral textures.
       imp.map=crown
       imp.name='Bois · taillis'
+      stage.rasters=await stage.rasterJob
       shadeBark(stage,trunks)
       trunks.setupLightingModel=()=>new PlantLight()
       shadeLeaves(stage,foliage)
@@ -208,10 +208,6 @@ export class Woodland {
     if(lit){
       this.cover?.update(focus,stream)
       this.topiary.focus.value.set(x,z)
-      if(!this.landmarkPlanting){
-        shadeLandmarkPlanting(this.stage)
-        this.landmarkPlanting=true
-      }
     }else{
       const dimmer=1-.92*hour
       this.imp.color.setRGB(.62+.118*dusk,.608-.094*dusk,.584-.156*dusk).multiplyScalar(dimmer*(1-rain*.431))

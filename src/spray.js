@@ -289,13 +289,18 @@ export class Spray {
       shutter.prepare=async()=>{
         await prepare()
         T.RendererUtils.resetRendererState(renderer,state)
-        const visible=mesh.visible
+        const visible=mesh.visible,count=mesh.geometry.instanceCount
         try{
           mesh.visible=true
+          mesh.geometry.instanceCount=1
           renderer.setRenderTarget(hdr.renderTarget)
-          await renderer.compileAsync(scene,camera)
+          // Exercise the real depthless HDR attachment. compileAsync in
+          // r187 assumes the renderer default depth/stencil state here.
+          renderer.autoClear=false
+          renderer.render(scene,camera)
         }finally{
           mesh.visible=visible
+          mesh.geometry.instanceCount=count
           T.RendererUtils.restoreRendererState(renderer,state)
         }
       }

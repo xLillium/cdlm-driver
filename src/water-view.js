@@ -41,7 +41,11 @@ export function reachStations(net,part){
 // the far cells of the Loire. Include transverse sections along the near
 // quarter. Off-axis views through Rue Falloux can otherwise miss both.
 const cuts=[.53,.67,.40,.73,.32,.2,.28,.48,.17,.34]
-export function behindLevee(net,eye,row){
+// A narrow embankment can fall between the coarse sections, especially
+// at the far end of a long view. Fill the gaps at roughly 10 m intervals
+// using the same full-width, height-padded test.
+const closeCuts=[...cuts,.45,.57,.62,.77,.81,.85,.24,.37]
+export function behindLevee(net,eye,row,sections=cuts){
   const dx=row.x-eye.x,dz=row.z-eye.z
   const dd=dx*dx+dz*dz
   if(dd<86*86)return false
@@ -51,7 +55,7 @@ export function behindLevee(net,eye,row){
   const height=eye.y-waterTop
   if(height<1.6)return false
   const cone=distance*r/Math.sqrt(dd-r*r)
-  for(const k of cuts){
+  for(const k of sections){
     if(k*distance>distance-r-4)continue
     const limit=100*(eye.y-height*k*distance/(distance+r)+.84)
     const x=eye.x+k*dx,z=eye.z+k*dz
@@ -71,20 +75,27 @@ export function behindLevee(net,eye,row){
 }
 
 export class WaterView {
-  constructor(net){
+  constructor(net,precise=false){
     this.net=net
+    this.precise=precise
+    this.cell=new T.Sphere()
     this.frustum=new T.Frustum()
     this.projection=new T.Matrix4()
     this.frame=-1
   }
   visible(camera,frame,row){
-    if(row.main)return !behindLevee(this.net,camera.position,row)
-    if(!row.bounds)return true
+    if(row.main&&!this.precise)return !behindLevee(this.net,camera.position,row)
+    if(!row.main&&!row.bounds)return true
     if(this.frame!==frame){
       camera.updateMatrixWorld()
       this.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
       this.frustum.setFromProjectionMatrix(this.projection,camera.coordinateSystem,camera.reversedDepth)
       this.frame=frame
+    }
+    if(row.main){
+      this.cell.center.set(row.x,row.h+RIVER_SLOPE*row.x,row.z)
+      this.cell.radius=row.r+.5
+      return this.frustum.intersectsSphere(this.cell)&&!behindLevee(this.net,camera.position,row,closeCuts)
     }
     for(const box of row.bounds)if(this.frustum.intersectsBox(box))return true
     return false

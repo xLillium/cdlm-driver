@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {surveySteps} from './survey-steps.js'
 import {SUN_LAYER} from './shadows.js'
 import {SurveySurface} from './survey.js'
 import {IndexRuns} from './ranges.js'
@@ -75,7 +76,10 @@ function assemble(sources){
   return out
 }
 
-export function solarSurvey(stage,inspect=false){
+export function solarSurvey(stage,inspect=false,yieldFrame){
+  return surveySteps(solarSteps(stage,inspect),yieldFrame)
+}
+function* solarSteps(stage,inspect){
   const {survey,surfaces,landmarks}=stage
   const groups=new Map()
   const gather=m=>{
@@ -93,6 +97,7 @@ export function solarSurvey(stage,inspect=false){
   const combined=[],detached=[]
   for(const sources of groups.values()){
     if(sources.length<2)continue
+    yield
     const batch=assemble(sources)
     combined.push(batch)
     for(const mesh of sources){

@@ -3,14 +3,16 @@ import {Fn,If,Loop,Break,uniform,step,texture,textureLoad,textureSize,textureSto
   ivec2,vec2,vec4,min,max,globalId,int,float,abs,reference,
   perspectiveDepthToViewZ,logarithmicDepthToViewZ} from 'three/tsl'
 
-// Two levels of conservative device Z. Each invocation writes one 4×4
+// Two levels of conservative eye depth. Each invocation writes one 4×4
 // footprint. The second dispatch reads the first, reducing 16×16 pixels.
 // Round the edge footprints up and clamp each texel before the reduction.
-function reduce4(source,reversed,name){
+function reduce4(source,reversed,name,linear){
   const dst=new StorageTexture(1,1)
+  dst.generateMipmaps=false
   dst.name=name;dst.format=RGFormat;dst.type=FloatType
   dst.minFilter=dst.magFilter=NearestFilter
   const near=reversed?max:min,far=reversed?min:max
+  const dispatch=[1,1,1]
   const kernel=Fn(()=>{
     const cell=ivec2(globalId.xy),base=cell.mul(4)
     const limit=ivec2(textureSize(texture(source),0)).sub(1)
@@ -21,28 +23,32 @@ function reduce4(source,reversed,name){
       front=i?near(front,d.r):d.r
       back=i?far(back,last):last
     }
-    textureStore(dst,cell,vec4(front,back,0,1))
-  })().computeKernel([8,8,1]).setName(name)
-  const dispatch=[0,0,1]
-  function update(renderer,w,h){
+    // Decode extrema once per tile, outside the per-pixel SSR traversal.
+    // The second level reduces these FP32 metre bounds directly.
+    const bounds=linear?vec2(linear(front),linear(back)):vec2(front,back)
+    textureStore(dst,cell,vec4(bounds,0,1))
+  })().compute(dispatch,[8,8,1]).setName(name)
+  function update(w,h){
     const x=Math.ceil(w/4),y=Math.ceil(h/4)
     dst.setSize(x,y)
     dispatch[0]=Math.ceil(x/8);dispatch[1]=Math.ceil(y/8)
-    renderer.compute(kernel,dispatch)
   }
-  return {dst,update}
+  return {dst,update,kernel}
 }
 
 export class WetDepth{
   constructor(stage,image,view){
     const {renderer,camera}=stage
     const reversed=renderer.reversedDepthBuffer
-    const a=reduce4(image.renderTarget.depthTexture,reversed,'HiZ 4')
-    const b=reduce4(a.dst,reversed,'HiZ 16')
+    const near=reference('near','float',camera),far=reference('far','float',camera)
+    const z=renderer.logarithmicDepthBuffer?logarithmicDepthToViewZ:perspectiveDepthToViewZ
+    const a=reduce4(image.renderTarget.depthTexture,reversed,'HiZ 4',d=>z(d,near,far).negate())
+    const b=reduce4(a.dst,false,'HiZ 16')
+    const passes=[a.kernel,b.kernel]
+    passes.name='Wet depth'
     this.a=a.dst;this.b=b.dst
+    stage.optics.kernels.push(a.kernel,b.kernel)
     this.size=uniform(new Vector2())
-    this.near=reference('near','float',camera);this.far=reference('far','float',camera)
-    this.z=renderer.logarithmicDepthBuffer?logarithmicDepthToViewZ:perspectiveDepthToViewZ
     const draw=image.updateBefore.bind(image)
     image.updateBefore=frame=>{
       draw(frame)
@@ -53,10 +59,16 @@ export class WetDepth{
       // viewport within this target. March only the live rectangle.
       const {width:w,height:h}=image.renderTarget
       this.size.value.set(view.width,view.height)
-      a.update(renderer,w,h)
-      b.update(renderer,a.dst.image.width,a.dst.image.height)
+      a.update(w,h)
+      b.update(a.dst.image.width,a.dst.image.height)
+      renderer.compute(passes)
       this.ready=true
     }
+    image.addEventListener('dispose',()=>{
+      for(const node of passes)node.dispose()
+      a.dst.dispose()
+      b.dst.dispose()
+    })
   }
 
   march(at,z,delta,depthAt,sceneAt,low,high){
@@ -86,9 +98,7 @@ export class WetDepth{
         const bounds=vec2(0).toVar()
         If(level.equal(2),()=>{bounds.assign(textureLoad(this.b,ivec2(cell)).rg)})
           .Else(()=>{bounds.assign(textureLoad(this.a,ivec2(cell)).rg)})
-        const closest=this.z(bounds.x,this.near,this.far).negate()
-        const farthest=this.z(bounds.y,this.near,this.far).negate()
-        If(depthAt(next).greaterThan(closest).and(farthest.greaterThan(z.add(.036))),()=>{refine.assign(1)})
+        If(depthAt(next).greaterThan(bounds.x).and(bounds.y.greaterThan(z.add(.036))),()=>{refine.assign(1)})
       }).Else(()=>{
         const dist=sceneAt(q)
         If(depthAt(next).greaterThan(dist).and(dist.greaterThan(z.add(.036))),()=>{

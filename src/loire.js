@@ -211,7 +211,7 @@ export class Loire {
     this.kit=kit
     this.material=this.surface()
     this.stations=this.samples()
-    this.view=new WaterView(net)
+    this.view=new WaterView(net,stage.backend==='WebGPU')
     this.lastWeather=-3
   }
   samples(){

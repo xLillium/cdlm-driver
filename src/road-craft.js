@@ -1,8 +1,9 @@
+import {boundaryEdges} from './verges.js'
+export {boundaryEdges}
 import * as T from 'three/webgpu'
 import {Fn,If,Loop,Break,storage,attribute,positionWorld,positionGeometry,cameraPosition,normalWorldGeometry,negateOnBackSide,uv,
   materialReference,materialColor,materialRoughness,normalMap,texture,vec2,vec3,
   int,float,vec4,mix,dot,cross,dFdx,dFdy,fwidth,smoothstep,normalWorld,reflect} from 'three/tsl'
-import {clamp,random,smooth} from './math.js'
 import {laneOffset} from './network.js'
 import {satinLimit} from './commerce-craft.js'
 
@@ -94,16 +95,6 @@ export function kerbEdges({index,uv},visit){
   }
 }
 
-export function boundaryEdges({index,g},visit){
-  const rim=new Set()
-  for(let i=0;i<index.length;i+=3)for(let k=0;k<3;k++){
-    const a=index[i+k],b=index[i+(k+1)%3]
-    const id=Math.min(a,b)*g.v+Math.max(a,b)
-    if(!rim.delete(id))rim.add(id)
-  }
-  for(const id of rim)visit(Math.floor(id/g.v),id%g.v)
-}
-
 function fieldSample({starts,data,nx,nz,west,north}){
   const cells=storage(new T.StorageBufferAttribute(starts,1),'uint',starts.length).toReadOnly()
   const lines=storage(new T.StorageBufferAttribute(data,4),'vec4',data.length/4).toReadOnly()
@@ -147,52 +138,9 @@ function tile(bytes,n,name){
   return map
 }
 
-// A periodic packed tile, sampled in different metre frames. R/G are
-// independent binder and patch fields, B is poured bitumen, A is grit.
-function dressing(){
-  const n=1024,bytes=new Uint8ClampedArray(n*n*4),rand=random(371305)
-  const field=new Float32Array(n*n)
-  const weights=new Float32Array(n)
-  for(let channel=0;channel<2;channel++){
-    field.fill(0)
-    for(let f=4,amp=88;f<=512;f*=2,amp*=.69){
-      const lattice=new Float32Array(f*f)
-      for(let i=0;i<lattice.length;i++)lattice[i]=amp*(rand()-.5)
-      const pitch=n/f
-      for(let x=0;x<pitch;x++)weights[x]=smooth(0,1,x/pitch)
-      for(let y=0;y<n;y++){
-        const j=Math.floor(y/pitch),t=weights[y%pitch]
-        const a=j*f,b=(j+1)%f*f
-        let left=lattice[a]*(1-t)+lattice[b]*t
-        for(let x=0,i=y*n;x<f;x++){
-          const k=(x+1)%f,right=lattice[a+k]*(1-t)+lattice[b+k]*t
-          for(let u=0;u<pitch;u++)field[i++]+=left+(right-left)*weights[u]
-          left=right
-        }
-      }
-    }
-    for(let i=0;i<n*n;i++)bytes[4*i+channel]=128+field[i]*1.7
-  }
-  for(let i=0;i<n*n;i++)bytes[4*i+3]=255*rand()
-  function split(x,y,heading,count,radius){
-    let angle=heading
-    for(let i=0;i<count;i++){
-      angle+=.22*(heading-angle)+(rand()-.5)*1.13
-      const length=3+rand()*9,dx=Math.cos(angle),dy=Math.sin(angle)
-      const width=radius*(.54+rand()*.63)*Math.min(1,(count-i)*.23)
-      for(let j=0;j<length;j++){
-        const u=x+j*dx,v=y+j*dy
-        for(let b=Math.floor(v)-2;b<=v+2;b++)for(let a=Math.floor(u)-2;a<=u+2;a++){
-          const k=4*((b&(n-1))*n+(a&(n-1)))+2
-          bytes[k]=Math.max(bytes[k],255*clamp(width+.56-Math.hypot(u-a,v-b),0,1))
-        }
-      }
-      x+=length*dx;y+=length*dy
-      if(radius>1&&rand()<.058)split(x,y,angle+(rand()<.5?-1:1),13,.64)
-    }
-  }
-  for(let i=0;i<9;i++)split(rand()*n,rand()*n,rand()*Math.PI*2,16+rand()*38,1.08)
-  return tile(new Uint8Array(bytes.buffer),n,'Touraine · enrobé')
+function dressing(bytes){
+  const n=1024
+  return tile(bytes,n,'Touraine · enrobé')
 }
 
 // Both the deck mesh and its existing three 40 mm bands are built in
@@ -462,66 +410,11 @@ function reinstatement(stage,surface,deck){
   return m
 }
 
-// The archive retains colour, normal and (sometimes) roughness, not
-// displacement. Recover the eroded joint network from local contrast on
-// the actual chart. A dark replacement stone is not itself a depression.
-export function stoneHeight(green,n,style){
-  const at=(x,y)=>(y+n)%n*n+(x+n)%n
-  const joint=new Float32Array(n*n)
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    const i=y*n+x
-    if(style==='walkway'){
-      // Saw cuts in the poured pavement, much shallower than granite.
-      const a=(x+.5)/n*3,b=(y+.5)/n*2
-      const d=Math.min(Math.abs(a-Math.round(a))/3,Math.abs(b-Math.round(b))/2)
-      joint[i]=1-smooth(.0005,.0029,d)
-    }else if(style==='kerb'){
-      // The four one-metre stones in this chart have coarse granite
-      // speckle. Only accept depressions near the actual end cuts.
-      const u=(x+.5)*4/n
-      joint[i]=(1-smooth(.006,.021,Math.abs(u-Math.round(u))))*(1-smooth(119,168,green[i]))
-    }else{
-      const across=(green[at(x-6,y)]+green[at(x+6,y)])*.5
-      const along=(green[at(x,y-6)]+green[at(x,y+6)])*.5
-      const delta=Math.max(across,along)-green[i]
-      joint[i]=smooth(13,style==='calade'?56:35,delta)
-    }
-  }
-  // Soften the chips and roll the stone lips. Convolve periodically so
-  // the depth and its gradient agree at the texture boundary as well.
-  function blur(src,r){
-    const dst=new Float32Array(src.length)
-    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-      const i=y*n+x
-      dst[i]=src[i]*.5+(src[at(x-r,y)]+src[at(x+r,y)]+src[at(x,y-r)]+src[at(x,y+r)])*.125
-    }
-    return dst
-  }
-  const fine=blur(blur(joint,1),1),wide=blur(blur(blur(fine,2),3),4)
-  for(let i=0;i<fine.length;i++)fine[i]=clamp(fine[i]*.85+wide[i]*.69,0,1)
-  const out=new Uint8ClampedArray(n*n*4)
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    const i=y*n+x
-    out[4*i]=128+139*(fine[at(x+1,y)]-fine[at(x-1,y)])
-    out[4*i+1]=128+139*(fine[at(x,y+1)]-fine[at(x,y-1)])
-    out[4*i+2]=255*fine[i]
-    out[4*i+3]=255*joint[i]
-  }
-  return new Uint8Array(out.buffer)
-}
+export {stoneHeight} from './surface-rasters.js'
 
-function heights(map){
-  const n=map.name==='walkway'||map.name==='kerb'?512:768
-  const canvas=new OffscreenCanvas(n,n)
-  const ctx=canvas.getContext('2d')
-  // BitmapLoader has already inverted the rows. TextureLoader leaves
-  // this to the uploader, so mirror that path for the derived map.
-  if(map.flipY){ctx.translate(0,n);ctx.scale(1,-1)}
-  ctx.drawImage(map.image,0,0,n,n)
-  const pixels=ctx.getImageData(0,0,n,n).data
-  const green=new Uint8Array(n*n)
-  for(let i=0;i<green.length;i++)green[i]=pixels[i*4+1]
-  const relief=tile(stoneHeight(green,n,map.name),n,'Touraine · relief '+map.name)
+function heights(map,bytes){
+  const n=Math.sqrt(bytes.length/4)
+  const relief=tile(bytes,n,'Touraine · relief '+map.name)
   relief.anisotropy=2
   return relief
 }
@@ -633,11 +526,11 @@ function castings(stage){
   }
 }
 
-export function dressStreets(stage,net){
+export async function dressStreets(stage,net,yieldFrame){
   castings(stage)
   const {mats,batches}=stage
   const sample=fieldSample(roadField(net,batches.map(t=>t.part)))
-  const grain=dressing(),deck=suspensionDeck(net.deck)
+  const grain=dressing(stage.rasters.road),deck=suspensionDeck(net.deck)
   const surface=streetGrain(grain,sample)
   const replacements=new Map(),charts=new Map()
   function upgrade(key){
@@ -652,8 +545,16 @@ export function dressStreets(stage,net){
   }
   for(const key of ['paving','cobbles','calade','island','oldPaving','kerb']){
     const m=upgrade(key)
-    if(!charts.has(m.map))charts.set(m.map,heights(m.map))
-    stone(m,stage,charts.get(m.map),surface,grain,deck)
+    if(!charts.has(m.map)){
+      await yieldFrame()
+      charts.set(m.map,heights(m.map,stage.rasters.heights[m.map.name]))
+    }
+    // These are clones of cutStone. Its colour and roughness are already
+    // material references. All three read the same maps and normal scale.
+    if(key==='cobbles'||key==='island'){
+      for(const field of ['colorNode','roughnessNode','normalNode','emissiveNode','aoNode','setupLightingModel','rainFilm'])
+        m[field]=mats.paving[field]
+    }else stone(m,stage,charts.get(m.map),surface,grain,deck)
   }
   const repair=reinstatement(stage,surface,deck)
   for(const {obj,part} of batches){

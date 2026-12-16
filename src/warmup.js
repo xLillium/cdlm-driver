@@ -1,5 +1,61 @@
 import * as T from 'three'
 
+// r187 yields up to nine times *inside* the same small material. Build
+// one graph at a time, keeping the renderer's yield between objects, the
+// bounded queue and all asynchronous device compilation intact.
+async function compileMaterials(renderer,compile){
+  const backend=renderer.backend
+  if(!backend.isWebGPUBackend||T.REVISION!=='187')return compile()
+  const create=backend.createNodeBuilder
+  backend.createNodeBuilder=function(...args){
+    const builder=create.apply(this,args)
+    builder.buildAsync=async()=>builder.build()
+    return builder
+  }
+  try{await compile()}finally{backend.createNodeBuilder=create}
+}
+
+// r187's shadow and RTT callbacks issue nested *synchronous* renders even
+// inside compileAsync. Collect their actual descriptors on a disposable
+// loading pass, without submitting commands that reference pending PSOs.
+// Restore the backend before awaiting the driver. Replay the full pass
+// once the new pipelines are ready, including all uploads and bindings.
+export async function primeDraw(renderer,draw){
+  const backend=renderer.backend
+  if(!backend.isWebGPUBackend||T.REVISION!=='187')return
+  const create=backend.createRenderPipeline,submit=backend.draw
+  const work=[],missing=new Set()
+  backend.createRenderPipeline=function(object,promises){
+    if(promises!=null)return create.call(this,object,promises)
+    missing.add(object.pipeline)
+    return create.call(this,object,work)
+  }
+  backend.draw=function(object,info){
+    if(!missing.has(object.pipeline))return submit.call(this,object,info)
+  }
+  try{draw()}finally{
+    backend.draw=submit
+    backend.createRenderPipeline=create
+  }
+  await Promise.all(work)
+}
+
+// A shared half-float, single-sample pass covers the Loire and rear view.
+// Never cull by the initial camera. Near masonry is still reachable in a
+// mirror, and the inland river can show brush hidden by the main river.
+export function captureExclusions(stage,observation){
+  const river=new Set(stage.water.omit)
+  if(!stage.water.inland)for(const obj of stage.water.brush??[])river.add(obj)
+  for(const site of stage.landmarks)if(site.low)river.add(site.high)
+  const mirror=new Set([...observation.omit,...stage.woodland.parts,stage.player])
+  const excluded=new Set()
+  for(const item of mirror)if(river.has(item))excluded.add(item)
+  // Batched geometry is on a different node from its visibility owners.
+  // Keep the entire batch if either camera can display even one tile.
+  for(const view of stage.views)if(view.tiles.every(t=>excluded.has(t.obj)))excluded.add(view)
+  return excluded
+}
+
 // Compiling a program can still leave buffer bindings and device-specific
 // work until the first draw. Submit one triangle per batch, using the real
 // render targets for both sunlight and the driver's view before launch.
@@ -28,27 +84,30 @@ async function submitFirstUse(stage,observation,progress){
     renderer.setRenderTarget(target)
     const previous=renderer.getMRT()
     if(own)renderer.setMRT(optics.image.getMRT())
-    try{renderer.render(scene,camera)}finally{renderer.setMRT(previous)}
+    try{
+      await primeDraw(renderer,()=>renderer.render(scene,camera))
+      renderer.render(scene,camera)
+    }finally{renderer.setMRT(previous)}
     sun.shadow.autoUpdate=false
-    // Both the Loire and cockpit captures hide the RIVE. Avoid building
-    // non-MSAA variants of the body and interior that neither view uses.
     const {mirror,mirrorCam}=observation
     const saved=mirror.viewport.clone()
-    const visible=stage.player.visible
+    const hidden=[]
     try{
-      stage.player.visible=false
+      for(const obj of captureExclusions(stage,observation)){
+        if(obj.visible){hidden.push(obj);obj.visible=false}
+      }
       renderer.setRenderTarget(auxiliary)
       progress?.(80,'Preparing river reflections')
-      await renderer.compileAsync(scene,eye,null,progress?e=>{
+      await compileMaterials(renderer,()=>renderer.compileAsync(scene,eye,null,progress?e=>{
         if(e.total>0)progress(80+Math.round(7*e.loaded/e.total),'Preparing river reflections')
-      }:null)
+      }:null))
       renderer.render(scene,eye)
       progress?.(89,'Adjusting the mirrors')
       mirror.viewport.set(0,0,4,4)
       renderer.setRenderTarget(mirror)
       renderer.render(scene,mirrorCam)
     }finally{
-      stage.player.visible=visible
+      for(const obj of hidden)obj.visible=true
       mirror.viewport.copy(saved)
     }
   }finally{
@@ -90,9 +149,36 @@ export async function prepareDrive(stage,model,observation,progress){
     if(optics.fx&&stage.quality!=='performance'){
       if(!optics.renderPipeline)optics.setup()
       optics.image.setup({renderer})
-      await optics.image.compileAsync(renderer)
+      if(stage.backend==='WebGPU'){
+        // Queue the real camera kernels asynchronously. A synchronous
+        // burst of first dispatches can block the compositor even while
+        // the JS thread is idle. No history or exposure advances here.
+        const kernels=[...optics.kernels,...(optics.lens.kernels??[])]
+        if(stage.practicals?.clustered)kernels.push(stage.practicals.clustered.pass)
+        if(kernels.length)await renderer.compileComputeAsync(kernels)
+      }
+      const {image}=optics
+      if(stage.backend!=='WebGPU'||image.contextNode!=null){
+        await image.compileAsync(renderer)
+      }else{
+        // PassNode.compileAsync does not forward the progress callback.
+        // Match its native drawing size and attachment set, then report
+        // real completed work items throughout the longest loader stage.
+        const size=renderer.getDrawingBufferSize(new T.Vector2())
+        image.setSize(size.width,size.height)
+        renderer.setRenderTarget(image.renderTarget)
+        renderer.setMRT(image.getMRT())
+        try{
+          await compileMaterials(renderer,()=>renderer.compileAsync(scene,camera,null,e=>{
+            if(e.total>0)progress?.(65+Math.round(10*e.loaded/e.total),'Preparing sunlight and materials')
+          }))
+        }finally{
+          renderer.setRenderTarget(target)
+          renderer.setMRT(mrt)
+        }
+      }
     }else{
-      await renderer.compileAsync(scene,camera)
+      await compileMaterials(renderer,()=>renderer.compileAsync(scene,camera))
     }
     await submitFirstUse(stage,observation,progress)
   }finally{

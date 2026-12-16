@@ -231,6 +231,7 @@ export class TemporalAA {
     const {renderer,camera,optics}=stage
     const history=[0,1].map(i=>{
       const t=new StorageTexture(1,1)
+      t.generateMipmaps=false
       t.name='Temporal HDR '+i
       t.type=HalfFloatType
       return t
@@ -239,6 +240,7 @@ export class TemporalAA {
     const size=uniform(new Vector2()),lens=uniform(new Vector4())
     const count=uniform(0,'int'),phase=uniform(new Vector4()),grid=[1,1,1]
     const pass=kernel(stage,image,hdr,size,lens,count,phase,src,dst,grid)
+    optics.kernels.push(pass)
     this.reset()
     this.render=()=>{
       const {width,height}=hdr.renderTarget

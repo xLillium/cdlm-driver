@@ -1,7 +1,7 @@
 import {Matrix4,Vector2,StorageBufferAttribute,Group,Mesh,MeshBasicNodeMaterial} from 'three/webgpu'
-import {Fn,If,Loop,Break,storage,uniform,renderGroup,wgslFn,instanceIndex,positionView,positionWorld,
+import {Fn,If,Loop,storage,uniform,renderGroup,wgslFn,instanceIndex,positionView,positionWorld,
   cameraPosition,cameraWorldMatrix,cameraProjectionMatrix,normalWorld,roughness,diffuseContribution,specularColorBlended,
-  clearcoat,clearcoatNormalView,clearcoatRoughness,vec2,vec3,vec4,uint,float,dot,mix,smoothstep,fwidth} from 'three/tsl'
+  clearcoat,clearcoatNormalView,clearcoatRoughness,vec2,vec3,vec4,uint,float,dot,smoothstep,fwidth} from 'three/tsl'
 import {spectrum} from './practical-survey.js'
 import {appendShadows,sectors,chassisHalfHeight} from './practical-shadows.js'
 import {ltcFrame,rectangle,punctual} from './ltc-lights.js'
@@ -112,28 +112,124 @@ fn practicalBlock(ray:vec3f,b:vec4f,face:vec4f)->bool{
   return abs(q.y)<=face.z && abs(nr)*(1.-t)>face.w;
 }`)
 
-function visible(data,meta,ray,d2){
-  const range=data.element(uint(meta.x).add(bucket(ray.xz))).toVar()
-  const lit=float(1).toVar()
-  const end=d2.lessThan(range.z).select(range.x,range.y)
-  Loop({start:uint(range.x),end:uint(end),type:'uint',condition:'<',update:2},({i})=>{
-    If(intercept(ray,data.element(i),data.element(i.add(1))),()=>{
-      lit.assign(0)
-      Break()
-    })
-  })
-  return lit
-}
+// The same read-only storage binding backs the lookup tables, light
+// lists and blocker sectors. Use its explicit TSL name in the WGSL helpers
+// so no array copy, extra buffer, or non-portable storage pointer is needed.
+const visible=wgslFn(`
+fn practicalVisible(base:f32,ray:vec3f,d2:f32)->bool{
+  let span=practicals.value[u32(base)+shadowSector(ray.xz)];
+  if(d2<span.z){return true;}
+  for(var i=u32(span.x);i<u32(span.y);i+=2u){
+    if(practicalBlock(ray,practicals.value[i],practicals.value[i+1u])){return false;}
+  }
+  return true;
+}`,[bucket,intercept])
 
 // Hardware bilinear equivalent in storage, including Hill's two Fresnel
 // coefficients. Evaluate once per receiver, not per rectangular emitter.
-function lookup(table,base,r,mu){
-  const xy=vec2(r,mu.oneMinus().sqrt()).mul(63).min(62.9999)
-  const cell=xy.floor(),f=xy.fract(),index=uint(cell.x.add(cell.y.mul(64)))
-  const read=offset=>table.element(index.add(base+offset))
-  const row=offset=>mix(read(offset),read(offset+1),f.x)
-  return [mix(row(0),row(64),f.y).toVar(),mix(row(4096),row(4160),f.y).xy.toVar()]
+const lookup=wgslFn(`
+fn practicalFit(base:u32,rough:f32,mu:f32)->vec4f{
+  let xy=min(vec2f(rough,sqrt(1.-saturate(mu)))*63.,vec2f(62.9999));
+  let cell=floor(xy);
+  let i=base+u32(cell.x+cell.y*64.);
+  let f=fract(xy);
+  return mix(mix(practicals.value[i],practicals.value[i+1u],f.x),
+             mix(practicals.value[i+64u],practicals.value[i+65u],f.x),f.y);
+}`)
+
+// Separate the two programs so a matte receiver has no coat state at
+// all. The columns return diffuse, base specular and varnish respectively.
+function lighting(coated){
+  return wgslFn(`
+fn ${coated?'coatedLights':'streetLights'}(head:u32,row:vec4f,fit:u32,P:vec3f,V:vec3f,
+  N:vec3f,rough:f32,F0:vec3f${coated?',C:vec3f,coatRough:f32,coat:f32':''})->mat3x3f{
+  var diffuse=vec3f(0);
+  var specular=vec3f(0);
+  var varnish=vec3f(0);
+  let areas=u32(row.y);
+  if(areas>0u){
+    let frame=ltcFrame(N,V);
+    let matrix=practicalFit(fit,rough,dot(N,V));
+    let a=practicalFit(fit+4096u,rough,dot(N,V));
+    let spec=saturate(F0*a.x+(1.-F0)*a.y);
+    ${coated?`
+    var coatFrame:mat3x3f;
+    var coatMatrix:vec4f;
+    var coatSpec:vec3f;
+    if(coat>0.){
+      coatFrame=ltcFrame(C,V);
+      coatMatrix=practicalFit(fit,coatRough,dot(C,V));
+      let b=practicalFit(fit+4096u,coatRough,dot(C,V));
+      coatSpec=saturate(vec3f(.04)*b.x+(1.-vec3f(.04))*b.y);
+    }`:''}
+    for(var i=0u;i<areas;i++){
+      let entry=practicals.value[head+1u+i];
+      let index=floor(entry.w/64.);
+      let id=u32(index)*4u;
+      let delta=entry.xyz-P;
+      let d2=dot(delta,delta);
+      let radius=entry.w-index*64.;
+      let r2=radius*radius;
+      if(d2>=r2){continue;}
+      let axis=practicals.value[id+1u];
+      let lampInfo=practicals.value[id+3u];
+      let front=-dot(axis.xyz,delta);
+      // The recessed jambs limit the throw beyond each edge.
+      let across=max(0.,abs(delta.x*axis.z-delta.z*axis.x)-axis.w);
+      let distance=d2+across*across*lampInfo.w;
+      if(front<=.008||P.y>=lampInfo.y||distance>=r2){continue;}
+      if(!practicalVisible(lampInfo.x,-delta,d2)){continue;}
+      let rgb=practicals.value[id+2u];
+      let ratio=distance/r2;
+      let t=ratio*ratio;
+      let fall=1.-select(t,t*t,lampInfo.w>0.);
+      let energy=rgb.rgb*(fall*fall)*smoothstep(.008,.065,front);
+      let response=practicalRect(delta,axis,rgb.w,frame,matrix,spec);
+      diffuse+=energy*response.w;
+      // The limestone cinema treads return light onto vertical risers.
+      if(lampInfo.z>0.&&delta.y>rgb.w){
+        let area=axis.w*rgb.w*${4/Math.PI};
+        let denom=d2+area*.5;
+        let incident=front*delta.y*area/(denom*denom);
+        diffuse+=energy*incident*saturate(dot(N,axis.xyz))*lampInfo.z;
+      }
+      specular+=energy*response.rgb;
+      ${coated?'if(coat>0.){varnish+=energy*practicalRect(delta,axis,rgb.w,coatFrame,coatMatrix,coatSpec).rgb;}':''}
+    }
+  }
+  // The culler preserves source order. Finish the rectangular lights
+  // first so the LTC frame is dead in the bulb loop.
+  for(var i=areas;i<u32(row.x);i++){
+    let entry=practicals.value[head+1u+i];
+    let index=floor(entry.w/64.);
+    let id=u32(index)*4u;
+    let delta=entry.xyz-P;
+    let d2=dot(delta,delta);
+    let radius=entry.w-index*64.;
+    let r2=radius*radius;
+    if(d2>=r2){continue;}
+    let axis=practicals.value[id+1u];
+    let inv=inverseSqrt(max(d2,.0001));
+    let L=delta*inv;
+    let beam=select(saturate((L.y+.37)*1.44)*.86+.14,
+      smoothstep(-axis.w,axis.w*(-.14)+.86,-dot(axis.xyz,delta)*inv),axis.w<0.);
+    let nl=dot(L,N);
+    if(${coated?'(nl<=0.&&(coat<=0.||dot(L,C)<=0.))':'nl<=0.'}||beam<=0.){continue;}
+    if(!practicalVisible(practicals.value[id+3u].x,-delta,d2)){continue;}
+    let rgb=practicals.value[id+2u];
+    let ratio=d2/r2;
+    let fall=1.-ratio*ratio;
+    let flux=rgb.rgb*(beam*(fall*fall)*.64/(d2+1.52));
+    let rim=1.-saturate(nl);
+    let detail=(rim*rim*.14+.045)/(d2*.048+1.);
+    diffuse+=flux*max(nl,0.)*detail/${Math.PI};
+    specular+=flux*practicalBulb(L,N,V,rough,rgb.w*inv,F0);
+    ${coated?'if(coat>0.){varnish+=flux*practicalBulb(L,C,V,coatRough,rgb.w*inv,vec3f(.04));}':''}
+  }
+  return mat3x3f(diffuse,specular,varnish);
+}`,[visible,lookup,ltcFrame,rectangle,punctual])
 }
+const streetLights=lighting(false),coatedLights=lighting(true)
 
 function pack({lights,walls,screens}){
   // Stable across network completion order and across frozen photographs.
@@ -175,7 +271,7 @@ export class ClusteredLights {
     values.set(data)
     values.set(coefficients,data.length)
     const buffer=new StorageBufferAttribute(values,4)
-    this.data=storage(buffer,'vec4',buffer.count).toReadOnly()
+    this.data=storage(buffer,'vec4',buffer.count).setName('practicals').toReadOnly()
     this.pass=culling(buffer,this.offset,survey.lights.length,this.view,this.focal)
     this.stage=stage
     const context=stage.renderer.contextNode.value
@@ -221,13 +317,19 @@ export class ClusteredLights {
     const {camera,renderer,optics}=this.stage
     const night=optics.night.value,dusk=optics.dusk.value
     const enabled=active(night,dusk)
-    if(!enabled){this.strength.value=0;return}
+    if(!enabled){this.strength.value=0;this.populated=false;return}
     this.strength.value=Math.min(1,night+.68*dusk)
     camera.updateMatrixWorld()
-    this.view.value.copy(camera.matrixWorldInverse)
     const p=camera.projectionMatrix.elements
+    // The survey and blocker records are immutable. Rain, lamp intensity
+    // and subpixel jitter do not enter the cluster bounds. A parked view
+    // can keep its lists while the forward shader animates their strength.
+    if(this.populated&&this.focal.value.x===p[0]&&this.focal.value.y===p[5]&&
+      this.view.value.equals(camera.matrixWorldInverse))return
+    this.view.value.copy(camera.matrixWorldInverse)
     this.focal.value.set(p[0],p[5])
     renderer.compute(this.pass)
+    this.populated=true
   }
   // This executes in the native PBR lighting context, before the fog,
   // contact decals and lens passes. The baked irradiance passes through
@@ -255,83 +357,9 @@ export class ClusteredLights {
       const row=data.element(head).toVar(),count=uint(row.x)
       If(count.greaterThan(0).and(depth.lessThan(128)),()=>{
         const v=cameraPosition.sub(positionWorld).normalize().toVar()
-        const diffuse=vec3(0).toVar(),specular=vec3(0).toVar(),varnish=vec3(0).toVar()
-        const areas=uint(row.y)
-        const each=(start,end,visit)=>Loop({start,end,type:'uint',condition:'<'},({i})=>{
-          const entry=data.element(head.add(1).add(i)).toVar()
-          const index=entry.w.div(64).floor()
-          const id=uint(index).mul(4),delta=entry.xyz.sub(positionWorld).toVar()
-          const d2=dot(delta,delta),radius2=entry.w.sub(index.mul(64)).pow2()
-          If(d2.lessThan(radius2),()=>{
-            const axis=data.element(id.add(1)).toVar(),meta=data.element(id.add(3)).toVar()
-            const front=dot(axis.xyz,delta).negate()
-            const whenVisible=(incident,illuminate)=>If(incident,()=>{
-              const lit=visible(data,meta,delta.negate(),d2)
-              If(lit.greaterThan(0),()=>{illuminate(data.element(id.add(2)).toVar())})
-            })
-            visit({axis,delta,d2,meta,front,radius2,whenVisible})
-          })
-        })
-        // The culler preserves source order. Finish the rectangular
-        // lights first so the LTC frame is dead in the bulb loop.
-        If(areas.greaterThan(0),()=>{
-          for(const layer of coat?[base,coat]:[base]){
-            const [m,a]=lookup(data,this.fit,layer.r,dot(layer.n,v).clamp())
-            layer.matrix=m
-            layer.basis=ltcFrame(layer.n,v).toVar()
-            layer.spec=layer.f0.mul(a.x).add(layer.f0.oneMinus().mul(a.y)).clamp().toVar()
-          }
-          each(uint(0),areas,({axis,delta,d2,meta,front,radius2,whenVisible})=>{
-            // The recessed jambs limit the throw beyond each edge of
-            // the display. Preserve the full frontal aperture.
-            const across=delta.x.mul(axis.z).sub(delta.z.mul(axis.x)).abs().sub(axis.w).max(0)
-            const distance=d2.add(across.pow2().mul(meta.w))
-            const inFront=front.greaterThan(.008).and(positionWorld.y.lessThan(meta.y))
-            whenVisible(inFront.and(distance.lessThan(radius2)),rgb=>{
-              // A tighter edge rolloff keeps the central display and
-              // its reflection bright without overlapping the next bay.
-              const t=distance.div(radius2).pow2()
-              const fall=meta.w.greaterThan(0).select(t.pow2(),t).oneMinus().pow2()
-              const panel=s=>rectangle(delta,axis,rgb.w,s.basis,s.matrix,s.spec)
-              const energy=rgb.rgb.mul(fall).mul(smoothstep(.008,.065,front))
-              const response=panel(base).toVar()
-              diffuse.addAssign(energy.mul(response.w))
-              // At the cinema most visible stone is vertical riser,
-              // facing away from the aperture. The horizontal treads
-              // return light onto them. Project the finite door onto
-              // that plane and allow a half-space of limestone bounce.
-              If(meta.z.greaterThan(0).and(delta.y.greaterThan(rgb.w)),()=>{
-                const area=axis.w.mul(rgb.w).mul(4/Math.PI)
-                const incident=front.mul(delta.y).mul(area).div(d2.add(area.mul(.5)).pow2())
-                const riser=dot(base.n,axis.xyz).clamp()
-                diffuse.addAssign(energy.mul(incident).mul(riser).mul(meta.z))
-              })
-              specular.addAssign(energy.mul(response.rgb))
-              if(coat)If(clearcoat.greaterThan(0),()=>{varnish.addAssign(energy.mul(panel(coat).rgb))})
-            })
-          })
-        })
-        each(areas,count,({axis,delta,d2,front,radius2,whenVisible})=>{
-          const fall=d2.div(radius2).pow2().oneMinus().pow2()
-          const inv=d2.max(.0001).inverseSqrt()
-          const l=delta.mul(inv)
-          const beam=axis.w.lessThan(0).select(
-            smoothstep(axis.w.negate(),axis.w.mul(-.14).add(.86),front.mul(inv)),
-            l.y.add(.37).mul(1.44).clamp().mul(.86).add(.14))
-          const nl=dot(l,base.n)
-          const facing=coat?nl.max(dot(l,coat.n)):nl
-          whenVisible(facing.greaterThan(0).and(beam.greaterThan(0)),rgb=>{
-            const bulb=s=>punctual(l,s.n,v,s.r,rgb.w.mul(inv),s.f0)
-            const flux=rgb.rgb.mul(beam.mul(fall).mul(.64).div(d2.add(1.52)))
-            // Only the close, directional detail is absent from the lamp
-            // volume. Keep the full finite-source glint.
-            const detail=nl.clamp().oneMinus().pow2().mul(.14).add(.045).div(d2.mul(.048).add(1))
-            diffuse.addAssign(flux.mul(nl.max(0)).mul(detail).div(Math.PI))
-            specular.addAssign(flux.mul(bulb(base)))
-            if(coat)If(clearcoat.greaterThan(0),()=>{varnish.addAssign(flux.mul(bulb(coat)))})
-          })
-        })
-        diffuse.mulAssign(diffuseContribution)
+        const args=[head,row,uint(this.fit),positionWorld,v,base.n,base.r,base.f0]
+        const light=(coat?coatedLights(...args,coat.n,coat.r,clearcoat):streetLights(...args)).toVar()
+        const diffuse=light[0].mul(diffuseContribution),specular=light[1],varnish=light[2]
         const sum=diffuse.add(specular)
         const total=coat?sum.add(varnish.mul(clearcoat)):sum
         const peak=total.r.max(total.g).max(total.b).max(.38)

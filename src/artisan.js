@@ -2,7 +2,6 @@ import * as T from 'three/webgpu'
 import {tex} from './assets.js'
 import {Upstairs,roomTint} from './interiors.js'
 import {shellHit} from './vehicle-reflections.js'
-import {random} from './math.js'
 import {Fn,If,vec2,vec3,vec4,texture,normalMap,dFdx,dFdy,positionWorld,cameraPosition,normalWorldGeometry,
   dot,uv,attribute,diffuseColor,smoothstep,mix,normalWorld,reflect,equirectUV,cubeTexture} from 'three/tsl'
 
@@ -86,162 +85,9 @@ function limestone(source){
   return m
 }
 
-// Four paired counter displays below the joinery cuts, in the same GPU
-// allocation. Transparent between products so that a second, deeper
-// layer of furniture can slide past them. Keep the centre door clear.
-function counters(pixels,rand){
-  const ctx=new OffscreenCanvas(1024,384).getContext('2d')
-  const box=(x,y,w,h,paint)=>{
-    ctx.fillStyle=paint
-    ctx.fillRect(x,y,w,h)
-  }
-  const colours=['#605b3d','#ab753b','#395744','#853c32','#ddd1ae','#3a5055']
-  for(let i=0;i<8;i++){
-    const kind=i%4
-    ctx.setTransform(1,0,0,1,256*kind,192*Math.floor(i/4))
-    const levels=kind===1?[92,164]:kind===2?[103,160]:[65,114,163]
-    box(6,164,244,28,'#39271f')
-    for(const y of levels){
-      for(let x=14;x<225;){
-        const loaf=kind===1
-        const w=Math.round(loaf?25+rand()*13:10+rand()*10)
-        const h=Math.round(loaf?(y===92?21:44)+rand()*13:19+rand()*14)
-        const c=colours[Math.floor(rand()*colours.length)]
-        if(loaf){
-          ctx.save()
-          ctx.translate(x+w*.48,y-h*.49)
-          ctx.rotate((rand()-.5)*.49)
-          const crust=ctx.createRadialGradient(-w*.1,-h*.23,0,0,0,h*.59)
-          crust.addColorStop(0,'#e2af6f')
-          crust.addColorStop(.64,'#ba6b29')
-          crust.addColorStop(1,'#552311')
-          ctx.fillStyle=crust
-          ctx.beginPath()
-          ctx.ellipse(0,0,w*.5,h*.52,0,0,Math.PI*2)
-          ctx.fill()
-          ctx.clip()
-          ctx.rotate(-.43)
-          for(let j=-1;j<=1;j++){
-            ctx.fillStyle='#ffdc94'
-            ctx.beginPath()
-            ctx.ellipse(-1,h*j*.20,w*.32,1.3,0,0,Math.PI*2)
-            ctx.fill()
-          }
-          ctx.restore()
-        }else{
-          const shade=ctx.createLinearGradient(x,0,x+w,0)
-          shade.addColorStop(0,'#2d201a')
-          shade.addColorStop(.26,c)
-          shade.addColorStop(1,'#271d19')
-          if(kind===0){
-            box(x+w*.31,y-h-10,w*.38,12,c)
-            box(x+w*.29,y-h-12,w*.42,4,'#c6a463')
-          }
-          box(x,y-h,w,h,shade)
-          box(x+2,y-h+3,1,h-6,'#ffffff50')
-          box(x+1,y-h*.67,w-2,h*.37,'#d7c597')
-          box(x+3,y-h*.54,w-6,1.7,'#785a38')
-          if(kind===3)box(x,y-h-2,w,3,'#b99e72')
-        }
-        x+=w+2+Math.floor(rand()*5)
-      }
-      box(6,y,244,7,'#4a2d21')
-      box(6,y,244,2,'#cd995e')
-      box(6,y+6,244,2,'#1e1612')
-    }
-    for(const x of [6,246])box(x,42,4,126,'#6d5640')
-  }
-  pixels.set(ctx.getImageData(0,0,1024,384).data,1024*1152*4)
-}
-
-// The painted atlas uses just nine cuts of joinery and one three-bay
-// shop. Keep one copy of each cut. RG hold tangent slopes, B the clear
-// opening, A the metal fittings. Filter coverage and relief together so
-// even the four-pixel glazing bars survive down the length of the street.
-function joineryMap(){
+function joineryMap(pixels){
   const w=1024,h=1536
-  const pixels=new Uint8ClampedArray(w*h*4)
-  const relief=new Float32Array(w*1152)
-  let origin
-  function rect(x,y,r,b,level,bevel=0,glass=0,metal=0){
-    for(let j=y;j<=b;j++)for(let i=x;i<=r;i++){
-      const k=origin+j*w+i
-      const d=Math.min(i-x,r-i,j-y,b-j)
-      relief[k]=bevel?level*Math.min(1,(d+.5)/bevel):level
-      pixels[4*k+2]=glass
-      pixels[4*k+3]=metal
-    }
-  }
-  for(let cut=0;cut<10;cut++){
-    origin=cut%4*256+Math.floor(cut/4)*384*w
-    if(cut<3){
-      const rows=cut===0?3:4
-      rect(5,6,250,378,2,4)
-      rect(13,14,242,371,1.3,5)
-      rect(19,20,236,364,0,0,255)
-      for(const x of [20,128,235])rect(x-5,16,x+5,366,1.6,2)
-      for(let j=1;j<rows;j++){
-        const y=Math.floor(18+345*j/rows)
-        rect(19,y-4,236,y+3,1.4,2)
-      }
-      if(cut===2)for(let y=19;y<258;y+=8)rect(18,y,237,y+7,1.1,2)
-    }else if(cut<5){
-      for(const x of [0,128]){
-        rect(x+1,1,x+126,382,1.6,3)
-        if(cut===3){
-          for(const y of [14,202])for(let j=y;j<y+166;j+=6){
-            for(let k=0;k<6;k++)rect(x+13,j+k,x+114,j+k,.15+k*.36)
-          }
-        }else{
-          for(let i=x+12;i<x+121;i+=21)rect(i,1,i+1,382,.6)
-          for(const y of [54,298])rect(x+4,y,x+122,y+17,2,2)
-        }
-        for(const y of [28,349])rect(x+95,y,x+127,y+5,2,1,0,167)
-      }
-    }else if(cut<9){
-      rect(6,3,250,383,1.5,4)
-      rect(15,12,241,383,1.1,4)
-      for(const x of [31,129]){
-        if(cut<7){
-          rect(x,32,x+91,211,-2.8,9)
-        }else{
-          rect(x+4,37,x+87,203,-.6,0,255)
-          for(let j=1;j<4;j++)rect(x,32+j*42,x+91,35+j*42,1.2,1)
-          rect(x+43,32,x+46,208,1.2,1)
-        }
-        rect(x,232,x+91,354,-2.6,8)
-      }
-      rect(86,214,167,225,2.1,2,0,255)
-      rect(89,217,164,222,-.8)
-      rect(20,365,236,380,1.8,2,0,224)
-      const x=cut%2?215:39
-      for(let j=-7;j<=7;j++)for(let i=-8;i<8;i++){
-        const z=1-((i+.5)**2+j*j)/64
-        if(z>0)rect(x+i,214+j,x+i,214+j,1+5*Math.sqrt(z),0,0,255)
-      }
-    }else{
-      rect(1,1,766,382,1.6,5)
-      rect(6,4,761,66,2.2,4)
-      for(const [x,r] of [[20,296],[307,460],[471,746]]){
-        rect(x,74,r,377,2.3,5)
-        rect(x+10,86,r-10,301,0,0,255)
-        rect(x+9,149,r-9,154,1.3,1)
-        for(let i=x+70;i<r-15;i+=68)rect(i-1,82,i+2,304,1.2,1)
-        rect(x+10,312,r-10,366,1.7,5)
-      }
-      rect(439,205,444,263,2.8,2,0,255)
-    }
-  }
-  // Fine vertical grain under the paint shares the relief mip chain.
-  // Source Y points down the bitmap, tangent V points up the building.
-  const rand=random(37791),fibres=new Float32Array(w)
-  for(let i=0;i<relief.length;i++){
-    const grain=fibres[i%w]=fibres[i%w]*.94+6*(rand()-.5)
-    pixels[4*i]=128+grain+56*((relief[i-1]??0)-(relief[i+1]??0))
-    pixels[4*i+1]=128+4*(rand()-.5)+56*((relief[i+w]??0)-(relief[i-w]??0))
-  }
-  counters(pixels,rand)
-  const map=new T.DataTexture(new Uint8Array(pixels.buffer),w,h)
+  const map=new T.DataTexture(pixels,w,h)
   map.name='Langeais · menuiserie'
   map.generateMipmaps=true
   map.minFilter=T.LinearMipmapLinearFilter
@@ -405,7 +251,7 @@ export function townhouseWindows(material,stage,atlas,size){
   const cut=shop.select(9,shutter.select(style.mod(4).equal(0).select(4,3),
     door.select(solid.select(5,7).add(style.mod(2)),style.equal(6).select(2,solid.select(1,0)))))
   const page=vec2(cut.mod(4).mul(256),cut.div(4).floor().mul(384))
-  const joinery=joineryMap(),scale=vec2(1/1024,1/1536)
+  const joinery=joineryMap(stage.rasters.joinery),scale=vec2(1/1024,1/1536)
   const surface=texture(joinery,page.add(local.mul(pitch)).mul(scale))
     .grad(dFdx(pixels).mul(scale),dFdy(pixels).mul(scale))
   const glass=surface.b,metal=surface.a

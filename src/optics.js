@@ -49,6 +49,7 @@ export class Optics {
   setup(){
     const {stage,shade,key,look}=this
     const {renderer,scene,camera}=stage
+    this.kernels=[]
     const image=this.image=pass(scene,camera)
     const view=this.viewport=new SceneViewport(image,!!this.CameraCraft)
     const color=view.samples(image.getTextureNode('output'))
@@ -60,6 +61,7 @@ export class Optics {
     if(stage.backend==='WebGPU')stage.wetStreet.hierarchy=new WetDepth(stage,image,view)
     const gi=stage.backend==='WebGPU'&&bounce&&!screenBounce&&!stage.transport.none&&!stage.transport.show?
       new StreetGI(stage,image,view):null
+    if(gi)this.kernels.push(...gi.kernels)
     const coverage=gi?gi.coverage(bounce):bounce
     if(!gi){
       const gtao=this.gtao=ao(depth,new ContactNormal(depth,camera,renderer.reversedDepthBuffer,view,attributes),camera)

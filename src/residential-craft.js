@@ -1,3 +1,4 @@
+import {surveySteps} from './survey-steps.js'
 import * as T from 'three/webgpu'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {uv,vec2,vec3,float,fwidth,dFdx,dFdy,dot,normalMap,normalViewGeometry,normalWorldGeometry,
@@ -11,55 +12,8 @@ const {min,max,abs,hypot,floor,round,ceil}=Math
 const V=T.Vector3,up=new V(0,1,0)
 const zinc=0,clay=1,stone=2,iron=3
 
-// Four strips, two fetches. Linear RGB + roughness, tangent XY + metal
-// coverage + cavity. Guard rows keep even oblique gradients on one finish.
-function trimSheet(){
-  const n=256,rng=random(3718),albedo=new Uint8ClampedArray(n*n*16),relief=new Uint8ClampedArray(albedo.length)
-  const field=new Float32Array(n*n)
-  const at=(x,y)=>(x&255)+n*(y&255)
-  for(let i=0;i<field.length;i++)field[i]=rng()-.5
-  const noise=(x,y,s)=>{
-    const a=floor(x/s),b=floor(y/s),u=x/s-a,v=y/s-b
-    return (field[at(a,b)]*(1-u)+field[at((a+1)%(n/s),b)]*u)*(1-v)
-      +(field[at(a,b+1)]*(1-u)+field[at((a+1)%(n/s),b+1)]*u)*v
-  }
-  for(let row=0;row<4;row++){
-    const height=new Float32Array(n*n)
-    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-      const i=at(x,y),j=4*(row*n*n+i),grain=field[i],tool=noise(x,y,4)
-      const cloud=noise(x,y,32)*.65+noise(x,y,8)*.35
-      const d=min(x,n-x),joint=max(0,1-d/5),bead=max(0,1-abs(d-6)/3)
-      let value,rough,metal,stain=0,ao=1
-      if(row===stone){
-        const pore=max(0,grain-.34)*4
-        stain=clamp((cloud+tool*.26-.18)*2.1,0,.49)
-        value=.89+.16*grain+.16*tool+.16*cloud-.29*pore
-        height[i]=.33*tool+.21*grain-.47*pore
-        rough=.85+.12*grain;metal=0;ao=1-.32*pore
-      }else if(row===clay){
-        value=.89+.18*cloud+.13*grain+.16*tool
-        height[i]=.12*grain+.24*tool-.54*joint+.12*bead
-        rough=.74+.14*tool;metal=.01;ao=1-.52*joint
-      }else if(row===zinc){
-        value=.86+.19*cloud+.08*grain+.14*tool+.15*bead
-        height[i]=.05*grain+.12*tool+.31*bead-.14*joint
-        rough=.54+.17*cloud+.09*tool;metal=.64-.19*cloud;ao=1-.28*joint
-      }else{
-        value=.87+.17*grain+.12*tool
-        height[i]=.14*grain+.05*tool
-        rough=.51+.16*grain+.09*tool;metal=.48-.12*grain
-      }
-      albedo[j]=255*value*(1-stain*.59)
-      albedo[j+1]=255*value*(1-stain*.42)
-      albedo[j+2]=255*value*(1-stain*.83)
-      albedo[j+3]=255*rough;relief[j+2]=255*metal;relief[j+3]=255*ao
-    }
-    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-      const j=4*(row*n*n+at(x,y))
-      relief[j]=128+97*(height[at(x-1,y)]-height[at(x+1,y)])
-      relief[j+1]=128+97*(height[at(x,y-1)]-height[at(x,y+1)])
-    }
-  }
+function trimSheet([albedo,relief]){
+  const n=256
   function map(data,name){
     const t=new T.DataTexture(new Uint8Array(data.buffer),n,4*n)
     t.name='Touraine / '+name;t.wrapS=T.RepeatWrapping
@@ -593,7 +547,7 @@ function rainwater(s,put,w,a,b){
   }
 }
 
-function ridgesAndEaves(s,put){
+async function ridgesAndEaves(s,put,yieldFrame){
   // Return a folded zinc upstand onto tall party walls. The first pair
   // follows the source facet, the second the opposing pitch. Reverse both
   // the run and its outward normal when the second pitch is higher.
@@ -611,6 +565,7 @@ function ridgesAndEaves(s,put){
   }
   const edges=new Map()
   for(const mat of ['slate','tiles'])for(const {pos:p,normal:n} of s.parts('houses / '+mat)){
+    await yieldFrame()
     for(let i=0;i<p.length;i+=9){
       const normal=new V().fromArray(n,4*i/3).normalize()
       if(normal.y<.08)continue
@@ -644,7 +599,9 @@ function ridgesAndEaves(s,put){
   // Fitted eaves are split at the wall survey cuts, which need not
   // coincide with the Delaunay edges (especially on adjoining roofs).
   for(const [id,cap] of s.flashing)edges.set(id,cap)
+  let count=0
   for(const {a,b,d,e,normal} of edges.values()){
+    if(++count%256===0)await yieldFrame()
     const edge=wall(a,b),mid=between(a,b,.5)
     if(edge.length<.34||edge.length>90||abs(a.y-b.y)>1.65*edge.length)continue
     // A real exterior wall must support the run. Match both elevation
@@ -913,6 +870,9 @@ export function plotClearance(stage,net,cache=new WeakMap()){
           vertex(tri.a,p,3*(f?f[j]:j))
           vertex(tri.b,p,3*(f?f[j+1]:j+1))
           vertex(tri.c,p,3*(f?f[j+2]:j+2))
+          const {a,b,c}=tri
+          if(min(a.x,b.x,c.x)>w+r||max(a.x,b.x,c.x)<-w-r||min(a.z,b.z,c.z)>d+r||
+            max(a.z,b.z,c.z)<-d-r||min(a.y,b.y,c.y)>test.max.y||max(a.y,b.y,c.y)<test.min.y)continue
           if(local.intersectsTriangle(tri))return false
         }
       }
@@ -939,7 +899,11 @@ export function plotClearance(stage,net,cache=new WeakMap()){
 // The inset sill is a separate Wall.block, 165 mm from the render and
 // 142 mm beyond the door card. Recover it from the triangles so an
 // untrimmed entrance can also have a landing flush against the wall.
-export function frontGardens(stage,net,s,put,gates){
+export function frontGardens(stage,net,s,put,gates,yieldFrame){
+  return surveySteps(gardenSteps(stage,net,s,put,gates),yieldFrame)
+}
+function* gardenSteps(stage,net,s,put,gates){
+  let count=0
   const fit=plotClearance(stage,net,s.cache),thresholds=new Grid(3),doors=new Grid(4)
   const stats={stoops:0,treads:0,postboxes:0,shrubs:0}
   const gardens=[]
@@ -952,6 +916,7 @@ export function frontGardens(stage,net,s,put,gates){
     }
   }
   for(const {pos:p,uv:q} of s.parts('houses / facades'))for(let i=0;i<p.length;i+=12){
+    if(++count%256===0)yield
     if(floor((1-q[i*2/3+1])*4096/384)!==1||p[i+7]-p[i+1]<1.76)continue
     const w=wall(point(p,i),point(p,i+3)),{u,n}=w
     const door=w.at(w.length*.5)
@@ -1001,6 +966,7 @@ export function frontGardens(stage,net,s,put,gates){
   const nearDoor=(p,r)=>doors.at(p.x,p.z).some(d=>hypot(d.x-p.x,d.z-p.z)<r)
   const mail=new Grid(5)
   for(const {mid,w} of gates){
+    if(++count%32===0)yield
     if(nearDoor(mid,2.4)||mail.at(mid.x,mid.z).some(a=>a.distanceTo(mid)<5))continue
     const road=net.nearest(mid.x,mid.z,{byEdge:true})
     if(!road||road.edge>7)continue
@@ -1034,6 +1000,7 @@ export function frontGardens(stage,net,s,put,gates){
     shrub(move(w.at(w.length*.5+sign*2.52),w.n,1.18))
   for(const q of net.map.quarters??[])if(['residence','motte'].includes(q.asset))
     for(const {ring,top,base} of q.solids)if(top-base>7)for(let i=0;i<ring.length;i++){
+      yield
       const vertex=([x,z])=>new V(x,base,z)
       const w=wall(vertex(ring[i]),vertex(ring[(i+1)%ring.length]))
       for(let t=2;t<w.length-1.6;t+=4+rng()*6)for(const side of [-1,1]){
@@ -1044,9 +1011,10 @@ export function frontGardens(stage,net,s,put,gates){
   return {stats,plots:fit.reserved}
 }
 
-export function dressResidential(stage,net,seams){
-  const sheet=trimSheet(),s=survey(stage,net)
+export async function dressResidential(stage,net,seams,yieldFrame){
+  const sheet=trimSheet(stage.rasters.trim),s=survey(stage,net)
   const {put,install}=catalogue(stage,finish(stage,sheet,'taille'))
+  await yieldFrame()
   mouldings(s)
   for(const {pos:p,dormers} of s.parts('houses / detail'))for(const id of dormers??[]){
     const w=wall(point(p,id*3+9),point(p,id*3+6))
@@ -1057,9 +1025,14 @@ export function dressResidential(stage,net,seams){
     out.y=grade
     put('bavette',start,run,up,out)
   }
-  ridgesAndEaves(s,put)
+  await ridgesAndEaves(s,put,yieldFrame)
+  await yieldFrame()
   masonry(s,put)
-  const plots=frontGardens(stage,net,s,put,boundaries(s,put))
+  await yieldFrame()
+  const gates=boundaries(s,put)
+  await yieldFrame()
+  const plots=await frontGardens(stage,net,s,put,gates,yieldFrame)
+  await yieldFrame()
   for(const key of ['fretwork','gutter','capping']){
     const source=stage.mats[key]
     if(!source)continue

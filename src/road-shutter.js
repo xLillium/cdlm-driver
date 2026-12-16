@@ -4,6 +4,18 @@ import {smooth} from './math.js'
 const capacity=13 // RIVE, then the twelve closest circulating cars
 const rows=(n,Type)=>Array.from({length:n},()=>new Type())
 
+// Only pixels inside a recorded vehicle box can receive its motion.
+// Enclose that box with a sphere, with room for MSAA and temporal jitter.
+// Keep recording the whole fleet for TAA and for vehicles entering view.
+export function inShutter(camera,centre,box){
+  const m=camera.projectionMatrix.elements
+  const r=Math.hypot(box.x,box.y,box.z)+.5
+  const z=-centre.z
+  return z+r>=camera.near&&z-r<=camera.far&&
+    Math.abs(m[0]*centre.x-m[8]*z)<=z+r*Math.hypot(1,m[0])&&
+    Math.abs(m[5]*centre.y-m[9]*z)<=z+r*Math.hypot(1,m[5])
+}
+
 // Subtract the current projection in double precision before upload. The
 // temporal shader can then project the small clip-space displacement
 // without subtracting two rounded screen positions near the edge of frame.
@@ -36,6 +48,7 @@ export class RoadShutter {
   lastCentre=new Vector3()
   centre=new Vector3()
   previous=new Matrix4()
+  trafficCentre=new Vector3()
   velocity=new Vector3()
   offset=new Vector3()
   count=0
@@ -47,6 +60,7 @@ export class RoadShutter {
     camera.updateMatrixWorld()
     const t=this.travel.value.set(0,0,0,0)
     this.count=0
+    this.inView=false
     const expose=enabled&&dt>0&&dt<.25
     const turn=this.rotation.angleTo(camera.quaternion)
     const cut=!this.valid||mode!==this.mode||turn>.54||dt>=.25||this.aspect!==camera.aspect||
@@ -94,7 +108,7 @@ export class RoadShutter {
         this.record(camera,car,agent,dt,cut,i+1)
       }
     }
-    this.objectExposure=duration&&(this.count||speed>5)?duration/dt:0
+    this.objectExposure=duration&&(this.inView||speed>5)?duration/dt:0
     this.valid=true
     this.mode=mode
     this.aspect=camera.aspect
@@ -134,6 +148,10 @@ export class RoadShutter {
     // W distinguishes an invalid history from a moving or stopped axle.
     const rolling=wheels.some(w=>Math.abs(w.omega)*w.radius>.15)
     this.bounds[index].set(width*.5+.09,model.spec.id==='van'?2.55:1.92,length*.5+.09,fresh?1:rolling?-1:0)
+    if(index&&!this.inView&&this.duration){
+      const centre=this.trafficCentre.setFromMatrixPosition(current).applyMatrix4(camera.matrixWorldInverse)
+      this.inView=inShutter(camera,centre,this.bounds[index])
+    }
     last.matrix.copy(current)
     last.frame=this.frame+1
 

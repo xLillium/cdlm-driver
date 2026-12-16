@@ -259,6 +259,7 @@ export class MotionCraft extends RoadShutter {
     const resources=[]
     const target=name=>{
       const t=new StorageTexture(1,1)
+      t.generateMipmaps=false
       t.type=HalfFloatType
       t.name='Shutter '+name
       resources.push(t)
