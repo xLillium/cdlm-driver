@@ -22,16 +22,18 @@ export function solarGlass(m,{night,dusk}){
   const through=front.oneMinus().pow2().mul(a).div(front.mul(a).pow2().oneMinus())
   const reflectance=front.mul(through.mul(a).add(1))
   // The RIVE is built rearward along +X. Only the raked backlight has
-  // this local normal. Keep both interfaces intact at a glancing angle.
+  // this local normal. Gently temper dusk sky haze while preserving real
+  // smoked optical presence and glossy reflections at dusk and night.
   const rear=smoothstep(.15,.26,normalGeometry.x)
-  const clear=rear.mul(smoothstep(.24,.54,c)).mul(night.max(dusk))
-  const alpha=through.oneMinus().mul(clear.mul(-.61).add(1))
+  const weight=dusk.mul(.38).max(night.mul(.16))
+  const clear=rear.mul(smoothstep(.24,.54,c)).mul(weight)
+  const alpha=through.oneMinus().mul(clear.mul(-.45).add(1))
   // The physical shader already includes one interface and ordinary
   // transparent blending multiplies by alpha. Preserve specular energy.
   const schlick=c.oneMinus().pow(5).mul(1-f).add(f)
   m.ior=ior;m.metalness=0;m.color.setScalar(0)
   m.clearcoat=0;m.envMapIntensity=1
   m.opacityNode=alpha
-  const coating=reflectance.mul(clear.mul(-.84).add(1))
+  const coating=reflectance.mul(clear.mul(-.82).add(1))
   m.outputNode=vec4(output.rgb.mul(coating.div(schlick.mul(alpha).max(.001))),output.a)
 }
