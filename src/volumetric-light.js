@@ -73,7 +73,7 @@ export function volumetricLight(stage,noise,depthAt){
       const sky=stage.skylight.at(p)
       // The alpha probe measures surrounding greenery. Keep the extra
       // moisture under the canopy principally for humid and low light.
-      const shelter=sky.r.oneMinus().mul(1.6).add(sky.a.mul(mix(5.4,1.8,clearDay)))
+      const shelter=sky.r.oneMinus().mul(1.6).add(sky.a.mul(mix(5.4,1.10,clearDay)))
       // When looking into the sun the light camera's near plane can
       // precede the end of the ray. Never extend its edge texels into sky.
       const edge=abs(far.sub(.5))

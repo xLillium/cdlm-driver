@@ -12,12 +12,12 @@ fn lanternGobo(delta:vec3f,d2:f32)->f32{
   let u=abs(delta.x)*inv;
   let v=abs(delta.z)*inv;
   let y=delta.y*inverseSqrt(max(d2,.0001));
-  let rib=1.-smoothstep(.018,.18,min(u,v));
+  let rib=1.-smoothstep(.018,.17,min(u,v));
   let prism=1.-smoothstep(.09,.84,abs(u-v));
-  let panel=(.11*prism-.36*rib)*smoothstep(.005,.1,1.-y*y);
+  let panel=(.13*prism-.52*rib)*smoothstep(.005,.1,1.-y*y);
   let collar=1.-smoothstep(.01,.079,abs(y-.835));
-  let gain=clamp(1.+panel-.14*collar,.58,1.099);
-  return mix(gain,1.,smoothstep(22.,68.,d2));
+  let gain=clamp(1.+panel-.18*collar,.48,1.099);
+  return mix(gain,1.,smoothstep(24.,68.,d2));
 }`)
 
 export function canopyActive(night,overcast,rain,elevation){

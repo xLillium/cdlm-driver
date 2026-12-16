@@ -30,26 +30,27 @@ test('four ribs, bevels and lower collar redistribute the bulb flux within bound
     for(let i=0;i<360;i++){
       const a=i*Math.PI/180
       const gain=gobo({x:r*Math.cos(a),y,z:r*Math.sin(a)},1)
-      assert.ok(gain>=.58&&gain<1.10)
+      assert.ok(gain>=.48&&gain<1.10)
       total+=gain
       count++
     }
   }
-  assert.ok(Math.abs(total/count-.98)<.01)
+  assert.ok(total/count>=.97&&total/count<=1)
   for(const x of [-1,1]){
-    assert.ok(gobo({x,y:0,z:0},1)<.8)
-    assert.ok(gobo({x:0,y:0,z:x},1)<.8)
+    assert.equal(gobo({x,y:0,z:0},1),.48)
+    assert.equal(gobo({x:0,y:0,z:x},1),.48)
     assert.ok(gobo({x,y:0,z:1},2)>1)
   }
   const x=Math.sqrt(1-.835**2)
-  assert.ok(gobo({x,y:.835,z:0},1)<gobo({x,y:-.835,z:0},1))
+  const bevel={x:x/Math.SQRT2,z:x/Math.SQRT2}
+  assert.ok(gobo({...bevel,y:.835},1)<gobo({...bevel,y:-.835},1)-.14)
   assert.ok(Number.isFinite(gobo({x:0,y:0,z:0},0)))
 })
 
-test('the pattern reaches the pavement at full strength and fades over squared distances 22 to 68',()=>{
+test('the pattern reaches the pavement at full strength and fades over squared distances 24 to 68',()=>{
   const rib=d2=>gobo({x:Math.sqrt(d2),y:0,z:0},d2)
-  assert.equal(rib(22),rib(1))
-  assert.ok(rib(22)<rib(36)&&rib(36)<rib(67.99))
+  assert.equal(rib(24),rib(1))
+  assert.ok(rib(24)<rib(36)&&rib(36)<rib(67.99))
   assert.ok(1-rib(67.99)<.0001)
   for(const d2 of [68,80,400]){
     const r=Math.sqrt(d2/2)
