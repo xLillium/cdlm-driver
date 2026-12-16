@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {Fn,attribute,cameraViewMatrix,dot,mix,normalViewGeometry,positionGeometry,positionLocal,renderGroup,
   sin,smoothstep,uniform,vec2,vec3,vec4} from 'three/tsl'
 import {GrassLight} from './foliage-shading.js'
-import {Grid,TAU,project,random,smooth} from './math.js'
+import {Grid,TAU,project,smooth} from './math.js'
 import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
 import {sward} from './terrain.js'
 
@@ -263,7 +263,8 @@ export function footprints(map){
   for(const b of map.buildings)if(!replaced.has(b.id))add(b.pts)
   for(const obj of [...(map.grounds?.solids??[]),...(map.terraces?.solids??[]),...quarters.flatMap(q=>q.solids)])add(obj.ring)
   return (x,z)=>{
-    for(const ring of grid.at(x,z))if(inside(ring,x,z))return true
+    const rings=grid.at(x,z)
+    for(let i=0;i<rings.length;i++)if(inside(rings[i],x,z))return true
     return false
   }
 }
@@ -294,37 +295,47 @@ function capacity({size,grid,radius}){
 
 function soilAt(net,blocked,x,z,hit,plot){
   const radius=.24-vergeTrim*plot
-  if(net.water[net.index(x,z)]>0||net.deckAt(x,z)||blocked(x,z,radius-.007))return
+  if(net.water[net.index(x,z)]>0||net.deckAt(x,z,null,hit.deck)||blocked(x,z,radius-.007))return
   const {contact}=net
-  if(contact.lookup(x,z,null,hit)?.code!==1)return
-  const y=hit.y
+  const sample=hit.contact
+  if(contact.lookup(x,z,null,sample)?.code!==1)return
+  const y=sample.y
   if(y<RIVER_LEVEL+x*RIVER_SLOPE+.65||net.floorAt(x,z,y)>y+.02)return
   let garden=false
-  for(const wall of net.walls.at(x,z)){
+  const walls=net.walls.at(x,z)
+  for(let i=0;i<walls.length;i++){
+    const wall=walls[i]
     const t=project(wall,x,z)
     const d=(wall.x+wall.dx*t-x)**2+(wall.z+wall.dz*t-z)**2
     if(d<(.28+(wall.feature.radius??0))**2)return
     if(d<16)garden=true
   }
-  for(const [dx,dz] of probes){
+  for(let i=0;i<probes.length;i++){
+    const dx=probes[i][0],dz=probes[i][1]
     const a=x+dx*radius,b=z+dz*radius
-    if(contact.lookup(a,b,null,hit)?.code!==1||Math.abs(hit.y-y)>.21||hit.y<RIVER_LEVEL+a*RIVER_SLOPE+.65||
-        net.water[net.index(a,b)]||net.deckAt(a,b)||net.floorAt(a,b,hit.y)>hit.y+.02)return
+    if(contact.lookup(a,b,null,sample)?.code!==1||Math.abs(sample.y-y)>.21||sample.y<RIVER_LEVEL+a*RIVER_SLOPE+.65||
+        net.water[net.index(a,b)]||net.deckAt(a,b,null,hit.deck)||net.floorAt(a,b,sample.y)>sample.y+.02)return
   }
-  const road=net.nearest(x,z,edgeOptions,y)
-  const edge=road?.edge??100
-  if(edge<.18||road?.way.deck&&edge<road.way.deck.walk+.3)return
+  const road=net.nearestSegment(x,z,edgeOptions,y)
+  let edge=100,town=false
+  if(road){
+    const t=project(road,x,z),u=road.x+t*road.dx,v=road.z+t*road.dz
+    const {way}=road
+    edge=Math.hypot(x-u,z-v)-road.halfWidth
+    if(edge<.18||way.deck&&edge<way.deck.walk+.3)return
+    town=net.hasWalk(way,u,v)||way.kind==='residential'
+  }
   // A car-park aisle or a short service drive can be the nearest way
   // around a square. Keep the adjacent street's maintenance regime there.
-  let town=road&&(net.hasWalk(road.way,road.x,road.z)||road.way.kind==='residential')
   let plaza=false
-  for(const s of net.roads.at(x,z)){
-    const square=s.way.name?.startsWith('Place ')
-    if(!square&&(town||!net.hasWalk(s.way,s.x,s.z)))continue
+  const roads=net.roads.at(x,z)
+  for(let i=0;i<roads.length;i++){
+    const s=roads[i]
+    if(!s.square&&(town||!s.walk))continue
     const t=project(s,x,z)
     if((s.x+t*s.dx-x)**2+(s.z+t*s.dz-z)**2>13**2)continue
     town=true
-    if(square){plaza=true;break}
+    if(s.square){plaza=true;break}
   }
   hit.y=y
   hit.plaza=plaza
@@ -333,39 +344,52 @@ function soilAt(net,blocked,x,z,hit,plot){
   return true
 }
 
-// Reuse a single work buffer per species. Only the occupied prefix of
-// each cell goes into the cache. Nothing is allocated per blade.
+// A cached root needs just its centre, growth data and three non-zero
+// rotation/scale coefficients. Expand into the three GPU streams only
+// when acquiring a new slot. Reuse blocks by power-of-two capacity.
+const stride=11,maxRoots=Math.max(...bands.map(b=>b.grid**2))
 function workBuffer(){
-  const n=Math.max(...bands.map(b=>b.grid**2))
-  return {count:0,matrices:new Float32Array(n*16),collar:new Float32Array(n*4),growth:new Float32Array(n*4)}
+  return {count:0,data:new Float32Array(maxRoots*stride)}
 }
-const turn=new T.Matrix4(),scale=new T.Vector3()
 function sow(rows,x,y,z,height,width,yaw,lawn,tone,start,end){
-  const i=rows.count++,o=i*4
-  turn.makeRotationY(yaw).scale(scale.setScalar(width)).setPosition(x,y,z)
-  turn.toArray(rows.matrices,i*16)
-  const {collar,growth}=rows
-  collar[o]=x;collar[o+1]=y;collar[o+2]=z;collar[o+3]=height
-  growth[o]=Number(lawn);growth[o+1]=tone;growth[o+2]=start;growth[o+3]=end
+  const i=rows.count++*stride,a=rows.data
+  a[i]=x;a[i+1]=y;a[i+2]=z;a[i+3]=height
+  a[i+4]=Number(lawn);a[i+5]=tone;a[i+6]=start;a[i+7]=end
+  a[i+8]=Math.cos(yaw)*width;a[i+9]=Math.sin(yaw)*width;a[i+10]=width
+}
+function reserve(pool,count){
+  const bin=32-Math.clz32(count-1),size=1<<bin
+  const block=pool[bin].pop()??{bin,data:new Float32Array(size*stride),slots:new Uint32Array(size)}
+  block.layout=-1
+  block.count=count
+  return block
 }
 
-function scatter({net,blocked,cover,bars,scratch,managed},cell){
+class ScatterRandom {
+  seed=0
+  next(){
+    // Same sequence as random(seed) in math.js, with a reusable numeric state.
+    this.seed=(Math.imul(this.seed,1664525)+1013904223)|0
+    return (this.seed>>>0)/4294967296
+  }
+}
+
+function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand},cell){
   const {x:x0,z:z0,level}=cell
   const {grid,radius,size}=bands[level],step=size/grid
-  const rand=random(Math.imul(x0,73856093)^Math.imul(z0,19349663)^Math.imul(level+1,83492791))
-  const hit={}
+  rand.seed=Math.imul(x0,73856093)^Math.imul(z0,19349663)^Math.imul(level+1,83492791)
   const turf=scratch[level===2?1:0]
   let min=Infinity,max=-Infinity
   for(let j=0;j<grid;j++)for(let k=0;k<grid;k++){
     // Survey the same single-precision XZ that will reach the GPU.
-    const x=Math.fround(x0+(k+.04+.92*rand())*step),z=Math.fround(z0+(j+.04+.92*rand())*step)
+    const x=Math.fround(x0+(k+.04+.92*rand.next())*step),z=Math.fround(z0+(j+.04+.92*rand.next())*step)
     const {u,v,data}=cover.at(x,z)
     const a=x-u+.5,b=z-v+.5,i=4*(Math.floor(a)+130*Math.floor(b))
     const dx=a%1,dz=b%1
     const vegetation=sample(data,i,dx,dz)
     const weight=managed(x,z,net.groundAt(x,z)),plot=weight>.08?weight:0
     let density=Math.max(smooth(.061,.34,vegetation),plot*.95)
-    if(density<.1||rand()>.36+.64*density||!soilAt(net,blocked,x,z,hit,plot))continue
+    if(density<.1||rand.next()>.36+.64*density||!soilAt(net,blocked,x,z,hit,plot))continue
     const {y,edge}=hit
     const lawn=plot?1+plot:hit.lawn
     if(hit.plaza){
@@ -383,13 +407,13 @@ function scatter({net,blocked,cover,bars,scratch,managed},cell){
     const clump=.5+.24*Math.sin(x*1.95+z*.83)+.19*Math.sin(z*3.1-x*.46)
     const fringe=blocked(x,z,.62)
     const wild=lawn||fringe?0:smooth(1.19,2.1,edge+.68*(clump-.5))
-    const growth=.49*rand()+.51*clump
+    const growth=.49*rand.next()+.51*clump
     const cut=lawn?.105+.085*growth-plot*(.035+.01*growth):.125+.13*growth
     const height=(cut+wild*(.126+growth*.549-cut))*smooth(0,.9,density)*(fringe?.41+clump*.55:1)
-    const width=(.7+rand()*.49)*(lawn?.8+plot*(.19+.23*clump):1)*(.78+.22*density)
-    const yaw=TAU*rand(),tone=.72*rand()+.28*clump
-    const start=level===2?16+rand()*6:-8
-    const end=radius-rand()*(level===2?22:level===1?5:3)
+    const width=(.7+rand.next()*.49)*(lawn?.8+plot*(.19+.23*clump):1)*(.78+.22*density)
+    const yaw=TAU*rand.next(),tone=.72*rand.next()+.28*clump
+    const start=level===2?16+rand.next()*6:-8
+    const end=radius-rand.next()*(level===2?22:level===1?5:3)
     // Keep fine mown turf legible once individual blades become subpixel.
     // Wider fans in the persistent layer fill the spaces between fine
     // tufts, especially across a lawn seen over a footpath.
@@ -398,29 +422,31 @@ function scatter({net,blocked,cover,bars,scratch,managed},cell){
     if(level!==1||density<.68)continue
     // Open, unmown banks carry little colonies of flowers above the
     // grass. In the shade the seed stalks persist far longer than blooms.
-    const chance=rand(),sun=1-smooth(.26,.83,shade)
+    const chance=rand.next(),sun=1-smooth(.26,.83,shade)
     if(lawn){
       if(chance<.006+.079*plot*clump*clump*sun)sow(scratch[6],x,y,z,height*1.49,.94,yaw,lawn,tone,-8,end)
     }else if(wild>.6){
       const heads=.07+.24*clump
       const flowers=clump*clump*sun*.173
-      if(chance<heads)sow(scratch[2],x,y,z,height*(1.16+.42*rand()),width,yaw,false,tone,-8,end)
+      if(chance<heads)sow(scratch[2],x,y,z,height*(1.16+.42*rand.next()),width,yaw,false,tone,-8,end)
       else if(chance<heads+flowers){
-        const mix=rand(),type=mix<.57?3:mix<.9?4:5
-        sow(scratch[type],x,y,z,height*(1.07+.38*rand()),width,yaw,false,tone,-8,end)
+        const mix=rand.next(),type=mix<.57?3:mix<.9?4:5
+        sow(scratch[type],x,y,z,height*(1.07+.38*rand.next()),width,yaw,false,tone,-8,end)
       }
     }
   }
-  cell.blocks=[]
   for(let i=0;i<scratch.length;i++){
-    const {count,matrices,collar,growth}=scratch[i]
+    const {count,data}=scratch[i]
     if(!count)continue
-    cell.blocks[i]={matrices:matrices.slice(0,count*16),collar:collar.slice(0,count*4),growth:growth.slice(0,count*4)}
+    const block=cell.blocks[i]=reserve(pool,count)
+    for(let j=0;j<count*stride;j++)block.data[j]=data[j]
     scratch[i].count=0
   }
+  cell.ready=true
+  if(min===Infinity)return
   const margin=(radius+10)*.044+.25
-  if(min!==Infinity)cell.box=new T.Box3(
-    new T.Vector3(x0-margin,min-margin,z0-margin),new T.Vector3(x0+size+margin,max+1.1+margin,z0+size+margin))
+  cell.box.min.set(x0-margin,min-margin,z0-margin)
+  cell.box.max.set(x0+size+margin,max+1.1+margin,z0+size+margin)
 }
 
 // InstancedMesh keeps the standard matrix path and version stamp used by
@@ -441,6 +467,9 @@ function patch(stage,mat,geometry,count,name){
   mesh.boundingSphere=new T.Sphere(new T.Vector3(),130)
   mesh.occupied=new Uint8Array(count)
   mesh.layout=0
+  mesh.blocks=[]
+  mesh.pending=[]
+  mesh.streams=[mesh.instanceMatrix,geometry.attributes.collar,geometry.attributes.growth]
   stage.scene.add(mesh)
   return mesh
 }
@@ -448,37 +477,48 @@ function patch(stage,mat,geometry,count,name){
 // Keep surviving roots in their GPU slots. A camera turn usually exchanges
 // just a few cells. Repacking the whole disk on each turn stalls the WebGPU
 // transfer queue, especially when two LOD boundaries cross on adjacent frames.
-function submit(mesh,blocks,focus){
+function submit(mesh,focus){
+  const blocks=mesh.pending
   mesh.boundingSphere.center.copy(focus)
   const previous=mesh.blocks
-  if(previous?.length===blocks.length&&blocks.every((b,i)=>b===previous[i]))return
-  mesh.blocks=blocks
+  if(previous.length===blocks.length){
+    let i=0
+    while(i<blocks.length&&blocks[i]===previous[i]&&blocks[i].layout===mesh.layout)i++
+    if(i===blocks.length)return
+  }
+  mesh.blocks=blocks;mesh.pending=previous
   const {collar,growth}=mesh.geometry.attributes
   const {instanceMatrix:matrices,occupied,layout}=mesh
   let count=0
   for(let i=0;i<blocks.length;i++){
-    const n=blocks[i].collar.length/4
+    const n=blocks[i].count
     if(count+n>matrices.count){blocks.length=i;break}
     count+=n
   }
   occupied.fill(0,0,count)
   for(const block of blocks){
     if(block.layout!==layout)continue
-    for(const slot of block.slots)if(slot<count)occupied[slot]=1
+    for(let i=0;i<block.count;i++){
+      const slot=block.slots[i]
+      if(slot<count)occupied[slot]=1
+    }
   }
   // Fill the holes left by departed cells, moving only survivors beyond
   // the new draw count. Slot ownership is local to one species and cell.
   let free=0
   for(const block of blocks){
-    const slots=block.slots??=new Uint32Array(block.collar.length/4)
-    for(let i=0;i<slots.length;i++){
+    const {slots,data}=block
+    for(let i=0;i<block.count;i++){
       if(block.layout===layout&&slots[i]<count)continue
       while(occupied[free])free++
       slots[i]=free
-      for(let j=0;j<16;j++)matrices.array[free*16+j]=block.matrices[i*16+j]
+      const o=i*stride,m=free*16,a=matrices.array
+      a[m]=a[m+10]=data[o+8]
+      a[m+2]=-data[o+9];a[m+8]=data[o+9];a[m+5]=data[o+10]
+      a[m+12]=data[o];a[m+13]=data[o+1];a[m+14]=data[o+2];a[m+15]=1
       for(let j=0;j<4;j++){
-        collar.array[free*4+j]=block.collar[i*4+j]
-        growth.array[free*4+j]=block.growth[i*4+j]
+        collar.array[free*4+j]=data[o+j]
+        growth.array[free*4+j]=data[o+4+j]
       }
       free++
     }
@@ -490,7 +530,7 @@ function submit(mesh,blocks,focus){
   if(!free)return
   // Coalesce nearby dirty spans. Leave pending ranges intact when an
   // auxiliary view skipped this mesh before the next driver submission.
-  const attributes=[matrices,collar,growth]
+  const attributes=mesh.streams
   for(let i=0;i<free;){
     if(occupied[i]){i++;continue}
     const start=i
@@ -504,24 +544,105 @@ function submit(mesh,blocks,focus){
   for(const a of attributes)a.needsUpdate=true
 }
 
-export class Grass {
-  focus=uniform(new T.Vector2()).setGroup(renderGroup)
+const scatterOrder=(a,b)=>b.priority-a.priority
+// The CPU cache has no render resources. A still can finish the exact
+// subset left by a time-sliced drive before testing it against the lens.
+export class GrassRegion {
   last=new T.Vector3(Infinity,Infinity,Infinity)
+  hit={deck:{},contact:{y:0,code:0},y:NaN,lawn:false,plaza:false,edge:NaN}
+  rand=new ScatterRandom()
+  pool=Array.from({length:1+Math.ceil(Math.log2(maxRoots))},()=>[])
+  spare=[]
+  regionId=0
+  cache=new Map()
+  queue=[]
+  cells=[]
+  scratch=Array.from({length:7},workBuffer)
+  constructor(net,landscape,cover,bars){
+    this.net=net
+    this.blocked=landscape.blocked
+    this.managed=landscape.lawn
+    this.cover=cover
+    this.bars=bars
+  }
+  region(focus){
+    const {cache,queue,cells}=this
+    const stamp=++this.regionId
+    let pending=0,visible=0
+    for(let level=0;level<bands.length;level++){
+      const {size:SIZE}=bands[level]
+      const radius=bands[level].radius+Math.SQRT2*SIZE/2,reach=radius+8
+      for(let z=Math.floor((focus.z-reach)/SIZE)*SIZE;z<focus.z+reach;z+=SIZE){
+        for(let x=Math.floor((focus.x-reach)/SIZE)*SIZE;x<focus.x+reach;x+=SIZE){
+          const d=Math.hypot(x+SIZE/2-focus.x,z+SIZE/2-focus.z)-radius
+          if(d>8)continue
+          const key=(x+z*8192)*4+level
+          let cell=cache.get(key)
+          if(!cell){
+            cell=this.spare.pop()??{blocks:[],box:new T.Box3()}
+            cell.x=x;cell.z=z;cell.level=level;cell.ready=false
+            cache.set(key,cell)
+          }
+          cell.stamp=stamp;cell.d=d
+          if(d<=2)cells[visible++]=cell
+          if(!cell.ready){
+            // During a jump, fill the immediate foreground in all three
+            // bands before distant fields, then work on the prefetch ring.
+            cell.priority=d<=2?d+radius:128+d
+            queue[pending++]=cell
+          }
+        }
+      }
+    }
+    cells.length=visible
+    queue.length=pending
+    // Reclaim cold cells in batches. The current disk and its prefetch
+    // ring stay pinned even during a teleport to a disjoint region.
+    if(cache.size>1200)for(const key of cache.keys()){
+      const cell=cache.get(key)
+      if(cell.stamp===stamp)continue
+      cache.delete(key)
+      for(const block of cell.blocks)if(block){
+        const bin=this.pool[block.bin]
+        if(bin.length<64)bin.push(block)
+      }
+      cell.blocks.length=0
+      cell.box.makeEmpty()
+      this.spare.push(cell)
+      if(cache.size<=1080)break
+    }
+    queue.sort(scatterOrder)
+    this.last.copy(focus)
+  }
+  populate(focus,stream,budgetMs=1.35){
+    const moved=this.last.distanceToSquared(focus)>3.24
+    if(moved)this.region(focus)
+    const queue=this.queue
+    let changed=moved
+    if(queue.length){
+      // A single cell is the indivisible unit of work. Frozen views drain
+      // the complete visible disk, even if a jump was still streaming.
+      const stop=performance.now()+budgetMs
+      do{
+        const cell=queue.pop()
+        scatter(this,cell)
+        if(cell.d<=2&&!cell.box.isEmpty())changed=true
+      }while(queue.length&&(!stream&&queue.at(-1).d<=2||performance.now()<stop))
+    }
+    return changed
+  }
+}
+
+export class Grass extends GrassRegion {
+  focus=uniform(new T.Vector2()).setGroup(renderGroup)
   eye=new T.Vector3()
   direction=new T.Quaternion()
   frustum=new T.Frustum()
   matrix=new T.Matrix4()
-  cache=new Map()
-  queue=[]
-  cells=[]
   constructor(stage,net){
-    this.stage=stage
-    this.net=net
-    this.blocked=stage.landscape.blocked
-    this.managed=stage.landscape.lawn
     const {cover,bars}=stage.mats.ground.sward
-    this.cover=new CoverMap(cover)
-    this.bars=new CoverMap(bars)
+    super(net,stage.landscape,new CoverMap(cover),new CoverMap(bars))
+    this.stage=stage
     const mat=material(stage,this.focus,stage.landscape.car,stage.landscape.elevation)
     const add=(...args)=>patch(stage,mat,...args)
     this.parts=[
@@ -533,50 +654,15 @@ export class Grass {
       add(flowers(chicory,11,.033),600,'Chicorée sauvage'),
       add(flowers(ivory,9,.021,false,true),1050,'Pâquerette')
     ]
-    this.scratch=this.parts.map(workBuffer)
   }
-  region(focus){
-    const {cache,queue,cells}=this
-    queue.length=cells.length=0
-    for(let level=0;level<bands.length;level++){
-      const {size:SIZE}=bands[level]
-      const radius=bands[level].radius+Math.SQRT2*SIZE/2,reach=radius+8
-      for(let z=Math.floor((focus.z-reach)/SIZE)*SIZE;z<focus.z+reach;z+=SIZE){
-        for(let x=Math.floor((focus.x-reach)/SIZE)*SIZE;x<focus.x+reach;x+=SIZE){
-          const d=Math.hypot(x+SIZE/2-focus.x,z+SIZE/2-focus.z)-radius
-          if(d>8)continue
-          const key=(x+z*8192)*4+level
-          let cell=cache.get(key)
-          if(cell)cache.delete(key)
-          else cell={x,z,level}
-          cache.set(key,cell)
-          cell.d=d
-          if(d<=2)cells.push(cell)
-          if(!cell.blocks)queue.push(cell)
-        }
-      }
-    }
-    while(cache.size>1200)cache.delete(cache.keys().next().value)
-    queue.sort((a,b)=>b.d-a.d)
-    // Immediate placement at a new bookmark. During a drive the prefetch
-    // ring normally finishes these well before they enter the visible set.
-    while(queue.length&&queue.at(-1).d<=2)scatter(this,queue.pop())
-    this.last.copy(focus)
-  }
-  update(focus){
+  update(focus,stream=false){
     if(!this.net.contact)return
     const {camera}=this.stage
     this.focus.value.set(focus.x,focus.z)
-    const moved=this.last.distanceToSquared(focus)>3.24
-    if(moved)this.region(focus)
-    else if(this.queue.length){
-      const stop=performance.now()+1.35
-      do scatter(this,this.queue.pop())
-      while(this.queue.length&&performance.now()<stop)
-    }
+    const changed=this.populate(focus,stream)
     // Speed changes the chase camera FOV continuously. Absorb small
     // changes within the padded selection rather than repacking every frame.
-    if(!moved&&camera.position.distanceToSquared(this.eye)<1.44&&
+    if(!changed&&camera.position.distanceToSquared(this.eye)<1.44&&
       Math.abs(camera.quaternion.dot(this.direction))>.9999&&
       Math.abs(this.fov-camera.fov)<.7&&this.aspect===camera.aspect)return
     this.eye.copy(camera.position)
@@ -587,11 +673,20 @@ export class Grass {
     this.matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     const frustum=this.frustum.setFromProjectionMatrix(this.matrix,camera.coordinateSystem,camera.reversedDepth)
     for(const plane of frustum.planes)plane.constant+=1.55
-    const lists=this.parts.map(()=>[])
+    for(const mesh of this.parts)mesh.selected=0
     for(const cell of this.cells){
-      if(!cell.box||!frustum.intersectsBox(cell.box))continue
-      cell.blocks.forEach((block,i)=>lists[i].push(block))
+      if(cell.box.isEmpty()||!frustum.intersectsBox(cell.box))continue
+      const {blocks}=cell
+      for(let i=0;i<blocks.length;i++){
+        const block=blocks[i]
+        if(!block)continue
+        const mesh=this.parts[i]
+        mesh.pending[mesh.selected++]=block
+      }
     }
-    this.parts.forEach((mesh,i)=>submit(mesh,lists[i],focus))
+    for(const mesh of this.parts){
+      mesh.pending.length=mesh.selected
+      submit(mesh,focus)
+    }
   }
 }

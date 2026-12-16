@@ -22,10 +22,11 @@ export function lineSegment(x,z,u,v,feature) {
 export function project(s,x,z) {
   return clamp(((x-s.x)*s.dx + (z-s.z)*s.dz)*s.inv,0,1)
 }
+const EMPTY=Object.freeze([])
 export class Grid {
   constructor(size=24) { this.size=size;this.buckets=new Map() }
   key(x,z) { return Math.floor(x/this.size)+65536*Math.floor(z/this.size) }
-  at(x,z) { return this.buckets.get(this.key(x,z)) ?? [] }
+  at(x,z) { return this.buckets.get(this.key(x,z)) ?? EMPTY }
   rect(x0,z0,x1,z1,item,margin=0) {
     const {size,buckets}=this
     const a=Math.floor((Math.min(x0,x1)-margin)/size), b=Math.floor((Math.max(x0,x1)+margin)/size)
@@ -77,7 +78,7 @@ export function track(samples,own=false){
     const lo=edgeAt(d),e=edges[lo]
     return mix(pts[lo].y,pts[lo+1].y,clamp((d-e.start)/e.len,0,1))
   }
-  function nearest(x,z,from=0,to=length){
+  function nearest(x,z,from=0,to=length,out=null){
     let best=Infinity,atS=0,i=0
     for(let k=from>0?edgeAt(from):0;k<edges.length;k++){
       const e=edges[k]
@@ -86,7 +87,9 @@ export function track(samples,own=false){
       const t=project(e,x,z),d=(e.x+e.dx*t-x)**2+(e.z+e.dz*t-z)**2
       if(d<best){best=d;atS=e.start+e.len*t;i=e.i}
     }
-    return {s:atS,dist:Math.sqrt(best),i}
+    if(!out)return {s:atS,dist:Math.sqrt(best),i}
+    out.s=atS;out.dist=Math.sqrt(best);out.i=i
+    return out
   }
   if(!edges.length)return null
   return {pts,edges,length,at,nearest,heightAt}

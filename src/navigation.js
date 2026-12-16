@@ -52,6 +52,8 @@ function turns(path){
   return result
 }
 export class Exploration {
+  position={}
+  nextTurn={}
   constructor(map,car,notify=()=>{}){
     this.net=map;this.car=car;this.notify=notify
     this.totalTime=0;this.nextRoute=0
@@ -175,11 +177,17 @@ export class Exploration {
   step(dt){
     this.totalTime+=dt
     if(!this.route)return
-    let n=this.route.nearest(this.car.x,this.car.z,Math.max(0,this.progress-70),this.progress+110)
-    if(n.dist>14)n=this.route.nearest(this.car.x,this.car.z)
+    let n=this.route.nearest(this.car.x,this.car.z,Math.max(0,this.progress-70),this.progress+110,this.position)
+    if(n.dist>14)n=this.route.nearest(this.car.x,this.car.z,0,this.route.length,this.position)
     this.progress=n.s;this.remaining=this.route.length-n.s+n.dist;this.off=n.dist
-    const t=this.turns.find(t=>t.s>n.s-3)
-    this.guidance=t&&t.s-n.s<200?{distance:Math.max(0,t.s-n.s),left:t.change>0,name:t.to.name,angle:t.change}:null
+    let i=0
+    while(i<this.turns.length&&this.turns[i].s<=n.s-3)i++
+    const t=this.turns[i]
+    if(t&&t.s-n.s<200){
+      const g=this.guidance=this.nextTurn
+      g.distance=Math.max(0,t.s-n.s);g.left=t.change>0
+      g.name=t.to.name;g.angle=t.change
+    }else this.guidance=null
     if(this.remaining<15){
       const name=this.goal.name+(this.goal.access?' · Continue on foot':'')
       this.clear();this.notify(name);return

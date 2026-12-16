@@ -221,6 +221,7 @@ function runoff(lines){
   const lips=lines.reduce((n,poses)=>n+(poses[0].length-1)*lipSamples*2,0)
   const capacity=(population+spares)*(trail+1)+lips
   const geo=new T.InstancedBufferGeometry()
+  geo.instanceCount=0
   geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0, 1,-1,0, -1,1,0, 1,1,0],3))
   // The atlas has a top-left origin, so the vertex transform inverts Y.
   geo.setIndex([0,2,1,1,2,3])
@@ -791,6 +792,11 @@ export class RainGlass {
         renderer.setRenderTarget(negative)
         await renderer.compileAsync(scene,eye)
       }finally{T.RendererUtils.restoreRendererState(renderer,state)}
+      // Bind the live-size storage textures and exercise real runnels.
+      // start() reseeds all droplets at the actual first wet camera cut.
+      this.water.start(1,0)
+      this.water.deposit(this.field)
+      this.render(hdr.value)
     }
     this.render=street=>{
       const {width:w,height:h}=hdr.renderTarget

@@ -99,7 +99,7 @@ function generatedMasks() {
     const r2 = x * x + y * y
     return (.58 * Math.exp(-r2 * 17) + .36 * Math.exp(-r2 * 4.5) + .22 * Math.exp(-x*x*5 - y*y*180))
   })
-  return { ground, halo }
+  return { ground, halo, contacts: new Map() }
 }
 
 function materials(native, low, resources, glazing) {
@@ -273,15 +273,23 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
   const glass = !low && spec.id === 'rive' ? wetWindscreen(native, resources) : null
   const { mirrors = [], setMirrorTexture = () => {} } = low ? {} : mountMirrors(body, spec, resources)
   const light = lampRig(body, spec, mats, masks.halo, resources, low)
+  // Traffic rigs share their immutable contact plane just like the GLB
+  // streams. A newly occupied slot must never allocate a GPU geometry.
+  let plane = masks.contacts.get(spec)
+  if (!plane) {
+    plane = new THREE.PlaneGeometry(spec.width * 1.454, spec.length * 1.244)
+    if (trafficSpecs[spec.id]) masks.contacts.set(spec, plane)
+    else resources.push(plane)
+  }
   const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(spec.width * 1.454, spec.length * 1.244),
+    plane,
     new THREE.MeshBasicMaterial({ color: 0x07080b, map: masks.ground, transparent: true,
       opacity: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
   )
   shadow.name = 'Contact'
   shadow.rotation.x = -Math.PI / 2
   shadow.position.y = .016
-  resources.push(shadow.geometry, shadow.material)
+  resources.push(shadow.material)
   root.add(shadow)
   const state = {}
   const cockpit = new V(...spec.cockpit)

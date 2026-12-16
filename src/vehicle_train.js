@@ -207,16 +207,17 @@ function rig(template) {
   const first = new V(), last = new V(), endpoint = new V(), delta = new V()
   const euler = new THREE.Euler()
   const inverse = new Q()
+  const point = {}
   function sample(track, s, out) {
     if (track.length > 0 && (s < 0 || s > track.length)) {
       // Keep the entire set rigid when its first or last coach is off-map.
       const end = s < 0 ? 0 : track.length
       const other = end + (s < 0 ? 1 : -1) * Math.min(track.length, 1.5)
-      out.copy(track.at(end))
-      endpoint.copy(track.at(other))
+      out.copy(track.at(end, 0, point))
+      endpoint.copy(track.at(other, 0, point))
       return out.lerp(endpoint, (s - end) / (other - end))
     }
-    return out.copy(track.at(s))
+    return out.copy(track.at(s, 0, point))
   }
   function align(node, a, b) {
     delta.subVectors(a, b)

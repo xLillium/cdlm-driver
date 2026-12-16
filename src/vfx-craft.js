@@ -296,6 +296,7 @@ const cells=32,pitch=.8
 // between cell crossings, and a dry frame submits no work.
 export class RainImpacts {
   hit={y:0,code:0}
+  deck={}
   sites=new Float32Array(cells*cells*4)
   constructor(shower,net){
     this.net=net
@@ -321,7 +322,7 @@ export class RainImpacts {
       let hash=Math.imul(i,73856093)^Math.imul(j,19349663)
       hash=Math.imul(hash^(hash>>>16),0x7feb352d)
       const x=(i+.09+(hash&255)*.0032)*pitch,z=(j+.09+((hash>>>8)&255)*.0032)*pitch
-      const deck=net.deckAt(x,z,h)
+      const deck=net.deckAt(x,z,h,this.deck)
       const paved=deck?Math.abs(deck.off)<=2.98:net.contact.lookup(x,z,h,hit)&&
         (hit.code===2||hit.code===5||hit.code===8)
       if(!paved){

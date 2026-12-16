@@ -40,8 +40,8 @@ export class StillCamera {
     this.panX=this.panY=0
   }
   fit(){
-    const {stage:{camera,canvas},walk}=this.game
-    const height=canvas.clientHeight
+    const {stage:{camera},walk}=this.game
+    const height=innerHeight
     const room=clamp((590-height)/210,0,1)
     this.bias=this.locked?0:-.13*room
     // Keep the entire front and rear inside the gate in portrait.
@@ -76,7 +76,7 @@ export class StillCamera {
   update(dt,input){
     const {stage,focus,cam}=this.game
     const {camera}=stage
-    if(this.automatic&&(this.aspect!==camera.aspect||this.height!==stage.canvas.clientHeight))this.fit()
+    if(this.automatic&&(this.aspect!==camera.aspect||this.height!==innerHeight))this.fit()
     const {steer=0,lookX=0,lookY=0,gas=0,brake=0}=input
     this.drag(-(steer+lookX)*dt*275,lookY*dt*325)
     if(brake!==gas)this.zoom(dt*(brake-gas))

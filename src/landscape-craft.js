@@ -117,7 +117,9 @@ export function lawnSurvey(net,edges){
   }
   function near(grid,x,z,inner,outer){
     let best=outer*outer
-    for(const s of grid.at(x,z)){
+    const segments=grid.at(x,z)
+    for(let i=0;i<segments.length;i++){
+      const s=segments[i]
       const t=project(s,x,z)
       best=min(best,(s.x+t*s.dx-x)**2+(s.z+t*s.dz-z)**2)
       if(best<=inner*inner)return 1
@@ -616,8 +618,11 @@ function exclusion(stage,net){
   }
   return (x,z,r)=>{
     if(x-r<=west||z-r<=north||x+r>=east||z+r>=south)return true
-    for(const b of stage.residential.plots.at(x,z))
+    const plots=stage.residential.plots.at(x,z)
+    for(let i=0;i<plots.length;i++){
+      const b=plots[i]
       if(x+r>b.min.x&&z+r>b.min.z&&x-r<b.max.x&&z-r<b.max.z)return true
+    }
     const a=floor((x-west-r)*8),b=floor((x-west+r)*8)
     const c=floor((z-north-r)*8),d=floor((z-north+r)*8)
     for(let j=c>>5;j<=d>>5;j++)for(let i=a>>5;i<=b>>5;i++){
@@ -821,7 +826,7 @@ function nursery(stage,rock,grain){
 // Follow the *outside* normal of the contacted edge. Each stone or
 // root in a colony gets its own TIN height and its own swept footprint.
 function sowBanks(net,edges,blocked,stock){
-  const rand=random(370019),hit={}
+  const rand=random(370019),hit={},deck={},surface={},closest={},edgeOptions={byEdge:true}
   const {flint,marl,reeds,thorns,plant}=stock
   const chalk=[0xbba888,0xb7af9a,0xcac1aa,0x948677,0x746e64,0xa7a090]
   const leaves=[0xe8e1ae,0xa9ba87,0xb1c595,0xcac381,0xb9c48e]
@@ -830,11 +835,11 @@ function sowBanks(net,edges,blocked,stock){
   function place(part,x,z,r,h){
     const mineral=part===flint||part===marl
     const radius=r*part.extent+part.flex+.02
-    if(blocked(x,z,radius)||net.water[net.index(x,z)]||net.deckAt(x,z))return
+    if(blocked(x,z,radius)||net.water[net.index(x,z)]||net.deckAt(x,z,null,deck))return
     if(net.contact.lookup(x,z,null,hit)?.code!==1)return
     const {y}=hit
     if(y<RIVER_LEVEL+x*RIVER_SLOPE+.79||net.floorAt(x,z,y)>y+.01)return
-    const {road,asphalt,bridge,curb,wet}=net.sample(x,z,y)
+    const {road,asphalt,bridge,curb,wet}=net.sample(x,z,y,surface)
     if(asphalt||bridge||curb||wet||road&&road.edge<radius+.07)return
     for(const wall of net.walls.at(x,z)){
       const t=project(wall,x,z)
@@ -884,7 +889,7 @@ function sowBanks(net,edges,blocked,stock){
     for(let s=rand()*stride;s<len;s+=stride){
       const offset=sign*(.155+rand()*(lake?1.79:.39))
       const a=x+s*u-v*offset,b=z+s*v+u*offset
-      const road=net.nearest(a,b,{byEdge:true})
+      const road=net.nearest(a,b,edgeOptions,null,closest)
       if(!lake&&road&&road.edge<4&&net.hasWalk(road.way,road.x,road.z))continue
       const side=road&&road.edge<2.8
       if(rand()<.74)scatter(a,b,false)

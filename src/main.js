@@ -163,15 +163,29 @@ class Langeais {
     this.civilians.prepare()
     await Promise.all([prepareDrive(stage,this.model,this.observation,progress),this.sound?.ready])
     if(!(options.has('qa')&&options.has('refresh')))stage.siteBindings=siteBindings(stage)
+    if(stage.backend==='WebGPU')this.civilians.finishPreparation()
     progress(91,'Focusing the camera')
+    // Chromium can defer the first presentation of the dial gradients
+    // and blurred notifications by several frames. Overlap rasterisation
+    // with the lens and shutter jobs, under the non-interactive loader.
+    document.body.classList.add('starting')
+    if(stage.backend==='WebGPU'){
+      this.ui.state('photo')
+      this.observation.openPhoto()
+      this.ui.toast.setAttribute('aria-hidden','true')
+      this.ui.notify(this.cam.names[this.cam.mode])
+    }
     await tick()
     stage.draw()
     // Prime the isolated stills pipeline behind the loader. Never pay
     // the first full-screen compilation at the instant a shot is framed.
     if(stage.optics.fx){
-      stage.optics.lens.active=true
-      stage.draw()
-      stage.optics.lens.active=false
+      const {lens}=stage.optics
+      lens.active=true
+      // A perfectly sharp test frame skips all eight diaphragm kernels.
+      // Prime their real storage textures alongside the existing still.
+      if(lens.bokeh)lens.radius.value=1
+      try{stage.draw()}finally{lens.active=false;lens.radius.value=0}
       // Compile without dispatching a shutter pass in the title scene.
       await stage.optics.shutter?.prepare?.()
       await stage.optics.rainGlass?.prepare?.()
@@ -180,9 +194,7 @@ class Langeais {
     // Entering free roam jumps from the bridge portrait to the approach.
     // Prime the real chase view and HUD without moving the world clock.
     const input=this.controls.poll()
-    // Rasterizing canvas, text and browser filters also compiles GPU
-    // pipelines. Present both interfaces behind the loading screen.
-    document.body.classList.add('starting')
+    await tick()
     this.ui.state('play')
     // Prepare the actual nearby traffic and instrument labels too. Loading
     // stays noninteractive. Neither the simulation nor its audio advances.
@@ -208,6 +220,10 @@ class Langeais {
     this.ui.state('title')
     this.render(0,input,true)
     await tick()
+    if(stage.backend==='WebGPU'){
+      this.ui.message.data=''
+      this.ui.toast.removeAttribute('aria-hidden')
+    }
     this.render(0,input,true)
     await finishUploads(stage.renderer)
     await tick()
@@ -507,6 +523,7 @@ class Langeais {
     const pose=title?(cam.portrait?this.portraitHero:this.hero):car.interpolate(this.acc/STEP,this.drivePose)
     model.root.position.set(pose.x,pose.y+.006,pose.z)
     model.root.rotation.set(title?0:car.roadPitch,pose.yaw,title?0:car.roadRoll,'YXZ')
+    const cut=this.promenade.active?this.promenade.cut:(live&&!walk.active&&cam.snap)
     if(this.promenade.active&&live)this.promenade.select(pose,traffic.near,cam)
     car.cockpit=(live||state==='photo'&&observation.still.locked)&&!walk.active&&cam.mode===2
     car.lights=this.lightSwitch??(stage.hour>.24||stage.rain>.48)
@@ -530,7 +547,8 @@ class Langeais {
     }
     const focus=walk.active?walk.figure.root.position:model.root.position
     if(title)this.sceneTime+=dt
-    stage.update(state==='photo'?0:dt,focus,card?this.cardLight:weather)
+    stage.update(state==='photo'?0:dt,focus,card?this.cardLight:weather,live&&!this.hold,
+      this.promenade.active?cut!==this.promenade.cut:cut)
     stage.paintRain?.update(sim,stage,car.speed)
     stage.optics.rainGlass?.update(sim,stage,car,state==='photo')
     stage.mist.update(sim,model,car,this.settings.traffic?traffic.near:null)

@@ -266,12 +266,14 @@ export class StreetVisibility {
     if(tile.visibilityFrame===this.revision)return tile.sections
     tile.visibilityFrame=this.revision
     const active=tile.selection??=[]
-    active.length=0
+    let count=0
     const origin=this.origin,planes=this.frustum.planes
-    for(const part of tile.chunks){
-      if(classifyBox(part.box,origin,planes)>=0&&!this.hidden(part.box))active.push(part)
+    for(let i=0;i<tile.chunks.length;i++){
+      const part=tile.chunks[i]
+      if(classifyBox(part.box,origin,planes)>=0&&!this.hidden(part.box))active[count++]=part
     }
-    tile.sections=active.length===tile.chunks.length?null:active
+    active.length=count
+    tile.sections=count===tile.chunks.length?null:active
     return tile.sections
   }
   hidden(box){

@@ -14,7 +14,8 @@ const palette=[[.944,.98,.916],[.86,.94,.87],[.832,.894,.938],[.947,.965,.76],[.
 const summer=[[.83,.91,.68],[1,.99,.69],[.76,.94,1.06],[.82,.95,.7],[.61,.78,.79]]
 const bladeTint=[[.93,.908,.749],[.882,.936,.914],[.997,1.006,.913],[.789,.947,.786]]
 const brushTint=[[.85,.888,.66],[.688,.781,.71],[1.036,.947,.608]]
-const mat4=new T.Matrix4(),dim=new T.Vector3(),color=new T.Color()
+const form={}
+const byDistance=(a,b)=>a.d-b.d
 
 // Pivot Painter. Blender writes point attributes in nursery metres. Combine
 // both joints with their flex and the existing UV/shell in one vertex slot.
@@ -36,12 +37,14 @@ export function packJoints(g){
 }
 function write(m,x,y,z,yaw,w,h,depth,tint,k,start,end,warmth=0){
   if(m.count===m.instanceMatrix.count)return false
-  mat4.makeRotationY(yaw)
-  mat4.scale(dim.set(w,h,depth))
-  mat4.setPosition(x,y,z)
-  m.geometry.attributes.plantRange?.setXYZW(m.count,x,z,start,end)
-  m.setMatrixAt(m.count,mat4)
-  m.setColorAt(m.count++,color.setRGB(tint[0]*k*(1+warmth),tint[1]*k,tint[2]*k*(1-warmth)))
+  // These instance matrices start as identities and only ever yaw.
+  const i=m.count++,offset=16*i,a=m.instanceMatrix.array
+  const c=Math.cos(yaw),s=Math.sin(yaw)
+  a[offset]=c*w;a[offset+2]=-s*w;a[offset+5]=h
+  a[offset+8]=s*depth;a[offset+10]=c*depth
+  a[offset+12]=x;a[offset+13]=y;a[offset+14]=z
+  m.geometry.attributes.plantRange?.setXYZW(i,x,z,start,end)
+  m.instanceColor.setXYZ(i,tint[0]*k*(1+warmth),tint[1]*k,tint[2]*k*(1-warmth))
   return true
 }
 function finish(m){
@@ -60,7 +63,7 @@ function bounds(geometry){
   return {r:(b.max.x-b.min.x+b.max.z-b.min.z)*.25,h:b.max.y}
 }
 function plantTree(tree,row,id,paint,start,end){
-  const {x,z,base,yaw,w,sy,depth,shade,warmth}=treeForm(row,id,tree)
+  const {x,z,base,yaw,w,sy,depth,shade,warmth}=treeForm(row,id,tree,form)
   write(tree.stem,x,base,z,yaw,w,sy,depth,paint,shade,start,end)
   write(tree.leaves,x,base,z,yaw,w,sy,depth,paint,shade,start,end,tree.leaves.geometry.attributes.leafShell?warmth:0)
 }
@@ -76,7 +79,7 @@ export class Woodland {
     this.stage=stage;this.net=net
     this.lastX=Infinity;this.lastZ=Infinity
     this.parts=[];this.entries=[];this.brush=[];this.grass=[]
-    this.cells=new Map();this.lots=[]
+    this.cells=new Map();this.lots=[];this.pool=[]
   }
   batch(geo,material,size,shadow=false,receive=true){
     if(this.far.fadeDetail)geo.setAttribute('plantRange',new T.InstancedBufferAttribute(new Float32Array(size*4),4))
@@ -199,11 +202,11 @@ export class Woodland {
     this.cover=new Grass(this.stage,this.net)
     this.parts.push(...this.cover.parts)
   }
-  update(focus){
+  update(focus,stream=false){
     const {x,z}=focus,{quality,hour,dusk,rain}=this.stage
     const lit=this.stage.backend==='WebGPU'
     if(lit){
-      this.cover?.update(focus)
+      this.cover?.update(focus,stream)
       this.topiary.focus.value.set(x,z)
       if(!this.landmarkPlanting){
         shadeLandmarkPlanting(this.stage)
@@ -226,7 +229,7 @@ export class Woodland {
     this.topiary?.update(focus)
     const reach=Math.ceil(mid/48),trees=this.net.map.trees
     const u=Math.floor(x/48),v=Math.floor(z/48),lots=this.lots
-    lots.length=0
+    let used=0
     for(let j=-reach;j<=reach;j++)for(let i=-reach;i<=reach;i++){
       const cell=this.cells.get((v+j)*512+(u+i))
       if(!cell)continue
@@ -234,12 +237,15 @@ export class Woodland {
         const row=trees[id]
         const d=(row[0]-x)**2+(row[1]-z)**2
         if(d>mid*mid)continue
-        lots.push([d,id])
+        const lot=this.pool[used]??={d:NaN,id:0}
+        lot.d=d;lot.id=id
+        lots[used++]=lot
       }
     }
-    lots.sort((a,b)=>a[0]-b[0])
+    lots.length=used
+    lots.sort(byDistance)
     const band=transition(near,lit,near-2*FADE+3)
-    for(const [d,id] of lots){
+    for(const {d,id} of lots){
       const row=trees[id],kind=row[5]
       const shape=kind===5?3:kind
       const [tree,grove]=this.entries[shape],paint=this.tones[shape]

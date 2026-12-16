@@ -127,7 +127,7 @@ export class Optics {
       const graded=chroma.mul(split).mul(vignette).mul(look.y)
       return vec4(graded.max(0).min(32),z)
     })
-    const craft=CameraCraft?new CameraCraft(stage,image,sceneLight()):null
+    const craft=this.craft=CameraCraft?new CameraCraft(stage,image,sceneLight()):null
     // Share an identical grade shader with the stills buffer. Separately
     // compiled tone-mapping variants can round depth derivatives differently
     // at a thin painted line on ANGLE. Keep HDR and eye depth for the lens,
@@ -200,6 +200,7 @@ export class Optics {
       const scale=this.lens.active||stage.quality!=='high'?1:this.sceneScale
       this.viewport.set(stage.canvas,stage.camera,scale)
       if(!this.taa)this.nightAir?.update()
+      this.craft?.begin()
       if(this.lens.active&&!this.lens.fault){
         try{
           this.capture.value=1

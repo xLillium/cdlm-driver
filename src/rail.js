@@ -5,27 +5,28 @@ import {loadModel} from './assets.js'
 // The clock is compressed for play. Stops and the meeting of the train and
 // road are on the surveyed railway. Times here are not a public timetable.
 const dwell=21,brake=.85,traction=.72,cruise=32,interval=217
-function motion(t,a){
-  const v=Math.min(cruise,t*a)
-  return [v*(t-v/(2*a)),v]
-}
 export const servicePeriod=source=>interval+Math.max(0,Math.ceil((source.stop-2194)/cruise))*2
-export function service(source,time){
+export function service(source,time,out={}){
   const period=servicePeriod(source),padding=(period-interval)*.5
   // The clock starts with the eastbound train already on the western sector.
   const cycle=Math.floor((time+padding)/period)
   const dir=cycle%2?-1:1
   const t=time-cycle*period-94
-  const [displacement,speed]=t<0?motion(-t,brake):motion(Math.max(0,t-dwell),traction)
+  const a=t<0?brake:traction,elapsed=t<0?-t:Math.max(0,t-dwell)
+  const speed=Math.min(cruise,elapsed*a),displacement=speed*(elapsed-speed/(2*a))
   const s=source.stop+dir*(t<0?-1:1)*displacement
   const gap=(source.crossing-s)*dir
   const warning=gap<547&&gap>-163
   const barrier=Math.min(smooth(454,304,gap),smooth(-156,-60,gap))
-  return {s,speed,direction:dir,platformSide:-dir,doors:t>1.3&&t<dwell-2.7,
-    destination:dir>0?'Tours':'Saumur',wireHeight:5.545,gap,warning,barrier}
+  out.s=s;out.speed=speed;out.direction=dir;out.platformSide=-dir
+  out.doors=t>1.3&&t<dwell-2.7
+  out.destination=dir>0?'Tours':'Saumur';out.wireHeight=5.545
+  out.gap=gap;out.warning=warning;out.barrier=barrier
+  return out
 }
 
 export class RailTraffic {
+  trainState={}
   constructor(net){
     this.net=net
     this.source=net.map.railway
@@ -65,9 +66,9 @@ export class RailTraffic {
     }
   }
   step(time){
-    const ride=this.ride=service(this.source,time)
+    const ride=this.ride=service(this.source,time,this.ride)
     const current=this.track=ride.direction===1?this.lines[0]:this.lines[1]
-    this.point=current.at(ride.s)
+    this.point=current.at(ride.s,0,this.point)
     this.onLine=ride.s>=-39.6&&ride.s<=current.length+39.6
     this.time=time
     for(const h of this.hinges){
@@ -109,7 +110,11 @@ export class RailTraffic {
   draw(focus,stage,dt){
     const {train,ride}=this
     train.root.visible=this.onLine&&dist(focus,this.point)<950
-    if(train.root.visible)train.update({...ride,track:this.track,night:stage.hour},dt)
+    if(train.root.visible){
+      const state=Object.assign(this.trainState,ride)
+      state.track=this.track;state.night=stage.hour
+      train.update(state,dt)
+    }
     for(const g of this.gates){
       g.o.visible=dist(focus,this.crossing)<380
       if(!g.o.visible)continue

@@ -46,13 +46,16 @@ export class WetDepth{
     const draw=image.updateBefore.bind(image)
     image.updateBefore=frame=>{
       draw(frame)
-      if(stage.wetness<=.0005)return
+      // Populate both levels on the first loading frame. The first shower
+      // should only update them, never compile or allocate the hierarchy.
+      if(this.ready&&stage.wetness<=.0005)return
       // Keep allocations stable while adaptive resolution changes the
       // viewport within this target. March only the live rectangle.
       const {width:w,height:h}=image.renderTarget
       this.size.value.set(view.width,view.height)
       a.update(renderer,w,h)
       b.update(renderer,a.dst.image.width,a.dst.image.height)
+      this.ready=true
     }
   }
 

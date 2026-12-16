@@ -1,3 +1,4 @@
+import {PAINT} from './frame-budget.js'
 import * as T from 'three/webgpu'
 import {Fn,If,uniform,vec2,vec3,vec4,dot,cross,attribute,cameraPosition,positionWorld,
   positionGeometry,normalWorldGeometry,texture,uv,pmremTexture,cubeTexture,mix,smoothstep,dFdx,dFdy,Discard} from 'three/tsl'
@@ -102,7 +103,7 @@ class ReflectedTrees extends T.Mesh {
       if(!rows)continue
       for(const id of rows){
         const [x,z,y,h,r,kind]=net.map.trees[id]
-        if((x-centre.x)**2+(z-centre.z)**2>(captureDistance+6+r)**2)continue
+        if((x-centre.x)**2+(z-centre.z)**2>(captureDistance+(this.stage.streaming?16:6)+r)**2)continue
         const style=kind===5?3:kind
         stem.setXYZW(count,x,y-.05,z,h)
         form.setXYZW(count,r*(style===4?1.18:1.04),style%4*.25+.003,style===4?.003:.503,
@@ -187,6 +188,7 @@ export class Coachwork {
   light=uniform(new T.Vector3())
   ambient=uniform(new T.Vector3())
   centre=new T.Vector3()
+  treeCentre=new T.Vector3(Infinity,Infinity,Infinity)
   scene=new T.Scene()
   last=-Infinity
   enabled=true
@@ -255,17 +257,18 @@ export class Coachwork {
       Math.abs(this.overcast-overcast),Math.abs(this.utc-utc)*.38)
     const elapsed=time-this.last
     const distance=this.origin.value.distanceTo(centre)
+    const {budget}=stage
     const stride=stage.quality==='ultra'?.18:.34
     // A teleport can precede this frame's main shadow render. Replace
     // that first estimate once both depth maps cover the new position.
     const settle=this.resample
-    this.resample=this.shadowed&&(distance>1.38||changed>.16)
     // A mirror refresh already rendered the streets on this tick. Reuse
     // both parallax-corrected views for at most one extra frame, and only
     // after a recent capture. Never suppress a camera cut or weather jump.
     const share=stage.reflections.split&&stage.mirrorFrame===stage.frame&&
       elapsed<.041&&distance<stride*1.65&&stage.frame!==this.deferred+1
-    if(!settle&&elapsed>=0&&elapsed<.41&&changed<.033&&(distance<stride||share)){
+    const reuse=!budget.cut&&!settle&&elapsed>=0&&elapsed<.41&&changed<.033&&(distance<stride||share)
+    if(reuse||!budget.claim(PAINT)){
       if(distance>=stride)this.deferred=stage.frame
       if(this.fade>0){
         const weight=Math.min(1,this.lead+elapsed/this.fade)
@@ -276,7 +279,8 @@ export class Coachwork {
     // Both samples are corrected for parallax in the shader. Blend across
     // short movements but never carry another street or time of day along
     // after a cut. Each shader binding stays fixed, including in photo mode.
-    const blend=!settle&&elapsed>=0&&elapsed<.53&&distance<1.38&&changed<.16
+    this.resample=this.shadowed&&(distance>1.38||changed>.16)
+    const blend=!budget.cut&&!settle&&elapsed>=0&&elapsed<.53&&distance<1.38&&changed<.16
     this.current=1-this.current
     this.lead=blend?(distance>.05?.34:0):1
     this.fade=blend?(distance>.05?.031:.18):0
@@ -286,7 +290,11 @@ export class Coachwork {
     light.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(sun.intensity*(stage.reflections.flux?1/Math.PI:.39))
     ambient.value.set(hemisphere.color.r,hemisphere.color.g,hemisphere.color.b)
       .multiplyScalar(hemisphere.intensity*.43+stage.ambientGain.value*.37)
-    if(this.town.select(centre))this.trees.select(centre)
+    const moved=this.town.select(centre)
+    if(budget.cut||(budget.live?this.treeCentre.distanceToSquared(centre)>=100:moved)){
+      this.treeCentre.copy(centre)
+      this.trees.select(centre)
+    }
     // Prepare both attachment sets before the first public frame.
     if(!this.captures){
       camera.renderTarget=this.maps[1-this.current]

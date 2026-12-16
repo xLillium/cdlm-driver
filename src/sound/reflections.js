@@ -88,12 +88,21 @@ function zone(ctx, input, dest, length, response) {
   return {gain: send.gain, level: 0}
 }
 
+// Only replace automation from "now" onward. Start each exponential from
+// the instantaneous value, including a second edit in the same quantum.
+// No future ramps or events are queued by the mixer.
+export function target(param,value,time,tau){
+  if(param.cancelAndHoldAtTime)param.cancelAndHoldAtTime(time)
+  else param.cancelScheduledValues(time)
+  param.setTargetAtTime(value,time,tau)
+}
+
 // Fade the input of each room. A tail already in flight rings out naturally
 // after the car leaves a tunnel, even on a camera change.
 function fade(zone, value, time, tau) {
   if (zone.level === value || (value !== 0 && Math.abs(zone.level - value) < .0008)) return
   zone.level = value
-  zone.gain.setTargetAtTime(value, time, tau)
+  target(zone.gain,value,time,tau)
 }
 
 export class StreetReflections {

@@ -11,6 +11,8 @@ export class RoadNetwork {
   constructor(map,ground){
     this.map=map
     this.elevationHit={y:0,code:0}
+    this.deckHit={}
+    this.heightHit={}
     this.nodes=new Map()
     this.roads=new Grid(12)
     this.walls=new Grid(12)
@@ -65,6 +67,11 @@ export class RoadNetwork {
       for(const seg of w.route.edges){
         while(k+1<w.ns.length && seg.i>=w.idx[k])k++
         seg.way=w;seg.k=k
+        // The survey is immutable. Keep the verge queries on the uniform
+        // segment layout instead of walking heterogeneous OSM tags per tuft.
+        seg.halfWidth=w.width*.5
+        seg.square=w.name?.startsWith('Place ')===true
+        seg.walk=this.hasWalk(w,seg.x,seg.z)
         this.roads.segment(seg,13)
         if(w.deck){
           const radius=w.width*.5+w.deck.walk
@@ -142,12 +149,15 @@ export class RoadNetwork {
       [b.x+(b.dx*s-b.dz*d)/b.len,b.z+(b.dz*s+b.dx*d)/b.len])
     this.ceilings.rect(b.x,b.z,b.x+b.dx,b.z+b.dz,{ring,ceiling:45.05},8)
   }
-  deckAt(x,z,height=null) {
+  deckAt(x,z,height=null,out=null) {
     if(height!=null&&height<43.7)return null
     const b=this.deck,t=((x-b.x)*b.dx+(z-b.z)*b.dz)*b.inv
     const off=((z-b.z)*b.dx-(x-b.x)*b.dz)/b.len
     if(t<-.04/b.len||t>1+.04/b.len||Math.abs(off)>4.4)return null
-    return {y:46.2101+2.6722*t-2.6387*t*t,t:clamp(t,0,1),off}
+    out??={}
+    out.y=46.2101+2.6722*t-2.6387*t*t
+    out.t=clamp(t,0,1);out.off=off
+    return out
   }
   groundAt(x,z) {
     const w=this.width,a=clamp((x-this.ox)*.5,0,w-1.001),b=clamp((z-this.oz)*.5,0,this.depth-1.001)
@@ -155,7 +165,9 @@ export class RoadNetwork {
     return mix(mix(h[d],h[d+1],tx),mix(h[d+w],h[d+w+1],tx),tz)*.01
   }
   floorAt(x,z,h){
-    for(const obj of this.floors.at(x,z)){
+    const floors=this.floors.at(x,z)
+    for(let k=0;k<floors.length;k++){
+      const obj=floors[k]
       const p=obj.ring
       let inside=false
       for(let i=0,j=p.length-1;i<p.length;j=i++){
@@ -186,40 +198,59 @@ export class RoadNetwork {
     return limit
   }
   index(x,z) {return clamp(Math.round((x-this.ox)*.5),0,this.width-1)+this.width*clamp(Math.round((z-this.oz)*.5),0,this.depth-1)}
-  nearest(x,z,options=null,height=null) {
+  // Scattering needs the winning segment and its verge, without heading,
+  // elevation, longitudinal station or a full road record for each root.
+  nearestSegment(x,z,options=null,height=null) {
     const segments=this.roads.at(x,z)
-    let e=null,best=Infinity,t=0
-    for(const s of segments){
+    let e=null,best=Infinity
+    for(let i=0;i<segments.length;i++){
+      const s=segments[i]
       const w=s.way
       if(options?.publicOnly && w.private)continue
       if(options?.main && w.kind==='service')continue
       const f=project(s,x,z)
       let d=(s.x+s.dx*f-x)**2+(s.z+s.dz*f-z)**2
       if(height!=null && d<450){
-        const h=w.route.pts[s.i].y
+          const h=s.feature.y
         if(Math.abs(height-h)>2.35)continue
       }
-      if(options?.byEdge)d=Math.max(0,Math.sqrt(d)-w.width*.5)+.001*d
-      if(d<best){best=d;e=s;t=f}
+        if(options?.byEdge)d=Math.max(0,Math.sqrt(d)-s.halfWidth)+.001*d
+      if(d<best){best=d;e=s}
     }
+    return e
+  }
+  nearest(x,z,options=null,height=null,out=null) {
+    const e=this.nearestSegment(x,z,options,height)
     if(!e)return null
+    const t=project(e,x,z)
     const w=e.way,px=e.x+e.dx*t,pz=e.z+e.dz*t
     const d=Math.hypot(x-px,z-pz)
     const a=w.route.pts[e.i],b=w.route.pts[e.i+1]
-    return {x:px,z:pz,d,y:mix(a.y,b.y,t),s:e.start+t*e.len,way:w,k:e.k,
-      lateral:((z-pz)*e.dx-(x-px)*e.dz)/e.len,yaw:bearing(e.dx,e.dz),edge:d-w.width/2}
+    out??={}
+    out.x=px;out.z=pz;out.d=d;out.y=mix(a.y,b.y,t)
+    out.s=e.start+t*e.len;out.way=w;out.k=e.k
+    out.lateral=((z-pz)*e.dx-(x-px)*e.dz)/e.len
+    out.yaw=bearing(e.dx,e.dz);out.edge=d-w.width/2
+    return out
   }
-  sample(x,z,height=null) {
-    const deck=this.deckAt(x,z,height)
-    const n=this.nearest(x,z,EDGE,height)
+  // Only the nested road escapes. Each wheel owns its own sample and road,
+  // while all transient triangle and bridge queries can share two records.
+  sample(x,z,height=null,out=null) {
+    const deck=this.deckAt(x,z,height,this.deckHit)
+    const n=this.nearest(x,z,EDGE,height,out?.road)
+    out??={}
+    out.road=n
     if(this.contact){
-      const hit=this.contact.lookup(x,z,height)
-      const idx=this.index(x,z)
       if(deck){
         const curb=bridgeCurb(deck)
-        return {y:bridgeSurface(deck),curb,road:n,asphalt:!curb,wet:false,gravel:false,bridge:true}
+        out.y=bridgeSurface(deck);out.curb=curb;out.asphalt=!curb
+        out.wet=false;out.gravel=false;out.bridge=true
+        if('cobbles' in out)delete out.cobbles
+        return out
       }
+      const hit=this.contact.lookup(x,z,height,this.elevationHit)
       if(hit){
+        const idx=this.index(x,z)
         const {code}=hit,curb=code===4
         const on=code===2||code===5||code===8
         const bridge=!!n?.way.deck&&n.edge<n.way.deck.walk+.3
@@ -228,8 +259,11 @@ export class RoadNetwork {
         const water=this.water[idx]
         // Preserve the contact threshold 15 mm above the visual waterline.
         const wet=water===1?hit.y<35.605+RIVER_SLOPE*x:water===4?hit.y<this.map.channelLevel:water>0
-        return {y:this.floorAt(x,z,hit.y),curb,road:n,asphalt:on&&(n?.way.paved??true),wet:!on&&!bridge&&!curb&&wet,
-          gravel:code===3||code===6||!on&&this.surface[idx]===2,cobbles:code===5,bridge}
+        out.y=this.floorAt(x,z,hit.y);out.curb=curb
+        out.asphalt=on&&(n?.way.paved??true);out.wet=!on&&!bridge&&!curb&&wet
+        out.gravel=code===3||code===6||!on&&this.surface[idx]===2
+        out.bridge=bridge;out.cobbles=code===5
+        return out
       }
     }
     const on=n && n.edge<=.025
@@ -242,8 +276,12 @@ export class RoadNetwork {
       y=mix(n.y,y,f)
     }
     const idx=this.index(x,z)
-    return {y:this.floorAt(x,z,y+(curb?(deck?.141:.108):0)),curb,road:n,asphalt:on && n.way.paved,
-      wet:!on&&!deck&&!curb&&this.water[idx]>0&&(this.water[idx]!==4||y<this.map.channelLevel),gravel:!on&&this.surface[idx]===2,bridge:!!(deck||over)}
+    out.y=this.floorAt(x,z,y+(curb?(deck?.141:.108):0));out.curb=curb
+    out.asphalt=on&&n.way.paved
+    out.wet=!on&&!deck&&!curb&&this.water[idx]>0&&(this.water[idx]!==4||y<this.map.channelLevel)
+    out.gravel=!on&&this.surface[idx]===2;out.bridge=!!(deck||over)
+    if('cobbles' in out)delete out.cobbles
+    return out
   }
   hasWalk(w,x,z){
     return w.kind!=='primary' && w.kind!=='service' && w.kind!=='track' && z<380 && z>-900 && x>-880 && x<1220
@@ -253,12 +291,12 @@ export class RoadNetwork {
   // Keep the full road fallback for holes and maps without a surface index.
   height(x,z,height=null) {
     if(this.contact){
-      const deck=this.deckAt(x,z,height)
+      const deck=this.deckAt(x,z,height,this.deckHit)
       if(deck)return bridgeSurface(deck)
       const hit=this.contact.lookup(x,z,height,this.elevationHit)
       if(hit)return this.floorAt(x,z,hit.y)
     }
-    return this.sample(x,z,height).y
+    return this.sample(x,z,height,this.heightHit).y
   }
   closestNode(x,z,filter=null) {
     let best=Infinity,ret=null
