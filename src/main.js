@@ -539,7 +539,7 @@ class Langeais {
     stage.optics.shutter?.track(stage.camera,pose,car,
       live&&!title&&!walk.active&&!this.promenade.active&&cam.dynamic&&stage.quality!=='performance'&&stage.optics.fx,
       title?'title':walk.active?(walk.first?'first':'walk'):this.promenade.active?'tour'+this.promenade.cut:cam.mode,
-      sim,model,this.civilians.active)
+      sim,model,this.civilians.active,cam.manualAngular)
     this.rail.draw(focus,stage,sim)
     this.residents.update(this.focus,this.playTime,sim,!title&&this.settings.traffic)
     observation.mirrors(dt)

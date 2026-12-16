@@ -43,7 +43,7 @@ export class CameraRig {
     this.reset()
   }
   reset(){
-    this.surge=this.flow=this.bank=this.nod=0
+    this.surge=this.flow=this.bank=this.nod=this.manualAngular=0
     this.boom.x=this.boom.v=this.swing.x=this.swing.v=this.gaze.x=this.gaze.v=0
     this.snap=true;this.history=false;this.reach=1;this.shake=0;this.orbit=0;this.look=0;this.pitch=0
   }
@@ -109,15 +109,19 @@ export class CameraRig {
     this.flow=snap?flow:damp(this.flow,flow,6,dt)
     this.surge=snap?surge:damp(this.surge,surge,10,dt)
     const force=this.surge,push=this.flow
+    const lastOrbit=this.orbit,lastLook=this.look
     this.orbit=damp(this.orbit,input.lookBack?Math.PI:(input.lookX||0)*2.12,12,dt)
     this.look=damp(this.look,input.lookY||0,14,dt)
+    // Measure only the player's damped pan, including its return to centre.
+    // Heading, apex anticipation and suspension remain part of reprojection.
+    this.manualAngular=dt>0?Math.hypot(this.orbit-lastOrbit,(this.look-lastLook)*(onboard?.44:.15))/dt:0
     const handsFree=1-smooth(.04,1.12,Math.abs(this.orbit))
 
     // The torque cut loads the boom forward before the clutch bites again.
     // The same impulse reaches the belt and headrest in the cabin.
     const shift=live?d.shiftImpulse||0:0
     const tug=shift*((d.shift||0)>.055?-.86:.58)
-    const lag=this.boom.follow(surge*(surge>0?.49:.84)+tug,15,dt,snap)
+    const lag=this.boom.follow(surge*(surge>0?.49:.84)+tug,15-3*smooth(.08,.75,-surge),dt,snap)
     const corner=moving*handsFree
     const outside=clamp(ay*.096+omega*.91-slip*.84,-.95,.95)
     const swing=this.swing.follow(corner*outside,10.8,dt,snap)
@@ -150,9 +154,14 @@ export class CameraRig {
       // Bounds in the car's local frame, before yaw/grade. Include the
       // complete surface and impact signal inside the eye clearance box.
       if(cockpit){
+        // Brace against the seat as the driver turns to the apex. Limit
+        // forward belt travel here so the wheel badge stays in frame even
+        // under trail braking, without changing the horizontal sightline.
+        const brace=smooth(.035,.158,Math.abs(lead))
+        const drop=vertical*.39-.27*heave+pitch*.13
         pos.x+=clamp(swing*.029+side*.36,-.03,.03)
-        pos.y+=clamp(vertical*.39-.27*heave+pitch*.13,-.023,.017)
-        pos.z+=clamp(lag*.054+shift*.009,-.045,.032)
+        pos.y+=clamp(drop-Math.min(0,drop)*brace*.42,-.023,.017)
+        pos.z+=clamp(mix(lag*.054,.031,brace*.94)+shift*.009,-.045,.032)
       }else{
         pos.x+=clamp(side*.48,-.018,.018)
         pos.y+=clamp(vertical*.52,-.018,.025)

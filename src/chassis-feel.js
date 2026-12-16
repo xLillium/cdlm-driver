@@ -113,7 +113,10 @@ export function suspension(d,dt){
   }
   // Load release during the torque cut, followed by driveline take-up.
   const cut=d.shiftImpulse*(d.shift>.055?-.029:.032)
-  const longitudinal=clamp(d.ax*.0081+cut,-.103,.086)
+  // Front anti-dive geometry takes part of the braking load through the
+  // links. Preserve acceleration squat and the driveline cut independently.
+  const compliance=d.id==='rive'&&d.ax<0?.00655:.0081
+  const longitudinal=clamp(d.ax*compliance+cut,-.103,.086)
   const lateral=.072*Math.tanh(d.ay*.174)+d.torqueRoll
   for(let i=0;i<4;i++){
     const load=(i<2?-longitudinal:longitudinal)+(i%2?lateral:-lateral)
