@@ -37,10 +37,21 @@ function panes(model){
   }
   const chart=new T.BufferAttribute(new Float32Array(3*p.count),3)
   const point=new T.Vector3(),faces=[]
+  const {cockpit,shift}=model.spec,eyeX=cockpit[2]-shift
+  const pitch=Math.tan(.055)
   for(let i=0;i<p.count;i++){
-    const x=p.getX(i),z=p.getZ(i)
-    if(ends.get(root(i))<-.8)chart.setXYZ(i,z,screenStation(x,z,point),0)
-    else chart.setXYZ(i,x-.205,(z>0?1.32:1.89)+(p.getY(i)-.96)*1.06,Math.sign(z))
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i),end=ends.get(root(i))
+    if(end<-.8)chart.setXYZ(i,z,screenStation(x,z,point),0)
+    else if(end<0){
+      // Constant fore/aft X leans aft in projection as the lower glass
+      // flares out. Unroll each side onto its vertical mid-height plane
+      // along rays from the nominal seat. Keep the chart fixed to the car
+      // when the driver looks around. The same U serves seeds and trails.
+      const door=Math.sign(z)
+      const scale=(door*.649+cockpit[0])/(z+cockpit[0])
+      const u=eyeX+(x-eyeX+(y-cockpit[1])*pitch)*scale
+      chart.setXYZ(i,u-.205,(door>0?1.32:1.89)+(y-.96)*1.06,door)
+    }
   }
   for(let i=0;i<index.count;i++){
     const j=index.getX(i)
@@ -263,8 +274,11 @@ function flow(p,air){
   const release=.68+.32*Math.sin(p.seed*7+p.path*150)
   const force=mobility*(.22+.78*mobility)*release
   if(p.door){
-    p.vx=force*(air*.49+.018*drift)
-    p.vy=force*(-.074-air*.048+air*.043*drift)
+    const belt=(p.door>0?1.32:1.89)-p.y
+    // The slipstream converges towards the belt line. Its small upward
+    // component below the belt counters the widening perspective aft.
+    p.vx=force*(air*(.49+.019*drift)+.004*drift)
+    p.vy=force*(-.074+air*(.014+.85*belt+.03*drift))
   }else{
     p.vy=force*(-.052+air*(.39-.13*p.x*p.x))
     p.vx=force*(air*p.x*.43+(.018+air*.063)*drift)
@@ -487,14 +501,14 @@ class Water {
         if(i)for(let s=0;s<lipSamples;s++){
           const v=(s+.5)/lipSamples
           const charge=lerp(lip[i-1],lip[i],v)
-          const mass=speed*Math.min(1,charge*1.75)
+          const mass=speed*Math.min(1,charge*2.18)
           const u=lipSamples*i+s+(blade?0:67)
           const ripple=.5+.3*Math.sin(u*1.418+swept*5)+.2*Math.sin(u*3.449)
-          const r=(.00148+.0037*ripple*ripple*ripple)*Math.sqrt(.31+charge)
-          const edge=lerp(r0,r1,v)+.0028+r*.56
+          const r=(.00192+.0036*ripple*ripple*ripple)*Math.sqrt(.36+charge)
+          const edge=lerp(r0,r1,v)+.0058+r*.82
           const nx=lerp(nx0,nx1,v)*side,ny=lerp(ny0,ny1,v)*side
           const x=lerp(x0,x1,v)+edge*nx,y=lerp(y0,y1,v)+edge*ny
-          field.mark(x,y,(x1-x0)/lipSamples*.5,(y1-y0)/lipSamples*.5,r,.87,mass*(.62+.38*ripple))
+          field.mark(x,y,(x1-x0)/lipSamples*.5,(y1-y0)/lipSamples*.5,r,1,mass*(.77+.23*ripple))
           if(ripple>.67)field.mark(x+nx*.007,y+ny*.007,0,-.00015,r*.5,.99,mass)
         }
         x0=x1;y0=y1;nx0=nx1;ny0=ny1;r0=r1
@@ -600,6 +614,7 @@ fn glassLight(pixel: vec2f, pos: vec3f, normal: vec3f, axis: vec3f, q: vec3f,
   let drops = textureSampleLevel(runs,tap,q.xy/vec2f(${width},${height})+vec2f(.5,0),0.);
   let mist = pins.a*impact*(1.-drops.a);
   let coverage = mist+drops.a;
+  if (film+streak<=.002 && coverage<=.009) { return c; }
   var light = c.rgb;
   let blurred = textureSampleLevel(low,tap,pixel/(8.*vec2f(textureDimensions(low))),0.).rgb;
   let wideScale = size/(32.*vec2f(textureDimensions(wide)));
@@ -647,17 +662,33 @@ fn glassLight(pixel: vec2f, pos: vec3f, normal: vec3f, axis: vec3f, q: vec3f,
     let glancing = smoothstep(.35,.94,radius);
     let fresnel = .02037+.97963*pow(1.-sqrt(saturate(k)),5.);
     let tir = 1.-smoothstep(-.075,.055,k);
-    let shadow = smoothstep(.32,.94,-slope.y);
-    let gain = (1.-.77*shadow)*(1.-.83*tir);
-    let refracted = (lens*.67+focus*(.24+.25*night)*direct+nearLight*.09)*gain;
-    let edge = glancing*(.083+.42*fresnel)*(1.-.89*shadow);
-    let highlight = rimLight*edge + blurred*(.054+.17*glancing)*(1.-shadow) +
-                    caustic*(.35+.7*glancing)*direct + halo*(.06+.21*glancing);
-    let waterLight = refracted+highlight;
+    // At the critical angle flux returns through the opposite shoulder
+    // of the cap. Trade the transmitted ray for that broader cone instead
+    // of absorbing it. The local cone also fills the underside in flat sky.
+    let fill = smoothstep(.034,.32,dot(c.rgb,vec3f(.213,.715,.072)));
+    let shadow = smoothstep(.24,.91,-slope.y)*(.33-.14*fill);
+    let refracted = mix(lens,focus,(.22+.16*night)*direct);
+    let internal = mix(rimLight,blurred,.51+.21*fill);
+    let reflected = mix(internal,c.rgb,.18+.21*fill);
+    let body = mix(mix(refracted,c.rgb,.13+.25*fill),reflected,max(tir,fresnel));
+    // Only the moving meniscus and its satellites reach unit optical
+    // power. Focus existing lamp/sky radiance on the convex shoulder.
+    let ridge = smoothstep(.954,.99,power)*smoothstep(.31,.78,drops.a);
+    let crest = ridge*smoothstep(.04,.44,radius)*(1.-smoothstep(.65,1.,radius));
+    let highlight = rimLight*(.112*glancing+.53*crest) +
+                    caustic*(.35+.7*glancing+crest)*direct + halo*(.06+.21*glancing+.53*crest);
+    var waterLight = body*(1.-shadow-.12*tir)+highlight;
+    if (crest>.001 && night>.01) {
+      // The cylindrical bow wave gathers a wider cone than a round bead.
+      // Sample up the street towards the horizon, never the instruments.
+      let arc = vec2f(at.x+offset.x*.54,at.y*.52+.093);
+      let spill = textureSampleLevel(wide,tap,arc*wideScale,0.).rgb;
+      waterLight += spill*crest*night*1.53;
+    }
     let limited = min(waterLight,vec3f(1.089+night*23.));
     light = mix(light,limited,saturate(.91*drops.a+.71*mist)*storm.w);
   }
-  return vec4f(clamp(light,vec3f(0),max(c.rgb,vec3f(1.089+night*23.))),c.a);
+  return vec4f(clamp(light,vec3f(0),vec3f(1.089+night*23.)),c.a);
 }`)
 
 // One wet-film atlas and one isolated RGB+eye-depth resolve. These never

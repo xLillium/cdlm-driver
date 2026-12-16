@@ -150,18 +150,29 @@ function currents(kit,hydro,p,t,distance,rain,deck){
   const crossSlope=vec2(short.r.sub(short.g.mul(.63)),short.g.add(short.r.mul(.63)))
   const waves=long.rg.mul(.323).add(crossSlope.mul(.189)).add(cap.rg.mul(fine).mul(.138))
     .add(fetch.rg.mul(alias.mul(.142).add(.129)))
-  const phaseShore=range.mul(hydro.velocity?18:3.67).add(t.mul(2.83)).add(long.b.mul(6.7)).add(short.b.mul(2.1))
+  let phaseShore=range.mul(hydro.velocity?18:3.67).add(t.mul(2.83)).add(long.b.mul(6.7)).add(short.b.mul(2.1))
+  // Shear the bank wave with the two advected scales of the stream.
+  // Still ponds have zero flow. The Loire builds neither of these nodes.
+  let breakup
+  if(hydro.velocity){
+    const shear=long.g.mul(6.9).add(short.r.mul(4.4)).add(cap.b.mul(1.71))
+    phaseShore=phaseShore.add(shear.mul(hydro.stream))
+    const pockets=short.b.sub(cap.r.mul(.68)).add(long.r.mul(.83))
+    breakup=smoothstep(-.24,.23,pockets).mul(hydro.stream)
+  }
   const shallows=smoothstep(.04,.18,depth).mul(smoothstep(.24,.74,depth).oneMinus()).mul(shore)
   const lap=phaseShore.sin().mul(shallows).mul(hydro.velocity?.057:.028).mul(alias.oneMinus())
   const slope=waves.mul(hydro.velocity?force.mul(1.37):force).mul(alias.mul(-.38).add(1)).add(bank.mul(lap))
     .add(impact.mul(rain).mul(.37).mul(fine))
   const filaments=cap.g.add(short.r.mul(.67)).add(cap.b.mul(.52))
   const lace=smoothstep(.13,.41,filaments.add(short.b.mul(.65)).add(long.b.mul(.34)))
-  const crest=smoothstep(.67,1,phaseShore.cos().add(short.g.mul(.67)))
+  let crest=smoothstep(.67,1,phaseShore.cos().add(short.g.mul(.67)))
+  if(hydro.velocity)crest=crest.mul(breakup.mul(-.87).add(1))
   const bubbles=smoothstep(.035,.31,long.b.add(short.g).sub(cap.r.mul(.56)))
-  const foam=crest.mul(shallows).mul(lace).mul(hydro.velocity?.47:.23)
+  let foam=crest.mul(shallows).mul(lace).mul(hydro.velocity?.47:.23)
     .add(wake.mul(bubbles.mul(.24).add(lace.mul(.48)))).mul(alias.oneMinus())
-  return {slope,foam,gust,alias,wake,cap,short}
+  if(hydro.velocity)foam=foam.mul(breakup.mul(-.53).add(1))
+  return {slope,foam,gust,alias,wake,cap,short,breakup}
 }
 
 const schlick=cosine=>pow(cosine.clamp().oneMinus(),5).mul(.98).add(.02)
@@ -270,7 +281,7 @@ export class Loire {
     const {onRiver,depth,shore,shoal}=hydro
     const delta=cameraPosition.sub(positionWorld)
     const view=delta.normalize(),distance=delta.length()
-    const {slope,foam,gust,alias,wake,cap,short}=currents(kit,hydro,p,t,distance,rain,this.net.deck)
+    const {slope,foam,gust,alias,wake,cap,short,breakup}=currents(kit,hydro,p,t,distance,rain,this.net.deck)
     const n=vec3(slope.x.sub(atlas?0:RIVER_SLOPE),1,slope.y).normalize()
     const facing=dot(n,view).clamp()
     const film=atlas?smoothstep(.01,.13,depth):mix(1,smoothstep(.015,.29,depth),onRiver)
@@ -369,14 +380,15 @@ export class Loire {
       const silver=smoothstep(.37,.84,luminance).mul(smoothstep(.043,.16,axes.y))
         .mul(alias.oneMinus()).mul(clear).mul(film)
       const plate=reflection.mul(fresnel.add(silver.mul(atlas?.48:.24)))
-      if(!atlas)return plate
+      if(!hydro.velocity)return plate
       // Short tilted facets catch a slice of the bright sky between
       // crowns. Widen the glint with the pixel footprint before filtering.
-      const angle=axes.y.add(cap.g.mul(.12)).add(short.r.mul(.11))
+      const tumble=cap.r.mul(.092).sub(short.g.mul(.073)).mul(hydro.stream)
+      const angle=axes.y.add(cap.g.mul(.12)).add(short.r.mul(.11)).add(tumble)
       const spread=fwidth(angle).mul(.56).clamp(.004,.053)
       const fleck=smoothstep(spread.negate().add(.061),spread.add(.079),angle)
         .mul(film).mul(hydro.stream).mul(smoothstep(19,54,distance).oneMinus())
-      const glint=sky.mul(fleck).mul(clear.mul(.53).add(.24)).mul(access)
+      const glint=sky.mul(fleck).mul(clear.mul(.53).add(.24)).mul(access).mul(breakup.mul(-.83).add(1))
       return plate.add(glint).add(sky.mul(foam).mul(.42))
     })()
     if(atlas){surface.name='Roumer · eau vive';satinLimit(surface)}

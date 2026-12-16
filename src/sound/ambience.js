@@ -1,4 +1,4 @@
-import {Noise, TAU, clamp01, decay, pole} from './dsp.js'
+import {Band, Noise, TAU, clamp01, decay, pole} from './dsp.js'
 
 // The same sidechain controls the stereo air bed and the HRTF terrace stem.
 // Only sustained engine/tyre energy ducks the scene, never a single impact.
@@ -53,6 +53,8 @@ class Singer {
     this.tune = this.tempo = this.start = this.glide = this.bend = this.volume = this.rest = 0
     this.flutter = pole(38, rate)
     this.breath = 0
+    this.syrinx = songs === pigeon ? null : new Band(2000, 1.8, rate)
+    this.air = Math.sqrt(rate / 48000)
   }
   note() {
     const rand = this.rand
@@ -71,6 +73,12 @@ class Singer {
     this.length = Math.ceil(n[3] * .001 * this.tempo * this.rate)
     this.volume = n[5] * this.level * (.91 + .14 * rand.next())
     this.rest = n[4] * .001 * this.tempo
+    if (this.syrinx) {
+      const centre = (this.start + .5 * this.glide + .63 * this.bend) * this.tune
+      this.syrinx.tune(centre, 1.78, this.rate)
+      this.attack = .16 + .067 * rand.next()
+      this.trill = TAU * (this.songs === chiffchaff ? 24 : 15) * (1 + .23 * rand.next()) / this.rate
+    }
     if (this.index === this.song.length) {
       this.index = 0
       this.rest += this.pause * (1 + .49 * rand.next())
@@ -84,11 +92,19 @@ class Singer {
     const arc = 4 * t * (1 - t)
     this.breath += this.flutter * (this.rand.next() - this.breath)
     const hz = this.start + t * this.glide + arc * this.bend
-    this.phase += TAU * hz * this.tune * (1 + .071 * this.breath + .009 * Math.sin(t * 19)) / this.rate
+    const tremolo = this.syrinx ? Math.sin(this.age * this.trill * (.85 + .21 * t) + 2.4 * this.breath) : Math.sin(t * 19)
+    this.phase += TAU * hz * this.tune * (1 + .071 * this.breath + .009 * tremolo) / this.rate
     if (this.phase > TAU) this.phase -= TAU
     if (this.age === this.length) this.wait = Math.ceil(this.rest * this.rate)
     const tone = Math.sin(this.phase) + .094 * Math.sin(this.phase * 2 + this.breath)
-    return this.volume * arc * (tone * (1 + this.breath) + .044 * this.rand.next())
+    if (!this.syrinx) return this.volume * arc * (tone * (1 + this.breath) + .044 * this.rand.next())
+    // Air precedes full voicing. The attack is short and the pressure
+    // decays slowly as each note bends out of the singer's register.
+    const env = Math.min(t / this.attack, 1, (1 - t) * 1.37)
+    const pressure = env * env * (3 - 2 * env)
+    const air = this.syrinx.tick(this.rand.next() * this.air)
+    const voice = tone * (1 + 1.7 * this.breath + .053 * tremolo)
+    return this.volume * (pressure * voice + env * air * (.54 - .27 * pressure))
   }
 }
 

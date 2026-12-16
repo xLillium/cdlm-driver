@@ -84,15 +84,16 @@ function split(p,j,path){
 function restore(part,paths){
   const {pos:p,uv,color,g}=part
   let extra=-paths.size
-  for(const path of paths.values())for(const e of path)if(!e.flush)extra++
+  for(const {path} of paths.values())for(const e of path)if(!e.flush)extra++
   const count=g.v+extra*4
-  const out={pos:new Float32Array(count*3),normal:new Int8Array(count*4),
+  const out={pos:new Float32Array(count*3),normal:new Int8Array(count*4),roofSteps:new Uint8Array(count/4),
     uv:new Float32Array(count*2),color:new Uint8Array(count*4),
     index:new (count<65536?Uint16Array:Uint32Array)(count/4*6)}
   let v=0
   for(let i=0;i<g.v;i+=4){
-    const path=paths.get(i)
-    if(!path){
+    const repair=paths.get(i)
+    if(!repair){
+      out.roofSteps[v/4]=part.roofSteps?.[i/4]??0
       for(const field of ['pos','normal','uv','color']){
         const size=part[field].length/g.v
         out[field].set(part[field].subarray(i*size,(i+4)*size),v*size)
@@ -103,8 +104,11 @@ function restore(part,paths){
     }
     const j=i*3,h=p[j+1],rise=p[j+4]-h
     let x=p[j],z=p[j+2],t=0
-    for(const e of path){
+    for(const e of repair.path){
       if(e.flush){x=e.x;z=e.z;t=e.t;continue}
+      // Only a surveyed junction has a continuous lower flashing. A
+      // simple crossed pitch is a triangulation repair, not a new return.
+      out.roofSteps[v/4]=+repair.junction
       const a=h+t*rise,b=h+e.t*rise
       out.pos.set([x,a,z,e.x,b,e.z,e.x,e.hi,e.z,x,e.lo,z],3*v)
       const u=uv[2*i+2]
@@ -151,7 +155,7 @@ function repairBlock(graph,gable,box,onRepair){
     if(!chain&&(a*b>=0||Math.min(Math.abs(a),Math.abs(b))<.003))continue
     const path=split(p,j,chain??[{x:p[j+3],z:p[j+5],t:1,lo:p[j+10],hi:p[j+7]}])
     if(!chain&&path.length===1)continue
-    paths.set(i,path)
+    paths.set(i,{path,junction:!!chain})
     onRepair?.(p.subarray(j,j+12),path,chain?'junction':'crossing')
   }
   if(paths.size){

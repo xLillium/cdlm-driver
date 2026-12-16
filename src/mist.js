@@ -97,10 +97,22 @@ export class Mist {
   pool=new TyrePlumes()
   scene=new T.Scene()
   clearColor=new T.Color()
-  alpha=uniform(0)
+  opacity=uniform(0)
   first=true
   constructor(stage){
     this.stage=stage
+    // A manual layer exposure between simulation ticks must discard the
+    // previous composite. Otherwise the soft wake bleeds into the next
+    // exposure and the sharp spray sits on a different jitter phase.
+    // Normal driving and the locked photographic lens keep their history.
+    const opacity=this.opacity
+    this.alpha={
+      get value(){return opacity.value},
+      set value(value){
+        opacity.value=value
+        if(!stage.optics.lens.active)stage.optics.taa?.reset()
+      }
+    }
     this.spray=new Spray(stage)
     const geometry=this.geometry=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1))
     const channel=name=>{
@@ -128,6 +140,7 @@ export class Mist {
     return mesh
   }
   connect(image,viewport){
+    if(this.stage.optics.shutter)this.spray.connect(this.stage.optics.shutter)
     const target=this.target=new T.RenderTarget(4,4,{type:T.HalfFloatType,depthBuffer:false})
     target.texture.name='Roues · diffusion'
     this.cloud=this.create(material(this.stage,this.map,image.renderTarget.depthTexture,viewport))
@@ -145,7 +158,7 @@ export class Mist {
     pool.step(dt,driver,model.wheels,stage.wetness,traffic)
     const direct=stage.quality==='performance'||!stage.optics.fx
     this.preview.visible=pool.count>0&&direct
-    this.alpha.value=pool.count&&!direct?1:0
+    this.opacity.value=pool.count&&!direct?1:0
     if(!dt&&this.quality===stage.quality)return
     this.quality=stage.quality
     this.spray.update(pool)
@@ -160,7 +173,7 @@ export class Mist {
   }
   render(){
     const {stage,target}=this
-    if(!this.first&&!this.alpha.value)return
+    if(!this.first&&!this.opacity.value)return
     const {renderer,canvas,camera}=stage
     const scale=stage.quality==='ultra'?.77:.52
     target.setSize(Math.ceil(canvas.width*scale),Math.ceil(canvas.height*scale))
@@ -179,7 +192,7 @@ export class Mist {
   }
   compose(base,at,z,depthAt){
     const output=base.toVar()
-    If(this.alpha.greaterThan(.5),()=>{
+    If(this.opacity.greaterThan(.5),()=>{
       const p=this.wakes?resolvePlumes(this.target.texture,at,z,depthAt):texture(this.target.texture,at).level(0)
       output.assign(output.mul(p.a.oneMinus()).add(p.rgb))
     })
@@ -188,7 +201,7 @@ export class Mist {
   reset(){
     this.pool.reset()
     this.spray.reset()
-    this.alpha.value=0
+    this.opacity.value=0
     this.preview.visible=false
   }
   dispose(){

@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
-import {Fn,varying,vec3,vec4,dot,cross,attribute,cameraPosition,
+import {Fn,varying,vec3,vec4,dot,cross,attribute,cameraPosition,screenUV,texture,positionView,
+  cameraNear,cameraFar,perspectiveDepthToViewZ,logarithmicDepthToViewZ,
   uv,positionGeometry,positionWorld,dFdx,dFdy,mix,smoothstep,abs,sin,cos} from 'three/tsl'
 import {random} from './math.js'
 import {STREET_LAYER} from './survey.js'
@@ -99,29 +100,40 @@ function curtain(stage,mat,base,jet,roll,forward,out,force){
   const gust=sin(jet.w.mul(3).add(roll.y.mul(8)).add(t.mul(9)))
     .add(sin(jet.w.mul(7).sub(roll.x.mul(5)).sub(t.mul(13))).mul(.63))
   const cluster=smoothstep(-.86,.79,gust)
+  const burst=roll.w.mul(17.31).add(roll.x.mul(4.7)).fract()
   const vy=roll.x.mul(force.mul(2.84).add(.66)).add(.55).mul(fine.select(1.42,1))
-  const vx=roll.y.mul(force.mul(3.23).add(.42)).add(.25)
-  const vz=roll.z.mul(.62).sub(.39).mul(speed)
+    .add(gust.mul(.37).mul(force))
+  const vx=roll.y.mul(force.mul(3.81).add(.42)).add(.25).add(gust.mul(.82).mul(force))
+  const vz=roll.z.mul(.69).sub(.39).add(gust.mul(.066)).mul(speed)
   const launch=forward.mul(vz).add(out.mul(vx)).add(vec3(0,vy,0))
   const gravity=vec3(0,9.81,0)
   // Rotate the fine fraction around the trailing core. Use the analytic
   // derivative for camera-relative exposure, including the falling arc.
-  const rollRate=roll.y.mul(6).add(13),phase=t.mul(rollRate)
-  const radius=fine.select(.13,.027).mul(force)
-  const eddy=out.mul(sin(phase)).add(vec3(0,cos(phase).oneMinus(),0)).mul(radius)
+  // Give each shear layer its own phase and radius. Subtract the initial
+  // displacement so even the fastest vortex starts at the contact patch.
+  const initial=burst.mul(2*Math.PI)
+  const rollRate=roll.y.mul(18).add(fine.select(17,9)),phase=t.mul(rollRate).add(initial)
+  const radius=fine.select(.171,film.select(.034,.096)).mul(force).mul(roll.z.mul(.77).add(.57))
+  const eddy=out.mul(sin(phase).sub(sin(initial))).add(vec3(0,cos(initial).sub(cos(phase)),0)).mul(radius)
   const spin=out.mul(cos(phase)).add(vec3(0,sin(phase),0)).mul(radius.mul(rollRate))
   const shift=launch.mul(travel).sub(gravity.mul(t.sub(travel).div(drag))).add(eddy)
   const p=base.xyz.add(forward.mul(speed.mul(delay))).add(shift)
   const eye=cameraPosition.sub(p),distance=dot(eye,eye).max(.001).sqrt()
   const motion=launch.mul(decay).sub(gravity.mul(travel)).add(spin).sub(stage.shower.velocity)
   const axis=cross(motion,eye)
-  const width=distance.mul(.00085).add(fine.select(.0016,film.select(.033,.0068)))
-    .mul(roll.w.pow2().mul(1.42).add(.59))
-  const exposure=film.select(.0096,fine.select(.00168,.0036)).mul(roll.x.pow2().mul(1.53).add(.54))
+  const width=distance.mul(.00102).add(fine.select(.0021,film.select(.029,.0065)))
+    .mul(roll.w.pow2().mul(1.26).add(.64))
+  const stretch=burst.pow2().mul(film.select(2.8,fine.select(2.1,4.6))).add(.91)
   mat.positionNode=Fn(()=>{
-    const right=axis.mul(dot(axis,axis).max(.00001).inverseSqrt())
+    // Expose only the velocity across the line of sight. A near bead
+    // cannot stretch into a long needle as it passes the chase camera.
+    const inverse=dot(axis,axis).max(.00001).inverseSqrt()
+    const right=axis.mul(inverse)
+    const along=cross(eye,right).div(distance)
+    const travel=distance.mul(inverse).max(.0001).reciprocal()
+    const length=travel.mul(film.select(.0064,.0039)).min(width.mul(stretch)).max(width.mul(.86))
     const across=positionGeometry.x.mul(width).mul(film.select(uv().y.mul(.82).add(.59),1))
-    return p.add(right.mul(across)).add(motion.mul(positionGeometry.y.mul(exposure)))
+    return p.add(right.mul(across)).add(along.mul(positionGeometry.y.mul(length)))
   })()
   const shade=varying(Fn(()=>{
     const {night,sunDir}=stage.optics
@@ -132,23 +144,37 @@ function curtain(stage,mat,base,jet,roll,forward,out,force){
       .mul(glint.mul(.52).add(.99))
     const amber=vec3(.94,.508,.182).mul(stage.lamps.at(p).w.min(2.1))
     const tail=tailFlux(stage.wetStreet,p,true)
-    const red=vec3(1,.006,.009).mul(tail).mul(night.mul(.22).add(.19))
-    const ambient=sky.mul(night.mul(tail.min(1)).mul(-.74).add(1))
+    const red=vec3(1,.009,.003).mul(tail).mul(night.mul(.136).add(.19))
+    const ambient=sky.mul(night.mul(smoothstep(.03,1,tail)).mul(-.94).add(1))
     const tint=ambient.add(amber.add(stage.passing.scattering(p)).mul(pulse.mul(.56).add(1))).add(red)
     const cap=night.mul(.88).add(1.09)
     const rgb=tint.mul(cap.div(tint.r.max(tint.g).max(tint.b).max(cap)))
     const fade=smoothstep(.001,.028,t).mul(smoothstep(film.select(.068,.27),film.select(.17,.45),t).oneMinus())
       .mul(smoothstep(-.046,.043,shift.y)).mul(smoothstep(1.72,3.2,distance))
       .mul(smoothstep(13,36,distance).oneMinus())
-    const opacity=abs(jet.z).mul(film.select(1.98,fine.select(5.2,4.27))).mul(glint.mul(.65).add(.91))
+    const opacity=abs(jet.z).mul(film.select(1.91,fine.select(5.62,3.8))).mul(glint.mul(.65).add(.91))
       .mul(cluster.mul(.94).add(.13))
     return vec4(rgb,fade.mul(opacity).min(.86))
   })())
   mat.fragmentNode=Fn(()=>{
     const q=uv().mul(2).sub(1)
-    const a=dot(q,q).oneMinus().max(0)
-    const tear=sin(q.x.mul(12).add(q.y.mul(3)).add(roll.x.mul(42))).mul(.4).add(.6)
-    return vec4(shade.rgb,shade.a.mul(a).mul(film.select(tear,1)))
+    // Pinch longer strands into a chain of off-axis beads. Keep the fine
+    // fraction round where individual necks would fall below a pixel.
+    const phase=q.y.mul(roll.y.mul(4).add(6)).add(roll.x.mul(42))
+    const neck=smoothstep(.19,.87,burst).mul(fine.select(.26,1))
+    const x=q.x.add(sin(phase.mul(.68)).mul(neck).mul(.29))
+    const bead=sin(phase).mul(.5).add(.5)
+    const a=x.pow2().mul(bead.mul(neck).mul(2.4).add(1)).add(q.y.pow2()).oneMinus().max(0)
+    const tear=sin(q.x.mul(12).add(phase.mul(.41))).mul(.37).add(.63)
+    let opacity=shade.a.mul(a).mul(bead.mul(neck).mul(-.91).add(1)).mul(film.select(tear,1))
+    if(!mat.depthTest){
+      const {viewport,image}=stage.optics
+      const at=viewport.map(screenUV.sub(viewport.jitter.xy))
+      const z=texture(image.renderTarget.depthTexture,at).r
+      const toZ=stage.renderer.logarithmicDepthBuffer?logarithmicDepthToViewZ:perspectiveDepthToViewZ
+      opacity=opacity.mul(smoothstep(0,.068,positionView.z.sub(toZ(z,cameraNear,cameraFar))))
+    }
+    return vec4(shade.rgb,opacity)
   })()
   return mat
 }
@@ -244,6 +270,47 @@ export class Spray {
     if(gpu){
       this.debris=prepare(stage,chips(stage))
       this.meshes.push(this.debris)
+    }
+  }
+  // The airborne beads already integrate their own relative velocities.
+  // Expose them after the road so they don't inherit a second, pavement-
+  // aligned streak. Reuse the spent HDR resolve without writing into TAA
+  // history. Mist and the wet surface still travel through the street pass.
+  connect(shutter){
+    const {mesh,stage}=this,{renderer,camera}=stage
+    const scene=new T.Scene(),state={}
+    mesh.material.depthTest=false
+    mesh.material.needsUpdate=true
+    scene.add(mesh)
+    const connect=shutter.connect
+    shutter.connect=(stage,image,hdr)=>{
+      shutter.connect=connect
+      const expose=shutter.connect(stage,image,hdr),prepare=shutter.prepare
+      shutter.prepare=async()=>{
+        await prepare()
+        T.RendererUtils.resetRendererState(renderer,state)
+        const visible=mesh.visible
+        try{
+          mesh.visible=true
+          renderer.setRenderTarget(hdr.renderTarget)
+          await renderer.compileAsync(scene,camera)
+        }finally{
+          mesh.visible=visible
+          T.RendererUtils.restoreRendererState(renderer,state)
+        }
+      }
+      return source=>{
+        const street=expose(source)
+        if(!mesh.visible)return street
+        T.RendererUtils.resetRendererState(renderer,state)
+        try{
+          renderer.copyTextureToTexture(street,hdr.value)
+          renderer.setRenderTarget(hdr.renderTarget)
+          renderer.autoClear=false
+          renderer.render(scene,camera)
+        }finally{T.RendererUtils.restoreRendererState(renderer,state)}
+        return hdr.value
+      }
     }
   }
   reset(){
