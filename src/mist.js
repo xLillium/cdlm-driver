@@ -132,8 +132,8 @@ export class Mist {
     this.preview.renderOrder=3
     stage.scene.add(this.preview)
   }
-  create(mat){
-    const mesh=new T.Mesh(this.geometry,mat)
+  create(mat,geometry=this.geometry){
+    const mesh=new T.Mesh(geometry,mat)
     mesh.name='RIVE · fumée et embruns'
     mesh.frustumCulled=false
     mesh.matrixAutoUpdate=false
@@ -145,6 +145,7 @@ export class Mist {
     target.texture.name='Roues · diffusion'
     this.cloud=this.create(material(this.stage,this.map,image.renderTarget.depthTexture,viewport))
     this.scene.add(this.cloud)
+    this.hearths?.connect(this,image.renderTarget.depthTexture,viewport)
     const before=image.updateBefore.bind(image)
     // Submit after the multisample resolve and before the colour grade.
     // The soft particles read depth without attaching it to their target.
@@ -158,7 +159,10 @@ export class Mist {
     pool.step(dt,driver,model.wheels,stage.wetness,traffic)
     const direct=stage.quality==='performance'||!stage.optics.fx
     this.preview.visible=pool.count>0&&direct
-    this.opacity.value=pool.count&&!direct?1:0
+    const smoke=!direct&&this.hearths?.update(stage,model,driver)
+    if(this.hearths?.mesh)this.hearths.mesh.visible=!!smoke
+    if(this.cloud&&this.hearths)this.cloud.visible=pool.count>0
+    this.opacity.value=(pool.count||smoke)&&!direct?1:0
     if(!dt&&this.quality===stage.quality)return
     this.quality=stage.quality
     this.spray.update(pool)
@@ -205,6 +209,7 @@ export class Mist {
     this.preview.visible=false
   }
   dispose(){
+    this.hearths?.dispose()
     this.spray.dispose()
     this.cloud?.material.dispose()
     this.preview.removeFromParent()

@@ -230,7 +230,8 @@ export class Stage {
     const [surfaces]=await Promise.all([
       this.skyIBL?Promise.all([
         import('./streetscape-craft.js'),import('./road-craft.js'),import('./plaza-craft.js'),
-        import('./town-craft.js'),import('./residential-craft.js'),import('./landscape-craft.js')
+        import('./town-craft.js'),import('./residential-craft.js'),import('./landscape-craft.js'),
+        import('./chimney-smoke.js')
       ]):null,
       this.plants&&load('enclosures'),this.plants?.init(),
       net.map.highwayScene&&load('autoroute'),
@@ -244,14 +245,17 @@ export class Stage {
     // the grass before the river, mirrors and site bindings take their lists.
     let commerce
     if(surfaces){
-      const [{dressStreetscape},{dressStreets},{dressPlazas},{dressTown},{dressResidential},{beginCoverage,dressLandscape}]=surfaces
+      const [{dressStreetscape},{dressStreets},{dressPlazas},{dressTown},{dressResidential},
+        {beginCoverage,dressLandscape},{hearthSurvey,ChimneySmoke}]=surfaces
       this.rasters.contacts=await contacts
       this.rasters.heights=await heights
       await pause(23,'Surveying the rooftops')
       repairRoofSeams(this.batches)
       const seams=[]
       await pause(24,'Fitting chimneys and dormers')
-      const roofs=groundRoofFixtures(this.batches,(a,b,grade)=>seams.push([a,b,grade]))
+      const hearths=hearthSurvey(this.batches,this.landmarks)
+      const roofs=groundRoofFixtures(this.batches,(a,b,grade)=>seams.push([a,b,grade]),hearths.observe)
+      this.mist.hearths=new ChimneySmoke(hearths.finish())
       await pause(25,'Following garden walls')
       const hedges=fitHedges(this)
       const coverage=await beginCoverage(this,net,slice(25,'Following garden walls'))

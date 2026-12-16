@@ -35,14 +35,15 @@ export class Optics {
   }
   async prepare(){
     // Load the WebGPU camera kernels together, outside the WebGL bundle.
-    const [craft,glass,motion,rain]=await Promise.all([
+    const [craft,glass,motion,rain,mist]=await Promise.all([
       this.stage.transport.show?null:import('./camera-craft.js'),
       import('./bokeh-craft.js'),
       this.stage.transport.show?null:import('./motion-craft.js'),
-      this.stage.transport.show?null:import('./rain-glass.js')
+      this.stage.transport.show?null:import('./rain-glass.js'),import('./valley-mist.js')
     ])
     this.CameraCraft=craft?.CameraCraft
     this.RainGlass=rain?.RainGlass
+    this.ValleyMist=mist.ValleyMist
     if(motion)this.shutter=new motion.MotionCraft()
     this.lens.bokeh=glass.bokeh
   }
@@ -79,6 +80,7 @@ export class Optics {
     const toViewZ=renderer.logarithmicDepthBuffer?logarithmicDepthToViewZ:perspectiveDepthToViewZ
     const depthAt=q=>toViewZ(depth.sample(q).level(0).r,near,far).negate()
     const sunlight=stage.backend==='WebGPU'&&stage.splits?volumetricLight(stage,this.noise,depthAt):null
+    const basin=this.basin=this.ValleyMist?new this.ValleyMist(stage,depthAt):null
     if(stage.backend==='WebGPU')this.nightAir=new NightAir(stage,depthAt)
     // Pinhole ray math uses the unshifted principal point. Raster lookups
     // (including the SSR march) convert back to the jittered viewport.
@@ -108,7 +110,8 @@ export class Optics {
       const wet=stage.wetStreet.compose(radiance,ray,surfaceZ,distance,underFilm)
       const surface=gi?wet.add(film.select(vec3(0),light)).max(0):wet
       const street=stage.mist.compose(stage.transport.none||bounce?surface:surface.mul(visibility),at,z,depthAt)
-      const incident=sunlight?sunlight(street,at,z):street
+      const shafts=sunlight?sunlight(street,at,z):street
+      const incident=basin?basin.resolve(shafts,at,z):shafts
       const lit=glow?incident.add(glow.rgb):incident
       const raw=this.nightAir?lit.add(this.nightAir.resolve(at,z)):lit
       if(stage.transport.show){
@@ -201,6 +204,7 @@ export class Optics {
       // reconstruction, lens and instrument overlays retain their own grids.
       const scale=this.lens.active||stage.quality!=='high'?1:this.sceneScale
       this.viewport.set(stage.canvas,stage.camera,scale)
+      this.basin?.update(stage)
       if(!this.taa)this.nightAir?.update()
       this.craft?.begin()
       if(this.lens.active&&!this.lens.fault){

@@ -181,6 +181,22 @@ export async function prepareDrive(stage,model,observation,progress){
       await compileMaterials(renderer,()=>renderer.compileAsync(scene,camera))
     }
     await submitFirstUse(stage,observation,progress)
+    // Both transparent layers share the resolved street depth. Prime
+    // them on their real target even when launching in dry daylight.
+    const {mist}=stage
+    if(mist.hearths?.mesh){
+      const layers=[mist.cloud,mist.hearths.mesh]
+      const draw=()=>{
+        mist.first=true
+        mist.render()
+      }
+      for(const mesh of layers){
+        if(!mesh.visible){hidden.push(mesh);mesh.visible=true}
+        mesh.geometry.instanceCount=Math.max(1,mesh.geometry.instanceCount)
+      }
+      await primeDraw(renderer,draw)
+      draw()
+    }
   }finally{
     model.setMirrorTexture(null)
     renderer.setRenderTarget(target)
