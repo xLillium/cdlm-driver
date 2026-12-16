@@ -89,6 +89,27 @@ export class Skylight {
       return (m.isMeshStandardMaterial||m.isMeshStandardNodeMaterial||
         m.isMeshPhysicalNodeMaterial||m.isMeshLambertMaterial)&&m!==stage.mats.river
     }
+    // The survey integrated sin²(horizon elevation) over 24 bearings.
+    // Leaves occlude 54% of that integral. Alpha retains their unscaled
+    // contribution. Subtract the first open-sky harmonic on the solar
+    // bearing to extend shade down-sun and release the illuminated edge.
+    // Share the exact field node with AO and GI, including the wall offset.
+    this.horizon=Fn(builder=>{
+      if(!applies(builder))return 1
+      const s=stage.optics.sunDir
+      const altitude=s.y.max(0).pow2()
+      const threshold=altitude.mul(.58).add(.105)
+      const toward=dot(bent,s.xz)
+      const canopy=field.a.sub(toward.mul(2.15))
+      const trees=smoothstep(threshold.sub(.09),threshold.add(.28),canopy)
+        .mul(smoothstep(.035,.19,field.a)).mul(.78)
+      const solid=field.r.oneMinus().sub(field.a.mul(.54))
+      const streets=smoothstep(threshold,threshold.add(.42),solid.sub(toward))
+        .mul(smoothstep(.09,.33,solid)).mul(.57)
+      // Roofs seeing open sky and upright façades retain their key light.
+      const ground=smoothstep(.38,.87,normalWorldGeometry.y)
+      return trees.max(streets).mul(ground).mul(amount).oneMinus()
+    })()
     const pipeline=stage.renderer.contextNode.value
     pipeline.getAO=(ao,builder)=>applies(builder)?(ao?ao.mul(visibility):visibility):ao
     const illumination=moving=>bounce.add(stage.lamps.diffuse.add(moving).div(visibility))

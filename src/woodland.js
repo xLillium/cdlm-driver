@@ -2,8 +2,9 @@ import * as T from 'three/webgpu'
 import {attribute,float,normalViewGeometry} from 'three/tsl'
 import {loadModel,compressed,tex} from './assets.js'
 import {clamp} from './math.js'
-import {brushImpostor,crownTiles,FADE,GroundLayer,MARGIN,sprays} from './thicket.js'
-import {canopyNormals,shadeLeaves} from './foliage-shading.js'
+import {crownTiles,FADE,GroundLayer,MARGIN,sprays,treeForm} from './thicket.js'
+import {PlantLight,canopyNormals,shadeLeaves} from './foliage-shading.js'
+import {bakeImpostors,brushQuad,octahedralImpostor} from './impostor-craft.js'
 import {shadeLandmarkPlanting} from './planting.js'
 import {Topiary,shadeBark} from './foliage-craft.js'
 import {Grass} from './grass.js'
@@ -14,14 +15,14 @@ const summer=[[.83,.91,.68],[1,.99,.69],[.76,.94,1.06],[.82,.95,.7],[.61,.78,.79
 const bladeTint=[[.93,.908,.749],[.882,.936,.914],[.997,1.006,.913],[.789,.947,.786]]
 const brushTint=[[.85,.888,.66],[.688,.781,.71],[1.036,.947,.608]]
 const mat4=new T.Matrix4(),dim=new T.Vector3(),color=new T.Color()
-function write(m,x,y,z,yaw,w,h,depth,tint,k,start,end){
+function write(m,x,y,z,yaw,w,h,depth,tint,k,start,end,warmth=0){
   if(m.count===m.instanceMatrix.count)return false
   mat4.makeRotationY(yaw)
   mat4.scale(dim.set(w,h,depth))
   mat4.setPosition(x,y,z)
   m.geometry.attributes.plantRange?.setXYZW(m.count,x,z,start,end)
   m.setMatrixAt(m.count,mat4)
-  m.setColorAt(m.count++,color.setRGB(tint[0]*k,tint[1]*k,tint[2]*k))
+  m.setColorAt(m.count++,color.setRGB(tint[0]*k*(1+warmth),tint[1]*k,tint[2]*k*(1-warmth)))
   return true
 }
 function finish(m){
@@ -39,11 +40,10 @@ function bounds(geometry){
   const b=geometry.boundingBox
   return {r:(b.max.x-b.min.x+b.max.z-b.min.z)*.25,h:b.max.y}
 }
-function plantTree(tree,row,angle,paint,shade,start,end){
-  const [x,z,y,h,r]=row
-  const w=r/tree.r,depth=w*(.94+.08*Math.cos(x*16.36+z)),sy=h/tree.h
-  write(tree.stem,x,y-.02,z,angle,w,sy,depth,paint,shade,start,end)
-  write(tree.leaves,x,y-.02,z,angle,w,sy,depth,paint,shade,start,end)
+function plantTree(tree,row,id,paint,start,end){
+  const {x,z,base,yaw,w,sy,depth,shade,warmth}=treeForm(row,id,tree)
+  write(tree.stem,x,base,z,yaw,w,sy,depth,paint,shade,start,end)
+  write(tree.leaves,x,base,z,yaw,w,sy,depth,paint,shade,start,end,tree.leaves.geometry.attributes.leafShell?warmth:0)
 }
 
 // Keep both tiers resident throughout the blend, even when the focus moves
@@ -86,7 +86,6 @@ export class Woodland {
     const leaves=library.getObjectByName('Tree0Crown').material
     const bark=library.getObjectByName('Tree0Bole').material
     this.tones=lit?summer:palette
-    this.far=crownTiles(stage,this.net.map.trees,crown,this.tones)
     const foliage=this.foliage=new T.MeshStandardNodeMaterial({...alpha(leaves.map),roughness:.89,
       ...(lit?{color:0xe5f2e3}:{emissive:0x10160c,emissiveIntensity:.57,color:0xdfebdb})})
     const trunks=new T.MeshStandardNodeMaterial({map:bark.map,normalMap:barkN,roughness:.97,
@@ -94,13 +93,33 @@ export class Woodland {
     const shell=lit?attribute('leafShell','float'):null
     foliage.positionNode=stage.wind.sway(10,.194,.081,1.08,shell)
     trunks.positionNode=stage.wind.sway(10,.194,.022,1.08,lit?float(0):null)
-    const imp=this.imp=lit?brushImpostor(stage,crown):new T.MeshBasicNodeMaterial({...alpha(crown),alphaTest:.30})
     const thorns=this.thorns=new T.MeshStandardNodeMaterial({...alpha(leaves.map),roughness:.889,
       ...(lit?{color:0xd9e8c3}:{emissive:0x111705,emissiveIntensity:.47,color:0xc9daa2})})
     thorns.positionNode=stage.wind.sway(1,.123,.22,0,shell)
     if(lit){
+      const species=[]
+      for(let i=0;i<5;i++){
+        const crown=canopyNormals(library.getObjectByName('Tree'+i+'Crown').geometry)
+        const bole=library.getObjectByName('Tree'+i+'Bole').geometry
+        species.push({meshes:[crown,bole],tint:foliage.color,...bounds(crown)})
+      }
+      for(let i=0;i<3;i++){
+        const bush=canopyNormals(library.getObjectByName('Brush'+i+'Foliage').geometry)
+        species.push({meshes:[bush],tint:thorns.color})
+      }
+      this.atlas=bakeImpostors(stage.renderer,species,leaves.map,bark.map)
+    }
+    this.far=crownTiles(stage,this.net.map.trees,crown,this.tones,this.atlas)
+    const imp=this.imp=lit?octahedralImpostor(stage,this.atlas,null,true)
+      :new T.MeshBasicNodeMaterial({...alpha(crown),alphaTest:.30})
+    if(lit){
+      // Coachwork reads this map directly for its tiny paint cubemap.
+      // The brush colorNode samples only the octahedral textures.
+      imp.map=crown
+      imp.name='Bois · taillis'
       this.sprays=leaves.map
       shadeBark(stage,trunks)
+      trunks.setupLightingModel=()=>new PlantLight()
       shadeLeaves(stage,foliage)
       shadeLeaves(stage,thorns)
       for(const m of [foliage,trunks,thorns,imp])this.far.fadeDetail(m,m===foliage||m===thorns)
@@ -115,15 +134,16 @@ export class Woodland {
       const branch=(prefix,suffix)=>library.getObjectByName(prefix+i+suffix).geometry
       const tier=(name,count,cast)=>{
         const crown=branch(name,'Crown'),bole=branch(name,'Bole')
-        if(lit)canopyNormals(crown)
+        if(lit&&name==='Grove')canopyNormals(crown,false,true)
         return {stem:this.batch(bole,trunks,count,cast),leaves:this.batch(crown,foliage,count,cast),...bounds(crown)}
       }
       this.entries.push([tier('Tree',88,true),tier('Grove',875,false)])
       if(!lit&&i<4)this.grass.push(this.batch(sprays(i,true),this.grassMat,3750,false))
       if(i<3){
-        const bush=branch('Brush','Foliage'),proxy=sprays(i,false,lit)
-        if(lit)canopyNormals(bush)
-        this.brush.push([this.batch(bush,thorns,165,true),this.batch(proxy,imp,2300,false,false)])
+        const bush=branch('Brush','Foliage'),proxy=lit?brushQuad(this.atlas,i):sprays(i,false)
+        const near=this.batch(bush,thorns,165,true),far=this.batch(proxy,imp,2300,false,false)
+        if(lit)far.renderOrder=.25
+        this.brush.push([near,far])
       }
     }
     const {cells}=this
@@ -190,13 +210,12 @@ export class Woodland {
     lots.sort((a,b)=>a[0]-b[0])
     const band=transition(near,lit,near-2*FADE+3)
     for(const [d,id] of lots){
-      const row=trees[id],x=row[0],z=row[1],kind=row[5]
+      const row=trees[id],kind=row[5]
       const shape=kind===5?3:kind
       const [tree,grove]=this.entries[shape],paint=this.tones[shape]
       const use=d<band.near2&&tree.leaves.count<tree.leaves.instanceMatrix.count
-      const angle=id*2.399963,shade=.771+.16*Math.sin(x*13.13+z*28.69)
-      if(use)plantTree(tree,row,angle,paint,shade,-FADE,band.end)
-      if(!use||d>band.far2)plantTree(grove,row,angle,paint,shade,use?band.start:-FADE,mid-MARGIN)
+      if(use)plantTree(tree,row,id,paint,-FADE,band.end)
+      if(!use||d>band.far2)plantTree(grove,row,id,paint,use?band.start:-FADE,mid-MARGIN)
     }
     // Keep the full spray silhouette through the roadside band. A flat
     // substitute against a rendered wall is conspicuous at close range.
@@ -206,8 +225,8 @@ export class Woodland {
       const use=d<shrubs.near2&&near.count<near.instanceMatrix.count
       if(use)write(near,x,y-.062,z,id*.568,r*.91,h*.945,r*.91,brushTint[style],b,-FADE,shrubs.end)
       if(!use||d>shrubs.far2){
-        const height=lit ? .938 : clamp((outer-Math.sqrt(d))*.062,0,1)*1.053
-        const width=r*(lit ? .96 : 1.04)
+        const height=lit ? .945 : clamp((outer-Math.sqrt(d))*.062,0,1)*1.053
+        const width=r*(lit ? .91 : 1.04)
         write(far,x,y-.062,z,id*.568,width,h*height,width,brushTint[style],b,use?shrubs.start:-FADE,outer-MARGIN)
       }
     })
