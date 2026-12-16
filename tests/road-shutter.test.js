@@ -119,6 +119,25 @@ test('wheel exposure follows the steered axle, including a locked wheel and reve
   assert.equal(shutter.axles[0].w,sweep)
 })
 
+test('a stopped driver keeps offscreen traffic history without opening the shutter',()=>{
+  const {shutter,active,track}=drive(0)
+  const agent={speed:12},passing=vehicle(1250,-770,agent.speed)
+  active.set(agent,passing)
+  assert.equal(track(),0)
+  assert.equal(shutter.count,1)
+  assert.equal(shutter.objectExposure,0)
+  passing.root.position.z-=.2
+  track()
+  assert.equal(shutter.bounds[1].w,-1)
+  assert.equal(shutter.objectExposure,0)
+  passing.root.position.z=-810
+  assert.equal(track(),0)
+  assert.ok(shutter.objectExposure>0)
+  active.clear()
+  track()
+  assert.equal(shutter.objectExposure,0)
+})
+
 test('closed and photographic shutters return the original HDR texture without dispatch',()=>{
   const shutter=new MotionCraft(),camera=new PerspectiveCamera()
   const scene=new Texture(),image=new EventDispatcher()

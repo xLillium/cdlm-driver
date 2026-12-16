@@ -147,18 +147,20 @@ export class WetStreet {
     const level=z.mul(.16).max(1).log2()
     const wide=texture(chop,xy.div(19.3)).level(level).rg.sub(.5)
     const fine=texture(chop,xy.div(3.78)).level(level.add(1.38)).rg.sub(.5)
-    const small=texture3DLevel(rings,vec3(xy.mul(.53),t.mul(1.11)),0).rg.sub(128/255)
     // Break the wavefront by a few millimetres using the same filtered
     // surface slopes. A thin film cannot sustain the expanding waves.
-    const hit=impacts(xy.add(fine.mul(.012)),t,footprint,this.eye.sub(point).normalize())
-    const active=smoothstep(.56,.86,pool).mul(rain).mul(smoothstep(6,23,z).oneMinus())
-    const resolved=smoothstep(.008,.025,footprint).oneMinus()
-    const ripple=small.mul(.079).mul(resolved).add(hit.normal.mul(.035)).mul(active)
+    const active=smoothstep(.56,.86,pool).mul(rain).mul(smoothstep(6,23,z).oneMinus()).toVar()
+    const ripple=vec2(0).toVar(),glint=float(0).toVar()
+    If(active.greaterThan(0).and(footprint.lessThan(.031)),()=>{
+      const small=texture3DLevel(rings,vec3(xy.mul(.53),t.mul(1.11)),0).rg.sub(128/255)
+      const hit=impacts(xy.add(fine.mul(.012)),t,footprint,this.eye.sub(point).normalize())
+      const resolved=smoothstep(.008,.025,footprint).oneMinus()
+      ripple.assign(small.mul(.079).mul(resolved).add(hit.normal.mul(.035)).mul(active))
+      glint.assign(hit.crown.mul(.54).mul(active))
+    })
     const wave=wide.mul(.014).add(fine.mul(pool.mul(-.071).add(.095))).add(ripple)
     const slope=transpose(this.viewToWorld).mul(vec3(wave.x,0,wave.y))
     const normal=mix(local,this.up,pool.mul(.72)).add(slope).normalize().toVar()
-    // The rings redirect reflected light. Only the initial splash scatters it.
-    const glint=hit.crown.mul(.54).mul(active)
     return {normal,pool,film,glint}
   }
 
@@ -263,7 +265,11 @@ export class WetStreet {
     const low=float(0).toVar()
     const high=float(0).toVar()
     const steps=this.stage.transport.dense?192:this.stage.transport.march?40:14
-    if(this.hierarchy)this.hierarchy.march(at,z,delta,depthAt,sceneAt,low,high)
+    // Every accepted hit lies behind z+.036. Rays directed back at the
+    // eye can never reach that plane, but keep their environment return.
+    if(this.hierarchy)If(endZ.greaterThan(z),()=>{
+      this.hierarchy.march(at,z,delta,depthAt,sceneAt,low,high)
+    })
     else Loop({start:int(1),end:int(steps+1),type:'int',condition:'<'},({i})=>{
       const t=float(i).div(steps)
       const q=at.add(delta.mul(t))

@@ -1,4 +1,5 @@
 import {steadyCockpit} from './vehicle_precision.js'
+import {vehicleDepth} from './vehicle-depth.js'
 import {siteBindings} from './site-bindings.js'
 import {instanceViews} from './instance-view.js'
 import {SoundStage} from './sound.js'
@@ -145,6 +146,7 @@ class Langeais {
     await tick()
     this.observation=new Observation(this)
     if(!(options.has('qa')&&options.has('medium')))steadyCockpit(this.model,this.observation.mirror.texture)
+    if(stage.backend==='WebGPU'&&stage.renderer.reversedDepthBuffer)vehicleDepth(stage)
     this.ui=new Interface(this)
     this.tour=net.getIntro(true)
     this.hero=this.tour.at(335)

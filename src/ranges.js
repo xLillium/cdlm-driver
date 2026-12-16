@@ -1,4 +1,6 @@
 import {REVISION} from 'three'
+import {STREET_LAYER} from './survey.js'
+import {StreetBatch} from './street-batch.js'
 
 // The driver can see the same blocks for several frames. Keep the
 // selected runs, including their first sort origin, only while the same
@@ -31,14 +33,14 @@ export class StreetSelection {
 }
 
 // All buildings in a survey surface share their vertex streams, finish and
-// render state. Their indices are already in paint order. Keep a single
-// immutable copy on the device and submit only visible contiguous runs.
+// render state. Their indices are already in paint order. All views share
+// the resident prefix. The street can pack a fragmented selection after it.
 export class IndexRuns {
   constructor(surface,shared){
     this.count=0
     if(shared){
       // Keep independent range lists and draw ranges per camera layer.
-      // Only the immutable indices themselves are shared.
+      // Other cameras read only the immutable prefix of the shared index.
       surface.geometry.setIndex(shared.geometry.index)
       this.starts=new Int32Array(shared.runs.starts.length)
       this.counts=new Int32Array(shared.runs.counts.length)
@@ -73,6 +75,7 @@ export class IndexRuns {
     this.end=from+size
   }
   finish(range){
+    this.batch?.pack(this)
     range.start=this.count?this.starts[0]/4:0
     range.count=this.count?this.counts[0]:0
     return this.count>0
@@ -108,6 +111,9 @@ export function installRuns(backend,surfaces){
   for(const mesh of surfaces){
     const shared=layouts.get(mesh.tiles)
     mesh.runs=new IndexRuns(mesh,shared)
+    if(backend.isWebGPUBackend&&mesh.layers?.isEnabled(STREET_LAYER)&&mesh.runs.starts.length>=6){
+      mesh.runs.batch=new StreetBatch(mesh.geometry.index,mesh.runs.starts.length)
+    }
     if(mesh.visibility)mesh.runs.sight=new StreetSelection()
     if(!shared)layouts.set(mesh.tiles,mesh)
   }

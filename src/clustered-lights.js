@@ -153,10 +153,15 @@ fn ${coated?'coatedLights':'streetLights'}(head:u32,row:vec4f,fit:u32,P:vec3f,V:
     let a=practicalFit(fit+4096u,rough,dot(N,V));
     let spec=saturate(F0*a.x+(1.-F0)*a.y);
     ${coated?`
-    let coatFrame=ltcFrame(C,V);
-    let coatMatrix=practicalFit(fit,coatRough,dot(C,V));
-    let b=practicalFit(fit+4096u,coatRough,dot(C,V));
-    let coatSpec=saturate(vec3f(.04)*b.x+(1.-vec3f(.04))*b.y);`:''}
+    var coatFrame:mat3x3f;
+    var coatMatrix:vec4f;
+    var coatSpec:vec3f;
+    if(coat>0.){
+      coatFrame=ltcFrame(C,V);
+      coatMatrix=practicalFit(fit,coatRough,dot(C,V));
+      let b=practicalFit(fit+4096u,coatRough,dot(C,V));
+      coatSpec=saturate(vec3f(.04)*b.x+(1.-vec3f(.04))*b.y);
+    }`:''}
     for(var i=0u;i<areas;i++){
       let entry=practicals.value[head+1u+i];
       let index=floor(entry.w/64.);
@@ -209,7 +214,7 @@ fn ${coated?'coatedLights':'streetLights'}(head:u32,row:vec4f,fit:u32,P:vec3f,V:
     let beam=select(saturate((L.y+.37)*1.44)*.86+.14,
       smoothstep(-axis.w,axis.w*(-.14)+.86,-dot(axis.xyz,delta)*inv),axis.w<0.);
     let nl=dot(L,N);
-    if(${coated?'max(nl,dot(L,C))':'nl'}<=0.||beam<=0.){continue;}
+    if(${coated?'(nl<=0.&&(coat<=0.||dot(L,C)<=0.))':'nl<=0.'}||beam<=0.){continue;}
     if(!practicalVisible(practicals.value[id+3u].x,-delta,d2)){continue;}
     let rgb=practicals.value[id+2u];
     let ratio=d2/r2;
@@ -312,13 +317,19 @@ export class ClusteredLights {
     const {camera,renderer,optics}=this.stage
     const night=optics.night.value,dusk=optics.dusk.value
     const enabled=active(night,dusk)
-    if(!enabled){this.strength.value=0;return}
+    if(!enabled){this.strength.value=0;this.populated=false;return}
     this.strength.value=Math.min(1,night+.68*dusk)
     camera.updateMatrixWorld()
-    this.view.value.copy(camera.matrixWorldInverse)
     const p=camera.projectionMatrix.elements
+    // The survey and blocker records are immutable. Rain, lamp intensity
+    // and subpixel jitter do not enter the cluster bounds. A parked view
+    // can keep its lists while the forward shader animates their strength.
+    if(this.populated&&this.focal.value.x===p[0]&&this.focal.value.y===p[5]&&
+      this.view.value.equals(camera.matrixWorldInverse))return
+    this.view.value.copy(camera.matrixWorldInverse)
     this.focal.value.set(p[0],p[5])
     renderer.compute(this.pass)
+    this.populated=true
   }
   // This executes in the native PBR lighting context, before the fog,
   // contact decals and lens passes. The baked irradiance passes through

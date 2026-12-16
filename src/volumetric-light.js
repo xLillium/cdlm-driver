@@ -33,13 +33,11 @@ export function volumetricLight(stage,noise,depthAt){
   const {offset,weight,paths}=atmosphere.clouds
   const beam=reference('color','color',sun).mul(reference('intensity','float',sun))
   const clearDay=smoothstep(0,.4,dusk.max(optics.night).max(optics.overcast)).oneMinus()
-  const march=Fn(()=>{
-    const at=uv()
+  const integrate=(at,z)=>{
     const view=inverse.mul(vec4(at.sub(.5).mul(vec2(2,-2)),0,1)).xyz
     const eye=world.element(3).xyz
     const ray=world.mul(vec4(view,0)).xyz
     const dir=ray.normalize().toVar()
-    const z=depthAt(at).min(reach).toVar()
     const end=z.mul(view.length()).min(reach)
     const detail=project(sun,eye,dir),valley=project(splits.far,eye,dir)
     const wind=vec3(-.72,.035,.28).mul(atmosphere.elapsed)
@@ -99,14 +97,23 @@ export function volumetricLight(stage,noise,depthAt){
     })
     const mu=dot(dir,sunDir).clamp(-1,1)
     const mie=mix(phase(mu,.24),phase(mu,.78),dusk.mul(.17).add(.25))
-    return vec4(scatter.mul(mie),through.oneMinus(),surround.mul(mie),z)
+    return vec3(scatter.mul(mie),through.oneMinus(),surround.mul(mie))
+  }
+  // The receiver fade starts at 14 m. At that boundary the reconstruction
+  // can reach back 0.306 m and the bilateral filter another 0.47 m. Both
+  // lower bounds increase with distance. Leave ample room for FP16 depth
+  // rounding and retain the actual depth at every rejected tap.
+  const march=Fn(()=>{
+    const at=uv(),z=depthAt(at).min(reach).toVar()
+    const light=vec3(0).toVar()
+    If(z.greaterThan(12.5),()=>{light.assign(integrate(at,z))})
+    return vec4(light,z)
   })()
   const options={type:HalfFloatType,depthBuffer:false,resolutionScale:.5,
     minFilter:NearestFilter,magFilter:NearestFilter}
   const rays=rtt(march,null,null,options)
   rays.value.name='Loire · sunlight'
-  const field=rtt(Fn(()=>{
-    const centre=rays.sample(uv()).level(0).toVar()
+  const filter=centre=>{
     const sum=vec4(centre.xyz,1).toVar()
     const texel=vec2(textureSize(rays)).reciprocal()
     const threshold=centre.w.mul(mix(.032,.074,smoothstep(14,40,centre.w))).add(.03)
@@ -117,13 +124,19 @@ export function volumetricLight(stage,noise,depthAt){
       const match=smoothstep(threshold.mul(.22),threshold,abs(sample.w.sub(centre.w))).oneMinus()
       sum.addAssign(vec4(sample.xyz,1).mul(match).mul(Math.exp(-.145*(i*i+j*j))))
     }
-    return vec4(sum.xyz.div(sum.w),centre.w)
+    return sum.xyz.div(sum.w)
+  }
+  const field=rtt(Fn(()=>{
+    const centre=rays.sample(uv()).level(0).toVar()
+    const light=vec3(0).toVar()
+    If(centre.w.greaterThan(13.5),()=>{light.assign(filter(centre))})
+    return vec4(light,centre.w)
   })(),null,null,options)
   field.value.name='Loire · integration'
 
   // Point reads only. A quadratic B-spline integrates adjacent IGN strata
   // without interpolating depth or admitting the sky behind a cable.
-  return (surface,at,z)=>{
+  const illuminate=(surface,at,z)=>{
     const size=vec2(textureSize(field))
     const cell=at.mul(size).floor()
     const sum=vec4(0).toVar()
@@ -149,5 +162,12 @@ export function volumetricLight(stage,noise,depthAt){
     // Apply the full-resolution receiver fade after compression, so even
     // a bright shaft behind a thin foreground bar cannot lift its black.
     return mix(surface,surface.mul(light.y.mul(.54).oneMinus()).add(beam.mul(scattered)),fade)
+  }
+  // The moon also illuminates this column. Even with a black beam its
+  // transmittance still attenuates the scene, including practical lights.
+  return (surface,at,z)=>{
+    const result=surface.toVar()
+    If(z.greaterThan(14),()=>{result.assign(illuminate(result,at,z))})
+    return result
   }
 }
