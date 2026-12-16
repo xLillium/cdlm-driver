@@ -83,13 +83,18 @@ export function sunSplits(stage){
   const detail=shadow(sun),valley=shadow(far)
   sun.shadow.shadowNode=Fn(()=>{
     const delta=positionWorld.sub(focus),r2=dot(delta,delta).toVar()
+    // Skylight is installed after the split cameras, before shader build.
+    // Only the overlap needs both the second map and the surveyed horizon.
     const result=vec3(1).toVar()
     If(r2.lessThan(17*17),()=>{
       result.assign(vec3(detail))
     }).ElseIf(r2.lessThan(22*22),()=>{
       result.assign(mix(vec3(detail),vec3(valley),smoothstep(17*17,22*22,r2)))
-    }).ElseIf(r2.lessThan(139*139),()=>{
-      result.assign(mix(vec3(valley),vec3(1),smoothstep(113*113,139*139,r2)))
+    }).Else(()=>{
+      If(r2.greaterThan(113*113),()=>{result.assign(vec3(stage.skylight.horizon))})
+      If(r2.lessThan(139*139),()=>{
+        result.assign(mix(vec3(valley),result,smoothstep(113*113,139*139,r2)))
+      })
     })
     return result
   })()

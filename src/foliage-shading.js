@@ -6,7 +6,7 @@ import {Fn,attribute,cameraPosition,diffuseColor,dot,faceDirection,float,fwidth,
 // Fit the light envelope once in nursery space. Instance normal matrices
 // stretch it with the measured crown. Retain the small lobes in the authored
 // normals, but never let a folded card invert a whole patch of the canopy.
-export function canopyNormals(geometry,clipped=false){
+export function canopyNormals(geometry,clipped=false,grove=false){
   geometry.computeBoundingBox()
   const box=geometry.boundingBox,center=box.getCenter(new T.Vector3())
   const radii=box.getSize(new T.Vector3()).multiplyScalar(.5)
@@ -25,6 +25,10 @@ export function canopyNormals(geometry,clipped=false){
       p.y=Math.max(0,position.getY(i)-1.04)/.39
     }
     shell[i]=Math.min(1,p.length()*(clipped?1.14:1.04))
+    // Grove replaces four folded sprays with a much broader leaf card.
+    // Its exposed corners overestimate the interpolated shell, particularly
+    // on the shaded underside, where no small branches cast a shadow.
+    if(grove)shell[i]*=.64+.29*Math.max(0,Math.min(1,p.y*.65+.5))
     p.y=p.y*(clipped?1.5:.83)+.39
     n.fromBufferAttribute(normal,i).multiplyScalar(clipped ? .13 : .24).add(p).normalize()
     normal.setXYZ(i,n.x,n.y,n.z)
@@ -65,23 +69,50 @@ export class GrassLight extends T.PhysicalLightingModel {
   }
 }
 
+// The same response in view space for real leaves and world space for
+// the octahedral atlas. Diffuse and transmission share the cloud mask.
+function solarLeaf(stage,n,v,l,nl,shell,base){
+  const penetration=smoothstep(.15,.95,shell).mul(.78).add(.22)
+    .mul(smoothstep(-.31,.61,nl).mul(.41).add(.59))
+  const wrap=nl.add(.31).div(1.31).clamp().sub(nl.clamp())
+  const path=transmission(stage.optics,n,v,l)
+  const thin=shell.pow2().mul(smoothstep(-.38,.66,nl).mul(-.61).add(1))
+  const scatter=base.max(0).sqrt().mul(vec3(.43,.51,.21))
+    .mul(path).mul(thin).mul(stage.optics.dusk.mul(.32).add(.77))
+  return {penetration,wrap,scatter}
+}
+
+function skyLeaf(sky,base,shell){
+  // Absorption on a single pass through the leaf.
+  const tint=base.max(0).sqrt().mul(vec3(1.38,1.06,.68))
+  return sky.mul(tint).mul(shell.mul(.105).add(.029))
+}
+
+// Hue-preserving shoulder below the optics bloom threshold (1.10).
+function shoulder(light){
+  const peak=light.r.max(light.g).max(light.b)
+  return light.mul(peak.sub(.82).max(0).mul(.94).add(1).reciprocal())
+}
+
+export class PlantLight extends T.PhysicalLightingModel {
+  finish(builder){
+    super.finish(builder)
+    const light=builder.context.outgoingLight
+    light.assign(shoulder(light))
+  }
+}
+
 // Preserve the shadow map, cloud attenuation, probe GI, lamps and GGX.
-class LeafLight extends T.PhysicalLightingModel {
+class LeafLight extends PlantLight {
   direct(data,builder){
     const {lightNode,lightDirection:l,lightColor,reflectedLight}=data
     const {stage,shell}=this
     if(lightNode.light!==stage.sun)return super.direct(data,builder)
     // CloudLight.getShadow already multiplies lightColor by clouds.light.
     const n=normalView,v=positionViewDirection,nl=dot(n,l)
-    const penetration=smoothstep(.15,.95,shell).mul(.78).add(.22)
-    const rake=smoothstep(-.31,.61,nl).mul(.41).add(.59)
-    const beam=lightColor.mul(penetration).mul(rake)
+    const {penetration,wrap,scatter}=solarLeaf(stage,n,v,l,nl,shell,diffuseColor.rgb)
+    const beam=lightColor.mul(penetration)
     super.direct({...data,lightColor:beam},builder)
-    const wrap=nl.add(.31).div(1.31).clamp().sub(nl.clamp())
-    const path=transmission(stage.optics,n,v,l)
-    const thin=shell.pow2().mul(smoothstep(-.38,.66,nl).mul(-.61).add(1))
-    const scatter=diffuseColor.rgb.max(0).sqrt().mul(vec3(.43,.51,.21))
-      .mul(path).mul(thin).mul(stage.optics.dusk.mul(.32).add(.77))
     reflectedLight.directDiffuse.addAssign(diffuseColor.rgb.mul(wrap).mul(beam)
       .add(scatter.mul(lightColor)).div(Math.PI))
 
@@ -95,19 +126,9 @@ class LeafLight extends T.PhysicalLightingModel {
   indirect(builder){
     const sky=this.stage.skylight.sky
     super.indirect(builder)
-    // A single trip through a leaf absorbs less than a reflected path.
-    // Use the square root of the reflectance as its single-pass tint.
-    const tint=diffuseColor.rgb.max(0).sqrt().mul(vec3(1.38,1.06,.68))
-    const light=sky.mul(tint).mul(this.shell.mul(.105).add(.029))
+    const light=skyLeaf(sky,diffuseColor.rgb,this.shell)
     const {reflectedLight,ambientOcclusion}=builder.context
     reflectedLight.indirectDiffuse.addAssign(light.mul(ambientOcclusion))
-  }
-  finish(builder){
-    super.finish(builder)
-    const light=builder.context.outgoingLight
-    // Hue-preserving shoulder below the optics bloom threshold (1.10).
-    const peak=light.r.max(light.g).max(light.b)
-    light.mulAssign(peak.sub(.82).max(0).mul(.94).add(1).reciprocal())
   }
 }
 
@@ -133,51 +154,33 @@ export function shadeLeaves(stage,mat,shell=attribute('leafShell','float'),wax=0
   return mat
 }
 
-// The atlas contains twig-scale occlusion and baked tuft contrast. Compress
-// its highlights before relighting in linear space. Leave all aerial
-// perspective to NodeMaterial.setupOutput and the scene's valleyFog.
-export function canopyImpostor(stage,map,right,brush=false){
-  const mat=new T.NodeMaterial()
-  Object.assign(mat,{map,side:T.DoubleSide,vertexColors:true,alphaToCoverage:true,alphaTest:brush ? .30 : .315})
+// The directional light uses the full solar radiance. Skylight.sun has
+// already integrated the solar altitude for its ground bounce estimate.
+export function canopyLight(stage,n,ao,leaf){
   const ground=uniform(new T.Vector3()).setGroup(renderGroup).onRenderUpdate((_,u)=>{
     const h=stage.hemisphere
     u.value.set(h.groundColor.r,h.groundColor.g,h.groundColor.b).multiplyScalar(h.intensity)
   })
-  mat.colorNode=Fn(()=>{
-    const {sunDir:l,atmosphere}=stage.optics
+  return Fn(()=>{
+    const {sunDir:l,atmosphere,wetness}=stage.optics
+    const {sky,sun}=stage.skylight
     const view=cameraPosition.sub(positionWorld).normalize()
-    const q=attribute('crownCoord','vec2')
-    const axis=right.toVarying()
-    const facing=vec3(axis.y.negate(),0,axis.x)
-    const y=brush?q.y:q.y.sub(.16).mul(1.23)
-    const z=float(1).sub(q.x.pow2().add(y.pow2())).max(.025).sqrt()
-    const atlas=texture(map).bias(-.72)
-    const pigment=dot(atlas.rgb,vec3(.24,.68,.08))
-    const pocket=smoothstep(.058,.326,pigment)
-    // Interlock smaller tufts with the large ellipsoid in billboard space.
-    // The local atlas pattern follows the crown through camera rotations.
-    const a=q.x.mul(12).add(y.mul(5)).add(pigment.mul(9))
-    const b=y.mul(16).sub(q.x.mul(7)).add(a.sin())
-    const relief=fwidth(q).length().mul(-3).add(1).clamp()
-    const dx=a.sin().add(b.mul(1.72).cos().mul(.47)).mul(relief).mul(.42).add(q.x)
-    const dy=b.sin().mul(.43).add(pocket.sub(.5).mul(.61)).mul(relief).add(y)
-    const n=vec3(axis.x.mul(dx),dy,axis.y.mul(dx)).add(facing.mul(z)).normalize()
-    const sky=n.y.mul(.5).add(.5)
-    const exposure=smoothstep(-.96,.79,q.y).mul(.51).add(.49)
-      .mul(z.mul(-.18).add(1)).mul(pocket.mul(.55).add(.45))
-    // The survey probes include neighbouring crowns, buildings and slope.
-    // Interpolate across the quad so this costs two lookups per corner.
-    const field=stage.skylight.at(positionWorld)
-    const open=field.r.add(dot(field.gb.sub(128/255),l.xz).mul(1.42)).clamp().toVarying()
-    const bounce=mix(ground.mul(.73),stage.skylight.sky.mul(1.06),sky)
-    const direct=dot(n,l).add(.16).div(1.16).clamp()
-    const scattering=transmission(stage.optics,n,view,l)
-    const beam=stage.skylight.sun.mul(atmosphere.clouds.light).mul(smoothstep(.22,.91,open).mul(.69).add(.31))
-    const light=bounce.add(beam.mul(scattering.mul(.8).add(direct))).mul(exposure).div(Math.PI)
-    const base=atlas.rgb.mul(vec3(.78,.9,.86)).div(atlas.g.mul(.68).add(.89))
-      .mul(stage.optics.wetness.mul(-.19).add(1))
-    const through=stage.skylight.sky.mul(base.sqrt()).mul(vec3(1.28,1.06,.68)).mul(brush ? .18 : .051)
-    return vec4(base.mul(light).add(through.mul(exposure)),atlas.a)
+    const aperture=stage.skylight.at(positionWorld).toVarying()
+    const sunward=aperture.r.add(dot(aperture.gb.sub(128/255),l.xz).mul(1.7)).sub(aperture.a.mul(.19))
+    const open=smoothstep(.22,.91,sunward).mul(.66).add(.34)
+    const incident=sun.mul(atmosphere.clouds.light).mul(open).div(l.y.mul(.62).add(.38).max(.38))
+    const nl=dot(n,l)
+    const shell=ao.sub(.39).div(.61).clamp()
+    const base=diffuseColor.rgb.mul(wetness.mul(leaf.mul(.13).sub(.32)).add(1))
+    const {penetration,wrap,scatter}=solarLeaf(stage,n,view,l,nl,shell,base)
+    const lambert=nl.clamp()
+    const direct=mix(lambert,lambert.add(wrap).mul(penetration),leaf)
+    const beam=base.mul(direct).add(scatter.mul(leaf)).mul(incident).div(Math.PI)
+    // Low-frequency hemisphere and environmental return. The probe already
+    // includes neighbouring crowns, façades and the slope of the coteau.
+    const diffuse=mix(ground,sky,n.y.mul(.5).add(.5)).add(sky.mul(.69))
+    const indirect=diffuse.mul(base).div(Math.PI).add(skyLeaf(sky,base,shell).mul(leaf))
+    const visibility=aperture.x.mul(.68).add(.32).mul(ao)
+    return shoulder(beam.add(indirect.mul(visibility)))
   })()
-  return mat
 }
