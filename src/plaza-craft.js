@@ -323,7 +323,7 @@ function dalles(m,stage,street,detail,site,axis,kind){
     .mul(wet.mul(contact.mul(-.12).sub(.29)).add(1))
   m.colorNode=kind==='concrete'?mix(materialColor.rgb,stone,up):stone
   m.aoNode=joint.mul(-.23).sub(contact.mul(.18)).add(1)
-  m.emissiveNode=lanternSheen(stage,joint.oneMinus().mul(.62)).add(stage.practicals.spill().mul(up))
+  m.emissiveNode=lanternSheen(stage,joint.oneMinus().mul(.62))
   const micro=slope.mul(.45).sub(lip.mul(.36)).mul(up)
   matte(m,stage,dye.mul(.089).add(.849).sub(site.b.mul(.067)),micro,
     joint.mul(.14).add(.235).add(contact.mul(.12)).mul(up))
@@ -356,7 +356,6 @@ function grave(m,stage,street,detail,site,lot){
   const flint=vec3(.64,.68,.74).mul(fall(-.31,-.13,chip).mul(.4)).oneMinus()
   m.colorNode=chalk.mul(flint).mul(tone.max(.13)).mul(wet.mul(pressure.mul(-.11).sub(.32)).add(1))
   m.aoNode=edge.mul(-.23).add(1)
-  m.emissiveNode=street.lanternSheen(stage,pressure.mul(.7).add(.21))
   matte(m,stage,pressure.mul(-.157).add(.94),slope.mul(loose.mul(.84).add(.36)),
     pressure.mul(.18).add(.142).add(edge.mul(.11)))
 }
