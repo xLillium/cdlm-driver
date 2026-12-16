@@ -15,12 +15,13 @@ function setMap(light,span,size,bias,slope,radius){
 
 // Generate the Vogel coordinates once, in double precision, just as for
 // the former TSL literals. The shader rotates both disks with a single
-// sin/cos pair. Local constant arrays add no bindings to terrain.
+// sin/cos pair. Emit literal calls so DXC can schedule independent
+// depth reads together without dynamically indexing a per-lane array.
 function disk(count,offset=0){
   return Array.from({length:count},(_,i)=>{
     const a=i*2.39996323+offset,r=Math.sqrt((i+.5)/count)
     return `vec2f(${r*Math.cos(a)},${r*Math.sin(a)})`
-  }).join(',')
+  })
 }
 
 // Each cascade occurs twice in the distance blend. Share the entire
@@ -30,35 +31,34 @@ function filter(span,size,range,cutout){
   const probes=cutout?3:detail?7:5,taps=cutout?4:detail?16:10
   const search=Math.max(.122,texel*1.8)
   const name=detail?'contactSun':'valleySun'
+  const blocker=wgslFn(`
+fn ${name}Block(d:texture_depth_2d,q:vec2f,z:f32,b:mat2x2f,s:vec2f,p:vec2f)->vec2f{
+  let at=q+(b*p)*${search/span};
+  let receiver=${cutout?'z':'z+dot(s,at-q)'};
+  let gap=(textureLoad(d,vec2i(at*${size}.),0)-receiver)*${range}.;
+  return select(vec2f(0),vec2f(gap,1),gap>${search*1.15});
+}`)
+  const sample=wgslFn(`
+fn ${name}Tap(d:texture_depth_2d,c:sampler_comparison,q:vec2f,z:f32,b:mat2x2f,s:vec2f,r:f32,p:vec2f)->f32{
+  let shift=(b*p)*r;
+  return textureSampleCompare(d,c,q+shift,${cutout?'z':'z+dot(s,shift)'});
+}`)
+  const searchDisk=disk(probes-1).map(p=>`hits+=${name}Block(depth,q,z,b,slope,${p});`).join('\n  ')
+  const filterDisk=disk(taps,1.57).map(p=>`total+=${name}Tap(depth,cmp,q,z,b,slope,radius,${p});`).join('\n  ')
   return wgslFn(`
 fn ${name}(depth:texture_depth_2d,cmp:sampler_comparison,coord:vec3f,axis:vec2f,slope:vec2f)->f32{
-  const probes=array(${disk(probes-1)});
-  const taps=array(${disk(taps,1.57)});
-  let perpendicular=vec2f(-axis.y,axis.x);
+  let b=mat2x2f(axis,vec2f(-axis.y,axis.x));
   let q=coord.xy;
   let z=coord.z;
   let centre=(textureLoad(depth,vec2i(q*${size}.),0)-z)*${range}.;
-  var sum=select(0.,centre,centre>${texel*.5});
-  var count=select(0.,1.,centre>${texel*.5});
-  for(var i=0;i<${probes-1};i++){
-    let p=probes[i];
-    let at=q+(axis*p.x+perpendicular*p.y)*${search/span};
-    let receiver=${cutout?'z':'z+dot(slope,at-q)'};
-    let gap=(textureLoad(depth,vec2i(at*${size}.),0)-receiver)*${range}.;
-    sum+=select(0.,gap,gap>${search*1.15});
-    count+=select(0.,1.,gap>${search*1.15});
-  }
-  let gap=sum/max(count,1.);
+  var hits=select(vec2f(0),vec2f(centre,1),centre>${texel*.5});
+  ${searchDisk}
+  let gap=hits.x/max(hits.y,1.);
   let radius=min(gap*.011+${texel*(detail?.85:1.15)},${Math.max(.118,texel*2.5)})/${span}.;
   var total=0.;
-  for(var i=0;i<${taps};i++){
-    let p=taps[i];
-    let shift=(axis*p.x+perpendicular*p.y)*radius;
-    let receiver=${cutout?'z':'z+dot(slope,shift)'};
-    total+=textureSampleCompare(depth,cmp,q+shift,receiver);
-  }
+  ${filterDisk}
   return total*${1/taps};
-}`)
+}`,[blocker,sample])
 }
 
 function penumbra(light){

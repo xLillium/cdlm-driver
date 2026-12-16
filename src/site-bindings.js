@@ -109,6 +109,33 @@ function updateFixed(nodes,states,view){
   }
 }
 
+// In r187 the same BindGroup array lives for the lifetime of a compiled
+// render object. On a SHARED refresh only the shared uniforms are read.
+// Cache that subset by the actual array, so recompiling replaces the plan.
+// Keep Three's group stamps, upload ranges and nested-camera checks live.
+export function sharedUniforms(groups){
+  const list=[]
+  for(const group of groups)for(const b of group.bindings){
+    if((b.isNodeUniformsGroup||b.isNodeUniformBuffer)&&b.groupNode.shared)list.push(b)
+  }
+  return list
+}
+
+function updateShared(bindings){
+  const plans=new WeakMap()
+  bindings.updateSharedForRender=function(ro){
+    const groups=this.getForRender(ro)
+    let list=plans.get(groups)
+    if(!list)plans.set(groups,list=sharedUniforms(groups))
+    for(let i=0;i<list.length;i++){
+      const b=list[i]
+      if(this.nodes.updateGroup(b)===false)continue
+      if(b.update())this.backend.updateBinding(b)
+      if(b.updateRanges.length)b.clearUpdateRanges()
+    }
+  }
+}
+
 // Three r187 selects FULL for all node materials, including those whose
 // only animation comes from the shared sky. Narrow that decision to the
 // known scene streams. Retain the stock path for other versions, arbitrary
@@ -118,6 +145,7 @@ export function siteBindings(stage){
   if(REVISION!=='187'||!stage.resident||typeof nodes?.needsRefresh!=='function'||
     typeof renderer._bindings?.updateSharedForRender!=='function')return false
   const capture=stage.reflections.cache
+  if(renderer.backend?.isWebGPUBackend)updateShared(renderer._bindings)
   const fixed=new WeakSet()
   for(const mesh of [...stage.surfaces,...stage.architecture,...stage.details.parts]){
     if((mesh.layers.isEnabled(STREET_LAYER)||capture&&mesh.layers.isEnabled(CAPTURE_LAYER))&&

@@ -8,6 +8,16 @@ import {captureExclusions,primeDraw} from '../src/warmup.js'
 import {copyPositions,copyNormals} from '../src/landmark-streams.js'
 import {surveySteps} from '../src/survey-steps.js'
 import {vergeSurvey,lawnSurvey} from '../src/verges.js'
+import {sharedUniforms} from '../src/site-bindings.js'
+
+test('compiled site bindings keep shared uniform buffers in draw order',()=>{
+  const first={isNodeUniformsGroup:true,groupNode:{shared:true}}
+  const local={isNodeUniformsGroup:true,groupNode:{shared:false}}
+  const second={isNodeUniformBuffer:true,groupNode:{shared:true}}
+  const sampler={isSampler:true}
+  assert.deepEqual(sharedUniforms([{bindings:[first,local]},{bindings:[sampler,second]}]),[first,second])
+  assert.deepEqual(sharedUniforms([{bindings:[local,sampler]}]),[])
+})
 
 test('yielding between survey batches keeps the synchronous order and return value',async()=>{
   function* build(items){
