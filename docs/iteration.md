@@ -1,6 +1,12 @@
 # A smaller test loop
 
-The game is unchanged. The new tools answer two questions before opening a long log. Did a shipped drive miss its budget? Were two WebGPU captures actually comparable?
+These tools answer two questions before opening a long log. Did a shipped drive miss its budget? Were two WebGPU captures actually comparable?
+
+## Publishing comparisons
+
+After preparing a standard release page and its numbered stills, run `node scripts/release-gallery.mjs v0.9.38` with the new tag. FFmpeg creates small thumbnails. The page keeps its original URL and the searchable [gallery](https://cdlm-driver.vercel.app/releases/) picks up the new version. Run the command without a tag to refresh the index from the [release guide](releases/README.md) without rewriting a page.
+
+Motion is optional. Before indexing, add a [motion.json](../public/releases/v0.9.38/motion.json) entry per view, using `null` for stills. Each MP4 holds two side-by-side 960 × 540 crops from matched native 1080p captures, before on the left. Match the replay tick, camera and crop at every frame. Preserve the capture rate, omit sound, and check the first and last frame in the player. Keep full-resolution WebPs for still inspection. Footage playback speed is independent of performance measurements.
 
 ## Start with the short report
 

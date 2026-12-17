@@ -8,6 +8,8 @@ Round the bend below the château in the rain. The shop windows now stay clearer
 
 ### What changed
 
+Select **Motion** in any of the six comparisons to play a magnified detail. Use **Still** for the full frame. Each pair isolates a change on the same drive, from the same camera. The [side window in reverse](https://cdlm-driver.vercel.app/releases/?v=v0.9.38&scene=4&motion=1) and the [first wisp of smoke](https://cdlm-driver.vercel.app/releases/?v=v0.9.38&scene=5&motion=1) are easiest to see at quarter speed.
+
 | Where to look | What changed |
 |---|---|
 | Wet roads | Reflections follow the same depth samples as the camera. Shallow angles produce less flicker and fewer speckles on distant paving. |

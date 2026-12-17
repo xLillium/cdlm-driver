@@ -1,5 +1,7 @@
 # Langeais on the road
 
+[Open the release gallery](https://cdlm-driver.vercel.app/releases/) and choose **All releases** to search by place, feature or version. Try [the bridge in motion](https://cdlm-driver.vercel.app/releases/?v=v0.9.38&scene=2&motion=1). Press Play or step through the frames with the buttons on either side. Both halves share the same clock, even at quarter speed.
+
 [Back to the game guide](../../README.md) · [Play in your browser](https://cdlm-driver.vercel.app/) · [Latest release](https://github.com/xLillium/cdlm-driver/releases/latest) · [Download an earlier version](https://github.com/xLillium/cdlm-driver/releases)
 
 The **version** opens the original release. **Drive** takes you to the location in the live game. **Compare** opens the matching photographs or recordings from that release.

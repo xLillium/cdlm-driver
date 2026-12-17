@@ -6,6 +6,7 @@
   <a href="https://cdlm-driver.vercel.app/?drive"><strong>Play in your browser</strong></a> &nbsp; · &nbsp;
   <a href="https://cdlm-driver.vercel.app/?tour&amp;evening"><strong>Evening tour</strong></a><br>
   <a href="#controls">Controls</a> &nbsp; · &nbsp;
+  <a href="https://cdlm-driver.vercel.app/releases/">Release gallery</a> &nbsp; · &nbsp;
   <a href="https://github.com/xLillium/cdlm-driver/releases/latest">Latest release</a> &nbsp; · &nbsp;
   <a href="#run-locally">Run locally</a>
 </p>
