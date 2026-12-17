@@ -1,5 +1,13 @@
 import * as T from 'three'
 
+// Blender spreads the catalogue out for inspection. Use the local meshes
+// at their own origins for the grip sockets and the market counters.
+export function propShapes(models){
+  const parts={}
+  models.traverse(o=>{if(o.isMesh)parts[o.name]=o.geometry})
+  return parts
+}
+
 // Merge the small opaque details of one prop at load time. All dimensions
 // are in metres, with Y up. A common vertex palette avoids a draw per colour.
 export class StreetProps {
@@ -23,7 +31,7 @@ export class StreetProps {
     this.transform.makeRotationY(yaw).setPosition(x,y,z)
   }
   put(shape,color,x,y,z,w,h,d,rx=0,ry=0,rz=0){
-    const {position,normal}=shape.attributes
+    const {position,normal,color:paint}=shape.attributes
     const base=this.positions.length/3, p=this.point
     const m=this.rotation.makeRotationFromEuler(this.angle.set(rx,ry,rz,'YXZ'))
     m.scale(p.set(w,h,d)).setPosition(x,y,z).premultiply(this.transform)
@@ -34,7 +42,8 @@ export class StreetProps {
       this.positions.push(p.x,p.y,p.z)
       p.fromBufferAttribute(normal,i).applyNormalMatrix(this.normal)
       this.normals.push(p.x,p.y,p.z)
-      this.colors.push(c.r,c.g,c.b)
+      if(paint)this.colors.push(c.r*paint.getX(i),c.g*paint.getY(i),c.b*paint.getZ(i))
+      else this.colors.push(c.r,c.g,c.b)
     }
     const ids=shape.index.array
     for(let i=0;i<ids.length;i++)this.indices.push(base+ids[i])

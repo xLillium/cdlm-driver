@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Group,MeshStandardMaterial,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {propShapes} from '../src/street-props.js'
 import {walkerFactory} from '../src/vehicle_walker.js'
 import {accessories,holdItem,terraceOpen} from '../src/errand-props.js'
 
@@ -16,17 +17,17 @@ test('Terraces thin out after dark and close in heavy night rain',()=>{
   assert.deepEqual(open(true,.8),[])
 })
 
-async function localRig(key){
-  const data=readFileSync(new URL('../public/assets/vehicle_'+key+'.glb',import.meta.url))
+async function localModel(key){
+  const data=readFileSync(new URL('../public/assets/'+key+'.glb',import.meta.url))
   const glb=await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'')
   return glb.scene
 }
 
 test('Coffee moves from the table to the lips across the six local rigs',async()=>{
   const keys=['walker','local_a','local_b','local_c','local_d','local_e','local_f']
-  const pool=walkerFactory(await Promise.all(keys.map(localRig)))
+  const pool=walkerFactory(await Promise.all(keys.map(key=>localModel('vehicle_'+key))))
   const row={carry:'coffee'},p=new Vector3()
-  accessories([row],[],new Group(),new MeshStandardMaterial())
+  accessories([row],[],new Group(),new MeshStandardMaterial(),propShapes(await localModel('market')))
   for(let seed=121;seed<=126;seed++){
     const actor=pool.createLocal(seed)
     for(const sip of [0,.25,.5,.75,1,.75,.5,.25,0]){

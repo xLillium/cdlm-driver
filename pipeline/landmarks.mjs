@@ -10,7 +10,7 @@ const magic=0x46546c67,JSON_CHUNK=0x4e4f534a,BIN_CHUNK=0x004e4942
 const compression='EXT_meshopt_compression'
 const align=n=>(n+3)&~3
 const suffix={'image/jpeg':'jpg','image/png':'png'}
-const model=/^landmark_[a-z0-9_]+\.glb$/
+const model=/^(?:landmark_[a-z0-9_]+|market)\.glb$/
 export function parseGlb(bytes){
   const n=bytes.readUInt32LE(12)
   if(bytes.readUInt32LE(0)!==magic||bytes.readUInt32LE(4)!==2||

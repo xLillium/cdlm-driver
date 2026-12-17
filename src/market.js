@@ -16,7 +16,6 @@ export const counters=[
   [17.6,-5.7,0x9f3537,'Fraises'],[21.6,-5.7,0x375979,'Abricots'],
   [17.5,4.25,0x447157,'Légumes'],[21.5,4.25,0xb38337,'Boulangerie']
 ]
-const fruit=[0x9cb637,0xe69d41,0xdc4025,0xacb83f,0xb72226,0xf4a236,0x608939,0xbd7539]
 const linen=0xeeddb7,steel=0xb3ada2,oak=0xaa7141
 
 function canopy(b,tone){
@@ -36,41 +35,164 @@ function canopy(b,tone){
   }
 }
 
-function counter(b,index,rng){
-  const tone=counters[index][2],bread=index===1||index===7
+// The Baku file is an exploded catalogue. Only its local, metre-scale
+// geometries are used here. Instance them into the same opaque batch as
+// the stalls so a leaf or a dial tick never costs a separate draw.
+const cloth=.847
+const baker=i=>i===1||i===7
+const slateHeight=i=>cloth+(baker(i)?.064:.15)
+// Small slates are part of the Sunday set dressing. Each entry is
+// the crate number, a caption and an illustrative price in euros.
+const breadCards=[[1,'Campagne','3,20'],[3,'Tradition','1,30']]
+const cards=[
+  [[1,'Golden · kg','2,30'],[2,'Gala · kg','2,60']],breadCards,
+  [[2,'Le kilo','3,50']],[[3,'Le kilo','2,90']],
+  [[1,'La barquette','3,80']],[[2,'Le kilo','4,50']],
+  [[1,'Carottes · kg','1,90'],[2,'Courgettes · kg','2,40']],breadCards
+]
+const shades=[0xffffff,0xffeee0,0xebe4c2,0xf2f5df,0xe4cda9]
+const kinds=['Gala',null,'Tomate','Poire','Fraise','Abricot',null,null]
+
+function bakery(b,goods,x,j,rng){
+  const put=(shape,u,v,y,k,pitch,turn,roll=0)=>
+    b.put(goods[shape],shades[Math.floor(5*rng())],x+u,cloth+y,v,k,k,k,pitch,turn,roll)
+  if(j===0||j===4){
+    b.put(goods.Vannerie,0xffffff,x,cloth,-.064,1,1,1)
+    // Fan long loaves out above the rim, keeping their heels in the basket.
+    for(let i=-1;i<=1;i++)for(let m=-1.5;m<=1.5;m++){
+      put('Tradition',i*.096,m*.104-.06,.022,.84+.22*rng(),
+        m*.126-.042+rng()*.055,rng()*1.7-.85,-i*.117+.058*(rng()-.5))
+    }
+    return
+  }
+  b.put(goods.Plateau,0xffffff,x,cloth,0,1,1,1)
+  if(j===2){
+    for(let i=-1;i<=1;i++)for(let m=-1.5;m<=1.5;m++){
+      put('Croissant',i*.166,m*.157,.031,1.04+.095*rng(),0,(rng()-.5)*.51)
+    }
+  }else if(j===1){
+    for(let i=-1;i<=1;i+=2)for(let k=-1;k<=1;k++){
+      put('Campagne',i*.127,k*.23,.030,.94+.06*rng(),0,(rng()-.5)*.46)
+    }
+  }else{
+    for(let i=0;i<6;i++)put('Tradition',(i-2.5)*.084,.325,.061,.93+.1*rng(),-Math.PI/2,0,(rng()-.5)*.5)
+  }
+}
+
+function vegetables(b,goods,x,j,rng){
+  const carrot=j%2===1,veg=carrot?goods.Carotte:goods.Courgette
+  for(let i=0;i<7;i++)for(let v=-1;v<=1;v++){
+    const k=.93+rng()*.13
+    b.put(veg,shades[(i+j)%4],x+(i-3)*.07,cloth+(carrot?.108:.116),v*.245-.106+.03*(rng()-.5),
+      k,k,k,Math.PI/2+.088*(rng()-.5),.14*(rng()-.5),rng()*1.9)
+  }
+}
+
+function greengrocer(b,goods,x,j,index,rng){
+  if(index===3&&j===0){
+    b.put(goods.Balance,0xffffff,x,cloth,.17,1,1,1,0,.16)
+    for(const k of [-1,1])b.put(goods.Sachet,k>0?0xffffff:0xdfcfac,x+k*.114,cloth,-.17,k>0?.95:.85,k>0?1:1.2,1,0,k*.06)
+    return
+  }
+  b.put(goods.Cagette,0xffffff,x,cloth,0,1,1,1)
+  if(index===6)return vegetables(b,goods,x,j,rng)
+  const kind=index===0&&j%2?'Golden':kinds[index],berry=index===4
+  if(berry){
+    for(const k of [-.126,.126])for(const v of [-.241,0,.241]){
+      b.put(goods.Barquette,0xffffff,x+k,cloth+.086,v,1,1,1)
+      for(let m=-1;m<=1;m++)for(let n=-1;n<=1;n++){
+        const size=.96+.16*rng()
+        b.put(goods.Fraise,shades[Math.floor(rng()*4)],x+k+m*.069,
+          cloth+.102+((n+m)%2===0?.025:0),v+n*.066,size,size,size,.81*rng(),rng()*6,.11)
+      }
+    }
+    return
+  }
+  const cols=5,rows=7,step=.101
+  const height=kind==='Poire'?.066:.057
+  // Offset the upper layer into the gaps between four fruits. Leave
+  // part of the bed uncovered so every crate has a different silhouette.
+  for(let layer=0;layer<=1;layer++)for(let i=0;i<cols-layer;i++){
+    for(let q=0;q<rows-layer;q++){
+      const u=i-(cols-layer-1)/2,z=q-(rows-layer-1)/2
+      if(layer&&(rng()<.45||z>rows*.25))continue
+      const k=(kind==='Abricot'?1.12:1)*(.93+.12*rng())
+      const turn=rng()*Math.PI*2
+      b.put(goods[kind],shades[Math.floor(rng()*5)],x+(u+.09*(rng()-.5))*step,
+        cloth+.085+layer*height,(z+.13*(rng()-.5))*step,k,k,k,
+        (rng()-.5)*.36,turn,(rng()-.5)*.28)
+    }
+  }
+}
+
+function plaque(b){
+  b.block(oak,0,1.153,-.440,.035,.637,.028)
+  b.block(0x73432a,0,1.449,-.413,.836,.269,.046)
+  for(const s of [-1,1]){
+    b.block(0xb27943,0,1.449+s*.117,-.381,.817,.021,.022)
+    b.block(0xb27943,s*.399,1.449,-.381,.02,.217,.022)
+  }
+}
+
+function lettering(ctx,index){
+  ctx.save()
+  ctx.translate(192,index*128+64)
+  ctx.scale(.75,1)
+  ctx.strokeStyle='#d5b875';ctx.lineWidth=1.6
+  ctx.strokeRect(-244,-54,488,108)
+  ctx.beginPath()
+  for(const dir of [-1,1])for(const side of [-1,1]){
+    ctx.moveTo(dir*217,side*46)
+    ctx.quadraticCurveTo(dir*219,side*33,dir*236,side*33)
+  }
+  ctx.stroke()
+  const name=counters[index][3]
+  ctx.fillStyle=index%2?'#ffebc1':'#fff9ec'
+  ctx.font='italic 600 72px Georgia, serif'
+  ctx.fillText(name,0,3,378)
+  for(const side of [-1,1]){
+    ctx.save()
+    ctx.translate(208*side,0);ctx.scale(side,1);ctx.rotate(.31)
+    ctx.strokeStyle='#daba76';ctx.lineWidth=2
+    ctx.beginPath();ctx.moveTo(0,31);ctx.lineTo(0,-29);ctx.stroke()
+    ctx.fillStyle=baker(index)?'#efd398':'#b4ce8d'
+    for(let i=0;i<5;i++)for(const d of [-1,1]){
+      ctx.beginPath();ctx.ellipse(6*d,16-9*i,2.7,7,-d*.78,0,2*Math.PI);ctx.fill()
+    }
+    ctx.restore()
+  }
+  ctx.restore()
+}
+
+function counter(b,index,rng,goods){
+  const tone=counters[index][2],bread=baker(index)
   for(const x of [-1.31,1.31])for(const sign of [-1,1]){
     b.block(steel,x,.395,0,.048,1.16,.045,sign*.721)
     b.block(0x383632,x,.021,sign*.367,.078,.115,.076)
   }
   b.block(0x725335,0,.794,0,3.12,.071,.98)
   b.block(tone,0,.826,0,3.19,.042,1.032)
-  for(let i=0;i<24;i++){
-    const z=.513+.009*Math.sin(i*3.47)
-    b.block(i%2?tone:linen,(i-11.5)*.133,.613,z,.133,.45+.027*Math.sin(i),.021)
+  // The checked cloth uses a two-colour weave. Read the original mask
+  // on every pass so dyeing one skirt cannot affect the following stall.
+  const skirt=goods.Toile,paint=skirt.attributes.color
+  const warp=new T.Color(tone),weft=new T.Color(linen),mix=new T.Color()
+  for(let i=0;i<paint.count;i++){
+    mix.copy(warp).lerp(weft,goods.weave.getX(i))
+    paint.setXYZ(i,mix.r,mix.g,mix.b)
   }
+  b.put(skirt,0xffffff,0,0,0,1,1,1)
   for(let j=0;j<5;j++){
     const x=(j-2)*.608
-    b.block(0x633e25,x,.865,0,.578,.038,.853)
-    for(const k of [-1,1]){
-      b.block(oak,x+k*.281,.95,0,.025,.165,.86)
-      for(let m=0;m<2;m++)b.block(m?0xd4a263:oak,x,.903+m*.079,k*.414,.574,.062,.025)
-    }
-    const nx=bread?4:5, nz=bread?1:7
-    for(let r=0;r<nx;r++)for(let q=0;q<nz;q++){
-      const u=x+(r-(nx-1)/2)*.102+.016*(rng()-.5),v=(q-(nz-1)/2)*.101+.014*(rng()-.5)
-      const y=.991+.047*rng()+.025*Math.cos(q*2.15)
-      const color=rng()<.68?fruit[index]:fruit[[2,7,5,0,2,1,3,1][index]]
-      if(bread){
-        b.round(color,u,1.013,v,.11,.13,.711,.11,.071*rng())
-        for(let t=-2;t<=2;t++)b.round(0xf6cb83,u,1.073-t*.012,t*.112,.077,.015,.022,.1,.4)
-      }else{
-        b.round(color,u,y,v,.107,index===3?.14:.109,.11)
-        if(rng()<.16)b.round(0x45652a,u+.022,y+.059,v,.055,.014,.028,0,1.7*rng(),.47)
-      }
-    }
+    if(bread)bakery(b,goods,x,j,rng)
+    else greengrocer(b,goods,x,j,index,rng)
   }
-  b.block(oak,0,1.13,-.39,.035,.68,.028)
-  b.block(0x6a4830,0,1.449,-.38,.824,.25,.041)
+  // The brass clips sit over the outer slat, clear of the food.
+  for(const [j] of cards[index]){
+    const x=(j-2)*.608,y=slateHeight(index)
+    b.block(0xbc9a62,x,y+.007,.412,.027,.049,.015)
+    b.block(0x564633,x,y,.425,.196,.1,.014)
+  }
+  plaque(b)
 }
 
 // One atlas and one draw for all the chalk boards.
@@ -80,18 +202,28 @@ function signs(anchors){
   const ctx=canvas.getContext('2d')
   ctx.fillStyle='#28332e';ctx.fillRect(0,0,512,1024)
   ctx.textAlign='center';ctx.textBaseline='middle'
-  ctx.font='italic 600 69px Georgia, serif'
   const pos=[],uv=[],indices=[]
   anchors.forEach(({x,y,z,dir},i)=>{
-    ctx.fillStyle=i%2?'#ffebc1':'#fff9ec'
-    ctx.fillText(counters[i][3],256,128*i+66,467)
-    const start=pos.length/3
-    for(const side of [-1,1])for(const h of [0,1]){
-      const u=.388*side*dir,v=-.357*dir
-      pos.push(x+u*c-v*s,y+1.343+h*.21,z+u*s+v*c)
-      uv.push(side<0?0:1,1-(i+1-h)/8)
+    lettering(ctx,i)
+    function board(offset,level,depth,width,height,left,top,w,h){
+      const start=pos.length/3
+      for(const side of [0,1])for(const up of [0,1]){
+        const u=(offset+(side-.5)*width)*dir,v=depth*dir
+        pos.push(x+u*c-v*s,y+level+(up-.5)*height,z+u*s+v*c)
+        uv.push((left+w*side)/512,1-(top+h*(1-up))/1024)
+      }
+      for(const k of [0,2,1,2,3,1])indices.push(start+k)
     }
-    for(const k of [0,2,1,2,3,1])indices.push(start+k)
+    board(0,1.448,-.389,.776,.21,0,i*128,384,128)
+    cards[i].forEach(([j,label,price],k)=>{
+      const row=i*128+k*64
+      ctx.fillStyle='#192623';ctx.fillRect(384,row,128,64)
+      ctx.fillStyle='#f8eaca';ctx.font='italic 600 18px Georgia, serif'
+      ctx.fillText(label,448,row+15,114)
+      ctx.fillStyle='#fffef1';ctx.font='bold 34px Georgia, serif'
+      ctx.fillText(price+' €',448,row+43,114)
+      board((j-2)*.608,slateHeight(i),.433,.185,.09,385,row+1,126,62)
+    })
   })
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
@@ -125,15 +257,16 @@ export function marketLayout(net){
 
 export class SundayMarket{
   active=false
-  constructor(net,stage,material){
+  constructor(net,stage,material,parts){
     this.net=net
     const {anchors,walls}=marketLayout(net)
     this.walls=walls
     const b=new StreetProps(),rng=random(37130)
+    const goods={...parts,weave:parts.Toile.attributes.color,Toile:parts.Toile.clone()}
     for(const [i,{x,y,z,dir}] of anchors.entries()){
       b.at(x,y,z,-angle+(dir<0?Math.PI:0))
       if(i>=4)canopy(b,counters[i][2])
-      counter(b,i,rng)
+      counter(b,i,rng,goods)
     }
     const group=this.group=new T.Group()
     group.name='Place de l’Europe · Marché du dimanche'

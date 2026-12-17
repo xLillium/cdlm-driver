@@ -4,6 +4,7 @@ at the pool and the campsite at the préau. See docs/lac.md for sources.
 """
 from pathlib import Path
 import sys
+import json
 sys.path.insert(0,str(Path(__file__).parent))
 from pavillon import *
 
@@ -440,10 +441,19 @@ class Piscine(Lac):
         self.fil([seat,bar,crank],.048,0x1e514f,'paint')
         self.fil([r,bar,(.282,0,.919)],.035,0x1e514f,'paint')
         self.tube((.282,-.286,.919),(.282,.286,.919),.033,METAL)
-        self.pied(-.255,0,.822,.218,.14,.064,'matte',0x473b32,.032)
         for side in (-1,1):
             self.tube(crank,(-.116,side*.084,.283+side*.151),.021,METAL)
             self.block(-.116,side*.12,.283+side*.151,.087,.108,.022,'paint',FONTE)
+
+        # Baku's high-detail fittings are expressed in the bicycle frame.
+        # Share the surveyed paving height, materials and existing draw groups.
+        pieces=json.loads((Path(__file__).parent/'baku'/'bike_local.json').read_bytes())
+        for piece in pieces['parts']:
+            v=piece['verts']
+            faces=piece['faces']
+            self.put(list(zip(v[::3],v[1::3],v[2::3])),faces,
+                     piece['lacMat'],int(piece['hex'],16),
+                     smooth=range(len(faces)) if piece['smooth'] else ())
 
     def planter(self,x,y):
         z=self.terrain(x,y)

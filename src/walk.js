@@ -4,6 +4,7 @@ import {townRoutes,schedule} from './errands.js'
 import {lakeRoutes} from './lakeside.js'
 import {Tennis} from './tennis.js'
 import {courtProps,stroke} from './court-props.js'
+import {propShapes} from './street-props.js'
 import {SundayMarket} from './market.js'
 import {accessories,holdItem,terraceOpen} from './errand-props.js'
 import {STEP} from './driving.js'
@@ -194,21 +195,22 @@ export class Residents {
     sound.x=p.x;sound.y=p.y;sound.z=p.z
     sound.kind=kind;sound.power=power;sound.serial++
   }
-  districtLife(car,traffic){
+  districtLife(car,traffic,goods){
     const {stage,net}=this
     if(stage.backend!=='WebGPU'){
       if(traffic.crosswalk)traffic.crosswalk.ready=false
       return
     }
     const material=new MeshStandardMaterial({vertexColors:true,roughness:.76})
-    this.market=new SundayMarket(net,stage,material)
+    const parts=propShapes(goods)
+    this.market=new SundayMarket(net,stage,material,parts)
     this.env={car,near:traffic.near,night:false,dusk:false,market:false,rain:0}
     this.tennis=new Tennis(net)
     this.ball=courtProps(stage.scene,material,this.tennis)
     this.visits=[...townRoutes(net),...lakeRoutes(net),...this.tennis.rows]
     if(traffic.crosswalk?.ready)this.visits.push(traffic.crosswalk.route)
     this.routes.push(...this.visits)
-    accessories(this.visits,this.guests,stage.scene,material)
+    accessories(this.visits,this.guests,stage.scene,material,parts)
   }
   constructor(stage,net,player){
     this.stage=stage;this.net=net;this.player=player

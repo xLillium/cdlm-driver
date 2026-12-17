@@ -15,7 +15,7 @@ import {TreeSurvey} from './tree-survey.js'
 import {DEFAULT_CAR,Driver,STEP} from './driving.js'
 import {CameraRig} from './camera.js'
 import {Promenade} from './promenade.js'
-import {compressed,landSurvey} from './assets.js'
+import {compressed,landSurvey,loadModel} from './assets.js'
 import {loadVehicles,playerSpecs,trafficSpecs} from './vehicles.js'
 import {parkOnMap} from './stationnement.js'
 import {loadWalker} from './vehicle_walker.js'
@@ -153,8 +153,9 @@ class Langeais {
     this.residents=new Residents(stage,net,walker)
     progress(18,'Setting the château and bridge in place')
     const downloadRoad=map.highwayScene?compressed('autoroute.json',true):null
-    const [,,express,characters]=await Promise.all([stage.world(net,early,progress),this.rail.init(stage.scene),
-      downloadRoad,stage.backend==='WebGPU'&&import('./character-craft.js')])
+    const [,,express,characters,goods]=await Promise.all([stage.world(net,early,progress),this.rail.init(stage.scene),
+      downloadRoad,stage.backend==='WebGPU'&&import('./character-craft.js'),
+      stage.backend==='WebGPU'&&loadModel('market')])
     await tick()
     if(characters){
       const craft=characters.characterCraft(stage,net)
@@ -173,6 +174,7 @@ class Langeais {
     await tick()
     stage.cullInstances=instanceViews(stage)
     this.through=throughTraffic(net)
+    return goods
   }
   async load(){
     // The two large survey archives are independent of device setup,
@@ -184,7 +186,7 @@ class Langeais {
       return map
     })
     early.land=landSurvey(map,early.device.then(()=>this.stage.backend==='WebGPU'))
-    await Promise.all([this.buildWorld(map,early),early.land,early.houses])
+    const [goods]=await Promise.all([this.buildWorld(map,early),early.land,early.houses])
     const {stage,car,net}=this
     progress(52,'Preparing the '+vehicleName)
     await tick()
@@ -216,7 +218,7 @@ class Langeais {
     stage.coach?.update()
     progress(60,'Preparing the town and residents')
     await tick()
-    this.residents.districtLife(car,this.traffic)
+    this.residents.districtLife(car,this.traffic,goods)
     if(this.residents.env)this.walk.neighbours=this.residents.live
     this.residents.prepare()
     this.civilians.prepare()

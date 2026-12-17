@@ -54,15 +54,15 @@
   "skyfield.bin.gz": {
     "sha256": "3fcf8a80df7421a03f5c0a141f1b9be758af4c2ee26d0ad27464b6578668da47",
     "bytes": 16162215,
-    "inputs": "4da4e3babbebce194ede9a73ed4325e7ed71eb5bc7bf6dc0a8e1d4141783c3aa",
+    "inputs": "9f0bf0c5106b2f653978d444c55033e121cef8b21ff1e4073748f61c508965b5",
     "probes": 10321920
   },
   "lamplight.bin.gz": {
-    "sha256": "8ab4d9e249c71251219e1ee628bdf37927fe1f61cf9582e3afe7b34f9118f603",
-    "bytes": 5577705,
-    "inputs": "4da4e3babbebce194ede9a73ed4325e7ed71eb5bc7bf6dc0a8e1d4141783c3aa",
+    "sha256": "6890ff108ade591922c05d454ff3a51cb8b862924dc3fe2ea3c552ec5bf19f4f",
+    "bytes": 5578142,
+    "inputs": "9f0bf0c5106b2f653978d444c55033e121cef8b21ff1e4073748f61c508965b5",
     "land": "f360ac61214279dc0f9e79d215a8304e6333535d8233afc854949a4098628ffa",
-    "cells": 1732,
+    "cells": 1730,
     "lights": 380,
     "patches": 2634
   }

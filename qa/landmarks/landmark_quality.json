@@ -847,12 +847,12 @@
           526.405,
           40
         ],
-        "triangles": 47575,
+        "triangles": 53947,
         "primitives": 15,
-        "verticesInGLB": 85182,
+        "verticesInGLB": 88580,
         "packedTextures": 24,
-        "bytes": 14045424,
-        "minTriangleSquareMetres": 1.2496e-05
+        "bytes": 14219580,
+        "minTriangleSquareMetres": 1.1427e-06
       },
       "lod": {
         "pivotENU": [
