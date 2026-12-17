@@ -38,7 +38,7 @@
       <source media="(max-aspect-ratio: 29/20)" srcset="./arrival/carre.webp">
       <img src="./arrival/quai.webp" alt="" fetchpriority="high">
     </picture>
-    <div class="brand"><img src="./mark.svg" alt=""><span>RIVE <b>37 GT</b></span></div>
+    <div class="brand"><img src="./mark.svg" alt=""><div><span>RIVE <b>37 GT</b></span><a class="car-link" href="?car=clio">Switch to Clio I Chipie</a></div></div>
     <div class="arrival-title">
       <div class="eyebrow"><span class="tricolor"></span> VAL DE LOIRE <i></i> FRANCE</div>
       <h1>Langeais</h1>
@@ -66,7 +66,7 @@
     </div>
   </section>
   <section id="welcome" class="screen">
-    <div class="brand"><img src="./mark.svg" alt=""><span>RIVE <b>37 GT</b></span></div>
+    <div class="brand"><img src="./mark.svg" alt=""><div><span>RIVE <b>37 GT</b></span><a class="car-link" href="?car=clio">Switch to Clio I Chipie</a></div></div>
     <div class="title">
       <div class="eyebrow"><span class="tricolor"></span> VAL DE LOIRE <i></i> FRANCE</div>
       <h1>Langeais</h1>
@@ -102,6 +102,7 @@
       <h2>Langeais</h2>
       <nav id="menu">
         <button data-do="accept">Resume <kbd>Esc</kbd></button>
+        <button data-do="swap">Change car <span id="otherCar">Clio I Chipie</span></button>
         <button data-do="map">Explore the map <kbd>M</kbd></button>
         <button data-do="promenade"><span id="tourLabel">Bridge to château</span> <kbd>J</kbd></button>
         <button data-do="photo">Photo mode <kbd>O</kbd></button>
@@ -125,7 +126,7 @@
         <label><span>Master volume</span><output for="vol-master"></output>
           <input id="vol-master" type="range" min="0" max="100" step="1" data-level="master">
         </label>
-        <label><span>RIVE engine</span><output for="vol-motor"></output>
+        <label><span id="engineLabel">RIVE engine</span><output for="vol-motor"></output>
           <input id="vol-motor" type="range" min="0" max="100" step="1" data-level="motor">
         </label>
         <label><span>Road &amp; footsteps</span><output for="vol-tyres"></output>
@@ -147,7 +148,7 @@
     </div>
   </section>
   <section id="atlas" class="screen">
-    <canvas id="mapView" aria-label="Map of Langeais, select a street to set GPS or move the RIVE there"></canvas>
+    <canvas id="mapView" aria-label="Map of Langeais, select a street to set GPS or move the car there"></canvas>
     <div class="mapPanel">
       <div class="mapHead"><button data-do="pause" class="icon" title="Back (Esc)" aria-label="Back"><svg><use href="#i-left"/></svg></button><h2>Langeais</h2></div>
       <div class="search"><svg><use href="#i-search"/></svg><input id="query" type="search" placeholder="Find an address or landmark" aria-label="Find an address or landmark" autocomplete="off" spellcheck="false"></div>

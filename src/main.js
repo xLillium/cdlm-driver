@@ -8,15 +8,15 @@ import {FrameTimes,presentationLoop} from './pacing.js'
 import {DrivingResolution} from './driving-resolution.js'
 import {prepareDrive,primeDraw,finishUploads} from './warmup.js'
 import {Stage} from './stage.js'
-import {EveningDrive} from './weather.js'
+import {EveningDrive,summerMinute} from './weather.js'
 import {GOLD} from './daylight.js'
 import {RoadNetwork} from './network.js'
 import {TreeSurvey} from './tree-survey.js'
-import {Driver,STEP} from './driving.js'
+import {DEFAULT_CAR,Driver,STEP} from './driving.js'
 import {CameraRig} from './camera.js'
 import {Promenade} from './promenade.js'
 import {compressed,landSurvey} from './assets.js'
-import {loadVehicles,trafficSpecs} from './vehicles.js'
+import {loadVehicles,playerSpecs,trafficSpecs} from './vehicles.js'
 import {parkOnMap} from './stationnement.js'
 import {loadWalker} from './vehicle_walker.js'
 import {Walk,Residents} from './walk.js'
@@ -28,6 +28,40 @@ import {Observation} from './observation.js'
 import {RailTraffic} from './rail.js'
 import {addAutoroute,throughTraffic} from './autoroute.js'
 const options=new URLSearchParams(location.search)
+const player=options.get('car')==='clio'?'clio':DEFAULT_CAR
+const other=playerSpecs[player==='clio'?'rive':'clio']
+const vehicleName=playerSpecs[player].name
+const switchURL=new URL(location.href)
+switchURL.searchParams.set('car',other.id)
+document.body.dataset.car=player
+document.title='Langeais · '+vehicleName
+for(const badge of document.querySelectorAll('.brand')){
+  const link=badge.querySelector('a')
+  link.href=switchURL.href
+  link.textContent='Switch to '+other.name
+  if(player==='clio'){
+    const trim=document.createElement('b')
+    trim.textContent='Chipie'
+    badge.querySelector('span').replaceChildren('Clio I ',trim)
+  }
+}
+el('otherCar').textContent=other.name
+if(player==='clio')el('engineLabel').textContent='Clio engine'
+
+// Each windscreen has its own baked film and projection. Rebuild that graph
+// once per choice, keeping just one car resident. Only an explicit change
+// from pause carries the drive across, never a later refresh or shared URL.
+const exchange='langeais-car-change'
+function takeDrive(){
+  try{
+    const saved=sessionStorage.getItem(exchange)
+    if(!saved)return
+    sessionStorage.removeItem(exchange)
+    const trip=JSON.parse(saved)
+    if(trip.url===location.href&&Date.now()-trip.at<30000&&
+       [trip.x,trip.y,trip.z,trip.yaw].every(Number.isFinite))return trip
+  }catch{}
+}
 const prefs='langeais-rive37-v1'
 const qualities=['high','native','ultra','performance']
 const detailPreset=quality=>quality==='native'?'high':quality
@@ -69,6 +103,13 @@ class Langeais {
       this.evening.overrideRain(this.weather)
       this.stage.rain=this.stage.wetness=1
     }
+    this.trip=takeDrive()
+    if(this.trip){
+      this.weather=this.trip.weather
+      Object.assign(this.evening,this.trip.evening)
+      this.stage.rain=this.trip.rain
+      this.stage.wetness=this.trip.wetness
+    }
     this.stage.resetTime(this.weather)
     this.playTime=0;this.sceneTime=0;this.lightSwitch=null;this.frame=0
     this.drivePose={}
@@ -83,14 +124,14 @@ class Langeais {
     progress(5,'Tracing the river and streets')
     const {stage}=this
     const [map,ground,_,factory,walker]=await Promise.all([
-      mapJob,compressed('ground.bin'),early.device,loadVehicles({explore:true}),loadWalker()
+      mapJob,compressed('ground.bin'),early.device,loadVehicles({explore:true,player}),loadWalker()
     ])
     progress(12,'Surveying the valley')
     await tick()
     if(stage.backend==='WebGPU')map.trees=new TreeSurvey(map.trees)
     const net=this.net=new RoadNetwork(map,ground)
     await tick()
-    const car=this.car=new Driver(net)
+    const car=this.car=new Driver(net,player)
     this.nav=new Exploration(net,car,this.notify)
     this.sound?.prepare(net)
     this.cam=new CameraRig(stage.camera,net)
@@ -100,9 +141,9 @@ class Langeais {
     this.traffic=new Traffic(net)
     this.rail=new RailTraffic(net)
     this.civilians=new TrafficModels(stage,factory)
-    this.model=factory('rive')
+    this.model=factory(player)
     this.model.batchFinishes()
-    this.model.glass?.prepare(stage.backend==='WebGPU')
+    this.model.glass?.prepare(!!stage.optics.RainGlass)
     if(stage.optics.RainGlass&&this.model.glass)stage.optics.rainGlass=new stage.optics.RainGlass(this.model)
     stage.player=this.model.root
     this.stage.scene.add(this.model.root)
@@ -144,11 +185,11 @@ class Langeais {
     early.land=landSurvey(map,early.device.then(()=>this.stage.backend==='WebGPU'))
     await Promise.all([this.buildWorld(map,early),early.land,early.houses])
     const {stage,car,net}=this
-    progress(52,'Preparing the RIVE 37 GT')
+    progress(52,'Preparing the '+vehicleName)
     await tick()
     this.observation=new Observation(this)
     if(!(options.has('qa')&&options.has('medium')))steadyCockpit(this.model,this.observation.mirror.texture)
-    if(stage.backend==='WebGPU'&&stage.renderer.reversedDepthBuffer)vehicleDepth(stage)
+    if(stage.backend==='WebGPU'&&stage.renderer.reversedDepthBuffer)vehicleDepth(stage,player)
     this.ui=new Interface(this)
     this.tour=net.getIntro(true)
     this.hero=this.tour.at(335)
@@ -241,7 +282,7 @@ class Langeais {
       last=now
     }
     traffic.near=near
-    progress(99,'Preparing the RIVE 37 GT')
+    progress(99,'Preparing the '+vehicleName)
     this.ui.state('title')
     this.render(0,input,true)
     await tick()
@@ -255,7 +296,18 @@ class Langeais {
     progress(100,'Ready')
     document.body.classList.remove('starting')
     this.change('title')
-    if(options.has('tour'))this.beginTour()
+    if(this.trip){
+      const trip=this.trip
+      this.trip=null
+      car.place(trip)
+      car.odometer=trip.odometer
+      this.cam.mode=trip.camera
+      this.lightSwitch=trip.lights
+      this.traffic.makeSpace(car)
+      const goal=this.nav.places.find(p=>p.id===trip.goal)
+      if(goal)this.nav.go(goal)
+      this.launch()
+    }else if(options.has('tour'))this.beginTour()
     else if(options.has('drive')||options.has('place')){
       this.launch()
       const place=this.nav.places.find(p=>p.id===options.get('place'))
@@ -425,6 +477,17 @@ class Langeais {
     }
     if(state==='pause'){
       if(source!=='menu'&&source!=='pointer'&&ui.menuInput(k))return
+      if(k==='swap'){
+        if(this.started){
+          const {x,y,z,yaw,odometer}=car
+          const trip={x,y,z,yaw,odometer,url:switchURL.href,at:Date.now(),weather,evening:this.evening,
+            camera:this.promenade.active?this.previousCamera:cam.mode,lights:this.lightSwitch,
+            rain:stage.rain,wetness:stage.wetness,goal:nav.goal?.id}
+          try{sessionStorage.setItem(exchange,JSON.stringify(trip))}catch{}
+        }
+        location.assign(switchURL.href)
+        return
+      }
       if(k==='accept'||k==='pause'||k==='cancel'){
         if(!this.started&&k!=='accept')this.change('title');else this.launch()
         return
@@ -474,7 +537,11 @@ class Langeais {
     }
     if(k==='camera'){
       if(walk.active){walk.first=!walk.first;walk.pitch=walk.first?.04:.16}
-      else this.notify(cam.next())
+      else {
+        const view=cam.next()
+        this.notify(player==='clio'&&cam.mode===2&&!controls.gamepad&&!matchMedia('(pointer:coarse)').matches
+          ? view+' · Hold I to look down':view)
+      }
     }
     if(k==='walk'){
       if(walk.active)walk.enter()
@@ -556,7 +623,7 @@ class Langeais {
     car.cockpit=(live||state==='photo'&&observation.still.locked)&&!walk.active&&cam.mode===2
     car.lights=this.lightSwitch??(stage.hour>.24||stage.rain>.48)
     car.rain=stage.rain;car.night=stage.hour
-    model.update(car,sim)
+    model.update(car,sim,summerMinute(stage.daylight.utc))
     model.ground(this.net)
     if(walk.active)walk.draw(sim,live||state==='pause')
     cam.dynamic=this.settings.motion

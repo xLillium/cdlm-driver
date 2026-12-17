@@ -4,6 +4,53 @@ const { clamp, lerp } = THREE.MathUtils
 const V = THREE.Vector3
 const TAU = Math.PI * 2
 
+// Split the moving triangles once on the prototype. Keep their material and
+// UVs. Only the small, moving buffers are cloned when preparing the rig.
+function detach(mesh, group, identify) {
+  const { attributes, index } = mesh.geometry
+  const keep = [], split = new Map()
+  for (let t = 0; t < index.count; t += 3) {
+    const i = index.getX(t), name = identify(i)
+    if (name && !split.has(name)) split.set(name, [])
+    const dest = name ? split.get(name) : keep
+    dest.push(i, index.getX(t + 1), index.getX(t + 2))
+  }
+  mesh.geometry.setIndex(keep)
+  for (const [name, selected] of split) {
+    const ids = [...new Set(selected)]
+    const map = new Map(ids.map((i, j) => [i, j]))
+    const geo = new THREE.BufferGeometry()
+    // Let the shader derive tangents from the moving vertices and UVs.
+    // The parked trim's tangent buffer would rotate the grain incorrectly.
+    for (const key of ['position', 'normal', 'uv', 'color']) {
+      const source = attributes[key]
+      if (!source) continue
+      const data = new THREE.BufferAttribute(new source.array.constructor(ids.length * source.itemSize),
+        source.itemSize, source.normalized)
+      ids.forEach((v, i) => data.copyAt(i, source, v))
+      geo.setAttribute(key, data)
+    }
+    geo.setIndex(selected.map(i => map.get(i)))
+    const part = new THREE.Mesh(geo, mesh.material)
+    part.name = name
+    group.add(part)
+  }
+}
+
+export function separateClioWipers(model) {
+  if (model.getObjectByName('Wipers')) return
+  const movable = new THREE.Group()
+  movable.name = 'Wipers'
+  model.getObjectByName('Chassis').traverse(mesh => {
+    if (mesh.material?.name !== 'Trim') return
+    const ids = mesh.geometry.getAttribute('_wiper')
+    if (!ids) return
+    detach(mesh, movable, i => ids.getX(i) ? 'Blade_' + ids.getX(i) : null)
+    mesh.geometry.deleteAttribute('_wiper')
+  })
+  model.add(movable)
+}
+
 // The original GLB combines the wipers and various seals in the same batches.
 // Recover the two connected blade assemblies, leaving all other indices alone.
 export function separateWipers(model) {
@@ -51,30 +98,10 @@ export function separateWipers(model) {
       if (length > .547 && length < .565) active.set(component, 'Blade')
       if (prefix === '07' && length > .18 && length < .194) active.set(component, 'Arm')
     }
-    const keep = [], split = { Blade: [], Arm: [] }
-    for (let t = 0; t < index.count; t += 3) {
-      const i = index.getX(t)
+    detach(mesh, movable, i => {
       const name = active.get(find(i))
-      const dest = name ? split[name] : keep
-      dest.push(i, index.getX(t + 1), index.getX(t + 2))
-    }
-    mesh.geometry.setIndex(keep)
-    for (const [name, selected] of Object.entries(split)) {
-      if (!selected.length) continue
-      const ids = [...new Set(selected)]
-      const map = new Map(ids.map((i, j) => [i, j]))
-      const geo = new THREE.BufferGeometry()
-      for (const key of ['position', 'normal']) {
-        const source = attributes[key]
-        const data = new Float32Array(ids.length * 3)
-        ids.forEach((v, i) => point.fromBufferAttribute(source, v).toArray(data, i * 3))
-        geo.setAttribute(key, new THREE.BufferAttribute(data, 3))
-      }
-      geo.setIndex(selected.map(i => map.get(i)))
-      const part = new THREE.Mesh(geo, mesh.material)
-      part.name = name + '_' + prefix
-      movable.add(part)
-    }
+      return name && name + '_' + prefix
+    })
   }
   model.add(movable)
 }
@@ -99,9 +126,13 @@ function screen(t, span, out) {
   return out.set(x + lerp(a[4], b[4], k) * u ** 2.32, lerp(center, edge, u ** 2.43), span)
 }
 
-export function screenStation(x, z, point) {
+// Preserve the original three-argument RIVE projection for tooling.
+export function screenStation(x, z, point, y = 0, glass = riveGlass) {
   let t = .1
-  for (let j = 0; j < 5; j++) t += (x - screen(t, z, point).x) / .77
+  for (let j = 0; j < 5; j++) {
+    glass.screen(t, z, point)
+    t += glass.correction(x, y, point)
+  }
   return t
 }
 
@@ -116,7 +147,60 @@ function trajectory(z, angle, reach, t, out) {
   return out
 }
 
-function sweep(part, resources) {
+const riveGlass = {
+  screen,
+  correction: (x, y, p) => (x - p.x) / .77,
+  contains: t => t >= .067 && t <= .937,
+  blades: { opposed: { trajectory, from: [.033, .098], to: [.584, .141] } },
+}
+
+// Front screen of canopy.py in glTF coordinates. t runs from the scuttle
+// to the roof, span is the signed distance from the centre in metres.
+function clioHalfWidth(t) {
+  const h = lerp(-.001, .45, t) + .044 * t * (1 - t)
+  return .746 - .202 * h - .214 * h * h
+}
+
+function clioScreen(t, span, out) {
+  const u = span / clioHalfWidth(t), r = u * u
+  const bow = t * (1 - t)
+  const x = lerp(-.965 + .125 * r, -.250 + .075 * r, t) - .084 * bow
+  const y = lerp(.875 - .023 * r, 1.340 - .0256 * r - .0144 * r ** 3, t) + .044 * bow
+  return out.set(x, y, span)
+}
+
+function parallelBlade(start, end, top) {
+  const base = .102, pivot = start * clioHalfWidth(base)
+  const lower = lerp(base, top, .05)
+  return {
+    from: [lerp(start, end, .05) * clioHalfWidth(lower), lower],
+    to: [end * clioHalfWidth(top), top],
+    trajectory(z, angle, reach, t, out) {
+      // Rotate the blade and arm together around the spindle in the
+      // developed plane of the glass, then project onto the curved surface.
+      const a = angle * 1.38, c = Math.cos(a), s = Math.sin(a)
+      const dx = z - pivot, dy = (t - base) * .845
+      return out.set(pivot + dx * c - dy * s, base + (dx * s + dy * c) / .845)
+    },
+  }
+}
+
+const clioGlass = {
+  screen: clioScreen,
+  // The arms stand off the glass along (-.009, .018, 0). Project along
+  // that axis to recover the spindle station before rotating each vertex.
+  correction: (x, y, p) => (x - p.x + .5 * (y - p.y)) / .88,
+  contains(t, span) {
+    // Leave room for the drop radius at the rounded corners of the seal.
+    const u = Math.abs(span) / clioHalfWidth(t), corner = .055 * u ** 6
+    return u < .9 && t > .079 + corner && t < .92 - corner
+  },
+  blades: { Blade_1: parallelBlade(.31, .905, .152), Blade_2: parallelBlade(-.635, .17, .145) },
+}
+
+function sweep(part, resources, glass) {
+  const { screen, blades } = glass
+  const { trajectory } = blades[part.name] ?? blades.opposed
   const arm = part.name.startsWith('Arm')
   const geo = part.geometry = part.geometry.clone()
   resources.push(geo)
@@ -131,7 +215,7 @@ function sweep(part, resources) {
   keys[0].set(pos.array)
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
-    const t = screenStation(x, z, p)
+    const t = screenStation(x, z, p, y, glass)
     const reach = arm ? clamp((Math.abs(z) - .16) / .176, 0, 1) : 1
     screen(t, z, p)
     for (let step = 1; step <= count; step++) {
@@ -192,7 +276,8 @@ function dropletTexture(resources) {
   return map
 }
 
-function rainGlass(native, resources) {
+function rainGlass(native, resources, glass) {
+  const { screen, blades } = glass
   const capacity = 520
   const geometry = new THREE.PlaneGeometry(1, 1)
   const material = new THREE.MeshBasicMaterial({
@@ -224,7 +309,21 @@ function rainGlass(native, resources) {
   }
   const mat = new THREE.Matrix4()
   const pos = new V(), xu = new V(), yu = new V(), nz = new V()
-  const c0 = new THREE.Vector2(), c1 = new THREE.Vector2()
+  // The RIVE blades are mirror images. The Clio has two independent arcs,
+  // with the passenger blade crossing the centre of the screen.
+  const passes = Object.values(blades).map(({ trajectory, from, to }) => ({
+    trajectory, from, to, start: new THREE.Vector2(), end: new THREE.Vector2(),
+    dx: 0, dy: 0, inverse: 0,
+  }))
+  function wiped(z, t) {
+    for (let i = 0; i < passes.length; i++) {
+      const { start, dx, dy, inverse } = passes[i]
+      const u = z - start.x, v = t - start.y
+      const along = clamp((u * dx + v * dy) * inverse, 0, 1)
+      if ((u - along * dx) ** 2 + (v - along * dy) ** 2 < .0022) return true
+    }
+    return false
+  }
   let acc = 0
   return (state, dt, alpha) => {
     const rain = state.rain
@@ -237,18 +336,21 @@ function rainGlass(native, resources) {
     const count = Math.floor(capacity * rain)
     material.opacity = .69 * rain
     let visible = 0
-    trajectory(.033, alpha, 1, .098, c0)
-    trajectory(.584, alpha, 1, .141, c1)
-    const dx = c1.x - c0.x, dy = c1.y - c0.y
-    const inverse = 1 / (dx * dx + dy * dy)
+    for (let i = 0; i < passes.length; i++) {
+      const pass = passes[i]
+      const { trajectory, from, to, start, end } = pass
+      trajectory(from[0], alpha, 1, from[1], start)
+      trajectory(to[0], alpha, 1, to[1], end)
+      pass.dx = end.x - start.x
+      pass.dy = end.y - start.y
+      pass.inverse = 1 / (pass.dx ** 2 + pass.dy ** 2)
+    }
     for (let i = 0; i < count; i++) {
       delays[i] -= elapsed
       if (delays[i] > 0) continue
       const speed = state.speed, side = sides[i], radius = radii[i]
       const t = travel[i] += (.013 * speed - .113) * elapsed * (radius / .01)
-      const u = Math.abs(side) - c0.x, v = t - c0.y
-      const along = clamp((u * dx + v * dy) * inverse, 0, 1)
-      if ((u - along * dx) ** 2 + (v - along * dy) ** 2 < .0022 || t < .067 || t > .937) {
+      if (!glass.contains(t, side) || wiped(blades.opposed ? Math.abs(side) : side, t)) {
         sides[i] = (random() * 2 - 1) * .592
         travel[i] = random() * .867 + .077
         delays[i] = .24 + random() * .68
@@ -269,24 +371,46 @@ function rainGlass(native, resources) {
   }
 }
 
-export function wetWindscreen(native, resources) {
+export function wetWindscreen(native, resources, id) {
   const group = native.getObjectByName('Wipers')
   if (!group || !group.children.length) return null
+  const glass = id === 'clio' ? clioGlass : riveGlass
   let blades = null, rain = null, phase = 0, value = 0, frequency = 0
   function prepare(optical = false) {
-    blades ??= group.children.map(part => sweep(part, resources))
-    if (!optical) rain ??= rainGlass(native, resources)
+    blades ??= group.children.map(part => sweep(part, resources, glass))
+    if (!optical) rain ??= rainGlass(native, resources, glass)
   }
   function pose(at) {
     phase = at
     value = .5 - .5 * Math.cos(phase * TAU)
-    for (const blade of blades) blade.move(value)
+    for (let i = 0; i < blades.length; i++) blades[i].move(value)
   }
   return {
-    group, prepare, pose,
+    group, prepare, pose, opposed: !!glass.blades.opposed,
     // The optical pass takes its footprint from the same 3D keyframes as
     // the rubber, including its bow, contact width and opposed end caps.
-    get rubber() { return blades[group.children.findIndex(p => p.name === 'Blade_10')].keys },
+    station: (x, y, z, point) => screenStation(x, z, point, y, glass),
+    // RIVE packs both opposed rubbers into the same original primitive.
+    get rubber() {
+      return blades[group.children.findIndex(p => p.name === 'Blade_10')]?.keys
+    },
+    get bladeTracks() {
+      if (glass === riveGlass) {
+        const keys = this.rubber
+        return [-1, 1].map(side => ({ keys, side, onBlade: z => z * side > 0 }))
+      }
+      // The Clio has two parallel blades. The passenger blade crosses the
+      // centreline. Retain the seven rubber rings, excluding the metal arm.
+      return group.children.map(({ name }, i) => {
+        const { from, to } = glass.blades[name]
+        const step = (to[0] - from[0]) / 6
+        const onBlade = z => {
+          const k = Math.round((z - from[0]) / step)
+          return k >= 0 && k <= 6 && Math.abs(z - from[0] - k * step) < .004
+        }
+        return { keys: blades[i].keys, side: 1, onBlade }
+      })
+    },
     get phase() { return phase },
     get frequency() { return frequency },
     get swept() { return value },

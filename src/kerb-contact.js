@@ -3,13 +3,19 @@ import {Vector3} from 'three'
 // The smooth-road solver fits a plane to the central 174 mm of tread. A
 // 141 mm kerb can meet the rolling circle almost 290 mm ahead of the hub.
 // On those edges, solve vertical clearance at the actual arc instead.
-export function kerbContact(wheels,ground){
+export function kerbContact(wheels,ground,id='rive'){
   const hub=new Vector3(),up=new Vector3(),axle=new Vector3(),forward=new Vector3()
   const probe=new Vector3(),best=new Vector3(),lift=new Vector3()
   // Outer profile of the RIVE's rubber, from crown to shoulder. Both
   // axles share the same radial inset, with different section widths.
-  const widths=[0,1,1.134,1.298,1.417,1.471,1.528]
-  const inset=[0,0,.001,.008,.018,.029,.053]
+  // Clio 155/70 R13 stations follow SECTION in blender_src/clio/wheels.py.
+  // The crown extends 50 mm each way. The last inboard station is
+  // 9 mm deeper than the face with the moulded lettering.
+  const clio=id==='clio'
+  const widths=clio?[0,1,1.18,1.34,1.48,1.55]:[0,1,1.134,1.298,1.417,1.471,1.528]
+  const inset=clio?[0,0,.002,.010,.028,.051]:[0,0,.001,.008,.018,.029,.053]
+  const lateral=clio?1.55:1.53
+  const reach=clio?.264:.294
   let clearance
   function sample(net,side,along,r){
     probe.copy(hub).addScaledVector(axle,side).addScaledVector(forward,along)
@@ -25,8 +31,8 @@ export function kerbContact(wheels,ground){
     if(Math.abs(w.gap)>.002)return true
     for(let i=0;i<4;i++){
       probe.copy(hub).addScaledVector(up,-w.radius)
-        .addScaledVector(axle,(i&1?1:-1)*w.tread*1.53)
-        .addScaledVector(forward,i<2?.294:-.294)
+        .addScaledVector(axle,(i&1?1:-1)*w.tread*lateral)
+        .addScaledVector(forward,i<2?reach:-reach)
       if(Math.abs(net.height(probe.x,probe.z,hub.y)-probe.y)>.045)return true
     }
     return false
@@ -50,11 +56,12 @@ export function kerbContact(wheels,ground){
       clearance=-Infinity
       for(let j=1-widths.length;j<widths.length;j++){
         const k=Math.abs(j),side=Math.sign(j)*widths[k]*w.tread
-        const r=w.radius-inset[k]
+        const depth=clio&&k===5&&side*w.mountZ<0?.060:inset[k]
+        const r=w.radius-(clio?depth*w.radius/w.restRadius:depth)
         const low=-r*forward.y/Math.hypot(up.y,forward.y)
         const h=sample(net,side,low,r)
         for(let dir=-1;dir<=1;dir+=2){
-          let a=low,b=dir*Math.min(.294,r*.97)
+          let a=low,b=dir*Math.min(reach,r*.97)
           const top=sample(net,side,b,r)
           if(top-h<.038)continue
           for(let n=0;n<12;n++){

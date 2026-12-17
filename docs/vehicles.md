@@ -30,7 +30,15 @@ foreach ($name in 'build', 'traffic', 'driver', 'cabin', 'people', 'train') {
 
 ## Driving model
 
-[vehicles.js](../src/vehicles.js) loads the meshes and creates independent rigs. The exploration loader fetches only the original RIVE, driver, cabin and four civilian files. The full loader additionally supports `make('hatch')`, `make('super')` and the lower-detail versions of all three sports cars via a second argument of `true`. Availability in this factory does not imply a menu entry or an active race in exploration mode.
+[vehicles.js](../src/vehicles.js) loads the meshes and creates independent rigs. Exploration fetches the selected player model, the shared driver and four civilian files. Only the RIVE needs a separate cabin. The full loader also supports `make('hatch')`, `make('super')` and the reduced models via a second argument of `true`.
+
+### Renault Clio I Chipie
+
+Open `?car=clio&place=bridge&cockpit` for the red three-door on the bridge. The [hero model](../public/assets/vehicle_clio_chipie.glb) and [reduced model](../public/assets/vehicle_clio_chipie_lod.glb) come from the AM94 Blender project at `ad8035e`. The cloth, finish, driving characteristics and synthesized 1.2-litre engine sound are reconstructions. The front and rear tracks differ, and the body centre sits 114.5 mm ahead of the axle midpoint.
+
+[Clio controls](../src/clio_controls.js) transforms the original GLB vertex ranges for the gear gate, collar, gaiter, handbrake, pedals and rear blade. The right glove follows the moving handle in body space. The left stays on the rim. The drivetrain keeps running at 120 Hz while the hand reaches. A glance down and right reveals the mechanism, with the speed needle and cabin clock still live.
+
+Pass `player: 'clio'` in the exploration options below and use `new Driver(net, 'clio')` to match. The default is `'rive'`.
 
 ```js
 import { loadVehicles } from './vehicles.js'

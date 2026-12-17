@@ -221,14 +221,16 @@ export class Coachwork {
     const env=stage.skyIBL?probe:probe.mul(stage.ambientGain)
     const converted=new Map()
     stage.player.traverse(mesh=>{
-      if(!mesh.isMesh||(!/^01 |^13 /.test(mesh.material.name)&&!mesh.material.name.startsWith('RIVE · metal')))return
+      if(!mesh.isMesh)return
       const original=mesh.material
+      const glass=original.name==='Glass'||original.name.startsWith('13 ')
+      if(!glass&&original.name!=='Paint'&&!original.name.startsWith('01 ')&&!original.name.startsWith('RIVE · metal'))return
       let node=converted.get(original)
       if(!node){
         node=stage.renderer.library.fromMaterial(original)
         if(!node)return
         node.envNode=env
-        if(stage.reflections.glass&&original.name.startsWith('13 '))solarGlass(node,stage.optics)
+        if(stage.reflections.glass&&glass)solarGlass(node,stage.optics)
         converted.set(original,node)
       }
       mesh.material=node

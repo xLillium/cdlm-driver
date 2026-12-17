@@ -110,6 +110,7 @@ export class Controls {
     input.analog=keyTurn===0&&Math.abs(stick)>.01
     input.gamepadSteer=keyTurn===0&&!!pad
     input.lookBack=shift||value(pad,1)>.55
+    input.consoleView=this.keys.has('KeyI')
     input.lookX=-axis(pad?.axes[2]||0);input.lookY=axis(pad?.axes[3]||0)
     input.run=shift||value(pad,0)>.4
     input.moveZ=axis(pad?.axes[1]||0)

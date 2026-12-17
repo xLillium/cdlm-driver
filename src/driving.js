@@ -3,10 +3,13 @@ import {laneOffset} from './network.js'
 import {resetChassis,suspension,tyreInput,tyreSlip,wheelMotion} from './chassis-feel.js'
 export const HZ=120
 export const STEP=1/HZ
+export const DEFAULT_CAR='rive'
 
-// The handling profiles are original tunings, in kg, m, W and Nm. The RIVE's
-// wheelbase comes from its source model. Power, inertia and tyres are estimates.
+// The handling profiles are original tunings, in kg, m, W and Nm. The RIVE and
+// Clio dimensions come from their source models. Power, inertia and tyres are estimates.
 export const CARS={
+  // Chipie 1.2, 60 ch. The axle midpoint is 114.5 mm behind the body centre.
+  clio:{name:'CLIO I CHIPIE',class:'Citadine 1.2',base:2.472,mass:825,track:1.358,rearTrack:1.324,front:.61,height:.485,power:44130,grip:.91,drive:1,steer:.64,red:6100,ratios:[3.73,2.05,1.32,.97,.76],diff:4.07,radius:.274,width:1.616,half:1.8545,offset:.1145,drag:.33},
   rive:{name:'RIVE 37 GT',class:'Grand tourisme',base:2.613,mass:1460,track:1.59,front:.51,height:.49,power:302000,grip:1.15,drive:.13,steer:.64,red:7550,ratios:[3.58,2.24,1.58,1.19,.96,.78],diff:3.74,radius:.344,width:1.89,half:2.22,drag:.385},
   hatch:{name:'SILEX R2',class:'Rallye',base:2.5,mass:1185,track:1.57,front:.58,height:.53,power:219000,grip:1.09,drive:.53,steer:.695,red:7900,ratios:[3.30,2.32,1.72,1.31,1.06,.899],diff:4.15,radius:.324,width:1.89,half:2.06,drag:.456},
   super:{name:'SILLAGE V10',class:'Supercar',base:2.75,mass:1512,track:1.68,front:.43,height:.41,power:478000,grip:1.29,drive:.27,steer:.602,red:8650,ratios:[3.39,2.27,1.67,1.29,1.07,.90,.76],diff:3.68,radius:.349,width:2.04,half:2.315,drag:.365}
@@ -15,6 +18,7 @@ const G=9.81
 const ZERO={gas:0,brake:0,hand:0,steer:0}
 const EMPTY=[]
 const sq=x=>x*x
+const axleTrack=(car,front)=>front?car.track:(car.rearTrack??car.track)
 
 // Keep the full-lock angle and analogue pilot calibration. Unwind the wheel
 // quickly after a tap, especially when catching a slide in the other direction.
@@ -29,7 +33,7 @@ export function steeringResponse(d,input,speed,dt,limit){
 }
 
 export class Driver {
-  constructor(map,id='rive'){
+  constructor(map,id=DEFAULT_CAR){
     this.map=map
     this.id=id;this.car=CARS[id]
     this.event=()=>{}
@@ -43,14 +47,15 @@ export class Driver {
     this.place({x:this.x,z:this.z,yaw:this.yaw})
   }
   park(){
-    this.ax=this.ay=this.pitch=this.roll=this.shift=this.skid=this.slip=this.inputSteer=0
+    this.ax=this.ay=this.pitch=this.roll=this.shift=this.shiftCut=this.shiftDir=this.skid=this.slip=this.inputSteer=0
+    this.pedalBrake=this.clutch=0
     resetChassis(this)
   }
   place(p){
     this.x=p.x;this.z=p.z;this.yaw=p.yaw??0
     this.y=this.map.height(p.x,p.z,p.y)
     this.speed=0;this.v=0;this.omega=0
-    this.steer=0;this.gear=1;this.rpm=990;this.reverseTimer=0
+    this.steer=0;this.gear=1;this.rpm=this.id==='clio'?810:990;this.reverseTimer=0
     this.throttle=0;this.brake=0;this.hand=0
     this.roadPitch=0;this.roadRoll=0
     this.park()
@@ -77,11 +82,12 @@ export class Driver {
     this.event('reset',reason)
   }
   scan(snap=false){
-    const c=this.car,half=c.track/2,sz=Math.sin(this.yaw),cz=Math.cos(this.yaw)
+    const c=this.car,sz=Math.sin(this.yaw),cz=Math.cos(this.yaw)
     const speed=Math.abs(this.speed),gate=smooth(.3,3.8,speed)
     this.grit=this.stone=0
     let wet=0,rough=0,on=0,hit=0
     for(let i=0;i<4;i++){
+      const half=axleTrack(c,i<2)*.5
       const a=i<2?c.base*.5:-c.base*.5, l=i%2?-half:half
       const x=this.x-sz*a-cz*l, z=this.z-cz*a+sz*l
       const w=this.map.sample(x,z,this.y,this.wheels[i])
@@ -100,7 +106,7 @@ export class Driver {
     const a=this.wheels[0].y,b=this.wheels[1].y,d=this.wheels[2].y,e=this.wheels[3].y
     const center=(a+b+d+e)*.25
     const slope=clamp(Math.atan2((a+b-d-e)*.5,c.base),-.27,.27)
-    const bank=clamp(Math.atan2((b+e-a-d)*.5,c.track),-.15,.15)
+    const bank=clamp(Math.atan2(b+e-a-d,c.track+axleTrack(c,false)),-.15,.15)
     if(snap||!speed&&Math.abs(this.y-center)+Math.abs(this.roadPitch-slope)+Math.abs(this.roadRoll-bank)<.00001){
       this.roadPitch=slope;this.roadRoll=bank;this.y=center
     }else{
@@ -117,34 +123,42 @@ export class Driver {
     const gas=input.gas||0,stop=input.brake||0
     if(stop>.15&&gas<.1&&this.speed<.48&&this.gear>0){
       this.reverseTimer+=dt
-      if(this.reverseTimer>.22){this.gear=-1;this.reverseTimer=0}
-    }else if(gas>.12&&this.gear<0&&this.speed>-.85){this.gear=1;this.reverseTimer=0}
+      if(this.reverseTimer>.22){this.gear=-1;this.reverseTimer=0;this.shift=.135;this.shiftDir=-1}
+    }else if(gas>.12&&this.gear<0&&this.speed>-.85){this.gear=1;this.reverseTimer=0;this.shift=.135;this.shiftDir=1}
     else this.reverseTimer=0
     const reverse=this.gear<0
     const previous=this.throttle
     this.throttle=damp(previous,reverse?stop:gas,19,dt)
     this.torqueRoll=this.torqueRoll*Math.exp(-dt*7)+(this.throttle-previous)*.019
     this.brake=reverse?gas:stop
+    this.pedalBrake=damp(this.pedalBrake,this.brake,24,dt)
     this.hand=damp(this.hand,input.hand||0,27,dt)
     const shaft=speed*60*c.diff/(2*Math.PI*c.radius)
     let rpm=shaft*(reverse?3.45:c.ratios[this.gear-1])
     this.shift=Math.max(0,this.shift-dt)
+    this.shiftCut=Math.max(0,this.shiftCut-dt)
+    if(!this.shift)this.shiftDir=0
     if(!reverse&&this.shift<=0){
       if(rpm>c.red*.945&&this.gear<c.ratios.length){
-        this.gear++;this.shift=.135
+        this.gear++;this.shift=this.shiftCut=.135;this.shiftDir=1
         this.shiftImpulse=this.throttle*(this.gear===2?1:.82)
         this.event('shift',1)
       }else if(this.gear>1&&rpm<(this.throttle>.72?.54:.32)*c.red&&shaft*c.ratios[this.gear-2]<c.red*.88){
-        this.gear--;this.shift=.11
+        this.gear--;this.shift=this.shiftCut=.11;this.shiftDir=-1
         this.event('shift',-1)
       }
     }
-    const idle=935+Math.sin(this.elapsed*11)*24+this.throttle*1350
+    const shiftClutch=this.shift>0?Math.sin(Math.PI*clamp(this.shift/.135,0,1)):0
+    const idleClutch=!this.parked?(1-smooth(.15,1.6,speed))*(1-smooth(.05,.45,this.throttle)):0
+    const targetClutch=Math.max(shiftClutch,idleClutch)
+    this.clutch=damp(this.clutch,targetClutch,targetClutch>this.clutch?28:16,dt)
+    const clio=this.id==='clio'
+    const idle=(clio?810:935)+Math.sin(this.elapsed*11)*(clio?16:24)+this.throttle*(clio?1150:1350)
     const target=Math.min(c.red+100,Math.max(idle,rpm)+this.skid*this.throttle*550)
     this.rpm=damp(this.rpm,target,this.shift?18:13,dt)
     const power=c.power*(.58+.42*Math.sin(clamp(this.rpm/c.red,0,1.1)*1.95))
     const pull=Math.min(this.id==='super'?13.2:10.4,power*.9/(c.mass*Math.max(5,speed)))
-    return (reverse?-1:1)*pull*this.throttle*(this.shift>.055?.18:1)*(rpm>c.red||reverse&&speed>15?0:1)
+    return (reverse?-1:1)*pull*this.throttle*(this.shiftCut>.055?.18:1)*(rpm>c.red||reverse&&speed>15?0:1)
   }
   step(input=ZERO,rain=0,others=EMPTY){
     const dt=STEP,c=this.car
@@ -172,7 +186,7 @@ export class Driver {
     const brake=this.brake*12.7*sign
     for(let i=0;i<4;i++){
       const front=i<2, left=i%2===0, w=this.wheels[i]
-      const a=front?lf:-lr,b=(left?1:-1)*c.track*.5
+      const a=front?lf:-lr,b=(left?1:-1)*axleTrack(c,front)*.5
       const load=(front?fz:1-fz)*(.5+(left?-1:1)*latTransfer)
       const grip=w.asphalt?c.grip:w.curb?.91:w.gravel?.76:this.id==='hatch'?.82:.61
       const coefficient=grip*(1-rain*(w.asphalt?.32:.20))*(this.water?.55:1)
@@ -278,7 +292,7 @@ export class Driver {
     const radius=car.width*.48
     const reach=car.half-radius
     for(let i=-1;i<=1;i++){
-      const a=i*reach,x=this.x-s*a,z=this.z-c*a
+      const a=i*reach+(car.offset??0),x=this.x-s*a,z=this.z-c*a
       const walls=map.walls.at(x,z),trees=map.trees.at(x,z)
       for(let j=0;j<walls.length;j++){
         const seg=walls[j]

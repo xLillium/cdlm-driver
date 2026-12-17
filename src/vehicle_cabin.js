@@ -130,12 +130,19 @@ export function cabinBatches(body,rig,mirrors,resources){
   const hardware=assemble(body,resources,[...trim,...surfaces(body).filter(m=>m.material===frame)],false)
   const limit=seats.reduce((s,p)=>s+indexCount(p),0)
   const hood=clothes.reduce((s,p)=>s+indexCount(p),limit)
+  let enabled=true
   return {
     inside,hardware,
     update(state){
-      if(inside)inside.mesh.geometry.drawRange.count=state.parked?limit:state.cockpit?hood:inside.n
+      if(!inside)return
+      const count=state.parked?limit:state.cockpit?hood:inside.n
+      inside.mesh.geometry.drawRange.count=count
+      // The Clio's seats are in its GLB. There is nothing left to draw
+      // in the driver batch once the player steps outside.
+      inside.mesh.visible=enabled&&count>0
     },
     enable(on){
+      enabled=on
       inside?.enable(on)
       hardware?.enable(on)
     },

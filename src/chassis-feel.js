@@ -83,7 +83,7 @@ export function tyreSlip(d,i,request,capacity,along,lock,dt){
 export function wheelMotion(d){
   const c=d.car,rive=d.id==='rive',s=Math.sin(d.steer),co=Math.cos(d.steer)
   for(let i=0;i<4;i++){
-    const front=i<2,half=rive?(front?.797:.82):c.track*.5
+    const front=i<2,half=rive?(front?.797:.82):(front?c.track:(c.rearTrack??c.track))*.5
     const radius=rive?(front?.345:.361):c.radius
     const u=d.speed+d.omega*(i%2?half:-half)
     const along=front?u*co+(d.v+d.omega*c.base*.5)*s:u
@@ -94,8 +94,9 @@ export function wheelMotion(d){
 }
 
 export function suspension(d,dt){
-  const c=d.car,k=d.id==='hatch'?158:211
-  const slope=c.base*.5*Math.tan(d.roadPitch),bank=c.track*.5*Math.tan(d.roadRoll)
+  const c=d.car,clio=d.id==='clio',k=clio?136:d.id==='hatch'?158:211
+  const rearTrack=c.rearTrack??c.track
+  const slope=c.base*.5*Math.tan(d.roadPitch),crossfall=.5*Math.tan(d.roadRoll)
   const {hub,hubVel,deflection,compression,vel}=d
   if(!d.speed&&!d.ax&&!d.ay){
     for(let i=0;i<4;i++)compression[i]=deflection[i]=vel[i]=hub[i]=hubVel[i]=0
@@ -106,6 +107,7 @@ export function suspension(d,dt){
   // Fast tyre mode filters the contact footprint before the sprung mass
   // sees it. Keep the two axle pairs simultaneous for the anti-roll bars.
   for(let i=0;i<4;i++){
+    const bank=(i<2?c.track:rearTrack)*crossfall
     const plane=d.y+(i<2?slope:-slope)+(i%2?bank:-bank)
     const contour=clamp(d.wheels[i].y-plane,-.095,.095)
     hubVel[i]+=(5700*(d.roadInput[i]-hub[i])-74*hubVel[i])*dt
@@ -133,11 +135,14 @@ export function suspension(d,dt){
   }
   const fl=deflection[0],fr=deflection[1],rl=deflection[2],rr=deflection[3]
   d.pitch=clamp((rl+rr-fl-fr)*.5/c.base,-.078,.065)
-  d.roll=clamp((fl+rl-fr-rr)*.5/c.track,-.073,.073)
+  d.roll=clamp((fl+rl-fr-rr)/(c.track+rearTrack),-.073,.073)
   // As one end packs onto its stops, pitch about that axle. The lowest
   // trim on the RIVE sits 107 mm above the ground at rest.
   const pitch=Math.abs(d.pitch),roll=Math.abs(d.roll)
-  const clearance=Math.max(2.22*pitch+.65*roll-(d.pitch<0?.108:.098),2.03*pitch+.85*roll-.108)
+  // The Clio’s axle centre lies aft of the body centre. Select the lower
+  // end of its envelope and retain the measured 120 mm floor clearance.
+  const clearance=clio?(c.half+(d.pitch<0?c.offset:-c.offset))*pitch+c.width*.5*roll-.120:
+    Math.max(2.22*pitch+.65*roll-(d.pitch<0?.108:.098),2.03*pitch+.85*roll-.108)
   const heave=-(fl+fr+rl+rr)*.25
   const blend=Math.max(0,.018-Math.abs(heave-clearance))
   d.heave=Math.max(clearance,heave)+blend*blend/.072

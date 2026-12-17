@@ -100,6 +100,7 @@ export class CameraRig {
   driving(dt,pose,d,model,input=neutral,traffic=null){
     const {cam,mode}=this
     const cockpit=mode===2,onboard=cockpit||mode===1,wide=mode===3
+    const chipie=cockpit&&model.spec?.id==='clio'
     const speed=Math.abs(d.speed||0),ax=d.ax||0,ay=d.ay||0,steer=d.steer||0
     const omega=d.omega||0,slip=d.slip||0
     const live=this.dynamic&&!!(speed||ax||ay)
@@ -111,8 +112,13 @@ export class CameraRig {
     this.surge=snap?surge:damp(this.surge,surge,10,dt)
     const force=this.surge,push=this.flow
     const lastOrbit=this.orbit,lastLook=this.look
-    this.orbit=damp(this.orbit,input.lookBack?Math.PI:(input.lookX||0)*2.12,12,dt)
-    this.look=damp(this.look,input.lookY||0,14,dt)
+    // Keep the road steady during a shift. A deliberate glance can reach
+    // the console via keyboard, a downward drag, or the right stick.
+    const glance=chipie&&input.consoleView&&!input.lookBack
+    const down=input.lookY||0
+    this.orbit=damp(this.orbit,input.lookBack?Math.PI:glance?-.89:(input.lookX||0)*2.12,glance?9:12,dt)
+    this.look=damp(this.look,glance?2.32:chipie&&down>0?down*2.32:down,glance?9:14,dt)
+    const lean=chipie?smooth(.26,2.32,this.look)*smooth(.05,.81,-this.orbit):0
     // Measure only the player's damped pan, including its return to centre.
     // Heading, apex anticipation and suspension remain part of reprojection.
     this.manualAngular=dt>0?Math.hypot(this.orbit-lastOrbit,(this.look-lastLook)*(onboard?.44:.15))/dt:0
@@ -164,6 +170,10 @@ export class CameraRig {
         pos.x+=clamp(swing*.029+side*.36+.009*left,-.03,.03)
         pos.y+=clamp(drop-Math.min(0,drop)*brace*.42-.011*left,-.023,.017)
         pos.z+=clamp(mix(lag*.054,.031,brace*.94)+shift*.009,-.045,.032)
+        // Lean over the tunnel to look past the right shoulder and sleeve.
+        // Only a down-and-right glance moves the eye out of the seat box.
+        pos.x+=lean*.154
+        pos.z-=lean*.145
       }else{
         pos.x+=clamp(side*.48,-.018,.018)
         pos.y+=clamp(vertical*.52,-.018,.025)
@@ -175,6 +185,7 @@ export class CameraRig {
       // even a fully braced eye runs out of horizontal field at 16:9.
       // Ease into the wider sightline with the gaze, before full lock.
       if(cockpit)fov=mix(fov,Math.max(fov,80.5),smooth(.03,.147,lead))
+      if(lean)fov=mix(fov,78,lean)
       // Isolate head rotation from the high-frequency travel of the seat.
       // Below shutter opening speed keep this pair below .12 rad/s combined.
       const limit=dt*(.081+.51*smooth(11.12,19,speed))
@@ -182,7 +193,7 @@ export class CameraRig {
       const bank=(d.roadRoll||0)*.73+roll*.48-swing*(cockpit?.028:.012)
       this.nod=snap?nod:this.nod+clamp(damp(this.nod,nod,12,dt)-this.nod,-limit,limit)
       this.bank=snap?bank:this.bank+clamp(damp(this.bank,bank,12,dt)-this.bank,-limit,limit)
-      cam.quaternion.setFromEuler(euler.set(this.nod-(cockpit?.055:.038)-this.look*.44,
+      cam.quaternion.setFromEuler(euler.set(this.nod-(chipie?.121:cockpit?.055:.038)-this.look*.44,
         pose.yaw+this.orbit+lead,this.bank,'YXZ'))
       cam.near=.023
     }else{
