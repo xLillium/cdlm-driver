@@ -444,11 +444,13 @@ export class Loire {
     // Do not pay for both auxiliary cameras in one frame unless the view
     // changes abruptly (a cut, teleport, changed water level or weather).
     const interval=(low?6:high?2:3)+(stage.mirrorFrame===stage.frame?1:0)
+    const elapsed=stage.time-image.time
+    const fresh=stage.backend==='WebGPU'&&stage.budget.live&&elapsed>=0?elapsed<interval/60-1e-6:stage.frame-image.frame<interval
     const weather=stage.dusk+stage.rain+stage.overcast+stage.hour*3
     const force=Math.abs(weather-this.lastWeather)>.156||Math.abs(this.level.value.x-h)>(main?0:.094)||
       this.level.value.y!==(main?RIVER_SLOPE:0)||
       Math.abs(this.lastSun-stage.daylight.utc)>.125
-    if(!force&&!stage.budget.cut&&stage.frame-image.frame<interval&&image.strength.value&&
+    if(!force&&!stage.budget.cut&&fresh&&image.strength.value&&
        !image.moved(3.4,.986))return
     if(!stage.budget.claim(WATER))return
     this.level.value.set(h,main?RIVER_SLOPE:0)

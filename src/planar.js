@@ -23,7 +23,7 @@ export class PlanarImage {
     this.lastPos=new T.Vector3(1e6,1e6,1e6)
     this.lastDirection=new T.Vector3()
     this.hidden=[];this.standIns=[]
-    this.frame=-500;this.changed=true
+    this.frame=-500;this.time=-Infinity;this.changed=true
     stage.renderer.initRenderTarget(this.target)
   }
   sample(pos,perturb,rough,ambient){
@@ -100,6 +100,7 @@ export class PlanarImage {
       renderer.setRenderTarget(target)
       renderer.render(scene,eye)
       this.frame=stage.frame
+      this.time=stage.time
       this.strength.value=1
     }finally{
       renderer.setRenderTarget(old)

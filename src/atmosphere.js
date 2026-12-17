@@ -110,6 +110,7 @@ export class Atmosphere {
       this.quad=volumeQuad(volume,this.stripe,this.eye,this.drift,low?47:stage.quality==='ultra'?88:69)
     }
     this.progress=-1
+    this.stale=0
     this.focus=new T.Vector2(1e6,1e6)
     this.lighting=lighting
     this.older=texture(this.maps[0].texture)
@@ -199,32 +200,41 @@ export class Atmosphere {
     const dt=time-this.elapsed.value
     this.celestial.update(stage.daylight)
     const eye=scratch.set(camera.position.x,camera.position.z)
-    // Freeze the ray direction for all 96 stripes. A cut invalidates both
-    // endpoints, including any partially written lighting attachment.
-    let reset=this.progress<0||eye.distanceToSquared(this.focus)>265**2
+    // Freeze the ray direction for all 96 stripes. A lighting or weather cut
+    // invalidates both endpoints immediately; during live driving, a pure
+    // spatial teleport keeps streaming the current sky and catches up on the
+    // next stripe cycle instead of raymarching all 96 stripes in one frame.
+    let moved=eye.distanceToSquared(this.focus)>265**2
+    let skyReset=this.progress<0
     if(this.beam){
       // Compare successive frames for cuts, not the accumulated change
       // during a smooth preset transition. Refresh once when it settles.
       const turn=this.lastSun.distanceToSquared(stage.sunVector)
       const settled=turn===0&&maps[0].beam.distanceToSquared(stage.sunVector)>.035**2
-      reset||=turn>.064**2||settled||this.lastEye.distanceToSquared(camera.position)>32**2||
+      moved||=this.lastEye.distanceToSquared(camera.position)>32**2
+      skyReset||=turn>.064**2||settled||
         Math.abs(stage.overcast-this.lastCover)>.24||Math.abs(stage.rain-this.lastRain)>.24
       this.lastEye.copy(camera.position)
       this.lastSun.copy(stage.sunVector)
       this.lastCover=stage.overcast;this.lastRain=stage.rain
+    }
+    const live=!!this.beam&&stage.streaming&&dt>0
+    if(live&&moved&&!skyReset)this.stale=3
+    const reset=skyReset||(!live&&(moved||this.stale>0))
+    if(this.beam&&!reset&&dt===0){
       // Repeated still frames must not advance the interpolation between
       // two earlier wind positions, even if a stripe was in progress.
-      if(!reset&&dt===0){
-        this.clouds.update(stage,this.flowTime,this.cover.value)
-        skyIBL?.update(0)
-        return
-      }
+      this.clouds.update(stage,this.flowTime,this.cover.value)
+      skyIBL?.update(0)
+      return
     }
     const width=size/stripes
     const job=reset?maps[0]:maps[2]
     this.elapsed.value=time
     if(reset||this.progress===0){
       this.focus.copy(eye)
+      if(reset)this.stale=0
+      else if(this.stale>0)this.stale--
       if(this.beam){
         job.beam.copy(stage.sunVector)
         this.beam.value.copy(job.beam)
