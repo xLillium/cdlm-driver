@@ -8,7 +8,7 @@ import {parseGlb} from '../pipeline/landmarks.mjs'
 import {RoadNetwork} from '../src/network.js'
 import {STREET_LAYER,CAPTURE_LAYER} from '../src/survey.js'
 import {Practicals} from '../src/night-craft.js'
-import {ClusteredLights,active,clusterIndex} from '../src/clustered-lights.js'
+import {ClusteredLights,active,clusterIndex,lightCandidates} from '../src/clustered-lights.js'
 import {formFactor,ggxFit} from '../src/ltc-lights.js'
 import {appendShadows,blockers,blocked,sector} from '../src/practical-shadows.js'
 
@@ -243,6 +243,36 @@ test('16 by 9 frustum tiles stay contiguous across exponential depth slices',()=
     cells.add(id)
   }
   assert.equal(cells.size,16*9*21)
+})
+
+test('camera cull keeps tangent lights in survey order across every depth slice',()=>{
+  const camera=new PerspectiveCamera()
+  camera.position.set(1321,53,-892)
+  camera.lookAt(1240,22,-1050)
+  camera.updateMatrixWorld()
+  for(const focal of [{x:.7,y:1.24},{x:2.7,y:1.35}]){
+    const entries=[],expected=[]
+    function lamp(x,y,z,r,keep){
+      const p=new V(x,y,-z).applyMatrix4(camera.matrixWorld)
+      if(keep)expected.push(entries.length/16)
+      entries.push(p.x,p.y,p.z,r,...Array(12).fill(0))
+    }
+    lamp(0,0,-12,1,false)
+    lamp(0,0,-2,2,true)
+    for(let i=0;i<21;i++){
+      const far=2**((i+1)/3),near=i===0?0:2**(i/3)
+      for(const sign of [-1,1]){
+        lamp(sign*(far/focal.x+.5),0,near,.5,true)
+        lamp(0,sign*(far/focal.y+.5),near,.5,true)
+        lamp(sign*400,0,near,2,false)
+      }
+    }
+    lamp(0,0,135,7,true)
+    lamp(0,0,136,7,false)
+    const ids=new Uint32Array(entries.length/16)
+    const n=lightCandidates(new Float32Array(entries),camera.matrixWorldInverse,focal,ids)
+    assert.deepEqual([...ids.subarray(0,n)],expected)
+  }
 })
 
 test('LTC integrates solid angle and clips the visible and transformed horizons',async()=>{

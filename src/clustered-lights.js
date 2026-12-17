@@ -1,5 +1,5 @@
 import {Matrix4,Vector2,StorageBufferAttribute,Group,Mesh,MeshBasicNodeMaterial} from 'three/webgpu'
-import {Fn,If,Loop,storage,uniform,renderGroup,wgslFn,instanceIndex,positionView,positionWorld,
+import {Fn,If,Loop,storage,uniform,uniformArray,renderGroup,wgslFn,instanceIndex,positionView,positionWorld,
   cameraPosition,cameraWorldMatrix,cameraProjectionMatrix,normalWorld,roughness,diffuseContribution,specularColorBlended,
   clearcoat,clearcoatNormalView,clearcoatRoughness,vec2,vec3,vec4,uint,float,dot,smoothstep,fwidth} from 'three/tsl'
 import {spectrum} from './practical-survey.js'
@@ -32,19 +32,40 @@ fn clusterBounds(id:u32,focal:vec2f)->mat3x3f{
   return mat3x3f(a,b,(b-a)*.5);
 }`)
 
+// Reject unreachable survey lights once per camera change instead of in
+// every one of the 3,024 cluster loops. A sphere crossing a slice may reach
+// the full width of its far plane, even at depth zero in the first slice.
+// Round the slice ratio up and pad for the GPU's float32 view transform.
+export function lightCandidates(entries,view,focal,indices){
+  const m=view.elements
+  let count=0
+  for(let i=0;i<entries.length;i+=16){
+    const x=entries[i],y=entries[i+1],z=entries[i+2],radius=entries[i+3]+.025
+    const depth=-(m[2]*x+m[6]*y+m[10]*z+m[14])
+    if(depth+radius<0||depth-radius>128)continue
+    const far=Math.min(128,Math.max(1,depth+radius)*1.26)
+    if(Math.abs(m[0]*x+m[4]*y+m[8]*z+m[12])>far/focal.x+radius)continue
+    if(Math.abs(m[1]*x+m[5]*y+m[9]*z+m[13])>far/focal.y+radius)continue
+    indices[count++]=i/16
+  }
+  return count
+}
+
 // Every cluster owns a disjoint list sized for the complete survey. No
 // atomics, overflow fallback or nondeterministic light order. Reject the
 // back half of a panel's bounding sphere before the fragment workload.
-function culling(buffer,offset,count,view,focal){
+function culling(buffer,offset,count,view,focal,candidates,live){
   const records=storage(buffer,'vec4',buffer.count)
+  const indices=uniformArray(candidates,'uint')
   return Fn(()=>{
     const cell=instanceIndex
     const box=bounds(cell,focal).toVar()
     const lo=box[0],hi=box[1],size=box[2]
     const head=cell.mul(count+1).add(offset),total=uint(0).toVar()
     const areas=uint(0).toVar()
-    Loop({start:uint(0),end:uint(count),type:'uint',condition:'<'},({i})=>{
-      const id=i.mul(4)
+    Loop({start:uint(0),end:live,type:'uint',condition:'<'},({i})=>{
+      const source=indices.element(i).toVar()
+      const id=source.mul(4)
       const light=records.element(id).toVar()
       const p=view.mul(vec4(light.xyz,1)).xyz
       const gap=p.sub(p.clamp(lo,hi))
@@ -59,7 +80,7 @@ function culling(buffer,offset,count,view,focal){
           // One vector fetch suffices for the fragment's sphere test.
           // Reserve 64 metres per index. At this survey's size the
           // fractional range retains sub-two-millimetre precision.
-          records.element(head.add(1).add(total)).assign(vec4(light.xyz,float(i).mul(64).add(light.w)))
+          records.element(head.add(1).add(total)).assign(vec4(light.xyz,float(source).mul(64).add(light.w)))
           total.addAssign(1)
           If(axis.w.greaterThan(0),()=>{areas.addAssign(1)})
         })
@@ -290,7 +311,10 @@ export class ClusteredLights {
     values.set(coefficients,data.length)
     const buffer=new StorageBufferAttribute(values,4)
     this.data=storage(buffer,'vec4',buffer.count).setName('practicals').toReadOnly()
-    this.pass=culling(buffer,this.offset,survey.lights.length,this.view,this.focal)
+    this.entries=values.subarray(0,survey.lights.length*16)
+    this.candidates=new Uint32Array(Math.max(1,survey.lights.length))
+    this.live=uniform(0,'uint')
+    this.pass=culling(buffer,this.offset,survey.lights.length,this.view,this.focal,this.candidates,this.live)
     this.stage=stage
     const context=stage.renderer.contextNode.value
     const {getGI}=context
@@ -347,6 +371,7 @@ export class ClusteredLights {
       this.view.value.equals(camera.matrixWorldInverse))return
     this.view.value.copy(camera.matrixWorldInverse)
     this.focal.value.set(p[0],p[5])
+    this.live.value=lightCandidates(this.entries,this.view.value,this.focal.value,this.candidates)
     renderer.compute(this.pass)
     this.populated=true
   }
