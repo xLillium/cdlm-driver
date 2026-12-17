@@ -24,14 +24,102 @@ export function indexControls(net){
   }
   projected(171599815,'give_way',23.99,288.49,'left')
   projected(338056550,'stop',18.5,287.62,'levée')
+  const ringYield=(w,station,dir)=>{
+    const existing=w.controls.find(c=>(c.kind==='give_way'||c.kind==='stop')&&(c.dir===dir||!c.dir)&&Math.abs(c.s-station)<14)
+    if(existing){
+      if(existing.kind==='give_way'&&!existing.rule)existing.rule='ring'
+      return
+    }
+    const p=w.route.at(clamp(station,0,w.route.length))
+    w.controls.push({id:'local-'+w.id+(dir<0?'-rev':''),kind:'give_way',x:p.x,z:p.z,dir,s:p.s,yaw:p.yaw,rule:'ring'})
+  }
   for(const w of net.map.ways){
-    if(!w.one||w.ring||w.controls.length)continue
+    if(w.ring||!w.route)continue
     const last=net.nodes.get(w.ns.at(-1))
-    if(last?.out.some(e=>e.way.ring)){
-      const p=w.route.at(w.route.length-3)
-      projected(w.id,'give_way',p.x,p.z,'ring')
+    if(last?.out.some(e=>e.way.ring))ringYield(w,Math.max(0,w.route.length-3),1)
+    if(!w.one){
+      const first=net.nodes.get(w.ns[0])
+      if(first?.out.some(e=>e.way.ring))ringYield(w,Math.min(3,w.route.length),-1)
     }
   }
+}
+
+const yawA={},yawB={},nearScratch={},atScratch={}
+function linkYaw(link,atEnd){
+  const route=link.way?.route
+  if(!route)return link.yaw
+  const span=Math.min(8,Math.max(.5,link.len))
+  const a=atEnd?route.at(link.to-link.direction*span,0,yawA):route.at(link.from,0,yawA)
+  const b=atEnd?route.at(link.to,0,yawB):route.at(link.from+link.direction*span,0,yawB)
+  const dx=b.x-a.x,dz=b.z-a.z
+  return dx*dx+dz*dz>.0025?Math.atan2(-dx,-dz):link.yaw
+}
+
+// Resolve genuine surveyed turns and roundabout exits along a routed link list.
+// Single-continuation curves (one legal exit) never trigger false turn signals.
+export function turnSignals(path,links,net,inbound=null,inboundLen=0){
+  if(!path||!links?.length)return []
+  const events=[]
+  let cumS=inbound?inboundLen:0
+  const start=inbound?-1:0
+  for(let i=start;i<links.length-1;i++){
+    const e=i<0?inbound:links[i],q=links[i+1]
+    if(i>=0)cumS+=e.len
+    const node=e.end
+    if(!node||q.start!==node||q.end===e.start)continue
+    let choices=0
+    for(let j=0;j<node.out.length;j++){
+      const c=node.out[j]
+      if(c.end!==e.start&&(!net?.allowed||net.allowed(e,c)))choices++
+    }
+    if(choices<=1)continue
+    let side=0
+    const ring=!!e.way.ring
+    if(ring&&!q.way.ring){
+      side=1
+    }else if(!ring&&!q.way.ring){
+      const inYaw=linkYaw(e,true),outYaw=linkYaw(q,false)
+      const delta=angle(outYaw-inYaw),absD=Math.abs(delta)
+      if(absD>=.42){
+        let minOther=Infinity
+        for(let j=0;j<node.out.length;j++){
+          const c=node.out[j]
+          if(c===q||c.end===e.start||(net?.allowed&&!net.allowed(e,c)))continue
+          const otherD=Math.abs(angle(linkYaw(c,false)-inYaw))
+          if(otherD<minOther)minOther=otherD
+        }
+        const throughBend=absD<.62&&absD<=minOther+.12
+        const namedThrough=!!(e.way.name&&e.way.name===q.way.name&&absD<.72&&absD<minOther-.15)
+        if(!throughBend&&!namedThrough)side=delta>0?-1:1
+      }
+    }
+    if(!side)continue
+    const lo=Math.max(0,cumS-22),hi=Math.min(path.length,cumS+22)
+    const hit=path.nearest(node.x,node.z,lo,hi,nearScratch)
+    if(!hit||hit.dist>10||hit.s<1)continue
+    const prev=events.at(-1)
+    if(prev&&Math.abs(hit.s-prev.s)<6){
+      prev.side=side;prev.s=hit.s;prev.ring=ring
+    }else{
+      events.push({s:hit.s,side,ring})
+    }
+  }
+  return events
+}
+
+export function activeSignal(turns,s,speed){
+  if(!turns||!turns.length)return 0
+  let active=0
+  for(let i=0;i<turns.length;i++){
+    const t=turns[i]
+    if(s>t.s+7.5)continue
+    const lead=t.ring?Math.min(20,12+speed*.9):clamp(24+speed*1.45,24,42)
+    if(s>=t.s-lead){
+      active=t.side
+      if(s<=t.s+2)return active
+    }else break
+  }
+  return active
 }
 
 export function crossings(path){
@@ -40,9 +128,9 @@ export function crossings(path){
     if(!p.way||seen.has(p.way))continue
     seen.add(p.way)
     for(const m of p.way.controls??[]){
-      const n=path.nearest(m.x,m.z)
+      const n=path.nearest(m.x,m.z,0,path.length,nearScratch)
       if(n.dist>3.9)continue
-      const at=path.at(n.s)
+      const at=path.at(n.s,0,atScratch)
       if(m.dir&&Math.cos(at.yaw-m.yaw)*m.dir<.24)continue
       if(events.some(e=>Math.abs(e.s-n.s)<2&&e.kind===m.kind))continue
       events.push({...m,s:n.s,yaw:at.yaw,x:at.x,z:at.z,y:at.y})
@@ -61,15 +149,19 @@ function conflict(control,q,d){
   const dx=control.x-q.x,dz=control.z-q.z
   const distance2=dx*dx+dz*dz
   if(distance2>56*56)return false
-  const forward=-Math.sin(q.yaw)*dx-Math.cos(q.yaw)*dz
+  const movingBack=q.speed<-.25
+  const vx=movingBack?Math.sin(q.yaw):-Math.sin(q.yaw)
+  const vz=movingBack?Math.cos(q.yaw):-Math.cos(q.yaw)
+  const forward=vx*dx+vz*dz
   if(forward< -3.1)return false
-  const across=Math.cos(q.yaw)*dx-Math.sin(q.yaw)*dz
-  const delta=Math.abs(angle(q.yaw-control.yaw))
+  const across=-vz*dx+vx*dz
+  const heading=movingBack?angle(q.yaw+Math.PI):q.yaw
+  const delta=Math.abs(angle(heading-control.yaw))
   if(delta<.53)return false
-  const travel=forward/Math.max(1,q.speed)
+  const travel=forward/Math.max(1,Math.abs(q.speed))
   if(travel>3.2||travel<-.6)return false
-  const way=q.route?.at(q.s,0,controlPoint)?.way
-  const id=way?.id??q.road?.way?.id
+  const way=q.route?.at(q.s,0,controlPoint)?.way??q.road?.way
+  const id=way?.id
   if(control.rule==='left'&&id===171599787)return true
   if(control.rule==='levée'&&(id===171599787||id===1297372556))return true
   if(control.rule==='ring'&&way?.ring)return true

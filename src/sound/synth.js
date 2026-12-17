@@ -1,4 +1,5 @@
 import {Motor} from './motor.js'
+import {Horn} from './horn.js'
 import {Road} from './road.js'
 import {Strikes} from './strikes.js'
 import {Weather} from './weather.js'
@@ -9,6 +10,7 @@ import {spatialVoices} from './sources.js'
 export class DriveSynth {
   constructor(rate) {
     this.motor = new Motor(rate)
+    this.horn = new Horn(rate)
     this.road = new Road(rate)
     this.strikes = new Strikes(rate)
     this.weather = new Weather(rate)
@@ -19,6 +21,7 @@ export class DriveSynth {
     switch (data.type) {
       case 'drive':
         this.motor.set(data)
+        this.horn.set(data)
         this.road.set(data)
         this.weather.set(data)
         if (data.voices) for (let i = 0; i < this.sources.length; i++) {
@@ -32,8 +35,12 @@ export class DriveSynth {
         if (data.kind === 'shift') this.motor.shift(data.power)
         this.strikes.hit(data.kind, data.power, data.pan)
         break
+      case 'horn':
+        if (!data.on) this.horn.clear()
+        break
       case 'stop':
         this.strikes.clear()
+        this.horn.clear()
         this.active = false
         break
     }
@@ -41,6 +48,7 @@ export class DriveSynth {
   render(out) {
     if (!this.active) return
     this.motor.render(out[0][0], out[0][1])
+    this.horn.add(out[0][0], out[0][1])
     this.road.render(out[1][0], out[1][1])
     this.strikes.add(out[1][0], out[1][1])
     this.weather.render(out[2][0], out[2][1])

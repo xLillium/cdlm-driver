@@ -1,5 +1,22 @@
 import {Band, Noise, TAU, clamp01, decay, drive, pole} from './dsp.js'
 
+// Measure the leading axle's phase within the 24 m bridge bays in the actual
+// direction of motion (forward or reverse, northbound or southbound) so audio
+// joints stay locked to chassis-feel.js even when deck.len is not a multiple of 24.
+export function deckPhase(deck, car, out = null) {
+  const dx = car.x - deck.x, dz = car.z - deck.z
+  const s = (dx * deck.dx + dz * deck.dz) / deck.len
+  if (s < 0 || s > deck.len || Math.abs(dz * deck.dx - dx * deck.dz) > 5 * deck.len) return null
+  const forward = -Math.sin(car.yaw) * deck.dx - Math.cos(car.yaw) * deck.dz
+  const move = Math.abs(car.speed) > .05 ? (car.speed > 0 ? 1 : -1) : (car.gear < 0 ? -1 : 1)
+  const dir = forward * move >= 0 ? 1 : -1
+  const halfBase = .5 * (car.car?.base ?? 2.613) * Math.abs(forward) / deck.len
+  const lead = dir > 0 ? s + halfBase : -(s - halfBase)
+  const phase = ((lead % 24) + 24) % 24
+  if (out) { out.phase = phase; out.dir = dir; return out }
+  return {phase, dir}
+}
+
 // Both axles read the same irregular rows of granite at different stations.
 // The rear tyre reaches a given joint even if speed changed in between.
 class Setts {
@@ -130,6 +147,7 @@ export class Road {
     this.distance = this.blade = 0
     this.direction = 0
     this.span = -1
+    this.deckDir = 0
     this.rate = rate
     this.target = null
   }
@@ -144,13 +162,27 @@ export class Road {
       }
       this.direction = Math.sign(travel)
     }
+    const phase = frame.deckPhase
     const station = frame.deckStation
-    if (frame.bridge <= .5) this.span = -1
-    else if (this.span < 0 || frame.reverse !== this.target?.reverse ||
+    const base = frame.wheelbase ?? 2.613
+    if (frame.bridge <= .5) {
+      this.span = -1
+      this.deckDir = 0
+    } else if (phase != null) {
+      const dir = frame.deckDir || 0
+      const delta = this.span < 0 ? 24 : ((phase - this.span + 36) % 24) - 12
+      if (this.span < 0 || (dir && this.deckDir && dir !== this.deckDir) || Math.abs(delta) > 3) {
+        // Re-anchor on entry, travel reversal or a teleport.
+        this.span = phase
+      } else if (Math.abs(delta) > .25 && this.span > base + 1 && this.span < 23 && phase > base + 1 && phase < 23) {
+        // Gently pull back slow sample-clock drift away from both axle triggers.
+        this.span = phase
+      }
+      this.deckDir = dir
+    } else if (this.span < 0 || frame.reverse !== this.target?.reverse ||
         Math.abs(station - this.target?.deckStation) > 8) {
-      // Re-anchor on entry, reversal or a teleport. In between, integrate
-      // on the sample clock to avoid quantising impacts to video frames.
-      this.span = station == null ? 22.5 : (station + .5 * (frame.wheelbase ?? 2.613)) % 24
+      // Backward-compatible station anchor for callers without deckPhase.
+      this.span = station == null ? 22.5 : ((station + .5 * base) % 24 + 24) % 24
     }
     this.target = frame
   }

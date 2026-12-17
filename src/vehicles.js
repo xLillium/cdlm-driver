@@ -292,6 +292,7 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
   resources.push(shadow.material)
   root.add(shadow)
   const state = {}
+  const signals = { left: 0, right: 0 }
   const cockpit = new V(...spec.cockpit)
   const hood = new V(...spec.hood)
   const anchors = [hood, cockpit]
@@ -303,6 +304,9 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     // Only the player's sprung body gets a second, dynamic rotation.
     state.pitch = trafficSpecs[spec.id] ? 0 : input.pitch || 0
     state.brake = input.brake || 0
+    const blink = input.parked ? 0 : clamp(input.blink || 0, 0, 1)
+    signals.left = input.signal < 0 ? blink : 0
+    signals.right = input.signal > 0 ? blink : 0
     state.hand = input.hand || 0
     state.rpm = input.rpm ?? 950
     state.gear = input.gear ?? 1
@@ -393,7 +397,7 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     },
     get cabin() { return cabin },
     root, body, native, wheels, cockpit, hood, mirrors, setMirrorTexture, update, ground,
-    headlights: light.spot, mountBeam: light.mount, controls: rig, screen: dash?.screen, shadow, paint: mats.Paint, glass,
+    headlights: light.spot, mountBeam: light.mount, controls: rig, screen: dash?.screen, shadow, paint: mats.Paint, glass, signals,
     wheelbase: spec.wheelbase, width: spec.width, length: spec.length, spec,
     setPaint(color) { mats.Paint?.color.set(color) },
     dispose() {

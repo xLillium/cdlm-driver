@@ -1,21 +1,12 @@
 import processor from './sound/processor.js?worker&url'
 import {Mix} from './sound/mix.js'
 import {Acoustics, spatialSources} from './sound/acoustics.js'
+import {deckPhase} from './sound/road.js'
 
 const foot = (sample, wet) => {
   if (wet > .34 && (sample.asphalt || sample.curb)) return 'splash'
   if (sample.gravel) return 'gravel'
   return sample.curb || sample.asphalt ? 'heel' : 'grass'
-}
-
-// Measure from the abutment behind the car so joining a drive mid-span
-// keeps the same joints under the wheels in both directions.
-function deckStation(deck, car) {
-  const dx = car.x - deck.x, dz = car.z - deck.z
-  const s = (dx * deck.dx + dz * deck.dz) / deck.len
-  if (s < 0 || s > deck.len || Math.abs(dz * deck.dx - dx * deck.dz) > 5 * deck.len) return null
-  const forward = -Math.sin(car.yaw) * deck.dx - Math.cos(car.yaw) * deck.dz
-  return (forward > 0) !== (car.gear < 0) ? s : deck.len - s
 }
 
 export class SoundStage {
@@ -25,12 +16,14 @@ export class SoundStage {
     this.enabled = this.playing = this.fault = false
     this.ctx = this.source = this.mix = null
     this.reset()
-    this.frame = {type: 'drive', canopy: 0}
+    this.frame = {type: 'drive', canopy: 0, horn: false, deckPhase: null, deckDir: 0}
     this.footstep = {}
+    this.deckInfo = {phase: 0, dir: 0}
+    this.car = null
   }
   reset() {
     this.acoustics?.reset()
-    this.half = this.walking = null
+    this.half = this.walking = this.lastGear = null
     this.blade = this.sweepDir = 0
     this.elapsed = 1
   }
@@ -82,7 +75,7 @@ export class SoundStage {
     this.source?.port.close()
     this.source?.disconnect()
     this.ctx?.close().catch(() => {})
-    this.ctx = this.source = this.mix = null
+    this.ctx = this.source = this.mix = this.car = null
     this.playing = false
   }
   enable(on) {
@@ -99,6 +92,8 @@ export class SoundStage {
     if (this.playing) {
       this.start()
     } else {
+      this.frame.horn = false
+      this.source?.port.postMessage({type: 'horn', on: false})
       this.silence = setTimeout(() => {
         if (this.playing || !this.ctx) return
         this.source.port.postMessage({type: 'stop'})
@@ -110,7 +105,8 @@ export class SoundStage {
   }
   hit(kind, power = 1, pan = 0) {
     if (kind === 'reset') { this.reset(); return }
-    if (this.playing && this.source) this.source.port.postMessage({type: 'hit', kind, power, pan})
+    const side = kind === 'curb' && pan === 0 && this.car?.curbSide ? this.car.curbSide * .52 : pan
+    if (this.playing && this.source) this.source.port.postMessage({type: 'hit', kind, power, pan: side})
   }
   update(game, dt) {
     if (!this.source || !this.playing || this.ctx.state !== 'running') return
@@ -120,6 +116,7 @@ export class SoundStage {
       return
     }
     const {car, cam, walk, stage, model, net} = game, f = this.frame
+    this.car = car
     const park = walk.active, cabin = !!car.cockpit
     f.speed = park ? 0 : Math.abs(car.speed)
     f.wheelbase = car.car.base
@@ -129,6 +126,7 @@ export class SoundStage {
     f.cabin = +cabin
     f.hood = +(!park && cam.mode === 1)
     f.park = park
+    f.horn = !park && game.state === 'play' && !game.promenade?.active && !document.hidden && !!game.controls?.input?.horn
     f.skid = park ? 0 : car.skid
     f.rough = car.rough
     f.cobbles = f.bridge = 0
@@ -136,7 +134,14 @@ export class SoundStage {
       if (car.wheels[i]?.bridge) f.bridge += .25
       if (car.wheels[i]?.cobbles) f.cobbles += .25
     }
-    f.deckStation = f.bridge > .5 && net.deck ? deckStation(net.deck, car) : null
+    const deck = f.bridge > .5 && net.deck ? deckPhase(net.deck, car, this.deckInfo) : null
+    f.deckPhase = deck ? deck.phase : null
+    f.deckDir = deck ? deck.dir : 0
+    f.deckStation = null
+    if (!park && this.lastGear !== null && car.gear !== this.lastGear && (car.gear < 0 || this.lastGear < 0)) {
+      this.hit('selector', .62, .18)
+    }
+    this.lastGear = park ? null : car.gear
     f.rain = stage.rain
     f.night = stage.hour
     f.wet = stage.wetness

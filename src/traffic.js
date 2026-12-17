@@ -1,7 +1,7 @@
 import {angle,clamp,damp,dist,random,track} from './math.js'
 import {trafficFinish} from './vehicle_traffic.js'
 import {STEP} from './driving.js'
-import {approach,crossings} from './priority.js'
+import {approach,crossings,turnSignals,activeSignal} from './priority.js'
 
 const palette=[0x8e3030,0x26374d,0xcac7b7,0x355649,0x8c979b,0x47372f,0x606974,0xdedbcf,0x667857,0x272d32,0xc09b4e,0x426078]
 // Waypoints chosen on the actual map. All intermediate links are computed
@@ -72,9 +72,10 @@ export class Traffic {
       const path=net.path(links,true)
       if(!path||path.length<100)continue
       path.last=links.at(-1)
-      // Resolve stop lines and give-way rules during map preparation. Doing
-      // all initial routes at once is expensive on the first driving tick.
+      // Resolve stop lines, give-way rules and surveyed turns during map preparation.
+      // Doing all initial routes at once is expensive on the first driving tick.
       path.controls=crossings(path)
+      path.turns=turnSignals(path,links,net)
       this.routes.push(path)
     }
     const add=(route,s,manual=false)=>{
@@ -84,7 +85,8 @@ export class Traffic {
       const shade=this.rng()
       const type=shade<.21?'van':shade<.48?'city':shade<.71?'estate':'traffic'
       const row={...p,route,id:type,paint:type==='van'?0xe1e0d8:palette[Math.floor(this.rng()*palette.length)],
-        active:true,accel:0,speed:9+this.rng()*4,steer:0,waiting:0,stop:0,brake:0,obstacle:false,
+        active:true,accel:0,speed:9+this.rng()*4,steer:0,waiting:0,stop:0,brake:0,signal:0,blink:0,
+        blinkOffset:(this.cars.length*.371)%1,obstacle:false,
         caution:.8+this.rng()*.19,hit(power){this.speed*=.42;this.stop=clamp(power*.12,.7,3.8)}}
       this.cars.push(row)
     }
@@ -109,7 +111,10 @@ export class Traffic {
       const continuation=joinLane(route,car.s,this.net.pathSamples(links,true))
       if(!continuation)continue
       continuation.last=links.at(-1)
-      car.route=continuation;car.s=0
+      continuation.controls=crossings(continuation)
+      const tail=Math.max(0,route.length-car.s)
+      continuation.turns=turnSignals(continuation,links,this.net,inbound,tail)
+      car.route=continuation;car.s=0;car.signal=0;car.blink=0
       return
     }
     if(dist(car,player)>120)this.spawn(car,player)
@@ -126,7 +131,7 @@ export class Traffic {
       if(blocked)continue
       Object.assign(row,p)
       row.s=s;row.route=route;row.active=true
-      row.stop=0;row.speed=7;row.waiting=0;row.brake=0
+      row.stop=0;row.speed=7;row.waiting=0;row.brake=0;row.signal=0;row.blink=0
       return
     }
     row.active=false
@@ -187,11 +192,17 @@ export class Traffic {
         if(this.net.railTraffic)desired=this.net.railTraffic.limit(car,desired)
         if(car.stop>0)desired=0
         car.accel=clamp((desired-car.speed)*2.12,-6.8,2.1)
-        car.brake=car.accel<-.8?1:0
+        const held=car.speed<.75&&(desired<.45||car.stop>0)
+        car.brake=car.accel<-.75||(car.brake>0&&car.accel<-.25)||held?1:0
+        car.signal=path.turns?.length?activeSignal(path.turns,car.s,car.speed):0
         car.steer=clamp(angle(near.yaw-now.yaw)*.57,-.6,.6)
         if(distance<225)this.near[count++]=car
         if(car.waiting>25&&distance>245){this.spawn(car,player);continue}
       }
+      if(car.signal){
+        const phase=(this.frame*STEP*1.45+car.blinkOffset)%1
+        car.blink=phase<.5?Math.min(1,phase*22):Math.max(0,1-(phase-.5)*18)
+      }else car.blink=0
       car.stop=Math.max(0,car.stop-STEP)
       car.speed=clamp(car.speed+car.accel*STEP,0,23)
       car.waiting=car.speed<.5?car.waiting+STEP:0
