@@ -17,8 +17,11 @@ export function roadWater(film,rain,night,dusk,dt){
 // Advance with play time. Photographing a sunset or opening the map should
 // never cost the driver the last few seconds of light.
 export const EVENING_SECONDS=155
+export function summerMinute(utc){
+  return Math.round(60*(utc+2))
+}
 export function summerTime(utc){
-  const minute=Math.round(60*(utc+2))
+  const minute=summerMinute(utc)
   return String(Math.floor(minute/60)%24).padStart(2,'0')+':'+String(minute%60).padStart(2,'0')
 }
 export class EveningDrive {

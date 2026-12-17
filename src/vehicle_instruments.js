@@ -169,6 +169,134 @@ function digital(c, state, hatch) {
     728, 201, 22, state.brake > .05 ? danger : white)
 }
 
+// Both the 300 x 104 mm binnacle and the clock use the original silkscreen
+// embedded by blender_src/clio/dashboard.py. Reserve the right part of this
+// same canvas for the clock so both surfaces cost a single draw.
+const clioAtlas = { width: 1536, height: 448, clockX: 1392, clockY: 124, clockR: 112 }
+
+function clioGeometry(spec) {
+  const { width, height, clockX, clockY, clockR } = clioAtlas
+  const p = [], uv = [], faces = [0, 1, 2, 0, 2, 3]
+  function add(v, u, t) {
+    p.push(...v)
+    uv.push(u / width, 1 - t / height)
+  }
+  add([-.15, -.052, 0], 2, 438)
+  add([.15, -.052, 0], 1262, 438)
+  add([.15, .052, 0], 1262, 2)
+  add([-.15, .052, 0], 2, 2)
+  const centre = new V(spec.wheel[0], .908, -.338)
+  const axis = new V(1, 0, 0)
+  const tilt = .105, radius = .026
+  function clockPoint(x, y) {
+    // The stamped heater panel is tilted 0.105 radians. Float the live
+    // hands 1.5 mm above its face, inside the original moulded clock ring.
+    const point = new V(.1134 + x * radius,
+      .659 + .0065 * Math.sin(tilt) + y * radius * Math.cos(tilt),
+      -.329 + .0065 * Math.cos(tilt) - y * radius * Math.sin(tilt))
+    point.sub(centre).applyAxisAngle(axis, Math.atan(spec.tilt))
+    add(point.toArray(), clockX + clockR * x, clockY - clockR * y)
+  }
+  clockPoint(0, 0)
+  for (let i = 0; i < 36; i++) {
+    const a = i * PI / 18
+    clockPoint(Math.cos(a), Math.sin(a))
+    faces.push(4, 5 + i, 5 + (i + 1) % 36)
+  }
+  // The head and the counterweight live on the same instrument draw as
+  // the printed scale. Only the eight vertices below move at road speed.
+  const hubX = (360 - 632) * .30 / 1260, hubY = (220 - 246) * .104 / 436
+  function disk(r, depth, u) {
+    const start = p.length/3, n = 20
+    add([hubX, hubY, depth], u, 300)
+    for (let i=0; i<n; i++) {
+      const t = i*2*PI/n
+      add([hubX+r*Math.cos(t), hubY+r*Math.sin(t), depth], u, 300)
+      faces.push(start,start+1+i,start+1+(i+1)%n)
+    }
+  }
+  disk(.0049,.0026,1400)
+  disk(.0026,.0029,1340)
+  const first = p.length/3
+  const blade = []
+  function arm(depth, u, shift, width) {
+    const i = p.length/3
+    for (const [x,y] of [[-.006,-width],[.039,-width*.4],[.039,width*.4],[-.006,width]]) {
+      add([hubX+x,hubY+y+shift,depth], u, 300)
+      blade.push([x,y,shift,depth])
+    }
+    faces.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  arm(.0006,1340,-.00095,.00136)
+  arm(.002,1460,0,.00107)
+  const geo = new THREE.BufferGeometry()
+  geo.setIndex(faces)
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geo.computeVertexNormals()
+  const position = geo.attributes.position
+  position.setUsage(THREE.DynamicDrawUsage)
+  let last = -1
+  function speedometer(speed) {
+    const fraction = Math.round(clamp(Math.abs(speed)*3.6/200,0,1)*2000)/2000
+    if (fraction === last) return
+    last = fraction
+    const a = -(.81+1.086*fraction)*PI
+    const sn = Math.sin(a), cs = Math.cos(a)
+    for (let i=0; i<blade.length; i++) {
+      const [x,y,shift,depth] = blade[i]
+      position.setXYZ(first+i,hubX+x*cs-y*sn,hubY+x*sn+y*cs+shift,depth)
+    }
+    position.clearUpdateRanges()
+    position.addUpdateRange(first*3,blade.length*3)
+    position.needsUpdate = true
+  }
+  return { geometry:geo, speedometer }
+}
+
+// Convert the lower-left UV convention of the workshop to canvas coordinates.
+function clioDecal(c, image, x, y, w, h, dx, dy, dw = w * 2, dh = h * 2) {
+  c.drawImage(image, x * 2, (512 - y - h) * 2, w * 2, h * 2, dx, dy, dw, dh)
+}
+
+function clioFace(c, image) {
+  const { clockX, clockY, clockR } = clioAtlas
+  clioDecal(c, image, 2, 2, 630, 218, 2, 2)
+  // Clean artwork under the parked needle and the ignition-test lamps.
+  clioDecal(c, image, 816, 8, 100, 70, 202, 218)
+  for (let i = 0; i < 5; i++) {
+    clioDecal(c, image, 816 + 34 * i, 86, 30, 28, 526 + i * 68, 278)
+  }
+  clioDecal(c, image, 835, 449, 56, 56, clockX - clockR, clockY - clockR, 224, 224)
+  // Swatches sampled by the moving needle and its raised hub.
+  for (const [u, color] of [[1340,'#090a0d'],[1400,'#292a30'],[1460,white]]) {
+    c.fillStyle = color
+    c.fillRect(u-20,280,40,40)
+  }
+}
+
+function clioReadings(c, state, image) {
+  const odometer = String(Math.floor(state.odometer / 1000) % 1e6).padStart(6, '0')
+  c.fillStyle = '#09090c'
+  c.fillRect(288, 174, 144, 32)
+  for (let i = 0; i < 6; i++) {
+    c.fillStyle = '#191b22'
+    c.fillRect(290 + i * 24, 176, 20, 28)
+    text(c, odometer[i], 300 + i * 24, 190, 25, white, 500)
+  }
+  if (state.hand > .05) clioDecal(c, image, 816, 120, 30, 28, 526, 278)
+  if (state.lights) clioDecal(c, image, 918, 120, 30, 28, 730, 278)
+  const { clockX, clockY } = clioAtlas
+  function pointer(fraction, length, stroke) {
+    const angle = fraction * 2 * PI
+    line(c, clockX, clockY, clockX + Math.sin(angle) * length,
+      clockY - Math.cos(angle) * length, stroke, white)
+  }
+  pointer(state.localMinute / 720, 55, 8)
+  pointer(state.localMinute / 60, 84, 5)
+  circle(c, clockX, clockY, 8, '#b9b7ac')
+}
+
 function clusterGeometry() {
   const indices = [], vertices = [], uv = []
   const normal = new V(0, .37, 1).normalize()
@@ -197,11 +325,14 @@ function clusterGeometry() {
   return geo
 }
 
-export function instruments(body, id, spec) {
+export function instruments(body, id, spec, dialSheet) {
   const classic = id === 'rive'
-  const display = classic ? canvas(1040, 208) : canvas(900, 260)
+  const clio = id === 'clio'
+  const display = classic ? canvas(1040, 208)
+    : clio ? canvas(clioAtlas.width, clioAtlas.height) : canvas(900, 260)
   const c = display.getContext('2d', { alpha: false })
-  const staticLayer = classic && canvas(display.width, display.height)
+  const staticLayer = (classic || clio) && canvas(display.width, display.height)
+  if (clio) clioFace(staticLayer.getContext('2d'), dialSheet)
   if (classic) {
     const bg = staticLayer.getContext('2d', { alpha: false })
     for (let i = 0; i < dials.length; i++) dialFace(bg, i)
@@ -210,11 +341,15 @@ export function instruments(body, id, spec) {
   texture.colorSpace = THREE.SRGBColorSpace
   texture.minFilter = THREE.LinearFilter
   texture.generateMipmaps = false
+  const panel = clio ? clioGeometry(spec) : null
   const screen = new THREE.Mesh(
-    classic ? clusterGeometry() : new THREE.PlaneGeometry(.411, .1187),
+    classic ? clusterGeometry() : clio ? panel.geometry : new THREE.PlaneGeometry(.411, .1187),
     new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }),
   )
-  if (!classic) {
+  if (clio) {
+    screen.position.set(spec.wheel[0], .908, -.338)
+    screen.rotation.x = -Math.atan(spec.tilt)
+  } else if (!classic) {
     const [x, y, z] = spec.wheel
     screen.position.set(x, y + .068, z - .116)
     screen.rotation.x = -Math.atan(spec.tilt)
@@ -239,15 +374,27 @@ export function instruments(body, id, spec) {
     },
     update(state, dt) {
       cooldown -= dt
-      if (cooldown > 0) return
+      if (cooldown > 0 && !(clio && dt === 0)) return
       cooldown = state.cockpit ? 1 / 36 : 1 / 6
-      const value = Math.round(state.rpm / 8) + '/' + Math.round(Math.abs(state.speed) * 3.6)
-        + '/' + state.gear + '/' + state.lights + '/' + (state.brake > .05)
+      panel?.speedometer(state.speed)
+      const value = clio
+        ? (Math.floor(state.odometer / 1000) * 2048 + state.localMinute) * 4
+          + (state.lights ? 2 : 0) + (state.hand > .05 ? 1 : 0)
+        : Math.round(state.rpm / 8) + '/' + Math.round(Math.abs(state.speed) * 3.6)
+          + '/' + state.gear + '/' + state.lights + '/' + (state.brake > .05)
+      if (clio) {
+        // Warm incandescent light on the printed dials after dusk.
+        const level = Math.round(state.night * 32) / 32
+        screen.material.color.setRGB(1, 1 - level * (state.lights ? .43 : .15),
+          1 - level * (state.lights ? .69 : .18))
+        screen.material.color.multiplyScalar(1 - level * (state.lights ? .20 : .65))
+      }
       if (signature === value) return
       signature = value
-      if (classic) {
+      if (staticLayer) {
         c.drawImage(staticLayer, 0, 0)
-        needles(c, state, crafted)
+        if (clio) clioReadings(c, state, dialSheet)
+        else needles(c, state, crafted)
       } else digital(c, state, id === 'hatch')
       texture.needsUpdate = true
     },

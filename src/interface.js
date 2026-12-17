@@ -29,7 +29,8 @@ const padBindings=[
  ['GPS · start here','A · Y'],['Photo mode','RB'],['Headlights · toggle HUD','L3 · R3'],['Confirm · back','A · B']
 ]
 class Tachometer {
-  constructor(){
+  constructor(clio){
+    this.warning=clio?5.5:6.8
     const fg=el('tach')
     this.ctx=fg.getContext('2d')
     const bg=this.bg=document.createElement('canvas')
@@ -42,11 +43,11 @@ class Tachometer {
     c.fillStyle=v;c.fillRect(-x,-y,bg.width,bg.height)
     c.lineCap='butt'
     c.beginPath();c.arc(0,0,226,f(0),f(8));c.lineWidth=7;c.strokeStyle='#f6fbf59a';c.stroke()
-    c.beginPath();c.arc(0,0,226,f(6.86),f(8));c.lineWidth=8;c.strokeStyle='#fe734e';c.stroke()
+    c.beginPath();c.arc(0,0,226,f(clio?5.57:6.86),f(8));c.lineWidth=8;c.strokeStyle='#fe734e';c.stroke()
     c.font='600 25px Bahnschrift,Arial';c.textAlign='center';c.textBaseline='middle'
     for(let i=0;i<=40;i++){
       const n=i/5,theta=f(n),cos=Math.cos(theta),sin=Math.sin(theta),big=i%5===0
-      const color=n>=7?'#ff8b67':'#fffcf3'
+      const color=n>this.warning?'#ff8b67':'#fffcf3'
       c.strokeStyle=c.fillStyle=color;c.lineWidth=big?4:2
       const r=big?199:208
       c.beginPath();c.moveTo(cos*218,sin*218);c.lineTo(cos*r,sin*r);c.stroke()
@@ -82,7 +83,7 @@ class Tachometer {
     const rev=clamp(car.rpm*.001,.01,8)
     c.save();c.translate(295,262)
     c.beginPath();c.arc(0,0,226,f(0),f(rev));c.lineWidth=9;c.shadowBlur=14
-    c.strokeStyle=c.shadowColor=rev>6.8?'#ff7149':'#80ead9';c.stroke()
+    c.strokeStyle=c.shadowColor=rev>this.warning?'#ff7149':'#80ead9';c.stroke()
     c.rotate(f(rev));c.beginPath();c.moveTo(184,0);c.lineTo(241,-5);c.lineTo(241,5);c.closePath()
     c.fillStyle='#ffcb74';c.fill();c.restore()
   }
@@ -91,7 +92,7 @@ function f(rpm){return Math.PI*(.848+rpm*.163)}
 export class Interface {
   constructor(game){
     this.game=game
-    this.tach=new Tachometer()
+    this.tach=new Tachometer(game.car.id==='clio')
     this.toast=el('toast')
     this.message=label('toast')
     this.hint=el('controlsHint')
@@ -133,7 +134,8 @@ export class Interface {
   }
   bindings(pad=false){
     const b=el('bindings');b.replaceChildren()
-    const inputs=pad?padBindings:keyBindings
+    const inputs=pad?padBindings:this.game.car.id==='clio'
+      ? [...keyBindings,['Glance at the console in cockpit','Hold I']]:keyBindings
     for(const [text,key] of inputs){
       const row=document.createElement('div')
       row.className='binding'
@@ -263,7 +265,7 @@ export class Interface {
         write(this.turnDistance,metres(g?g.distance:nav.remaining))
         write(this.turnName,g?.name||nav.goal.name)
       }
-      write(this.walkerHint,walk.active?(dist(walk,car)<4.4?(controls.gamepad?'LB':'F')+'   ·   Get in':(controls.gamepad?'X':'R')+'   ·   RIVE 37 GT    '+metres(dist(walk,car))):'')
+      write(this.walkerHint,walk.active?(dist(walk,car)<4.4?(controls.gamepad?'LB':'F')+'   ·   Get in':(controls.gamepad?'X':'R')+'   ·   '+car.car.name+'    '+metres(dist(walk,car))):'')
       this.lastHud=0
     }
   }

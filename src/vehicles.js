@@ -3,13 +3,15 @@ import { Fn, lightPosition, positionWorld, smoothstep, vec3, dot } from 'three/t
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js'
 import { separateRiveWheel, cockpitRig, mountMirrors } from './vehicle_driver.js'
+import { clioControls } from './clio_controls.js'
 import { instruments } from './vehicle_instruments.js'
-import { separateWipers, wetWindscreen } from './vehicle_glass.js'
+import { separateClioWipers, separateWipers, wetWindscreen } from './vehicle_glass.js'
 import { parkedVehicles } from './vehicle_parking.js'
 import { cabinBatches } from './vehicle_cabin.js'
 import { batchRive } from './vehicle_finish.js'
 import { dressRive } from './rive-craft.js'
 import { tyreContact } from './vehicle_contact.js'
+import { CARS, DEFAULT_CAR } from './driving.js'
 import { kerbContact } from './kerb-contact.js'
 
 const V = THREE.Vector3
@@ -43,6 +45,19 @@ export const vehicleSpecs = {
     header: [0, 1.165, -.174], lamps: [.64, .48, -2.298], tails: [.706, .719, 2.204], ride: .418,
   },
 }
+// Only these cars have a finished player interior. The Chipie's reduced
+// model retains its cabin and is not one of the eight-batch traffic proxies.
+export const playerSpecs = {
+  rive: vehicleSpecs.rive,
+  clio: {
+    id: 'clio', name: 'Clio I Chipie', wheelbase: 2.472, width: 1.616, length: 3.709,
+    shift: 0, wheel: [-.335, .845, -.185], radius: .175, tilt: .36,
+    seat: [-.335, .505, .135], cockpit: [-.335, 1.115, .265], hood: [0, 1.045, -.780],
+    sides: [.868, .935, -.460, .145, .088], rear: [0, 1.215, -.350, .205, .058],
+    header: [0, 1.320, -.220], lamps: [.58958, .64165, -1.89650], tails: [.73795, .71044, 1.61544], ride: .485,
+  },
+}
+const specs = { ...vehicleSpecs, ...playerSpecs }
 // Centroids of the paired lamp lenses in the driving frame. Exclude the
 // third stop light and fog lamps. Keep the rigs checked against each GLB.
 export const trafficSpecs = {
@@ -102,16 +117,49 @@ function generatedMasks() {
   return { ground, halo, contacts: new Map() }
 }
 
-function materials(native, low, resources, glazing) {
+// The stage meters for the road, several stops brighter than the wheel.
+// Compensate only inside the car. Keep the baked contact shading in the
+// diffuse term and use a small warm return on the untextured plastics.
+const cabinResponse = {
+  Liner: [1.90, .103], Trim: [1.78, .092], Seat_vinyl: [1.67, .091],
+  Ink: [1.47, .052], Felt: [1.64, 0], Cabin_detail: [1.32, 0],
+  Upholstery_Watt: [1.12, 0],
+}
+
+function clioDaylight(mats) {
+  const surfaces = Object.entries(cabinResponse).map(([name, [exposure, bounce]]) => {
+    const material = mats[name]
+    const original = material.color.clone()
+    if (bounce) {
+      material.emissive.copy(original).multiply(new THREE.Color(1, .77, .46))
+      material.emissiveIntensity = 0
+    }
+    return { material, original, gain: exposure - 1, bounce }
+  })
+  let last = 0
+  return state => {
+    const amount = state.cockpit ? 1 - state.night : 0
+    if (amount === last) return
+    for (const { material, original, gain, bounce } of surfaces) {
+      material.color.copy(original).multiplyScalar(1 + amount * gain)
+      if (bounce) material.emissiveIntensity = amount * bounce
+    }
+    last = amount
+  }
+}
+
+function materials(native, low, resources, glazing, clio) {
   const special = new Map()
   const labels = {
     '01': 'Paint', '13': 'Glass', '20': 'Headlamp', '22': 'Amber',
     '23': 'Lens', '24': 'Brake',
   }
-  const local = new Set(['Paint', 'Glass', 'Brake', 'Headlamp', 'Amber', 'Lens'])
+  const local = new Set(['Paint', 'Glass', 'Brake', 'Headlamp', 'Amber', 'Lens', 'Smoke', 'Dashboard_Print'])
+  if (clio) for (const name of Object.keys(cabinResponse)) local.add(name)
   native.traverse(o => {
     if (!o.isMesh) return
     const name = labels[o.material.name.slice(0, 2)] || o.material.name
+    if (name === 'Badge_Chipie' && o.material.map) o.material.map.anisotropy = 8
     if (local.has(name)) {
       if (!special.has(name)) {
         const part = o.material.clone()
@@ -149,6 +197,12 @@ function materials(native, low, resources, glazing) {
 
 function lampRig(body, spec, mats, halo, resources, low) {
   let spot = null, fronts = null, backs = null, mount = null
+  const masked = spec.id === 'clio'
+  if (masked) {
+    // The Clio stores per-chamber light masks with minimal emission
+    // in static viewers. Brightness in play is set by the lamp rig.
+    for (const name of ['Headlamp','Brake','Lens','Smoke']) mats[name].emissive.setHex(0xffffff)
+  }
   if (!low) {
     spot = new THREE.SpotLight(0xffefd7, 0, 74, .505, .57, 2)
     spot.name = 'Passing beam'
@@ -163,7 +217,8 @@ function lampRig(body, spec, mats, halo, resources, low) {
       const lens = q.div(q.add(161))
       return vec3(line.mul(.926).add(.074).mul(pool.mul(.791).add(.209)).mul(lens))
     })
-    spot.position.set(0, spec.lamps[1], -.5 * spec.length - .04)
+    // Keep the source in front of the bumper on asymmetric overhangs.
+    spot.position.set(0, spec.lamps[1], -.5 * spec.length - (CARS[spec.id].offset ?? 0) - .04)
     spot.target.position.set(.085, -.41, -21.2)
     spot.visible = false
     body.add(spot, spot.target)
@@ -207,15 +262,28 @@ function lampRig(body, spec, mats, halo, resources, low) {
     dispose() { mount?.removeFromParent() },
     update(state) {
       const b = clamp(Math.max(state.brake * 2.9, state.hand * .82), 0, 1)
-      if (mats.Headlamp) mats.Headlamp.emissiveIntensity = state.lights ? 6.8 : .42
-      if (mats.Brake) mats.Brake.emissiveIntensity = (state.lights ? 1.56 : .17) + b * 6.1
-      if (mats.Lens) mats.Lens.emissiveIntensity = (state.lights ? 3.2 : .08) + b * 7.5
+      if (masked) {
+        mats.Headlamp.emissiveIntensity = state.lights ? 4.8 : 0
+        mats.Brake.emissiveIntensity = (state.lights ? .32 : 0) + b * 2.85
+        mats.Lens.emissiveIntensity = (state.lights ? 1.05 : 0) + b * .13
+        mats.Smoke.emissiveIntensity = state.gear < 0 && !state.parked ? 1.85 : 0
+      } else {
+        if (mats.Headlamp) mats.Headlamp.emissiveIntensity = state.lights ? 6.8 : .42
+        if (mats.Brake) mats.Brake.emissiveIntensity = (state.lights ? 1.56 : .17) + b * 6.1
+        if (mats.Lens) mats.Lens.emissiveIntensity = (state.lights ? 3.2 : .08) + b * 7.5
+      }
       if (mats.Amber) mats.Amber.emissiveIntensity = state.lights ? .46 : .055
+      if (mats.Dashboard_Print) {
+        const panel = mats.Dashboard_Print
+        const dialLight = state.lights && !state.parked
+        panel.emissive.setHex(dialLight ? 0xffc284 : 0xffffff)
+        panel.emissiveIntensity = dialLight ? .78 : .12
+      }
       if (!spot) return
       spot.visible = !!mount || state.lights
       spot.intensity = state.lights ? 497 + state.night * 1962 : 0
       fronts.group.visible = state.lights && !state.cockpit
-      const soft = mats.Headlamp?.userData.opticalLens
+      const soft = masked || mats.Headlamp?.userData.opticalLens
       fronts.material.opacity = state.lights ? (soft ? .105 : .26) : 0
       backs.group.visible = (state.lights || b > .05) && !state.cockpit
       backs.material.opacity = ((state.lights ? .135 : 0) + b * .27) * (soft ? .31 : 1)
@@ -240,7 +308,9 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
   body.add(native)
 
   const glazing = []
-  const mats = materials(native, low, resources, glazing)
+  const clio = !low && spec.id === 'clio'
+  const mats = materials(native, low, resources, glazing, clio)
+  const daylight = clio ? clioDaylight(mats) : null
   if (!low && spec.id === 'rive' && cabinPrototype) {
     const cockpitTrim = cabinPrototype.clone(true)
     cockpitTrim.position.z = spec.shift
@@ -269,8 +339,9 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     for (const w of wheels) axles.add(w.link)
   }
   const rig = low ? null : cockpitRig(body, native, driver, spec, resources)
-  const dash = low ? null : instruments(body, spec.id, spec)
-  const glass = !low && spec.id === 'rive' ? wetWindscreen(native, resources) : null
+  const dash = low ? null : instruments(body, spec.id, spec, mats.Dashboard_Print?.map?.image)
+  const mechanical = clio ? clioControls(native, resources) : null
+  const glass = !low && playerSpecs[spec.id] ? wetWindscreen(native, resources, spec.id) : null
   const { mirrors = [], setMirrorTexture = () => {} } = low ? {} : mountMirrors(body, spec, resources)
   const light = lampRig(body, spec, mats, masks.halo, resources, low)
   // Traffic rigs share their immutable contact plane just like the GLB
@@ -289,6 +360,7 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
   shadow.name = 'Contact'
   shadow.rotation.x = -Math.PI / 2
   shadow.position.y = .016
+  if (clio) shadow.position.z = -CARS.clio.offset
   resources.push(shadow.material)
   root.add(shadow)
   const state = {}
@@ -296,7 +368,8 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
   const cockpit = new V(...spec.cockpit)
   const hood = new V(...spec.hood)
   const anchors = [hood, cockpit]
-  function update(input, dt = 0) {
+  function update(input, dt = 0, localMinute = 610) {
+    state.localMinute = localMinute
     state.speed = input.speed || 0
     state.steer = input.steer || 0
     state.roll = input.roll || 0
@@ -310,6 +383,7 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     state.hand = input.hand || 0
     state.rpm = input.rpm ?? 950
     state.gear = input.gear ?? 1
+    state.odometer = input.odometer || 0
     state.throttle = input.throttle || 0
     state.ax = input.ax || 0
     state.ay = input.ay || 0
@@ -364,7 +438,8 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     // Hide the exterior panes themselves from the driver. This keeps the
     // road mask behind the wiper beads intact, including in the side windows.
     for (const pane of glazing) pane.visible = !state.cockpit
-    rig.update(state)
+    daylight?.(state)
+    rig.update(state, mechanical?.(input, dt))
     cabin?.update(state)
     dash.update(state, dt)
     glass?.update(state, dt)
@@ -379,15 +454,16 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
   update({}, 0)
   // Contact width is measured on the supplied rubber before render batching.
   const groundPlane = tyreContact(wheels)
-  const ground = !low && spec.id === 'rive' ? kerbContact(wheels, groundPlane) : groundPlane
+  const ground = !low && (spec.id === 'rive' || clio)
+    ? kerbContact(wheels, groundPlane, spec.id) : groundPlane
   let batched = false
   return {
     batchFinishes() {
-      if (!batched && !low && spec.id === 'rive') {
-        const batches = batchRive(native, resources)
+      if (!batched && !low && playerSpecs[spec.id]) {
+        const batches = clio ? null : batchRive(native, resources)
         cabin = cabinBatches(body, rig, mirrors, resources)
         cabin.update(state)
-        root.installRiveCraft = stage => {
+        if (batches) root.installRiveCraft = stage => {
           dressRive(stage, batches, cabin, mats, resources)
           dash.craft(stage)
           delete root.installRiveCraft
@@ -412,31 +488,44 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
 
 // Source geometry and neutral materials are shared. Lights, body colour,
 // movement, instruments and mirror settings belong to individual instances.
-export function vehicleFactory(prototypes) {
-  separateRiveWheel(prototypes.rive)
-  separateWipers(prototypes.rive)
+export function vehicleFactory(prototypes, player = DEFAULT_CAR) {
+  if (prototypes.clio) separateClioWipers(prototypes.clio)
+  if (prototypes.rive) {
+    separateRiveWheel(prototypes.rive)
+    separateWipers(prototypes.rive)
+  }
   const masks = generatedMasks()
-  function createVehicle(id = 'rive', low = false) {
+  function createVehicle(id = player, low = false) {
     if (Object.hasOwn(trafficSpecs, id)) {
       return makeCar(trafficSpecs[id], prototypes[id + '_lod'], null, true, masks)
     }
-    if (!Object.hasOwn(vehicleSpecs, id)) throw new Error('Unknown vehicle ' + id)
+    if (!Object.hasOwn(specs, id)) throw new Error('Unknown vehicle ' + id)
     const source = prototypes[id + (low ? '_lod' : '')]
     if (!source) throw new Error('Vehicle unavailable in the loaded set: ' + id + (low ? ' LOD' : ''))
-    return makeCar(vehicleSpecs[id], source, prototypes.driver, low, masks, prototypes.rive_cabin)
+    return makeCar(specs[id], source, prototypes.driver, low, masks, prototypes.rive_cabin)
   }
   createVehicle.parked = (rows, options) => parkedVehicles(prototypes, trafficSpecs, masks.ground, rows, options)
   return createVehicle
 }
 
-export async function loadVehicles({ explore = false } = {}) {
+export function vehicleAsset(key) {
+  if (key === 'rive') return 'Rive37'
+  if (key === 'clio') return 'vehicle_clio_chipie'
+  if (key === 'clio_lod') return 'vehicle_clio_chipie_lod'
+  return 'vehicle_' + key
+}
+
+export async function loadVehicles({ explore = false, player = DEFAULT_CAR } = {}) {
+  if (!Object.hasOwn(playerSpecs, player)) throw new Error('Unknown player car ' + player)
   const loader = new GLTFLoader()
-  const names = ['rive', 'driver', 'rive_cabin', ...Object.keys(trafficSpecs).map(id => id + '_lod')]
-  if (!explore) names.push('rive_lod', 'hatch', 'super', 'hatch_lod', 'super_lod')
+  const names = ['driver', ...Object.keys(trafficSpecs).map(id => id + '_lod')]
+  // Free roam only needs the selected high-detail cabin and distant traffic.
+  if (explore) names.push(player)
+  else for (const id of Object.keys(specs)) names.push(id, id + '_lod')
+  if (names.includes('rive')) names.push('rive_cabin')
   const entries = await Promise.all(names.map(async key => {
-    const name = key === 'rive' ? 'Rive37' : 'vehicle_' + key
-    const { scene } = await loader.loadAsync('./assets/' + name + '.glb')
+    const { scene } = await loader.loadAsync('./assets/' + vehicleAsset(key) + '.glb')
     return [key, scene]
   }))
-  return vehicleFactory(Object.fromEntries(entries))
+  return vehicleFactory(Object.fromEntries(entries), player)
 }

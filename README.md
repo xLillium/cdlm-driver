@@ -23,6 +23,10 @@ For the best experience, use desktop Chrome or Edge with hardware acceleration. 
 
 ## Pick a drive
 
+The **RIVE 37 GT** is the default. Choose **Switch to Clio I Chipie** during loading or on the title screen to drive the red 1994 Renault. You can also pause and select **Change car**. The scene reloads with the other car stopped at your location.
+
+In the Clio, press **C** twice for the cockpit. Hold **I** to glance at the five-speed lever, then accelerate or tap **Space**. Watch the right glove leave the wheel, work the control and return to the turning rim. Release **I** to look ahead.
+
 Click a photo to start nearby. These are in-game captures from v0.9.38.
 
 | [![RIVE 37 GT crossing the Loire between the stone towers at sunset](docs/images/pont-suspendu.webp)](https://cdlm-driver.vercel.app/?place=bridge&evening) | [![Sunlight through the trees on the bend along Allée du Lac](docs/images/allee-du-lac.webp)](https://cdlm-driver.vercel.app/?place=lake) |
@@ -62,6 +66,7 @@ Use **W A S D**, the arrow keys or **Z Q S D** on a French AZERTY keyboard. Pres
 | Handbrake · look behind | **Space** · **Shift** | A · B |
 | Sound the horn while driving | Hold **B** | — |
 | Chase → bonnet → cockpit → wide chase | **C** | Y |
+| Clio cockpit · look at the console | Hold **I** or drag down and right | Right stick down and right |
 | Get out when stopped · get back in | **F** | LB |
 | Walk · run | **W A S D** · **Shift** | Left stick · A |
 | Recover the car or return to it | **R** | X |

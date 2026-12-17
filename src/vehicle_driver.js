@@ -77,31 +77,53 @@ function moveLink(obj, start, end, length, direction, axis, normal, basis) {
   obj.quaternion.setFromRotationMatrix(basis.makeBasis(axis, direction, normal))
 }
 
-function armSolver(driver, side, base, rotor, radius) {
+function armSolver(driver, side, base, rotor, radius, free) {
   const suffix = side < 0 ? 'L' : 'R'
   const upper = driver.getObjectByName('Upper' + suffix)
   const fore = driver.getObjectByName('Fore' + suffix)
   const glove = driver.getObjectByName('Grip' + suffix)
-  rotor.add(glove)
+  // The Chipie's right hand moves between three pivots. Solve it in the
+  // sprung body frame so countersteer cannot drag it off a console control.
+  if (free) base.parent.add(glove)
+  else rotor.add(glove)
   const gripAngle = .012 * side
   glove.position.set(side * radius * Math.cos(gripAngle), radius * Math.sin(.012), 0)
   glove.rotation.z = gripAngle
   const shoulder = new V(.173 * side, .361, .095)
-  const palm = new V(.016 * side, -.024, .061).applyQuaternion(glove.quaternion).add(glove.position)
+  const cuff = new V(.016 * side, -.024, .061)
+  const palm = cuff.clone().applyQuaternion(glove.quaternion).add(glove.position)
+  const rim = glove.position.clone(), grip = glove.quaternion.clone(), rotation = new THREE.Quaternion()
   const wrist = new V(), dir = new V(), elbow = new V(), pole = new V(), link = new V()
   const axis = new V(), normal = new V(), basis = new THREE.Matrix4()
   const a = .234, b = .244
   return {
     upper, fore, glove, wrist, shoulder, elbow,
-    solve() {
+    solve(hand) {
       // The wrist follows a fixed point on the glove, rather than a guessed
       // steering angle. Transform it into seated-driver space before the solve.
-      wrist.copy(palm).applyQuaternion(rotor.quaternion).applyQuaternion(base.quaternion)
-        .add(base.position).sub(driver.position)
+      const reach = hand?.reach || 0
+      if (free) {
+        rotation.multiplyQuaternions(base.quaternion, rotor.quaternion)
+        glove.position.copy(rim).applyQuaternion(rotation).add(base.position)
+        glove.quaternion.multiplyQuaternions(rotation, grip)
+        if (reach) {
+          // Lift clear of the rim, then settle onto the moving handle.
+          const arc = 4 * reach * (1 - reach)
+          glove.position.lerp(hand.position, reach)
+          glove.position.x += .048 * arc
+          glove.position.y += .051 * arc
+          glove.position.z += .092 * arc
+          glove.quaternion.slerp(hand.rotation, reach)
+        }
+        wrist.copy(cuff).applyQuaternion(glove.quaternion).add(glove.position).sub(driver.position)
+      } else {
+        wrist.copy(palm).applyQuaternion(rotor.quaternion).applyQuaternion(base.quaternion)
+          .add(base.position).sub(driver.position)
+      }
       dir.subVectors(wrist, shoulder)
       const d = Math.max(.001, dir.length())
       dir.multiplyScalar(1 / d)
-      pole.set(.435 * side, -1, .12)
+      pole.set(.435 * side, -1, .12 + reach * .88)
       pole.addScaledVector(dir, -pole.dot(dir)).normalize()
       const along = clamp((d * d + a * a - b * b) / (2 * d), 0, a)
       const height = Math.sqrt(Math.max(0, a * a - along * along))
@@ -167,22 +189,22 @@ export function cockpitRig(body, native, prototype, spec, resources) {
   const original = native.getObjectByName('Handwheel')
   const axis = new V(1, spec.tilt, 0).normalize()
   if (spec.id === 'rive') riveDetails(rotor, resources)
-  const links = [-1, 1].map(side => armSolver(driver, side, base, rotor, spec.radius))
+  const links = [-1, 1].map(side => armSolver(driver, side, base, rotor, spec.radius, side > 0 && spec.id === 'clio'))
   return {
     driver, head, links, rotor, original, base,
-    update(state) {
+    update(state, hand) {
       // A quick rack keeps the palms on the leather even at full road lock.
       const turn = 1.74 * Math.tanh(3.43 * state.steer) + state.rimKick
       original.quaternion.setFromAxisAngle(axis, turn)
       rotor.rotation.z = turn
-      // The gloves are children of the rim, so hiding the seated figure alone
+      // The gloves are separate from the torso, so hiding the figure alone
       // would leave two hands behind after the player stepped out.
       driver.visible = !state.parked
       head.visible = !(state.cockpit || state.parked)
       links[0].glove.visible = links[1].glove.visible = !state.parked
       if (state.parked) return
       links[0].solve()
-      links[1].solve()
+      links[1].solve(hand)
       // The torso is braced in the seat. Gaze leads the wheel, while the
       // neck follows the slower sprung mass through a shift or a stop.
       const lateral = clamp(state.ay * .072 - state.roll * 5, -1, 1)
@@ -197,7 +219,7 @@ export function cockpitRig(body, native, prototype, spec, resources) {
   }
 }
 
-function surface(width, height, side) {
+function surface(width, height, side, depth) {
   // Flat rounded glass with horizontally reversed UVs. The side screens
   // select the outer fields of the same panoramic reverse camera texture.
   const contour = [], uv = [.5 + side * -.214, .5], points = [0, 0, 0], indices = []
@@ -217,9 +239,9 @@ function surface(width, height, side) {
   glass.setIndex(indices)
   glass.computeVertexNormals()
   const surround = new THREE.ExtrudeGeometry(new THREE.Shape(contour), {
-    depth: side ? .042 : .013, bevelEnabled: true, bevelSize: .003, bevelThickness: .003, bevelSegments: 3,
+    depth, bevelEnabled: true, bevelSize: .003, bevelThickness: .003, bevelSegments: 3,
   })
-  surround.translate(0, 0, side ? -.047 : -.018)
+  surround.translate(0, 0, -depth - .005)
   return [glass, surround]
 }
 
@@ -234,7 +256,10 @@ export function mountMirrors(body, spec, resources) {
     pivot.position.set(side ? x * side : x, y, z)
     pivot.rotation.y = side ? -side * .117 : -.239
     pivot.rotation.x = side ? -.081 : .033
-    const [glass, casing] = surface(width, height, side)
+    // The Clio already includes full door mirror shells. A shallow lip
+    // supports the live glass inside the 1905 mm span of those shells.
+    const depth = side && spec.id !== 'clio' ? .042 : .013
+    const [glass, casing] = surface(width, height, side, depth)
     const screen = new THREE.Mesh(glass, silver)
     screen.name = side ? 'Mirror_' + (side < 0 ? 'L' : 'R') : 'Mirror_Centre'
     screen.userData.side = side
@@ -249,10 +274,12 @@ export function mountMirrors(body, spec, resources) {
       uv.needsUpdate = true
       flipped = needsFlip
     }
-    pivot.add(new THREE.Mesh(casing, frame), screen)
+    // The exported Clio includes its centre mirror shell and stem.
+    if (side || spec.id !== 'clio') pivot.add(new THREE.Mesh(casing, frame))
+    pivot.add(screen)
     body.add(pivot)
     resources.push(glass, casing)
-    if (!side) {
+    if (!side && spec.id !== 'clio') {
       const bottom = new V(x, y + height * .54, z - .012)
       const top = new V(...spec.header)
       top.x -= .063

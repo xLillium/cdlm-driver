@@ -4,13 +4,16 @@ import {STREET_LAYER} from './survey.js'
 // The enamel, fittings and wheels are independently pivoted, double-sided
 // and often cover one another. Prime only rigid opaque shells in the main
 // view. Use the actual model matrix, including suspension and steering.
-export function vehicleDepth(stage){
+export function vehicleDepth(stage,player){
   const group=new Group(),materials=new Map()
   group.name='RIVE · profondeur'
   group.renderOrder=-2
   stage.player.traverse(source=>{
     if(!source.isMesh||source.isSkinnedMesh||source.isInstancedMesh||!source.layers.isEnabled(0))return
     const m=source.material
+    // The Clio retains its textured GLB materials. Like the RIVE, let its
+    // opaque panels and dashboard reject hidden street fragments early.
+    if(player==='clio'&&!m.transparent&&source.renderOrder===0)source.renderOrder=-1
     if(!m.clearcoatNode&&!m.clearcoat)return
     if(m.transparent||m.alphaTest||m.alphaHash||m.alphaMap||m.alphaToCoverage||m.alphaTestNode||
       m.maskNode||m.positionNode||m.depthNode||m.vertexNode||m.displacementMap||m.polygonOffset||

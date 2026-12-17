@@ -217,8 +217,10 @@ function smokeMaterial(stage,map,depth,viewport){
   return mat
 }
 
-// Coordinates of the four polished lips in the sprung RIVE body frame.
-const tips=[[.538,2.214],[.663,2.187]]
+// Outlet centres in the sprung body frame, including the Clio's single
+// rolled pipe below the left bumper. The fourth value sets the curl phase.
+const tips=[[-.538,.251,2.214,-1],[-.663,.251,2.187,-1],[.538,.251,2.214,1],[.663,.251,2.187,1]]
+const chipieTip=[[-.453,.156,1.701,-1]]
 export class ChimneySmoke {
   point=new T.Vector3()
   ahead=new T.Vector3()
@@ -266,15 +268,16 @@ export class ChimneySmoke {
   exhaust(model,time,strength){
     model.body.updateWorldMatrix(true,false)
     const frame=model.body.matrixWorld
-    for(const sign of [-1,1])for(const [x,z] of tips){
+    const outlets=model.spec.id==='clio'?chipieTip:tips
+    for(const [x,y,z,sign] of outlets){
       for(let i=0;i<breaths;i++){
         const t=(i+.5)/breaths
-        const phase=sign*1.5+x*8+time*5.2-t*5.4
+        const phase=sign*1.5+Math.abs(x)*8+time*5.2-t*5.4
         const curl=Math.sin(phase)
         const back=t*(.72+.05*curl)
-        this.point.set(sign*(x+t*.026)+t*t*(.065+.053*curl),
-          .251+t*t*(.13+.055*Math.cos(phase)),z+back).applyMatrix4(frame)
-        this.pack(.135+.39*t,phase,.021*strength*(1-t*t)*(1+.26*curl),t,-1)
+        this.point.set(x+sign*t*.026+t*t*(.065+.053*curl),
+          y+t*t*(.13+.055*Math.cos(phase)),z+back).applyMatrix4(frame)
+        this.pack((outlets===tips?.135:.082)+.39*t,phase,.021*strength*(1-t*t)*(1+.26*curl),t,-1)
       }
     }
   }
@@ -304,7 +307,7 @@ export class ChimneySmoke {
       const p=visible[i]
       this.plume(p,time,breeze,gain*(1-smooth(.86*edge,edge,p.distance)))
     }
-    if(model.spec.id==='rive'&&!driver.cockpit&&Math.abs(driver.speed)<6)
+    if((model.spec.id==='rive'||model.spec.id==='clio')&&!driver.cockpit&&Math.abs(driver.speed)<6)
       this.exhaust(model,time,gain*(.07+.93*hour)*(1-smooth(1,6,Math.abs(driver.speed))))
     if(!this.count)return false
     this.geometry.instanceCount=this.count

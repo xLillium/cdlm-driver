@@ -475,7 +475,9 @@ function finish(stage, map, lut, material, family, atlas) {
     material.clearcoatNode = choose(surface.z, material.clearcoatNode)
     material.clearcoatRoughnessNode = choose(surface.w, material.clearcoatRoughnessNode)
     material.clearcoatNormalNode = choose(perturbed, material.clearcoatNormalNode)
-    if (cabin) material.anisotropyNode = choose(vec2(is(BRASS).mul(.43),0), material.anisotropyNode)
+    // The Clio batches the driver alone, without the RIVE's brushed metal
+    // and tangent frame. Anisotropy would ask for a nonexistent UV chart.
+    if (cabin && material.anisotropyNode) material.anisotropyNode = choose(vec2(is(BRASS).mul(.43),0), material.anisotropyNode)
   }
 
   const lantern = stage.lamps.diffuse.mul(.08).add(stage.lamps.color.mul(stage.lamps.sample.w).mul(.035))
