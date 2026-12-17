@@ -39,3 +39,9 @@ npm run check:map
 Here `--publish` installs the generated map in the local game. The combined check for all three new areas is `python scripts/build_quartier.py lac parc_lac halles fourchine --publish`. Full survey regeneration still uses `--survey` with the cached inputs.
 
 Both basins use one opaque surface material. On WebGPU, [piscine.js](../src/piscine.js) samples the existing wave, rain and lighting inputs and refracts the floor markings in pool coordinates. It adds no separate reflection camera. The WebGL2 fallback uses the exported blue surfaces.
+
+## People at the lake
+
+On WebGPU with traffic enabled, the sunny daytime scene has a game of singles on the court by the gate. The same two players can play at Clos Christophe when you visit the other court. Ball contacts and bounces make separate sounds. A rally stops when the rain sets in and can resume when the court dries out. A held photograph freezes the stroke.
+
+Look around the campsite entrance, the pool ramp and the path by the water. When it starts raining, two of the walkers turn towards the timber shelter and wait there. These short visits are staged on the mapped paths. They do not model opening hours or real people.

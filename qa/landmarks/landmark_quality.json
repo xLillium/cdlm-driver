@@ -492,6 +492,35 @@
       },
       "maxBoundChangeMetres": 0.0548
     },
+    "brosse": {
+      "hero": {
+        "pivotENU": [
+          40.1,
+          56.6,
+          42.6
+        ],
+        "triangles": 16469,
+        "primitives": 10,
+        "verticesInGLB": 31542,
+        "packedTextures": 9,
+        "bytes": 5113388,
+        "minTriangleSquareMetres": 8.551e-07
+      },
+      "lod": {
+        "pivotENU": [
+          40.1,
+          56.6,
+          42.6
+        ],
+        "triangles": 703,
+        "primitives": 1,
+        "verticesInGLB": 1413,
+        "packedTextures": 0,
+        "bytes": 50668,
+        "minTriangleSquareMetres": 0.0018
+      },
+      "maxBoundChangeMetres": 0.2575
+    },
     "fourchine": {
       "hero": {
         "pivotENU": [

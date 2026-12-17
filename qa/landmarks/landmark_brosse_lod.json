@@ -1,0 +1,35 @@
+{
+  "asset": "landmark_brosse_lod",
+  "triangles": 703,
+  "vertices": 549,
+  "minXYZ": [
+    -5.267428874969482,
+    -7.987260341644287,
+    -1.649999976158142
+  ],
+  "maxXYZ": [
+    3.2117605209350586,
+    6.444166660308838,
+    6.122499942779541
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 4,
+  "zeroAreaTriangles": 0,
+  "bytes": 50668,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    40.1,
+    42.6,
+    -56.6
+  ],
+  "buildings": [
+    327506
+  ],
+  "solids": 1,
+  "walkPlanes": 0,
+  "modelNotes": "4 Place Pierre de Brosse — Langeais Optique (IGN BD TOPO batiment.327506). Pavillon commercial en rez-de-chaussée à toiture ardoise à quatre croupes, enseigne OPTIQUE, trois stores taupe (LANGEAIS OPTIQUE / LANGEAIS / OPTIQUE), vitrines aménagées et cheminée nord-ouest. Emprise BD TOPO, altimétrie LiDAR HD bourg_sol.h16 et références visuelles Panoramax CC-BY-SA-4.0 (atchisson, 27 juin 2026).",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

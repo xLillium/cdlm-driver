@@ -92,6 +92,12 @@ test('the town survey follows real glass, poster and luminaire primitives',async
   assert.equal(match('bridge','spot').length,16)
   assert.equal(match('chateau','spot').length,11)
   assert.equal(match('thiers','point').length,2)
+  // Both street elevations belong to the same corner shop. The five
+  // small brackets are emissive lenses, not pole-mounted street lights.
+  const optician=match('brosse','shop')
+  assert.equal(optician.length,3)
+  assert.ok(optician.every(l=>l.k===4500))
+  assert.equal(match('brosse','point').length,0)
   const thiers=match('thiers','shop').map(l=>l.k)
   assert.equal(thiers.filter(k=>k===5400).length,3)
   assert.equal(thiers.filter(k=>k===3500).length,3)
@@ -123,7 +129,7 @@ test('the town survey follows real glass, poster and luminaire primitives',async
   }
   const {clustered}=town
   assert.ok(clustered.counts.wall>1000)
-  assert.deepEqual(['rect','point','spot'].map(k=>clustered.counts[k]),[200,147,47])
+  assert.deepEqual(['rect','point','spot'].map(k=>clustered.counts[k]),[203,147,47])
   assert.ok(clustered.counts.chassis>0)
   assert.equal(clustered.counts.rect+clustered.counts.point+clustered.counts.spot,lights.length)
   const {size,offset,data}=clustered

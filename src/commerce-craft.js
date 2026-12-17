@@ -401,7 +401,7 @@ function tableContacts(tables){
 // A is validity, a cap profile or a one-based atlas rectangle.
 const SIGN=6,WOOD=7,SHUTTER=8,CHAIR=9,TABLE=10,STEEL=11,CANVAS=12,FOLDED=13,TYPE=14,ZINC=15
 const OCHRE=16,SCRIPT=17
-const frontage=new Set(['fringale','gambetta','terrasses','thiers','parvis','office','gare','kiosque',
+const frontage=new Set(['fringale','gambetta','brosse','terrasses','thiers','parvis','office','gare','kiosque',
   'halles_boyer','boyer','juillet','pellet','chateau','avenue'])
 const vector=(p,i)=>new T.Vector3().fromBufferAttribute(p,i)
 
@@ -475,7 +475,8 @@ function faceRole(name,key,colour,vertical,width,height,count,bottom){
     if((name==='terrasses'&&colour===0x343233)||(name==='fringale'&&colour===0x303b39))return STEEL
     return
   }
-  if(key!=='Paint')return
+  // The optician's painted frames and shelves sit inside the vitrines.
+  if(key!=='Paint'||name==='brosse')return
   if(name==='terrasses'||name==='fringale'){
     if(tops.has(colour))return TABLE
     // The veranda script shares its paint with the chairs. Include the

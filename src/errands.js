@@ -70,6 +70,12 @@ export function stepOuting(r,dt,env){
   const f=r.clock%(period*2),back=f>=period
   const time=back?f-period:f
   const walking=time<duration
+  // Set down the groceries beside the parked car, then return empty-handed.
+  if(r.unload){
+    const t=time-duration-wait*(back?.42:.38)
+    r.empty=back?t<0:t>=0
+    p.reach=smooth(-1.16,-.13,t)*(1-smooth(.11,.93,t))
+  }
   const travel=clamp(time*speed,0,path.length)
   path.at(back?path.length-travel:travel,0,p)
   const paused=r.shelter&&env.rain>.36&&!back&&!walking&&time>=duration+wait*.42
@@ -91,7 +97,7 @@ export function stepOuting(r,dt,env){
 
 export function schedule(rows,focus,dt,env){
   for(const r of rows){
-    if(!r.visit||r.visit==='crossing')continue
+    if(!r.visit||r.visit==='crossing'||r.visit==='tennis')continue
     r.active=(!r.market||env.market)&&(!r.weekday||!env.market)&&
       (!env.night||!!r.late)&&(!env.dusk||!r.early)&&(!r.dayOnly||!env.dusk)&&
       Math.abs(r.mid.x-focus.x)<132&&Math.abs(r.mid.z-focus.z)<132

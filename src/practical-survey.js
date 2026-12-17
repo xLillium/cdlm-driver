@@ -143,9 +143,9 @@ function orient(face,backs,centre){
   return face
 }
 
-// Allianz and Concept Optique are surveyed parcels without shop POIs.
+// Use one colour per room, including both sides of the optician’s corner.
 // Test a point just inside the display against the cadastral footprint.
-const lampSchedule=new Map([['batiment.327584',5400],['batiment.327585',3500]])
+const lampSchedule=new Map([['batiment.327584',5400],['batiment.327585',3500],['batiment.327506',4500]])
 function contains({x,z},ring){
   let inside=false
   for(let i=0,j=ring.length-1;i<ring.length;j=i++){

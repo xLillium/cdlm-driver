@@ -1,6 +1,9 @@
 import {residentShadow} from './shadows.js'
 import {Vector3,MeshStandardMaterial} from 'three'
 import {townRoutes,schedule} from './errands.js'
+import {lakeRoutes} from './lakeside.js'
+import {Tennis} from './tennis.js'
+import {courtProps,stroke} from './court-props.js'
 import {SundayMarket} from './market.js'
 import {accessories,holdItem,terraceOpen} from './errand-props.js'
 import {STEP} from './driving.js'
@@ -167,7 +170,7 @@ function closestActors(rows,focus,range,capacity,list,scores,seated){
     const d=Math.hypot(dx,dz)
     if(d>=limit)continue
     // Keep an active crossing visible even on a busy square.
-    const rank=row.visit==='crossing'?-1:d
+    const rank=row.visit==='crossing'||row.visit==='tennis'?-1:d
     if(count===capacity&&rank>=scores[capacity-1])continue
     let j=count<capacity?count++:capacity-1
     while(j>0&&scores[j-1]>rank){
@@ -200,7 +203,9 @@ export class Residents {
     const material=new MeshStandardMaterial({vertexColors:true,roughness:.76})
     this.market=new SundayMarket(net,stage,material)
     this.env={car,near:traffic.near,night:false,dusk:false,market:false,rain:0}
-    this.visits=townRoutes(net)
+    this.tennis=new Tennis(net)
+    this.ball=courtProps(stage.scene,material,this.tennis)
+    this.visits=[...townRoutes(net),...lakeRoutes(net),...this.tennis.rows]
     if(traffic.crosswalk?.ready)this.visits.push(traffic.crosswalk.route)
     this.routes.push(...this.visits)
     accessories(this.visits,this.guests,stage.scene,material)
@@ -277,6 +282,13 @@ export class Residents {
         row.active=terraceOpen(row.seat.seed,env.night,env.rain)
       }
       if(traffic)schedule(this.visits,focus,dt,env)
+      const tennis=this.tennis
+      // Allow for the fenced half-diagonal. Keep both players, the ball
+      // and the sounds inside the same crowd radius at every quality.
+      const dry=env.rain<.22&&stage.wetness<.42
+      tennis.update(focus,dt,traffic&&dry&&!env.night&&!env.dusk,this.sounds,range-19)
+      this.ball.visible=tennis.ready&&tennis.ball.visible
+      if(this.ball.visible)this.ball.position.copy(tennis.ball)
     }
     if(traffic){
       closestActors(this.guests,focus,range*.48,range>65?6:3,patrons,scores,true)
@@ -330,9 +342,22 @@ export class Residents {
       actor.root.rotation.y+=turn*(1-Math.exp(-dt*12))
       actor.root.position.set(p.x,p.y+.006,p.z)
       stride.speed=v;stride.turn=turn*9
-      stride.gesture=p.gesture||0;stride.look=p.look||0;stride.carry=route.carry
+      stride.gesture=p.gesture||0;stride.look=p.look||0;stride.carry=route.empty?null:route.carry
       actor.update(footHeights(this.net,actor,p,stride),dt)
-      if(route.item)holdItem(route,actor)
+      if(p.reach){
+        // Keep the hand at the door for the transfer, then draw the
+        // empty arm back before the shopper turns to face the store.
+        const arm=actor.arms[1]
+        actor.spine.rotation.x-=.21*p.reach
+        actor.chest.rotation.y+=.16*p.reach
+        arm.upper.rotation.x+=.77*p.reach
+        arm.fore.rotation.x+=.54*p.reach
+      }
+      if(route.visit==='tennis')stroke(actor,p,route.item)
+      else if(route.item){
+        if(route.empty)route.item.visible=false
+        else holdItem(route,actor)
+      }
       if(route.visit==='vendor'){
         if(dt>0&&route.handUp&&stride.gesture<=.05)this.emit('crate',p,.5)
         route.handUp=stride.gesture>.05
