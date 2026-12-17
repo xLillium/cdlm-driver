@@ -70,8 +70,7 @@ export function boomReach(net,from,to,gap=.3,traffic=null){
     const group=trees?.key(x,z)
     if(group===tKey)continue
     tKey=group
-    const trunks=trees.buckets.get(group)
-    if(!trunks)continue
+    const trunks=trees.at(x,z)
     for(let j=0;j<trunks.length;j++){
       const p=trunks[j],dx=from.x-p.x,dz=from.z-p.z
       const at=cylinder(dx,dz,u,v,(p.r+gap)**2,0,hi)

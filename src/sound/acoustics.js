@@ -155,6 +155,17 @@ export function voiceFrame(){
 // positions are automated. The listener velocity follows the physical car or
 // person, avoiding a pitch jump on a camera change, quick look or teleport.
 export class Acoustics {
+  treeRow=[]
+  canopyCover(lots,eye){
+    const trees=this.net.map.trees
+    let leaves=0
+    for(let i=0;i<lots.length&&lots[i].d<900;i++){
+      const row=trees.at(lots[i].id,this.treeRow)
+      const d=sq(row[0]-eye.x)+sq(row[1]-eye.z)
+      leaves+=sq(row[4])/(24+d)
+    }
+    return Math.min(1,leaves*.47)
+  }
   constructor(net){
     this.net=net
     this.river=new RiverSound(net)
@@ -230,14 +241,7 @@ export class Acoustics {
       this.sceneryTimer=.113
       this.street=smooth(.04,.89,masonry(this.net,eye))
       this.hasWater=this.river.locate(eye,this.water,this.basis[0],this.basis[2])
-      const lots=stage.woodland.lots,trees=this.net.map.trees
-      let leaves=0
-      for(let i=0;i<lots.length&&lots[i][0]<900;i++){
-        const row=trees[lots[i][1]]
-        const d=sq(row[0]-eye.x)+sq(row[1]-eye.z)
-        leaves+=sq(row[4])/(24+d)
-      }
-      this.canopy=Math.min(1,leaves*.47)
+      this.canopy=this.canopyCover(stage.woodland.lots,eye)
     }
     frame.canopy=this.canopy
     frame.tunnel=this.tunnel

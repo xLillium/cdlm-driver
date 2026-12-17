@@ -11,6 +11,7 @@ import {Stage} from './stage.js'
 import {EveningDrive} from './weather.js'
 import {GOLD} from './daylight.js'
 import {RoadNetwork} from './network.js'
+import {TreeSurvey} from './tree-survey.js'
 import {Driver,STEP} from './driving.js'
 import {CameraRig} from './camera.js'
 import {Promenade} from './promenade.js'
@@ -86,6 +87,7 @@ class Langeais {
     ])
     progress(12,'Surveying the valley')
     await tick()
+    if(stage.backend==='WebGPU')map.trees=new TreeSurvey(map.trees)
     const net=this.net=new RoadNetwork(map,ground)
     await tick()
     const car=this.car=new Driver(net)

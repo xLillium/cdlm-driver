@@ -57,9 +57,9 @@ export function treeForm(row,id,tree,out={}){
 // cameras select their own index runs from the same immutable streams.
 const CHUNK=240
 export function crownTiles(stage,trees,map,palette,atlas){
-  const groups=new Map()
+  const groups=new Map(),sample=[]
   for(let i=0;i<trees.length;i++){
-    const [x,z]=trees[i],key=Math.floor(x/CHUNK)+Math.floor(z/CHUNK)*128
+    const [x,z]=trees.at(i,sample),key=Math.floor(x/CHUNK)+Math.floor(z/CHUNK)*128
     let ids=groups.get(key)
     if(!ids)groups.set(key,ids=[])
     ids.push(i)
@@ -94,13 +94,13 @@ export function crownTiles(stage,trees,map,palette,atlas){
     const indices=new Uint32Array(6*ids.length)
     const box=new T.Box3()
     for(let j=0;j<ids.length;j++){
-      const id=ids[j],[x,z,y,h,r,kind]=trees[id]
+      const id=ids[j],row=trees.at(id,sample),[x,z,y,h,r,kind]=row
       const i=offset+j
       const style=kind===5?3:kind
       const [a,b,c]=palette[style]
       if(lit){
         const species=atlas.species[style]
-        const {base,yaw,w,sy,depth,shade,warmth}=treeForm(trees[id],id,species)
+        const {base,yaw,w,sy,depth,shade,warmth}=treeForm(row,id,species)
         const cos=Math.cos(yaw),sin=Math.sin(yaw),amt=shade*255
         const span=species.bounds.y*Math.max(w,depth)+.65
         const red=a*amt*(1+warmth),green=b*amt,blue=Math.min(255,c*amt*(1-warmth))
