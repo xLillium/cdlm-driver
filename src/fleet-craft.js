@@ -437,7 +437,11 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
 // Four footprints and a broad displaced occlusion lobe in one instanced
 // draw. The footprint dimensions are in metres, independent of body length.
 export function fleetContact(stage) {
+  // Darken the ground normally, but only attenuate its signed wet return.
+  // Adding the pad opacity to alpha would cut the film off under the car.
   const m = new T.MeshBasicNodeMaterial({ color: 0x050609, transparent: true, depthWrite: false,
+    blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
   const dims = attribute('footprint', 'vec4')
   const pose = attribute('fleetPose', 'vec3')
