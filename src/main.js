@@ -133,7 +133,7 @@ class Langeais {
     await tick()
     const car=this.car=new Driver(net,player)
     this.nav=new Exploration(net,car,this.notify)
-    if(stage.backend!=='WebGPU')this.nav.places=this.nav.places.filter(p=>p.id!=='marche')
+    if(stage.backend!=='WebGPU')this.nav.places=this.nav.places.filter(p=>!['marche','guinguette','cale'].includes(p.id))
     this.sound?.prepare(net)
     this.cam=new CameraRig(stage.camera,net)
     if(options.has('cockpit'))this.cam.mode=2
@@ -155,7 +155,7 @@ class Langeais {
     const downloadRoad=map.highwayScene?compressed('autoroute.json',true):null
     const [,,express,characters,goods]=await Promise.all([stage.world(net,early,progress),this.rail.init(stage.scene),
       downloadRoad,stage.backend==='WebGPU'&&import('./character-craft.js'),
-      stage.backend==='WebGPU'&&loadModel('market')])
+      stage.backend==='WebGPU'&&Promise.all([loadModel('market'),loadModel('escale')])])
     await tick()
     if(characters){
       const craft=characters.characterCraft(stage,net)

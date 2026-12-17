@@ -200,6 +200,28 @@ class Fourchine(Quartier):
         self.ids = list(BUILDINGS)
         self.ceilings = []
         self.luminaires = []
+        self._baku_cache = None
+
+    def baku_prop(self, key):
+        """Instance a Baku-baked local-frame assembly from blender_src/baku/fourchine_props.json."""
+        if self._baku_cache is None:
+            raw = json.loads((Path(__file__).parent / 'baku' / 'fourchine_props.json').read_bytes())
+            self._baku_cache = {}
+            for name, parts in raw['assemblies'].items():
+                parsed = []
+                for p in parts:
+                    v = p['verts']
+                    faces = p['faces']
+                    parsed.append((
+                        list(zip(v[::3], v[1::3], v[2::3])),
+                        faces,
+                        p['lacMat'],
+                        int(p['hex'], 16),
+                        range(len(faces)) if p.get('smooth') else (),
+                    ))
+                self._baku_cache[name] = parsed
+        for pts, faces, mat, col, smooth in self._baku_cache[key]:
+            self.put(pts, faces, mat, col, smooth=smooth)
 
     def luminaire(self, x, y, z, k, peak, reach, radius):
         # Record the centre in the current construction frame. Lettering,
@@ -781,23 +803,24 @@ def build_station(S):
                 with S.local(uc, pv, 0.0, s_ang):
                     S.sign_text(num_lbl, 0.0, -0.06, soffit_z - 0.42, 0.62, 0.22, CF_WHITE, 'lampes')
 
-    # 2 Close-Up Detailed Multi-Fuel Dispensers (curved hoses, nozzles, LED digits, CB!)
+    # 2 Close-Up Detailed Multi-Fuel Dispensers (Baku sculpted cabinet/nozzles/hoses + surveyed LCDs & CB!)
     for pv in (vc - 1.35, vc + 1.35):
-        # Lower hydraulic base cabinet + slim upper electronics head + recessed side hose arch
-        S.block(uc, pv, g_st + 0.62, 0.78, 1.12, 0.92, 'iron', CF_SLATE, ch=0.02)
-        S.block(uc, pv, g_st + 1.56, 0.76, 1.08, 0.98, 'paint', CF_WHITE, ch=0.02)
-        S.block(uc, pv, g_st + 2.12, 0.82, 1.16, 0.22, 'paint', CF_RED, ch=0.02)
-        # Overhead stainless hose-mast bridge
-        S.block(uc, pv, g_st + 2.28, 0.16, 1.18, 0.10, 'iron', 0x9aa0a6)
-        if not S.low:
+        if S.low:
+            # Lightweight LOD silhouette matching the high-detail envelope
+            S.block(uc, pv, g_st + 0.62, 0.78, 1.12, 0.92, 'iron', CF_SLATE, ch=0.02)
+            S.block(uc, pv, g_st + 1.56, 0.76, 1.08, 0.98, 'paint', CF_WHITE, ch=0.02)
+            S.block(uc, pv, g_st + 2.12, 0.82, 1.16, 0.22, 'paint', CF_RED, ch=0.02)
+            S.block(uc, pv, g_st + 2.28, 0.16, 1.18, 0.10, 'iron', 0x9aa0a6)
+        else:
+            # Sculpted rounded housing, overhead hose-retractor bridge, CB privacy hood,
+            # 8 colour-coded pistol-grip nozzles & catenary hoses baked via Baku
+            with S.local(uc, pv, g_st, 0.0):
+                S.baku_prop('dispenser')
             for side in (-1, 1):
-                # Rotate local frame so local -Y faces outward toward the waiting car!
-                # Center x=[-0.30..+0.30] holds unobstructed LCD digits & CB terminal;
-                # side wings x=±0.39, ±0.49 hold the 4 nozzles & sweeping curved hoses!
+                # Rotate local frame so local -Y faces outward toward the waiting car;
+                # preserves exact surveyed fuel badges, lampes LCDs and CB terminal face
                 fang = -pi / 2 if side < 0 else pi / 2
                 with S.local(uc + side * 0.39, pv, 0.0, fang):
-                    # Unobstructed center electronics display bezel (B7/E10/E5/E85 + EUR / L LCDs)
-                    S.block(0.0, -0.01, g_st + 1.66, 0.64, 0.05, 0.56, 'iron', CF_DARK, ch=0.01)
                     for bi, (blbl, bcol) in enumerate([('B7', YELLOW_SAFE), ('E10', FUEL_GREEN), ('E5', FUEL_GREEN), ('E85', FUEL_BLUE)]):
                         bx = -0.225 + bi * 0.15
                         S.block(bx, -0.036, g_st + 1.88, 0.13, 0.015, 0.10, 'paint', bcol)
@@ -807,48 +830,21 @@ def build_station(S):
                         S.sign_text(rtxt, -0.07, -0.044, g_st + rz, 0.28, 0.072, 0x162218, 'paint')
                     S.sign_text('EUR', 0.21, -0.042, g_st + 1.68, 0.13, 0.052, CF_WHITE, 'paint')
                     S.sign_text('L',   0.18, -0.042, g_st + 1.53, 0.05, 0.052, CF_WHITE, 'paint')
-                    # Unobstructed center-lower integrated CB payment terminal (screen + 3x3 keypad + red/yel/grn keys)
-                    S.block(0.0, -0.035, g_st + 1.18, 0.34, 0.07, 0.36, 'iron', 0x262a30, ch=0.008)
+                    # Integrated CB payment terminal screen, card slot & keypad on Baku CB housing
                     S.slab(-0.02, -0.071, g_st + 1.28, 0.24, 0.115, 0x16222c, 'matte')
                     S.slab(-0.02, -0.073, g_st + 1.28, 0.21, 0.09, 0x88c2eb, 'lampes')
-                    S.slab(0.12, -0.072, g_st + 1.28, 0.04, 0.08, 0x111417, 'matte')
+                    S.slab(0.12, -0.075, g_st + 1.28, 0.04, 0.08, 0x111417, 'matte')
                     for kr in range(3):
                         for kc in range(3):
                             S.slab(-0.09 + kc * 0.055, -0.072, g_st + 1.09 + kr * 0.036, 0.036, 0.022, 0xa8aeb4, 'iron')
                     for kc, kcol in enumerate((CF_RED, YELLOW_SAFE, FUEL_GREEN)):
                         S.slab(-0.09 + kc * 0.055, -0.072, g_st + 1.045, 0.036, 0.020, kcol, 'paint')
-                    # 4 Side-Wing Nozzle Holsters + Ergonomic Angled Nozzles + Unobstructed Sweeping Hoses!
-                    wing_nozzles = [
-                        (-0.48, -1, YELLOW_SAFE),
-                        (-0.38, -1, FUEL_GREEN),
-                        ( 0.38,  1, FUEL_GREEN),
-                        ( 0.48,  1, FUEL_BLUE),
-                    ]
-                    for nx, sgn, ncol in wing_nozzles:
-                        S.block(nx, -0.015, g_st + 1.20, 0.085, 0.06, 0.25, 'matte', 0x181a1d)
-                        S.block(nx, -0.062, g_st + 1.21, 0.054, 0.085, 0.16, 'paint', ncol, ch=0.01)
-                        S.beam((nx, -0.052, g_st + 1.28), (nx, -0.01, g_st + 1.35), 0.022, 'iron', 0xb6bcc2, sides=6)
-                        S.block(nx, -0.090, g_st + 1.18, 0.020, 0.045, 0.085, 'iron', 0x353940)
-                        # Sweeping hose routed cleanly down the outer side frame (zero overlap with LCD/CB!)
-                        hx_out = nx + sgn * 0.05
-                        hose_pts = [
-                            (nx, -0.02, g_st + 2.24),
-                            (hx_out, -0.07, g_st + 1.98),
-                            (hx_out + sgn * 0.02, -0.10, g_st + 1.45),
-                            (hx_out, -0.11, g_st + 0.78),
-                            (nx + sgn * 0.02, -0.10, g_st + 0.54),
-                            (nx, -0.085, g_st + 0.84),
-                            (nx, -0.072, g_st + 1.12),
-                        ]
-                        S.hose_curve(hose_pts, radius=0.016)
 
-    # Crash-protection yellow steel hoops + waste/glove bins at both island ends
+    # Bent tubular yellow crash hoops + French station glove/paper/waste totems at both island ends (Baku)
     if not S.low:
         for tip_v in (isl_v0 + 0.25, isl_v1 - 0.25):
-            for s in (-0.42, 0.42):
-                S.lathe(uc + s, tip_v, [(g_st - 0.1, 0.055), (g_st + 0.88, 0.055)], 'paint', YELLOW_SAFE, 8)
-            S.beam((uc - 0.42, tip_v, g_st + 0.86), (uc + 0.42, tip_v, g_st + 0.86), 0.10, 'paint', YELLOW_SAFE, sides=8)
-            S.block(uc, tip_v + (0.65 if tip_v > vc else -0.65), g_st + 0.46, 0.38, 0.38, 0.76, 'iron', 0x454a50)
+            with S.local(uc, tip_v, g_st, 0.0 if tip_v > vc else pi):
+                S.baku_prop('island_end')
 
     S.solid(rectangle(uc - 0.68, uc + 0.68, isl_v0 - 0.15, isl_v1 + 0.15), g_st - 0.2, soffit_z, 'Îlot pompes station')
     S.ceiling(rectangle(u0, u1, v0, v1), soffit_z, name='Auvent station-service')
@@ -1508,28 +1504,12 @@ def build_parking_context(S):
                 S.block(s * sw * 0.48, 0.0, gs + 0.82, 0.06, sl, 0.10, 'paint', CF_RED)
                 S.block(s * sw * 0.48, 0.0, gs + 0.25, 0.06, sl, 0.08, 'iron', 0x828990)
             if not S.low:
-                # Two unmistakable nested chains of 7 French supermarket shopping trolleys inside exact shelter bounds!
+                # Two nested chains of 5 open-wire French shopping trolleys (Baku) seated on pad top (gs + 0.04)
                 for lane_x in (-0.52, 0.52):
-                    # Continuous nested chrome lower chassis rails + rear upright frames + red push-handles
-                    S.block(lane_x, -0.25, gs + 0.20, 0.54, 2.75, 0.045, 'iron', 0xbac0c6)
-                    for k in range(7):
-                        ty = -1.65 + k * 0.34
-                        # 4 caster wheels + upright rear handle tubes + red handle bar + coin lock
-                        for ws in (-0.23, 0.23):
-                            S.block(lane_x + ws, ty, gs + 0.08, 0.045, 0.09, 0.11, 'matte', 0x202328)
-                            S.block(lane_x + ws, ty - 0.18, gs + 0.56, 0.032, 0.032, 0.72, 'iron', 0xc2c8ce)
-                        # Solid chrome rimmed basket top/bottom + dark child-seat flap + bright red handlebar
-                        S.block(lane_x, ty + 0.12, gs + 0.80, 0.52, 0.62, 0.04, 'iron', 0xc2c8ce)
-                        S.block(lane_x, ty + 0.12, gs + 0.44, 0.44, 0.54, 0.04, 'iron', 0xa6acb2)
-                        for bs in (-0.24, 0.24):
-                            S.block(lane_x + bs, ty + 0.12, gs + 0.62, 0.028, 0.58, 0.36, 'iron', 0xb6bcc2)
-                        S.block(lane_x, ty - 0.08, gs + 0.66, 0.44, 0.05, 0.26, 'paint', CF_DARK)
-                        S.block(lane_x, ty - 0.19, gs + 0.93, 0.56, 0.055, 0.06, 'paint', CF_RED)
-                        S.block(lane_x + 0.14, ty - 0.19, gs + 0.93, 0.09, 0.08, 0.08, 'paint', CF_BLUE)
-                    # Front nose of the lead trolley in the nested chain
-                    S.block(lane_x, 0.85, gs + 0.62, 0.48, 0.04, 0.38, 'iron', 0xc2c8ce)
-                    for ws in (-0.21, 0.21):
-                        S.block(lane_x + ws, 0.78, gs + 0.08, 0.045, 0.09, 0.11, 'matte', 0x202328)
+                    for k in range(5):
+                        ty = -0.82 + k * 0.34
+                        with S.local(lane_x, ty, gs + 0.04, 0.0):
+                            S.baku_prop('trolley')
             S.solid(rectangle(-sw * 0.55, sw * 0.55, -sl * 0.55, sl * 0.55), gs - 0.15, gs + sh, sname)
             S.zone(rectangle(-sw * 0.70, sw * 0.70, -sl * 0.70, sl * 0.70))
 

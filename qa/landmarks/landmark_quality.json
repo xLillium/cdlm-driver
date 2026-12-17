@@ -528,11 +528,11 @@
           826.0,
           41.0
         ],
-        "triangles": 39629,
+        "triangles": 58541,
         "primitives": 16,
-        "verticesInGLB": 77045,
+        "verticesInGLB": 78313,
         "packedTextures": 24,
-        "bytes": 8934592,
+        "bytes": 9098788,
         "minTriangleSquareMetres": 4.6836e-07
       },
       "lod": {

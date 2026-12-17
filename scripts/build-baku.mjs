@@ -9,7 +9,9 @@ import {fileURLToPath} from 'node:url'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const source=join(root,'blender_src/baku')
 const target=process.argv[2]??'all'
-if(!['all','market','bike'].includes(target))throw Error('Use market, bike or all')
+const choices=['all','market','bike','escale','fourchine']
+if(!choices.includes(target))throw Error('Choose '+choices.join(', '))
+const wants=key=>target==='all'||target===key
 const out=join(root,'qa/tmp')
 mkdirSync(out,{recursive:true})
 const cwd=mkdtempSync(join(out,'baku-'))
@@ -17,7 +19,8 @@ console.log('Baku output',cwd)
 for(const file of readdirSync(source)){
   if(file.endsWith('.js'))copyFileSync(join(source,file),join(cwd,file))
 }
-if(target!=='market'){
+if(wants('escale'))copyFileSync(join(root,'src/escale-layout.js'),join(cwd,'escale-layout.js'))
+if(wants('bike')){
   // Keep the original frame and rack separate from the fitted bike.
   // Read the binary blob directly, including on Windows PowerShell.
   const scene=execFileSync('git',['show','v0.9.44:blender_out/landmark_piscine.blend'],
@@ -42,14 +45,25 @@ function build(file){
   return result
 }
 try{
-  if(target!=='bike'){
+  if(wants('market')){
     build('drape.js')
     const scale=build('build_scale.js')
     if(scale.overlaps.produce||scale.overlaps.dial)throw Error('Check scale contacts')
     const scene=build('build.js')
     console.log(scene.objects,'market meshes,',scene.triangles,'triangles')
   }
-  if(target!=='market')build('build_velo.js')
+  if(wants('bike'))build('build_velo.js')
+  if(wants('escale')){
+    const scene=build('build_escale.js')
+    console.log(scene.objects,'river and campsite meshes,',scene.triangles,'triangles')
+  }
+  if(wants('fourchine')){
+    const {glbMetrics}=build('build_fourchine_props.js')
+    for(const [name,stats] of Object.entries(glbMetrics)){
+      if(stats.non_manifold_edges||stats.degenerate_tris)throw Error('Check '+name)
+      console.log(name,stats.triangles,'triangles')
+    }
+  }
 }finally{
   run('session.shutdown')
 }

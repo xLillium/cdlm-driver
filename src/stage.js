@@ -343,6 +343,8 @@ export class Stage {
     // newly authored neighbourhoods registered by the map generator.
     let streetMaterials=false
     high.traverse(o=>{
+      // Reuse the original oak tile before the architecture pass atlases it.
+      if(this.backend==='WebGPU'&&!this.oak&&o.material?.name?.endsWith(' | Chene'))this.oak=o.material.map
       if(o.isMesh&&/ \| (Vitrine|Lampes|Nuit|Piece|Type|Veille|Logis)$/.test(o.material?.name))streetMaterials=true
     })
     if(streetMaterials)await this.shops.wire(high)

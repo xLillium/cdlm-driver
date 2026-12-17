@@ -1,4 +1,4 @@
-# Les Halles and the pool forecourt
+# Modelling Langeais with Baku
 
 These are optional [Baku](https://github.com/anomalyco/baku) authoring scripts.
 The game, standard Blender bake and Vite build use the checked-in assets.
@@ -12,9 +12,11 @@ on PATH or point `BAKU_BIN` at it. Run from the repository root.
 ```sh
 node scripts/build-baku.mjs market
 node scripts/build-baku.mjs bike
+node scripts/build-baku.mjs escale
+node scripts/build-baku.mjs fourchine
 ```
 
-Omit the last argument to do both. The wrapper prints a fresh directory
+Omit the last argument to build all four. The wrapper prints a fresh directory
 under `qa/tmp`, opens an isolated session with a short local socket path and
 shuts it down afterwards. It leaves tracked assets untouched.
 
@@ -31,6 +33,18 @@ shuts it down afterwards. It leaves tracked assets untouched.
   front hub. Inspect `bike_local.blend`. The fitting scene still contains
   the original saddle block. The final pool bake replaces that block.
 
+* **Riverside and camping.** `build_escale.js` validates nine closed meshes.
+  `escale.blend` lays them out in metres for inspection. The game places
+  them by their local origins, sets both hulls on the sloping river plane
+  and fits the campsite to the ground. `src/escale-layout.js` supplies
+  seat and deck locations to both the artist's script and the game. The
+  Blender preview uses vertex colours. In WebGPU the reserved UVs on wood
+  faces also sample the town's oak tile.
+* **La Fourchine.** `build_fourchine_props.js` builds three fittings. Check
+  the pump, guard hoop and wire trolley in `fourchine_props.blend` before
+  adopting the JSON. The regular Python bake groups the parts into its
+  existing materials and keeps the distant landmark inexpensive.
+
 ## Adopt reviewed outputs
 
 1. For the market, copy `marche.blend` to `blender_out/marche.blend` and
@@ -40,10 +54,34 @@ shuts it down afterwards. It leaves tracked assets untouched.
    available, run `python scripts/build_quartier.py lac`. After changing any
    landmark GLB, refresh the local lighting volumes with
    `python scripts/skyfield.py` followed by `python scripts/lamplight.py`.
-3. Run `npm test`, `npm run verify:fast`, `npm run check:map`, `npm run build`
+3. For the river and campsite, copy `escale.blend` into `blender_out/` and
+   `escale.glb` into `public/assets/`. Check the **Guinguette Langeais-Loire**
+   and **Cale du port de Langeais** pins on WebGPU. Walk from the driver's
+   door down to the tables or slipway. Check both pitches behind the
+   Camping municipal reception, between the service aisles.
+4. For the forecourt, copy `fourchine_props.json` here. Rebuild with
+   `python scripts/build_quartier.py fourchine` and refresh both lighting
+   volumes as above. Inspect the nearest pumps at night and the trolleys
+   through the side of each shelter.
+5. Run `npm test`, `npm run verify:fast`, `npm run check:map`, `npm run build`
    and `node qa/delivery.mjs dist/assets`. Inspect the WebGPU market and the
    pool entrance on foot, including the fingers around the bag and book,
    the cup as a guest takes a sip, and both sides of the bicycle.
 
 The Sunday merchandise, enamel scale, binding and bicycle fittings are
 illustrative. They do not change the survey, navigation or collision map.
+
+## References and limits
+
+The [town magazine, September 2025](https://langeais.fr/wp-content/uploads/2025/09/Langeaisien-N%C2%B0-144-septembre-2025.pdf)
+shows Loire boats on the cover and the guinguette on page 9. The
+[tourism office photograph](https://www.tourainevaldeloire.com/offres/guinguette-langeais-loire-langeais-fr-6585191/)
+informed the timber framing and seating. The [heritage inventory](https://pop.culture.gouv.fr/notice/merimee/IA37005094)
+and [canoe route sheet](https://www.azay-chinon-valdeloire.com/wp-content/uploads/2023/01/fiche-riviere-langeais-la-chapelle-sur-loire-le-chanvre.pdf)
+describe the landing. The [municipal guide, page 23](https://langeais.fr/wp-content/uploads/2025/08/00-LgsPrat20252026web.pdf#page=23)
+describes the shaded campsite and tent accommodation.
+
+The survey and orthophotos locate the public paths and principal sites.
+The moored boats, signs, café furniture, caravan, camping equipment and
+shop fittings are interpretations. The placement of these movable items is
+illustrative. No reference photographs are shipped as textures.

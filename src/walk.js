@@ -6,6 +6,7 @@ import {Tennis} from './tennis.js'
 import {courtProps,stroke} from './court-props.js'
 import {propShapes} from './street-props.js'
 import {SundayMarket} from './market.js'
+import {LoireStop,riverside} from './escale.js'
 import {accessories,holdItem,terraceOpen} from './errand-props.js'
 import {STEP} from './driving.js'
 import {angle,bearing,clamp,damp,dist,mix,project,random,track} from './math.js'
@@ -202,7 +203,8 @@ export class Residents {
       return
     }
     const material=new MeshStandardMaterial({vertexColors:true,roughness:.76})
-    const parts=propShapes(goods)
+    const parts=propShapes(goods[0])
+    this.escale=new LoireStop(net,stage,material,propShapes(goods[1]))
     this.market=new SundayMarket(net,stage,material,parts)
     this.env={car,near:traffic.near,night:false,dusk:false,market:false,rain:0}
     this.tennis=new Tennis(net)
@@ -216,6 +218,7 @@ export class Residents {
     this.stage=stage;this.net=net;this.player=player
     this.routes=[];this.pool=[];this.live=new Map()
     this.guests=(net.map.terraces?.seats??[]).map(seat=>({seat,actor:null}))
+    if(stage.backend==='WebGPU')riverside(net,this.guests)
     const rand=random(8354)
     for(const way of net.map.ways){
       if(!way.route||way.private||way.ring||way.kind==='service'||way.kind==='primary')continue
@@ -280,6 +283,7 @@ export class Residents {
       env.night=stage.hour>.62
       env.dusk=stage.dusk>.44
       env.market=this.market.active
+      this.escale.update(t,stage)
       for(const row of this.guests){
         row.active=terraceOpen(row.seat.seed,env.night,env.rain)
       }

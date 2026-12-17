@@ -226,6 +226,22 @@ export class GroundLayer {
     for(let j=-7;j<=7;j++)for(let i=-7;i<=7;i++)this.order.push([i,j,i*i+j*j])
     this.order.sort((a,b)=>a[2]-b[2])
   }
+  // Split only the occupied ranges, once at load. Preserve the instance
+  // IDs of the other shoots, including their colour and rotation seeds.
+  clearPatch(eye,range,occupied){
+    const remove=[]
+    this.visit(eye,range,(x,y,z,h,r,style,b,d,id)=>{
+      if(occupied(x,z))remove.push([Math.floor(x/40)+512*Math.floor(z/40),id])
+    })
+    for(const [key,id] of remove){
+      const ranges=this.cells.get(key)
+      const i=ranges.findIndex(([a,b])=>a<=id&&id<b)
+      const [a,b]=ranges[i],pieces=[]
+      if(a<id)pieces.push([a,id])
+      if(id+6<b)pieces.push([id+6,b])
+      ranges.splice(i,1,...pieces)
+    }
+  }
   visit(eye,range,fn){
     const limit=range*range,rad=(range/40+1.414)**2
     const u=Math.floor(eye.x/40),v=Math.floor(eye.z/40),raw=this.raw

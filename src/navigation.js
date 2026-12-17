@@ -41,7 +41,9 @@ const PLACES=[
  ['station','Station-service Carrefour',493706695,54,1],
  ['brico','Mr.Bricolage',493706700,31,1],
  ['galerie','Galerie de la Fourchine',493706693,39,1],
- ['pointp','Point.P Matériaux',493706701,9,1]
+ ['pointp','Point.P Matériaux',493706701,9,1],
+ ['guinguette','Guinguette Langeais-Loire',345780728,33,1],
+ ['cale','Cale du port de Langeais',22745032,168.3,1]
 ]
 // Keep driving on the public network. The last few metres continue on
 // foot, through the open arch, across the entrance steps or under cover.
@@ -52,7 +54,13 @@ const APPROACHES={
   piscine:[[891.85,-550.82],[895.36,-544.94]],
   preau:[[972.6,-526],[976.08,-525.8],[982.96,-522.18],[992.95,-514]],
   tennis:[[989.57,-560.47],[992.13,-555.40],[996.46,-555.66],[998.85,-556.99]],
-  camping:[[1004,-550.69],[1008.35,-551.18]]
+  camping:[[1004,-550.69],[1008.35,-551.18]],
+  // Walk around the parked car before turning down the bank.
+  guinguette:[[-2.895,310.229],[.267,316.08],[-3.455,321.743],[2.726,334.305],[-4.453,337.836],[-5.665,334.354]],
+  // Follow the surveyed riverside paths 270645491 and 302446814 down
+  // the levée. Stop on the dry part of the launch, above the waterline.
+  cale:[[-270.296,400.527],[-267.864,405.18],[-267.486,413.781],[-263.004,418.819],[-256.933,425.643],[-251.416,430.47],
+    [-243.435,434.378],[-246.88,440.522],[-253.032,448.811],[-269.716,462.255],[-279,467.5]]
 }
 export function metres(d){
   return d>=1000?(d/1000).toFixed(2)+' km':Math.max(0,Math.round(d))+' m'
@@ -167,6 +175,8 @@ export class Exploration {
     if(id==='brico')point.search+=' mrbricolage monsieur bricolage rue carnot la fourchine'
     if(id==='galerie')point.search+=' galerie marchande centre commercial rue carnot le garden krys amplifon'
     if(id==='marche')point.search+=' sunday morning market place de l europe'
+    if(id==='guinguette')point.search+=' terrasse bords de loire'
+    if(id==='cale')point.search+=' bateaux de loire toue cabanee futreau batellerie'
     const approach=APPROACHES[id==='marche'?'halles':id]
     if(approach){
       const drop=way.name||(id==='pointp'?'Rue Carnot':id==='bibliotheque'?'Mairie':id==='halles'||id==='marche'?'Place de l’Europe':'Allée du Lac')
