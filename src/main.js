@@ -288,6 +288,7 @@ class Langeais {
       getState:()=>this.diagnostics(),getDiagnostics:()=>this.diagnostics()
     }
     if(options.has('qa'))window.langeais=game
+    if(this.stage.optics.inspector&&!options.has('bare'))this.stage.optics.inspector.controls()
   }
   diagnostics(){
     const {stage,car,focus,cam}=this

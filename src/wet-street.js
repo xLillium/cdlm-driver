@@ -181,7 +181,7 @@ export class WetStreet {
     return {normal,pool,film}
   }
 
-  compose(pixel,color,at,z,sceneAt,lost=null,sheen=null){
+  compose(pixel,color,at,z,sceneAt,lost=null,sheen=null,data=null){
     const {focal,viewToWorld,eye,up,stage}=this
     const {wetness}=stage.optics
     if(lost)pixel.rgb.assign(pixel.rgb.sub(lost).max(0))
@@ -203,7 +203,7 @@ export class WetStreet {
       const bounce=reflect(incoming,normal).toVar()
       const facing=dot(incoming.negate(),normal).clamp(0,1)
       const fresnel=pow(facing.oneMinus(),4.3).mul(.74).add(.157)
-      const reflected=this.trace(at,z,p,bounce,color,sceneAt,pool,point,facing)
+      const reflected=this.trace(at,z,p,bounce,color,sceneAt,pool,point,facing,data)
       if(gpu){
         // Off-screen rays continue in world space. Micro-rippled paving
         // sees a broader sky lobe than a pool between the same stones.
@@ -218,6 +218,9 @@ export class WetStreet {
         const ambient=mix(mix(pixel.rgb,skyFill,.58),color.sample(q).level(0).rgb.min(.83),distant.mul(.68))
         const reflection=mix(ambient,reflected.rgb,reflected.a.mul(.95))
         const weight=film.mul(fresnel.add(pool.mul(.135))).mul(storm.mul(.12).add(1)).min(.89)
+        // Before glare and spray, record the same jittered observation
+        // used for this pixel. Ordinary passes have no second output.
+        if(data)data.xyz.assign(vec3(reflected.a,rough,weight))
         pixel.rgb.assign(mix(pixel.rgb,reflection,weight))
         const catchLight=sky.mul(stage.optics.night.mul(3.2).add(1)).add(reflection.mul(.69)).add(pixel.rgb.mul(.31))
         pixel.rgb.addAssign(catchLight.mul(glint).mul(wetness))
@@ -252,7 +255,7 @@ export class WetStreet {
     return pixel.rgb
   }
 
-  trace(at,z,p,ray,color,sceneAt,pool,point,facing){
+  trace(at,z,p,ray,color,sceneAt,pool,point,facing,data){
     // Step along the projected segment. Reciprocal depth is linear here.
     // Decode camera depth before comparison. Reject foreground occluders,
     // discontinuities and hits on the road itself.
@@ -310,7 +313,9 @@ export class WetStreet {
           sum.addAssign(color.sample(hit.add(offset)).level(0).rgb.min(1.09))
           sum.addAssign(color.sample(hit.sub(offset)).level(0).rgb.min(1.09))
         }
-        const confidence=weight.mul(edge).mul(smoothstep(-.04,.46,sample.a))
+        const eligibility=smoothstep(-.04,.46,sample.a)
+        const confidence=weight.mul(edge).mul(eligibility)
+        if(data)this.stage.optics.inspector.classify(data,weight,edge,eligibility)
         result.assign(vec4(sum.mul(.125),confidence))
         return
       }

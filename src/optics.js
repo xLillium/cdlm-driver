@@ -47,6 +47,10 @@ export class Optics {
     this.ValleyMist=mist.ValleyMist
     if(motion)this.shutter=new motion.MotionCraft()
     this.lens.bokeh=glass.bokeh
+    if(this.stage.transport.wetView){
+      const {WetInspector}=await import('./debug.js')
+      this.inspector=new WetInspector(this.stage.transport.wetView)
+    }
   }
   setup(){
     const {stage,shade,key,look}=this
@@ -111,7 +115,9 @@ export class Optics {
       const pixel=view.surface(radiance,ray)
       const film=gi?pixel.a.lessThan(-.035).and(this.wetness.greaterThan(.0005)):null
       const underFilm=gi?attenuation.sub(film.select(light,vec3(0))):attenuation
-      const wet=stage.wetStreet.compose(pixel,radiance,ray,surfaceZ,distance,underFilm,sheen)
+      const evidence=this.inspector?.evidence
+      if(evidence)evidence.assign(vec4(-1,0,0,0))
+      const wet=stage.wetStreet.compose(pixel,radiance,ray,surfaceZ,distance,underFilm,sheen,evidence)
       const surface=gi?wet.add(film.select(vec3(0),light)).max(0):wet
       const street=stage.mist.compose(stage.transport.none||bounce?surface:surface.mul(visibility),at,z,depthAt)
       const shafts=sunlight?sunlight(street,at,z):street
@@ -136,7 +142,8 @@ export class Optics {
       const graded=chroma.mul(split).mul(vignette).mul(look.y)
       return vec4(graded.max(0).min(32),z)
     })
-    const craft=this.craft=CameraCraft?new CameraCraft(stage,image,sceneLight()):null
+    const craft=this.craft=CameraCraft?new CameraCraft(stage,image,
+      this.inspector?this.inspector.output(sceneLight()):sceneLight()):null
     // Share an identical grade shader with the stills buffer. Separately
     // compiled tone-mapping variants can round depth derivatives differently
     // at a thin painted line on ANGLE. Keep HDR and eye depth for the lens,
@@ -152,6 +159,7 @@ export class Optics {
     })()
     pipeline.outputColorTransform=false
     pipeline.outputNode=craft?craft.finish(combined):combined
+    if(this.inspector)pipeline.outputNode=this.inspector.display(pipeline.outputNode,craft.hdr.renderTarget)
     this.lens.connect(renderer,combined,image)
     if(craft){
       // The still lens consumes graded HDR + distance. Apply display

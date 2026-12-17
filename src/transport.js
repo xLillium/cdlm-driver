@@ -4,12 +4,15 @@ import {mrt,output,velocity,outputStruct,vec4,normalView,normalViewGeometry,roug
 // URL switches deliberately operate on the actual play pipeline. Keep
 // captures, probes, WebGL and the player's saved quality independent.
 const driving='indirect,field,span,march,reuse'
+export const wetViews=['source','confidence','surface','roughness','rejection']
 export function transportOptions(backend,renderer,query=globalThis.location?.search){
   const params=new URLSearchParams(query)
   // Explicit lists replace the shipping set so each experiment can run
   // alone against transport=ref. The WebGL2 fallback stays single-target.
   const flags=new Set(backend==='WebGPU'?(params.get('transport')??driving).split(','):[])
   const agx=flags.has('agx'),gi=flags.has('gi')
+  const view=params.get('wetView')
+  const wetView=backend==='WebGPU'&&params.has('qa')&&!flags.has('show')&&wetViews.includes(view)?view:null
   if(agx)renderer.toneMapping=AgXToneMapping
   return {
     agx,gi,show:flags.has('show'),none:!gi&&flags.has('off'),
@@ -18,7 +21,7 @@ export function transportOptions(backend,renderer,query=globalThis.location?.sea
     indirect:gi||flags.has('indirect'),field:flags.has('field'),
     span:flags.has('span'),fine:flags.has('fine'),
     reuse:flags.has('reuse')||flags.has('stagger'),stagger:flags.has('stagger'),
-    dense:flags.has('dense')&&params.has('qa'),
+    dense:flags.has('dense')&&params.has('qa'),wetView,
     hiz:flags.has('hiz'),march:flags.has('march')
   }
 }

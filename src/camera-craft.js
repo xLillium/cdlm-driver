@@ -275,7 +275,7 @@ export class CameraCraft {
     // Measure the resolved image including the wet street, shutter and
     // participating media. Its grid is always the output grid, even when
     // the MSAA street occupies a smaller viewport during a drive.
-    const hdr=this.hdr=rtt(sceneLight,null,null,{depthBuffer:false})
+    const hdr=this.hdr=rtt(sceneLight,null,null,{depthBuffer:false,count:optics.inspector?2:1})
     hdr.renderTarget.texture.name='Camera HDR resolve'
     // Keep the RTT as the scheduling dependency. Only the linear street
     // enters temporal history, never shutter blur, wet glass or glare.

@@ -8,6 +8,22 @@ After preparing a standard release page and its numbered stills, run `node scrip
 
 Motion is optional. Before indexing, add a [motion.json](../public/releases/v0.9.38/motion.json) entry per view, using `null` for stills. Each MP4 holds two side-by-side 960 × 540 crops from matched native 1080p captures, before on the left. Match the replay tick, camera and crop at every frame. Preserve the capture rate, omit sound, and check the first and last frame in the player. Keep full-resolution WebPs for still inspection. Footage playback speed is independent of performance measurements.
 
+## Inspecting wet reflections
+
+[Open the wet road at the château](https://cdlm-driver.vercel.app/?qa&quality=native&place=chateau&rain&wetView=source) on WebGPU High. Drag the top slider to move the boundary between the finished picture on the left and the diagnostic on the right. Try the same bend while moving, the [cinema car park](https://cdlm-driver.vercel.app/?qa&quality=native&place=cinema&rain&wetView=surface) and [the bridge at night](https://cdlm-driver.vercel.app/?qa&quality=native&place=bridge&rain&night&wetView=rejection). The diagnostic covers wet street materials. The river, glass, paint and other pixels outside this pass appear in dim grey.
+
+| `wetView` | What the colours tell you |
+|---|---|
+| `source` | Green shows the screen-space contribution. Blue shows the fallback from ambient light, sky and distant colour. Teal mixes both. Even a perfect hit keeps 5% fallback. |
+| `confidence` | Black through white shows the product of depth agreement, screen-edge fade and hit eligibility, before the 95% limit. |
+| `surface` | Violet to yellow shows the final reflection blend weight from 0 to 0.89, including water coverage, grazing angle and weather. |
+| `roughness` | Cyan to coral shows the sky reflection roughness from 0.145 in pooled water to 0.38 over thin film. |
+| `rejection` | Blue means no candidate. Green means all three factors are at least 0.99. Otherwise the weakest factor sets the colour. Red marks depth, amber marks the screen edge and purple marks the sampled surface. Partial losses can still leave visible reflections. |
+
+Use `&wetSplit=0&bare` for full-frame evidence without the diagnostic controls. A split of 100 restores the normal picture for comparison. For a dry control, omit `rain`. Inspect the area below the sign and the windows at the bend separately. A stable hit with flickering brightness calls for a surface or lighting check. A colour change at a silhouette calls for checking rejection and the fallback first.
+
+The diagnostic reads a second half-float attachment at the camera resolve. It shares the live depth grid and jitter, and colours the image after grading. It samples a single observation while the finished image includes temporal history. The extra attachment costs about 16 MiB at 1080p. Use normal driving without `wetView` for performance measurements. The inspector requires `qa`, an accepted view name and WebGPU. The transport buffer viewer takes precedence. Photo Mode and the Performance preset bypass this display.
+
 ## Start with the short report
 
 ```sh

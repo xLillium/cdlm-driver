@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,varying,vec3,vec4,dot,cross,attribute,cameraPosition,screenUV,texture,positionView,
+import {Fn,varying,vec3,vec4,dot,cross,attribute,cameraPosition,screenUV,texture,positionView,outputStruct,
   cameraNear,cameraFar,perspectiveDepthToViewZ,logarithmicDepthToViewZ,
   uv,positionGeometry,positionWorld,dFdx,dFdy,mix,smoothstep,abs,sin,cos} from 'three/tsl'
 import {random} from './math.js'
@@ -279,6 +279,9 @@ export class Spray {
   connect(shutter){
     const {mesh,stage}=this,{renderer,camera}=stage
     const scene=new T.Scene(),state={}
+    // This transparent pass reuses the camera target. Zero source alpha
+    // preserves the inspector's second attachment under airborne droplets.
+    if(stage.optics.inspector)mesh.material.fragmentNode=outputStruct(mesh.material.fragmentNode,vec4(0))
     mesh.material.depthTest=false
     mesh.material.needsUpdate=true
     scene.add(mesh)
