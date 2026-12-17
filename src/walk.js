@@ -1,5 +1,8 @@
 import {residentShadow} from './shadows.js'
-import {Vector3} from 'three'
+import {Vector3,MeshStandardMaterial} from 'three'
+import {townRoutes,schedule} from './errands.js'
+import {SundayMarket} from './market.js'
+import {accessories,holdItem} from './errand-props.js'
 import {STEP} from './driving.js'
 import {angle,bearing,clamp,damp,dist,mix,project,random,track} from './math.js'
 
@@ -100,6 +103,18 @@ export class Walk {
     p.y=this.y
     separation(p,this.car,this.car.id==='clio'?1.08:1.245)
     for(const vehicle of near)if(vehicle.active)separation(p,vehicle,1.25)
+    // Give people space on foot. Slide along the outside of their stance
+    // and re-check the nearest wall before accepting the step.
+    if(this.neighbours){
+      for(const actor of this.neighbours.values()){
+        if(!actor.root.visible)continue
+        const a=actor.root.position,dx=p.x-a.x,dz=p.z-a.z
+        const d2=dx*dx+dz*dz
+        if(d2>=.25||d2<.000001||Math.abs(p.y-a.y)>1.65)continue
+        const k=.5/Math.sqrt(d2)-1
+        normalContact(p.x+dx*k,p.z+dz*k,.276,this.net,this.y,p)
+      }
+    }
     const [x0,z0,x1,z1]=this.net.map.bounds
     x=clamp(p.x,x0,x1);z=clamp(p.z,z0,z1)
     const q=this.net.sample(x,z,this.y,this.surface)
@@ -143,18 +158,23 @@ export class Walk {
 function closestActors(rows,focus,range,capacity,list,scores,seated){
   let count=0
   for(let i=0;i<rows.length;i++){
-    const row=rows[i],p=seated?row.seat:row.mid
-    const limit=seated?range:range+row.path.length*.48
+    const row=rows[i]
+    if(row.active===false)continue
+    const p=seated?row.seat:row.visit?row.pose:row.mid
+    const limit=seated||row.visit?range:range+row.path.length*.48
     const dx=p.x-focus.x,dz=p.z-focus.z
     if(Math.abs(dx)>=limit||Math.abs(dz)>=limit)continue
     const d=Math.hypot(dx,dz)
-    if(d>=limit||count===capacity&&d>=scores[capacity-1])continue
+    if(d>=limit)continue
+    // Keep an active crossing visible even on a busy square.
+    const rank=row.visit==='crossing'?-1:d
+    if(count===capacity&&rank>=scores[capacity-1])continue
     let j=count<capacity?count++:capacity-1
-    while(j>0&&scores[j-1]>d){
+    while(j>0&&scores[j-1]>rank){
       list[j]=list[j-1];scores[j]=scores[j-1]
       j--
     }
-    list[j]=row;scores[j]=d
+    list[j]=row;scores[j]=rank
   }
   list.length=count
 }
@@ -164,6 +184,27 @@ export class Residents {
   scores=new Float64Array(14)
   stepPoint={}
   stride={speed:0,turn:0,groundL:0,groundR:0}
+  seated={pose:'seated',seatHeight:.46,tableHeight:.74,look:0,sip:0}
+  sounds={serial:0,kind:'',x:0,y:0,z:0,power:1}
+  emit(kind,p,power){
+    const sound=this.sounds
+    sound.x=p.x;sound.y=p.y;sound.z=p.z
+    sound.kind=kind;sound.power=power;sound.serial++
+  }
+  districtLife(car,traffic){
+    const {stage,net}=this
+    if(stage.backend!=='WebGPU'){
+      if(traffic.crosswalk)traffic.crosswalk.ready=false
+      return
+    }
+    const material=new MeshStandardMaterial({vertexColors:true,roughness:.76})
+    this.market=new SundayMarket(net,stage,material)
+    this.env={car,near:traffic.near,night:false,dusk:false,market:false,rain:0}
+    this.visits=townRoutes(net)
+    if(traffic.crosswalk?.ready)this.visits.push(traffic.crosswalk.route)
+    this.routes.push(...this.visits)
+    accessories(this.visits,this.guests,stage.scene,material)
+  }
   constructor(stage,net,player){
     this.stage=stage;this.net=net;this.player=player
     this.routes=[];this.pool=[];this.live=new Map()
@@ -226,18 +267,45 @@ export class Residents {
     // The local placement of each occupied chair is part of the Blender
     // export. Keep the same clothes and face when a guest re-enters view.
     const {patrons,candidates,scores,stride}=this
+    const {env,stage}=this
+    if(env){
+      env.rain=stage.rain
+      env.night=stage.hour>.62
+      env.dusk=stage.dusk>.44
+      env.market=this.market.active
+      for(const row of this.guests){
+        row.active=(!env.night||row.seat.seed%3===0)&&
+          (env.rain<.37||row.seat.seed%2===0)
+      }
+      if(traffic)schedule(this.visits,focus,dt,env)
+    }
     if(traffic){
       closestActors(this.guests,focus,range*.48,range>65?6:3,patrons,scores,true)
       closestActors(this.routes,focus,range,14,candidates,scores,false)
     }else patrons.length=candidates.length=0
     for(const g of this.guests){
       const active=patrons.includes(g)
-      if(!active){if(g.actor)g.actor.root.visible=false;continue}
+      if(!active){
+        if(g.actor)g.actor.root.visible=false
+        if(g.item)g.item.visible=false
+        g.sip=0
+        continue
+      }
       const {seat}=g
       g.actor.root.visible=true
-      g.actor.update({pose:'seated',seatHeight:.46,tableHeight:.74,look:Math.sin(t*.6+seat.seed)*.071},dt)
+      const state=this.seated
+      const phase=(t+seat.seed)%(11+seat.seed%5)
+      state.sip=g.item?smoothTurn((phase-1.6)/1.05)*smoothTurn((4.55-phase)/1.15):0
+      state.look=Math.sin(t*.6+seat.seed)*(g.item ? .22 : .071)*(1-state.sip)
+      g.actor.update(state,dt)
+      if(g.item){
+        holdItem(g,g.actor,state.sip)
+        if(dt>0&&g.sip>0&&state.sip===0)this.emit('cup',g.item.position,.76)
+        g.sip=state.sip
+      }
     }
     for(const [r,a] of this.live)if(!candidates.includes(r)){
+      if(r.item)r.item.visible=false
       this.live.delete(r);this.pool.push(a);a.root.visible=false
     }
     for(const route of candidates){
@@ -246,24 +314,30 @@ export class Residents {
       const f=(t+delay)%(2*(span+2.7))
       const back=f>span+2.7
       const time=back?f-span-2.7:f
-      const p=path.at((back?span-time:time)*speed,0,this.stepPoint)
+      const p=route.visit?route.pose:path.at((back?span-time:time)*speed,0,this.stepPoint)
       let actor=this.live.get(route)
       if(!actor){
         actor=this.pool.pop()||this.player.createLocal(121+this.live.size)
         this.stage.scene.add(actor.root)
         this.live.set(route,actor)
-        actor.root.rotation.y=p.yaw+(back?Math.PI:0)
+        actor.root.rotation.y=p.yaw+(!route.visit&&back?Math.PI:0)
       }
       actor.root.visible=dist(p,focus)<range
-      if(!actor.root.visible)continue
+      if(!actor.root.visible){if(route.item)route.item.visible=false;continue}
       const turning=smoothTurn((time-span-1.25)/1.21)
-      const v=time<span?speed:0
-      const yaw=p.yaw+(back?Math.PI:0)+turning*Math.PI
+      const v=route.visit?p.speed:time<span?speed:0
+      const yaw=route.visit?p.yaw:p.yaw+(back?Math.PI:0)+turning*Math.PI
       const turn=angle(yaw-actor.root.rotation.y)
       actor.root.rotation.y+=turn*(1-Math.exp(-dt*12))
       actor.root.position.set(p.x,p.y+.006,p.z)
       stride.speed=v;stride.turn=turn*9
+      stride.gesture=p.gesture||0;stride.look=p.look||0;stride.carry=route.carry
       actor.update(footHeights(this.net,actor,p,stride),dt)
+      if(route.item)holdItem(route,actor)
+      if(route.visit==='vendor'){
+        if(dt>0&&route.handUp&&stride.gesture<=.05)this.emit('crate',p,.5)
+        route.handUp=stride.gesture>.05
+      }
     }
     this.contacts?.(this.player,patrons,this.live)
   }

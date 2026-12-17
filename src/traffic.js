@@ -2,6 +2,7 @@ import {angle,clamp,damp,dist,random,track} from './math.js'
 import {trafficFinish} from './vehicle_traffic.js'
 import {STEP} from './driving.js'
 import {approach,crossings,turnSignals,activeSignal} from './priority.js'
+import {Crosswalk} from './crosswalk.js'
 
 const palette=[0x8e3030,0x26374d,0xcac7b7,0x355649,0x8c979b,0x47372f,0x606974,0xdedbcf,0x667857,0x272d32,0xc09b4e,0x426078]
 // Waypoints chosen on the actual map. All intermediate links are computed
@@ -97,6 +98,7 @@ export class Traffic {
     // A guaranteed oncoming vehicle helps establish the width of the crossing.
     const reverse=this.routes[1]
     if(reverse){const n=reverse.nearest(-176,470);add(reverse,n.s,true)}
+    this.crosswalk=new Crosswalk(net)
     this.observers=[null,...this.cars]
     this.frame=0
   }
@@ -156,6 +158,7 @@ export class Traffic {
     this.frame=0
   }
   step(player,wet=0,enabled=true){
+    this.crosswalk.step(player,this.cars,enabled)
     if(!enabled){this.near.length=0;return}
     const tick=this.frame++%8===0
     let count=0
@@ -190,6 +193,7 @@ export class Traffic {
         }
         desired=approach(path,car.s,car,this.observers,this.frame*STEP,8*STEP,desired)
         if(this.net.railTraffic)desired=this.net.railTraffic.limit(car,desired)
+        desired=this.crosswalk.limit(car,desired)
         if(car.stop>0)desired=0
         car.accel=clamp((desired-car.speed)*2.12,-6.8,2.1)
         const held=car.speed<.75&&(desired<.45||car.stop>0)

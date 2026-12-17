@@ -226,6 +226,27 @@ export class Acoustics {
     v.z=dx*m[8]+dy*m[9]+dz*m[10]
     return v
   }
+  // Project a one-shot world life cue into camera space with distance rolloff,
+  // wall occlusion, cabin attenuation and rear-hemisphere shading. Zero allocations.
+  cue(camera,x,y,z,near,range,cabin,out){
+    const ear=camera.position, m=camera.matrixWorld.elements
+    const dx=x-ear.x, dy=y-ear.y, dz=z-ear.z
+    const d=Math.sqrt(dx*dx+dy*dy+dz*dz)
+    if(d>=range){out.gain=0;return false}
+    this.ear=ear
+    const blocked=this.obstruction(dx,dy,dz)
+    const falloff=(1-smooth(range*.66,range,d))/Math.sqrt(1+sq(d/near))
+    const gain=falloff*(1-.63*blocked)*(cabin?.44:1)
+    if(gain<=.001){out.gain=0;return false}
+    const lx=dx*m[0]+dy*m[1]+dz*m[2]
+    const lz=dx*m[8]+dy*m[9]+dz*m[10]
+    const inv=1/Math.max(.35,d)
+    const behind=clamp(lz*inv,0,1)
+    out.gain=gain
+    out.pan=clamp(lx*inv,-.88,.88)
+    out.cutoff=1/(1+d*.016+9.4*blocked*blocked+(cabin?5.3:0)+behind*.42)
+    return true
+  }
   update(game,frame,dt,frameTime=dt){
     const {stage,focus,rail,traffic,settings}=game
     const eye=this.ear=stage.camera.position

@@ -19,6 +19,12 @@ Coordinates follow the project’s [Lambert-93 frame](geography.md). The common 
 
 The pier widths, metalwork, mural dimensions, paving joints, drainage details, secondary windows and colours are estimated. The parked bicycle, library notice sheets and glimpses of books are illustrative. No source photograph is used as a texture.
 
+## Sunday morning
+
+The [town guide, page 11](https://langeais.fr/wp-content/uploads/2025/08/00-LgsPrat20252026web.pdf#page=11) places the Sunday market around the hall and on Place de l’Europe from 08:00 to 13:00. Choose **Marché du dimanche** on the WebGPU map to visit the morning setting on any day. The game has no weekly calendar. Choosing **Les Halles** or moving to evening or night clears the temporary structures.
+
+The [stalls](../src/market.js) and [foot traffic](../src/errands.js) use the local axes of the surveyed piers. The number of sellers, goods, movements and stall assignments are an interpretation. Four folding counters sit under the roof, with four awnings outside. Collision tests check the temporary posts and counters and keep the main aisle open. The people and sounds follow the traffic setting. The standing market keeps its physical footprint even when people are hidden.
+
 ## Rebuild and inspect
 
 The [builder](../blender_src/halles.py) uses the project’s shared materials and `bourg_sol` height grid. From the repository root with the landmark textures prepared, run

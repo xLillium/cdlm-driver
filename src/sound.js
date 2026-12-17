@@ -2,6 +2,7 @@ import processor from './sound/processor.js?worker&url'
 import {Mix} from './sound/mix.js'
 import {Acoustics, spatialSources} from './sound/acoustics.js'
 import {deckPhase} from './sound/road.js'
+import {LifeCueTracker} from './sound/life.js'
 
 const foot = (sample, wet) => {
   if (wet > .34 && (sample.asphalt || sample.curb)) return 'splash'
@@ -19,12 +20,14 @@ export class SoundStage {
     this.frame = {type: 'drive', car: 'rive', canopy: 0, horn: false, deckPhase: null, deckDir: 0}
     this.footstep = {}
     this.deckInfo = {phase: 0, dir: 0}
+    this.life = new LifeCueTracker()
     this.car = null
   }
   reset() {
     this.acoustics?.reset()
     this.half = this.walking = this.lastGear = null
     this.blade = this.sweepDir = 0
+    this.life?.reset()
     this.elapsed = 1
   }
   // Device negotiation can take a tenth of a second. Prepare a suspended
@@ -108,7 +111,13 @@ export class SoundStage {
     const side = kind === 'curb' && pan === 0 && this.car?.curbSide ? this.car.curbSide * .52 : pan
     if (this.playing && this.source) this.source.port.postMessage({type: 'hit', kind, power, pan: side})
   }
+  pollLife(game) {
+    const live = !!(this.source && this.playing && this.ctx?.state === 'running'
+      && !(typeof document !== 'undefined' && document.hidden))
+    this.life.poll(game, this.acoustics, this.source?.port, live)
+  }
   update(game, dt) {
+    this.pollLife(game)
     if (!this.source || !this.playing || this.ctx.state !== 'running') return
     this.elapsed += dt
     if (this.elapsed < .024) {

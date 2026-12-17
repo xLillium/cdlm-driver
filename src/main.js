@@ -133,6 +133,7 @@ class Langeais {
     await tick()
     const car=this.car=new Driver(net,player)
     this.nav=new Exploration(net,car,this.notify)
+    if(stage.backend!=='WebGPU')this.nav.places=this.nav.places.filter(p=>p.id!=='marche')
     this.sound?.prepare(net)
     this.cam=new CameraRig(stage.camera,net)
     if(options.has('cockpit'))this.cam.mode=2
@@ -215,6 +216,8 @@ class Langeais {
     stage.coach?.update()
     progress(60,'Preparing the town and residents')
     await tick()
+    this.residents.districtLife(car,this.traffic)
+    if(this.residents.env)this.walk.neighbours=this.residents.live
     this.residents.prepare()
     this.civilians.prepare()
     await Promise.all([prepareDrive(stage,this.model,this.observation,progress),this.sound?.ready])
@@ -303,6 +306,7 @@ class Langeais {
       car.odometer=trip.odometer
       this.cam.mode=trip.camera
       this.lightSwitch=trip.lights
+      this.residents.market?.set(!!trip.market)
       this.traffic.makeSpace(car)
       const goal=this.nav.places.find(p=>p.id===trip.goal)
       if(goal)this.nav.go(goal)
@@ -310,8 +314,10 @@ class Langeais {
     }else if(options.has('tour'))this.beginTour()
     else if(options.has('drive')||options.has('place')){
       this.launch()
-      const place=this.nav.places.find(p=>p.id===options.get('place'))
+      const id=options.get('place')
+      const place=this.nav.places.find(p=>p.id===id)??(id==='marche'&&this.nav.places.find(p=>p.id==='halles'))
       if(place)this.travel(place)
+      if(id==='marche'&&!this.residents.market)this.notify('Sunday market requires WebGPU')
     }
     this.install()
     this.loadMs=performance.now()-this.begin
@@ -406,11 +412,26 @@ class Langeais {
     this.cam.reset()
     this.ui.tour()
   }
+  visit(p){
+    const market=this.residents.market
+    if(!market||!p)return
+    if(p.id==='halles')market.set(false)
+    if(p.id!=='marche')return
+    if(!market.canOpen(this.car,2.7)||!market.canOpen(this.focus,.44))return
+    this.evening.end(this.weather)
+    this.weather.dusk=this.weather.night=false
+    this.lightSwitch=null
+    this.stage.resetTime(this.weather)
+    this.stage.optics.taa?.reset()
+    market.set(true)
+    this.ui.refresh()
+  }
   travel(p){
     if(!p)return
     this.takeWheel()
     this.walk.enter(true)
     if(!this.nav.travel(p))return
+    this.visit(p)
     this.stage.optics.taa?.reset()
     this.stage.mist.reset()
     this.stage.tyreTracks?.reset()
@@ -465,7 +486,7 @@ class Langeais {
       if(k==='centre')atlas.centre()
       if(k==='clear'){nav.clear();this.change(this.started?'play':'title')}
       if(k==='route'||k==='accept'){
-        if(nav.go(atlas.selection)){this.takeWheel();this.launch();settings.gps=true;this.notify('GPS · '+nav.goal.name)}
+        if(nav.go(atlas.selection)){this.visit(atlas.selection);this.takeWheel();this.launch();settings.gps=true;this.notify('GPS · '+nav.goal.name)}
       }
       if(k==='travel'||k==='camera')this.travel(atlas.selection)
       return
@@ -482,7 +503,7 @@ class Langeais {
           const {x,y,z,yaw,odometer}=car
           const trip={x,y,z,yaw,odometer,url:switchURL.href,at:Date.now(),weather,evening:this.evening,
             camera:this.promenade.active?this.previousCamera:cam.mode,lights:this.lightSwitch,
-            rain:stage.rain,wetness:stage.wetness,goal:nav.goal?.id}
+            rain:stage.rain,wetness:stage.wetness,goal:nav.goal?.id,market:this.residents.market?.active}
           try{sessionStorage.setItem(exchange,JSON.stringify(trip))}catch{}
         }
         location.assign(switchURL.href)
@@ -510,6 +531,7 @@ class Langeais {
     }
     if(['pause','map','photo','controls'].includes(k)){this.change(k);return}
     if(k==='evening'){
+      this.residents.market?.set(false)
       if(!this.evening.active)this.lightSwitch=null
       this.evening.toggle(weather,stage.daylight.utc)
       ui.refresh()
@@ -517,6 +539,7 @@ class Langeais {
       return
     }
     if(k==='time'){
+      this.residents.market?.set(false)
       stage.optics.taa?.reset()
       this.evening.end(weather)
       const dusk=!weather.dusk&&!weather.night
@@ -660,6 +683,7 @@ class Langeais {
   }
   async setShot(name){
     this.resolution.reset()
+    this.residents.market?.set(false)
     this.takeWheel()
     this.hold=true
     this.walk.enter(true);this.nav.clear();this.cam.mode=0;this.cam.reset()

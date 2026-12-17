@@ -31,6 +31,7 @@ const PLACES=[
  ['tourisme','Office de Tourisme',39195768,108,-1],
  ['thiers','Rue Thiers',39195768,51,1],
  ['halles','Les Halles',39195363,53,1],
+ ['marche','Marché du dimanche',39195363,53,1],
  ['bibliotheque','Bibliothèque municipale',1545226953,4,1],
  ['piscine','Piscine municipale',222773727,57.6,-1],
  ['preau','Préau du lac',222773702,5,-1],
@@ -135,6 +136,10 @@ export class Exploration {
     }else if(!regular.length){
       for(const row of [...this.places,...this.streets])if(words.every(t=>row.search.includes(t)))regular.push(row)
     }
+    if(q==='marche'){
+      const i=regular.findIndex(p=>p.id==='marche')
+      if(i>0)regular.unshift(regular.splice(i,1)[0])
+    }
     return [...regular,...matches].slice(0,100)
   }
   place(id,name,way,s,dir=1){
@@ -161,9 +166,10 @@ export class Exploration {
     if(id==='station')point.search+=' station essence station service carburant pompe carrefour rue carnot'
     if(id==='brico')point.search+=' mrbricolage monsieur bricolage rue carnot la fourchine'
     if(id==='galerie')point.search+=' galerie marchande centre commercial rue carnot le garden krys amplifon'
-    const approach=APPROACHES[id]
+    if(id==='marche')point.search+=' sunday morning market place de l europe'
+    const approach=APPROACHES[id==='marche'?'halles':id]
     if(approach){
-      const drop=way.name||(id==='pointp'?'Rue Carnot':id==='bibliotheque'?'Mairie':'Allée du Lac')
+      const drop=way.name||(id==='pointp'?'Rue Carnot':id==='bibliotheque'?'Mairie':id==='halles'||id==='marche'?'Place de l’Europe':'Allée du Lac')
       point.access={...point,name:drop}
       point.onFoot=[point.access,...approach.map(([x,z])=>({x,z}))]
       Object.assign(point,point.onFoot.at(-1))

@@ -293,6 +293,7 @@ function character(template, variant, seed, craft) {
   const idleLean = (rng() - .5) * .075
   const orient = new Q(), shoulder = new V(), pos = new V(), trunkOrigin = new V()
   const first = new Q(), second = new Q(), euler = new THREE.Euler()
+  const toast = new Q(), wrist = new Q(), elbow = new V(), rim = new V()
   const trunk = [hips, spine, chest]
   function seated(state, dt, breath, glance) {
     const bench = clamp(state.seatHeight ?? .46, .32, .62)
@@ -337,10 +338,25 @@ function character(template, variant, seed, craft) {
       const reach = Math.acos(clamp((elbowY - wristY) / .262, -.76, .9))
       first.setFromEuler(euler.set(lift, (table ? -.119 : .161) * s, 0, 'YXZ'))
       second.setFromEuler(euler.set(reach, (table ? .29 : .219) * s + .071*talk, 0, 'YXZ'))
+      // Bring the cup in towards the lips in the figure frame. Cancel the
+      // forearm rotation at the wrist so the coffee stays level until then.
+      const sip = i === 1 && state.sip || 0
+      if (sip) {
+        first.slerp(toast.setFromEuler(euler.set(1.54, .02, 0, 'YXZ')), sip)
+        elbow.copy(DOWN).applyQuaternion(second)
+        rim.copy(DOWN).applyQuaternion(toast.setFromEuler(euler.set(2.325, 2.60, 0, 'YXZ')))
+        toast.setFromUnitVectors(elbow, rim)
+        second.premultiply(wrist.identity().slerp(toast, sip))
+        first.premultiply(toast.setFromAxisAngle(rim.set(0, 1, 0), -.68 * sip * (1 - sip)))
+      }
       joint.invert().multiply(first)
       arm.fore.quaternion.copy(first).invert().multiply(second)
       arm.hand.rotation.set((table ? 1.59 : 1.279) - reach + (table ? -.016 : .028) * active * talk,
         s * (table ? 1.452 : 1.241), -.033 * s, 'XYZ')
+      if (sip) {
+        wrist.copy(second).invert().multiply(toast.setFromEuler(euler.set(.84, .19, -.22)))
+        arm.hand.quaternion.slerp(wrist, sip)
+      }
     }
   }
   function update(state = {}, dt = 0) {
@@ -399,11 +415,21 @@ function character(template, variant, seed, craft) {
         -.096 * s * swing, -.048 * s)
       arm.hand.rotation.set(-.081 - .04 * swing + .071 * lag, -.119 * s + .051 * s * lag,
         -.043 * s - .023 * s * breath, 'XYZ')
+      if (i === 0 && state.gesture) {
+        arm.upper.rotation.x += .64 * state.gesture
+        arm.fore.rotation.x += 1.05 * state.gesture
+        arm.fore.rotation.y -= .35 * state.gesture
+      }
+      if (i === 1 && state.carry) {
+        arm.upper.rotation.x *= .29
+        arm.upper.rotation.z += .074
+        arm.fore.rotation.x *= .42
+      }
     }
   }
   update({}, 0)
   return {
-    root, update, feet, legs: limbs, head, scale, lod, arms, lids,
+    root, update, feet, legs: limbs, head, scale, lod, arms, lids, spine, chest,
     get stride() { return stride * scale },
     get phase() { return phase },
     dispose() {
