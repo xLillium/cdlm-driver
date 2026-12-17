@@ -3,29 +3,29 @@
     {
       "name": "Rue François Villon",
       "mode": "Chase",
-      "h": 0.6143637014111007,
-      "wall": 4.291036473489426,
+      "h": 0.6156721838904176,
+      "wall": 4.287084925108876,
       "samples": 207
     },
     {
       "name": "Rue François Villon",
       "mode": "Wide chase",
       "h": 0.3400000000000034,
-      "wall": 4.287554375319709,
+      "wall": 4.271297146540117,
       "samples": 207
     },
     {
       "name": "Rue du Général Meunier",
       "mode": "Chase",
-      "h": 0.4873329579578538,
-      "wall": 1.8071532044622876,
+      "h": 0.512632263338773,
+      "wall": 1.8071531196583954,
       "samples": 207
     },
     {
       "name": "Rue du Général Meunier",
       "mode": "Wide chase",
       "h": 0.3400000000000034,
-      "wall": 1.8154011004201094,
+      "wall": 1.8154010864050985,
       "samples": 207
     }
   ],

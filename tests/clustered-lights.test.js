@@ -76,6 +76,15 @@ test('the town survey follows real glass, poster and luminaire primitives',async
   for(const s of ['anglade','mairie','gare','office'])assert.ok(match(s,'entrance').length>0)
   for(const s of ['menu','advert'])assert.equal(match('parvis',s).length,1)
   assert.equal(match('boyer','point').length,10)
+  assert.equal(match('halles','point').length,16)
+  const lot=match('fourchine','point')
+  const fixtures=JSON.parse(read('blender_src/quartier_fourchine.json')).luminaires
+  assert.equal(lot.length,fixtures.length)
+  assert.deepEqual(lot.map(l=>l.p.toArray()),fixtures.map(l=>l.position))
+  assert.equal(lot.filter(l=>l.k===4090&&l.range===22).length,12)
+  const forecourt=lot.filter(l=>Math.hypot(l.p.x-1485.59,l.p.z+885.9)<8)
+  assert.equal(forecourt.length,8)
+  assert.ok(forecourt.every(l=>l.k===4070&&Math.abs(l.p.y-45.212)<.01))
   assert.equal(town.opal.count,10)
   assert.equal(town.opal.material.depthWrite,false)
   assert.equal(town.opal.material.transparent,true)
@@ -114,7 +123,7 @@ test('the town survey follows real glass, poster and luminaire primitives',async
   }
   const {clustered}=town
   assert.ok(clustered.counts.wall>1000)
-  assert.deepEqual(['rect','point','spot'].map(k=>clustered.counts[k]),[134,78,47])
+  assert.deepEqual(['rect','point','spot'].map(k=>clustered.counts[k]),[200,147,47])
   assert.ok(clustered.counts.chassis>0)
   assert.equal(clustered.counts.rect+clustered.counts.point+clustered.counts.spot,lights.length)
   const {size,offset,data}=clustered

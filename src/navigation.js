@@ -29,8 +29,30 @@ const PLACES=[
  ['kiosque','Kiosque à musique',109508028,31,-1],
  ['bus','Arrêt de bus du Kiosque',171603657,12,-1],
  ['tourisme','Office de Tourisme',39195768,108,-1],
- ['thiers','Rue Thiers',39195768,51,1]
+ ['thiers','Rue Thiers',39195768,51,1],
+ ['halles','Les Halles',39195363,53,1],
+ ['bibliotheque','Bibliothèque municipale',1545226953,4,1],
+ ['piscine','Piscine municipale',222773727,57.6,-1],
+ ['preau','Préau du lac',222773702,5,-1],
+ ['tennis','Tennis du lac',499850488,20,-1],
+ ['camping','Camping municipal',222773752,313,-1],
+ ['carrefour','Carrefour Market',493706697,43,1],
+ ['station','Station-service Carrefour',493706695,54,1],
+ ['brico','Mr.Bricolage',493706700,31,1],
+ ['galerie','Galerie de la Fourchine',493706693,39,1],
+ ['pointp','Point.P Matériaux',493706701,9,1]
 ]
+// Keep driving on the public network. The last few metres continue on
+// foot, through the open arch, across the entrance steps or under cover.
+const APPROACHES={
+  halles:[[156.84,53.15],[149.55,44.43],[148.7,39.4],[143.9,32.9],[132.8,25.1]],
+  bibliotheque:[[206.77,-.49],[177.52,24.66]],
+  pointp:[[1364.51,-820.19]],
+  piscine:[[891.85,-550.82],[895.36,-544.94]],
+  preau:[[972.6,-526],[976.08,-525.8],[982.96,-522.18],[992.95,-514]],
+  tennis:[[989.57,-560.47],[992.13,-555.40],[996.46,-555.66],[998.85,-556.99]],
+  camping:[[1004,-550.69],[1008.35,-551.18]]
+}
 export function metres(d){
   return d>=1000?(d/1000).toFixed(2)+' km':Math.max(0,Math.round(d))+' m'
 }
@@ -128,6 +150,24 @@ export class Exploration {
     if(id==='tourisme')point.search+=' office tourisme hotel errard'
     if(id==='thiers')point.search+=' pharmacie reinitas bijouterie'
     if(id==='cinema')point.search+=' espace jean hugues anglade place leon boyer parking cinema'
+    if(id==='halles')point.search+=' halles de langeais marche couvert place de l europe'
+    if(id==='bibliotheque')point.search+=' bibliotheque de langeais mediatheque place de l europe'
+    if(id==='pointp')point.search+=' pointp point p materiaux de construction rue carnot'
+    if(id==='piscine')point.search+=' piscine municipale de langeais piscine du lac bassins natation'
+    if(id==='preau')point.search+=' grand preau en bois abri en bois base de loisirs'
+    if(id==='tennis')point.search+=' courts de tennis allee du lac'
+    if(id==='camping')point.search+=' camping du lac reception accueil camping municipal de langeais'
+    if(id==='carrefour')point.search+=' carrefour market langeais supermarche rue carnot zone industrielle la fourchine'
+    if(id==='station')point.search+=' station essence station service carburant pompe carrefour rue carnot'
+    if(id==='brico')point.search+=' mrbricolage monsieur bricolage rue carnot la fourchine'
+    if(id==='galerie')point.search+=' galerie marchande centre commercial rue carnot le garden krys amplifon'
+    const approach=APPROACHES[id]
+    if(approach){
+      const drop=way.name||(id==='pointp'?'Rue Carnot':id==='bibliotheque'?'Mairie':'Allée du Lac')
+      point.access={...point,name:drop}
+      point.onFoot=[point.access,...approach.map(([x,z])=>({x,z}))]
+      Object.assign(point,point.onFoot.at(-1))
+    }
     // OSM maps the only drive in via Place Archambault Boisaubert as
     // motor_vehicle=private. Keep the actual street pinned beyond the entrance.
     if(way.id===1074562940){

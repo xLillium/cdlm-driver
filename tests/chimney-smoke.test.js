@@ -19,7 +19,10 @@ test('seated house shafts emit from the actual pot lids, with stable village spa
   const stats=groundRoofFixtures(batches,null,survey.observe)
   const stacks=survey.finish()
   assert.equal(stacks.filter(s=>s[0].kind==='legacy').length,stats.legacy)
-  assert.equal(stacks.filter(s=>s[0].kind==='stack').length,2329)
+  // The replacement sites remove 16 procedural stacks, including the
+  // spurious pot over the fuel canopy. No smoke from a petrol pump.
+  assert.equal(stacks.filter(s=>s[0].kind==='stack').length,2313)
+  assert.ok(!stacks.flat().some(p=>Math.hypot(p.x-1485.59,p.z+885.9)<8))
   assert.ok(stacks.every(s=>s.length===1||s.length===2))
   assert.ok(stacks.flat().every(p=>Number.isFinite(p.y)&&p.kind!=='dormer'))
   const active=activeHearths(stacks)

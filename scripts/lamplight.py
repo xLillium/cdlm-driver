@@ -30,7 +30,10 @@ SIDE = 12
 PITCH = 1.
 BRICK = SIDE+2
 ORIGIN = np.float32([-1080,24,-1548])
-COUNTS = np.int32([216,9,240])
+# The former east limit at x=1512 cut through La Fourchine. Keep the
+# original cells registered and extend the sparse lookup to x=1608 so
+# the last shop lights, reflected patches and filter borders all fit.
+COUNTS = np.int32([224,9,240])
 LIMIT = 16.
 
 @dataclass
@@ -149,10 +152,13 @@ def street(sites):
     bulbs=[]
     for site in sites:
         asset=site['asset']
+        for lamp in site.get('luminaires',[]):
+            bulbs.append(Source(asset,np.float32(lamp['position']),lamp['peak'],lamp['range'],
+                                housing=max(.32,lamp['radius']*1.35)))
         for m,xyz,indices in landmark_primitives(site,lambda m:True):
             label=name(m)
             if label=='Lampes':
-                bulbs.extend(lanterns(asset,xyz))
+                if 'luminaires' not in site:bulbs.extend(lanterns(asset,xyz))
             elif label in ('Nuit','Veille'):
                 for p,s in centers(xyz,1.52):
                     if s.max()>.58:
@@ -228,6 +234,8 @@ def illuminate(scene,lamp):
     p=np.asarray(lamp.origin,dtype='f4')
     low=np.maximum(0,np.ceil((p-ORIGIN-lamp.reach)/PITCH-.5).astype('i4'))
     high=np.minimum(COUNTS*SIDE,np.ceil((p-ORIGIN+lamp.reach)/PITCH-.5).astype('i4'))
+    if np.any(high<=low):
+        raise ValueError(f'{lamp.source} at {p} outside lamplight grid. Extend ORIGIN or COUNTS.')
     xyz=np.indices(high-low,dtype='i4').reshape(3,-1).T+low
     delta=ORIGIN+(xyz.astype('f4')+.5)*PITCH-p
     dd=(delta*delta).sum(1)

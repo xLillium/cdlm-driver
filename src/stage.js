@@ -1,5 +1,6 @@
 import {FrameBudget,REGION} from './frame-budget.js'
 import sites from './landmarks.json'
+import {poolWater} from './piscine.js'
 import * as T from 'three/webgpu'
 import {sunSplits} from './sun-splits.js'
 import {groundRoofFixtures,repairRoofSeams} from './roof-seams.js'
@@ -279,6 +280,7 @@ export class Stage {
       this.landscape=await dressLandscape(this,net,streets,slice(33,'Tracing the riverbanks'),coverage)
       await pause(34,'Planting the banks')
       this.water.inlandSurvey()
+      poolWater(this)
       this.woodland.groundCover()
       this.rasters=this.rasterJob=null
     }

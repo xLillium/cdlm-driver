@@ -16,6 +16,12 @@ def areas():
         key=site['asset']
         for suffix in ('','_lod'):
             assert (ROOT/'public/assets'/('landmark_'+key+suffix+'.glb')).is_file(),key
+        for cover in site.get('ceilings',[]):
+            p=cover['ring']
+            assert len(p)==4 and np.isfinite(cover['ceiling']),key
+            for i,(x,z) in enumerate(p):
+                a,b=p[i-1];c,d=p[(i+1)%4]
+                assert (x-a)*(d-z)>(z-b)*(c-x),('inverted or concave cover',key)
         regions.append(site)
     return regions
 
@@ -37,7 +43,13 @@ def restrict(grids):
 def integrate(world):
     sites=areas()
     if not sites:return
-    world['quarters']=[{key:v[key] for key in ('asset','position','range','solids','floors','buildings')} for v in sites]
+    fields=('asset','position','range','solids','floors','buildings')
+    world['quarters']=[]
+    for v in sites:
+        q={key:v[key] for key in fields}
+        for key in ('ceilings','luminaires'):
+            if key in v:q[key]=v[key]
+        world['quarters'].append(q)
     hide=gardens()
     trees=world['trees']
     x,z=np.asarray(trees)[:,:2].T

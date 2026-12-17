@@ -1,23 +1,23 @@
 {
   "world.json.gz": {
-    "sha256": "9bac24d5e0784fa39761e83891bd3b68cd503fb1ab039acad9827e6c2ef3151b",
-    "bytes": 4410501
+    "sha256": "d2c8abe6c50271dd875c929e4c0065f54a0af7294b276bf0eb7b5553498b4761",
+    "bytes": 4423890
   },
   "ground.bin.gz": {
     "sha256": "4d41a4ec91e008930d72a2a2401f8a6cda4f548cfadd30592ad221dbe86f8dd5",
     "bytes": 9601662
   },
   "land.bin.gz": {
-    "sha256": "007ac1a5da768ec81404a9ff04b00a3e139668b5c96435fdcec598304c46038d",
-    "bytes": 37124058
+    "sha256": "f360ac61214279dc0f9e79d215a8304e6333535d8233afc854949a4098628ffa",
+    "bytes": 37141370
   },
   "houses.bin.gz": {
-    "sha256": "f09621b6f49950dff574bbb06bba9bb1cba243f487d3fa8c349d6c6f6e59cc6a",
-    "bytes": 23515628
+    "sha256": "3520da0af5eee37fb35b05178b706c01388f3bc330b21597baf48225cc628842",
+    "bytes": 23400646
   },
   "roadwork.bin.gz": {
-    "sha256": "9167bd87fb24fd24fdcf1bc02b9d382d4d4c70714105322609397a7e17a50311",
-    "bytes": 5853818
+    "sha256": "5ccf913d36c7be99d507848a62f5b5232f7f503d349021ddfd8ee2c81a146d6b",
+    "bytes": 6005564
   },
   "valley.bin.gz": {
     "sha256": "50c7378af47249efadd276b12f182c8b26714fd7914ea62296d932f05c8fe426",
@@ -36,34 +36,34 @@
     "bytes": 66609
   },
   "planting.bin.gz": {
-    "sha256": "1f1f5e4d566ff8b690f2ee61742e4dc8fd76cb0c52ab601a0e0931f582a97aea",
-    "bytes": 807964
+    "sha256": "8a19a89da73ce8c8394284384078b26f76640d02fefe782840c7fe517cd33686",
+    "bytes": 807971
   },
   "enclosures.bin.gz": {
-    "sha256": "772e9ce93d89ddf8a9cd67ef813669927d1297c96f5ee148b781ffcecf027324",
-    "bytes": 6669392
+    "sha256": "d7ce8a234305cfa41d49d6074150dee2192b7eb937ff7935a6e0e55fe04f8bd8",
+    "bytes": 6658656
   },
   "meadow.bin.gz": {
-    "sha256": "eb225ee67b3585b2356c7a46d8a317ea1d61c9a710f6e6eecdbcdaebe25cca7e",
-    "bytes": 8992568
+    "sha256": "e141e7291cea4032ee5e33e22825bc403f33c44c84a75016198861a4a52ee4c9",
+    "bytes": 8988868
   },
   "coppice.bin.gz": {
-    "sha256": "bd644417cd1d39f1282c423942f142ec7362d29047d318a60ec806834c9ef242",
-    "bytes": 3673723
+    "sha256": "2901e9372e238332e92e4ab3c62f430f3bb77b6169f7ce9c86d093c34bc44fe2",
+    "bytes": 3673351
   },
   "skyfield.bin.gz": {
-    "sha256": "c5871e334f5d027330410457c4d656c612517a6bc379021baa2e4af8676587e8",
-    "bytes": 16160368,
-    "inputs": "c97009411583d639f63444ad757a54ea1313d014d56ac1d6a815df79c9a5272d",
+    "sha256": "0b43904dfcdb8a9916b7109a444417dced5bdee057cb39f0716676e6c7b89474",
+    "bytes": 16162239,
+    "inputs": "fa2fa9af37188cf1096090917b3d63e73b42cf4951d5bd44531002fdb384dc0e",
     "probes": 10321920
   },
   "lamplight.bin.gz": {
-    "sha256": "2aeeb1373bb0aa2e376acbda559ba7c60107d8d6f1e34b0a9a82dc87fe86a000",
-    "bytes": 4464317,
-    "inputs": "c97009411583d639f63444ad757a54ea1313d014d56ac1d6a815df79c9a5272d",
-    "land": "007ac1a5da768ec81404a9ff04b00a3e139668b5c96435fdcec598304c46038d",
-    "cells": 1451,
-    "lights": 289,
-    "patches": 1832
+    "sha256": "78d3c268976a772b70ab9b74cbf5baa7048a6ac2e67e4b3dced59a380b4d9847",
+    "bytes": 5577142,
+    "inputs": "fa2fa9af37188cf1096090917b3d63e73b42cf4951d5bd44531002fdb384dc0e",
+    "land": "f360ac61214279dc0f9e79d215a8304e6333535d8233afc854949a4098628ffa",
+    "cells": 1730,
+    "lights": 378,
+    "patches": 2634
   }
 }

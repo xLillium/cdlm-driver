@@ -114,6 +114,23 @@ def martin(place):
             v=a+(b-a)*(j+.5)/len(line)
             if c!='.':place(R,recul(v)+2.594,-v,1.597+(math.pi if j%3==0 else 0),c,private=True)
 
+def europe(place):
+    # The long axis of the building is oblique to the street-side bays.
+    # Leave the approach to both the market and library open.
+    from residence_site import Grid
+    lot=Grid(0,0,0)
+    for x,z,yaw,model in ((133.39,3.49,-2.445,'t'),(169.51,11.38,-.908,'c'),
+                          (174.57,18.02,2.234,'e'),(163.95,50.45,.697,'c'),
+                          (169.66,45.67,-2.445,'e'),(152.16,60.33,.697,'c')):
+        place(lot,x,-z,yaw,model,private=True)
+
+def lac(place):
+    from etang import PARK,POOL
+    for i,(y,k) in enumerate(((-4.83,'t'),(-1.61,'c'),(2.26,'c'),(16.81,'e'))):
+        place(PARK,-36.79,y,(-1 if i%2 else 1)*math.pi/2,k,private=True)
+    # Leave the accessible berth and the two pedestrian landings free.
+    place(POOL,7.573,20.92,0.,'c',offset=.031,paint=0x5c758a,private=True)
+
 def parked():
     # c city car, t compact, e estate, v short wheelbase service van.
     kinds={'c':'city','t':'traffic','e':'estate','v':'van'}
@@ -133,4 +150,8 @@ def parked():
     boyer(place)
     juillet(place)
     martin(place)
+    europe(place)
+    lac(place)
+    from fourchine_parking import parked as fourchine
+    fourchine(place)
     return rows

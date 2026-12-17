@@ -167,6 +167,14 @@ def build():
     boyer.paint(patch,bar,stone,WHITE,FADED)
     juillet.paint(patch,bar,stone,WHITE,FADED)
     martin.paint(patch,bar,stone,WHITE,FADED)
+    if WIDE:
+        import fourchine_parking
+        fourchine_parking.paint(bar,WHITE,FADED)
+        # Allée du Lac. Project the seven bars on the sloping public
+        # carriageway. The private bays are part of the pool apron.
+        from etang import POOL
+        for v in (21.35,22.18,23.01,23.84,24.67,25.5,26.33):
+            bar([POOL.p(-5.25,-v),POOL.p(-3.719,-v-.217)],.403,WHITE)
     # Crosswalk ramp details, stone edges and gullies share one supporting mesh.
     print('paint',len(paint),'repairs',len(repairs),flush=True)
     deck=Projection(('road','parking','cobbles'))

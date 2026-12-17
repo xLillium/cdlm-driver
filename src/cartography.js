@@ -60,6 +60,16 @@ class Chart {
     c.putImageData(raw,0,0)
     this.buildings=new Path2D()
     for(const b of map.map.buildings)this.buildings.addPath(trace(b.pts,true))
+    // Reuse the surveyed deck, coping and court rings. These are map
+    // symbols only. Pool water doesn't belong to the lake flood mask.
+    this.apron=new Path2D();this.pool=new Path2D();this.court=new Path2D()
+    for(const q of map.map.quarters??[]){
+      for(const f of q.floors){
+        if(f.symbol==='apron')this.apron.addPath(trace(f.ring,true))
+        if(f.symbol==='court')this.court.addPath(trace(f.ring,true))
+      }
+      for(const s of q.solids)if(s.symbol==='pool')this.pool.addPath(trace(s.ring,true))
+    }
     this.waterways=new Path2D();this.river=new Path2D();this.foot=new Path2D();this.rail=new Path2D()
     for(const w of map.map.waters){
       this.waterways.addPath(trace(w.outer,true))
@@ -91,6 +101,13 @@ class Chart {
     c.fillStyle=water;c.fill(this.waterways,'evenodd')
     stroke(c,this.waterways,'#32738b',Math.max(1.35,.8/scale))
     stroke(c,this.river,'#347e97',Math.max(5,2.4/scale))
+    if(mini||scale>.48){
+      c.fillStyle='#66716a';c.fill(this.apron)
+      c.fillStyle='#29869f';c.fill(this.pool)
+      c.fillStyle='#3d6960';c.fill(this.court)
+      stroke(c,this.pool,'#86c0c8',Math.max(.43,.85/scale))
+      stroke(c,this.court,'#76908a',Math.max(.4,.8/scale))
+    }
     c.fillStyle=mini?'#516468':'#40555a';c.fill(this.buildings)
     if(scale>.48)stroke(c,this.foot,'#617c78',Math.max(1.4,1/scale),[3,4])
     if(!mini&&scale<1)stroke(c,this.border,'#f9c5744f',1.8/scale,[4/scale,7/scale])

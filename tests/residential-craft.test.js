@@ -41,8 +41,10 @@ test('the shipped house survey seats all stacks, legacy shafts and dormers witho
     if(Math.hypot(r.x-280.287,r.z+785.687)<.01)chemin=r
   })
   assert.equal(stats.stack,crowns.length)
-  assert.equal(stats.stack,2725)
-  assert.equal(stats.legacy,63)
+  // The library, campground and Carnot meshes replace the generic
+  // roofs with their own vents, losing 16 stacks and one legacy shaft.
+  assert.equal(stats.stack,2709)
+  assert.equal(stats.legacy,62)
   assert.equal(stats.dormer,1092)
   assert.equal(stats.shaftsExtended,166)
   assert.equal(stats.unsupported,0)

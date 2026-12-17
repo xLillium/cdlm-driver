@@ -1,5 +1,9 @@
 # Zone commerciale de la Fourchine / ZI Sud (Rue Carnot)
 
+In the game, **M** opens the map. Search for Carrefour Market, station essence, galerie, Mr Bricolage or Point.P. The two lanes under the fuel canopy are open to cars. The pumps and card terminals are visual details. Storefronts have depth behind the glass and stay closed.
+
+The [survey export](../blender_src/quartier_fourchine.json) lists 53 light sources. The offline lighting grid and the real-time renderer share the same centres. These comprise 12 parking lights, 8 fuel canopy panels, 11 storefront lights, 11 gallery lights, 4 terrace lights, 3 pickup bay lights and 4 loading dock lights. Letters and small displays can glow without illuminating the road as street lamps. Light temperatures, brightness and range are artistic estimates.
+
 Authored landmark assembly (`landmark_fourchine`) for the commercial retail park northeast of Langeais by the lake, along Rue Carnot (`8–32 Rue Carnot`) and backed by Rue Lavoisier.
 
 ## Surveyed Site & Provenance

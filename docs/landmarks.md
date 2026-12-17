@@ -181,6 +181,16 @@ Open the map with **M** and search for **Cinéma**, **École Henry Pellet**, **K
 
 BD TOPO provides the building boundaries. IGN LiDAR HD roof returns and ground samples determine the sections, street levels and setbacks. Street-level observations inform the openings and signs. Individual ornaments, colours, window stock, hidden garden elevations and interior depth are estimates. Shop names and uses reflect the reference dates and can change. Google Maps street views were used for visual comparison. The meshes, typography, texture maps and window contents are generated locally.
 
+### Place de l’Europe, Allée du Lac and Rue Carnot
+
+Open the map with **M** and select a place. For a pedestrian approach, leave the car with **F** and follow the dotted line from the public drop-off. Each site note records the survey sources and which details were estimated.
+
+| Area | Map searches | Blender district |
+| --- | --- | --- |
+| [Place de l’Europe](halles.md) | Les Halles, Bibliothèque municipale | `halles` |
+| [Allée du Lac](lac.md) | Piscine municipale, Préau du lac, Tennis du lac, Camping municipal | `lac` |
+| [La Fourchine](fourchine.md) | Carrefour Market, Station-service Carrefour, Mr.Bricolage, Galerie de la Fourchine, Point.P Matériaux | `fourchine` |
+
 ### Iterating on a neighbourhood
 
 Use the project Python environment with the cached wide survey. The survey step rebuilds the roof sections. The next command rebuilds the selected sites with headless Blender and checks the map, parked vehicles and pedestrian and driving routes. Add `--publish` to install the result into the normal local game under `public/map`. This does not deploy the site.

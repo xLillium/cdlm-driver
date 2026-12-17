@@ -112,6 +112,7 @@ export class Practicals {
   count=uniform(0,'int').setGroup(renderGroup)
   constructor(stage,map){
     this.sources=new PracticalSurvey(map)
+    this.luminaires=new Map(map.quarters.filter(q=>q.luminaires).map(q=>[q.asset,q.luminaires]))
     this.coefficients=ggxFit()
     this.stage=stage
     this.night=stage.optics.night
@@ -124,12 +125,17 @@ export class Practicals {
       .mul(this.night.add(stage.optics.dusk.mul(.86)).clamp())
   }
   survey({name,high}){
-    const street=[]
+    // At sites with an explicit fixture survey use the same anchors as
+    // the offline light bake. Glowing typography and LCDs stay emissive.
+    const fixturesAtSite=this.luminaires.get(name)
+    const street=(fixturesAtSite??[]).map(light=>({
+      p:new T.Vector3().fromArray(light.position),radius:light.radius,light
+    }))
     high.traverse(mesh=>{
       if(!mesh.isMesh)return
       const label=mesh.material.name.split(' | ').at(-1)
       if(label==='Vitrine')pane(mesh,this.stage,this.panes)
-      if(label!=='Lampes')return
+      if(label!=='Lampes'||fixturesAtSite)return
       for(const {p,size} of fixtures(mesh,name==='boyer'?.22:.57)){
         const span=Math.max(size.x,size.z)
         // The small chamfered shop pendants are 153 x 153 x 74 mm.
@@ -149,7 +155,10 @@ export class Practicals {
     if(name==='boyer'){
       this.opal=opalAir(street,this.night)
     }else{
-      for(const {p} of street)this.lamps.push({p,axis:new T.Vector3(0,-1,0),throw:name==='avenue'?7:4.7})
+      for(const {p,light} of street){
+        const reach=light?Math.min(7,.36*light.range):name==='avenue'?7:4.7
+        this.lamps.push({p,axis:new T.Vector3(0,-1,0),throw:reach})
+      }
     }
   }
   async install(net){

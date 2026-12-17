@@ -22,9 +22,10 @@ SITES={'cinema':['anglade','place_boyer','halles_boyer'],
        'mairie':['pellet','kiosque','place_juillet','fringale'],
        'gare':['landmark_gare','parvis'],
        'thiers':['office','thiers'],
-       'heights':['avenue','autocar','residence','motte']}
+       'heights':['avenue','autocar','residence','motte'],
+       'lac':['lac','parc_lac'],'halles':['halles'],'fourchine':['fourchine']}
 SITES['bourg']=SITES['cinema']+SITES['mairie']+SITES['gare']+SITES['thiers']
-SITES['all']=SITES['bourg']+SITES['heights']
+SITES['all']=SITES['bourg']+SITES['heights']+SITES['lac']+SITES['halles']+SITES['fourchine']
 
 def sha(obj):
     return hashlib.sha256(json.dumps(obj,sort_keys=True,separators=(',',':')).encode()).hexdigest()
@@ -39,7 +40,8 @@ def fingerprints():
     return {'town':sha([buildings,source('town','quartiers','roofmesh','shopfronts')]),
             'enclosures':sha([clear,source('quartiers','enclosures','riparian','douve')]),
             'meadows':sha([clear,source('quartiers','meadows','riparian','douve','habitat')]),
-            'decor':sha([sites,source('decor','quartiers','stationnement')])}
+            'decor':sha([sites,source('decor','quartiers','stationnement','fourchine_parking','etang')]),
+            'markings':sha(source('markings','fourchine_parking','etang'))}
 
 def changes(old,new,force=False):
     dirty={key for key,v in new.items() if old.get(key)!=v or force}
@@ -91,6 +93,7 @@ def main():
     if ns.survey:
         for name in ('network','land','alluvium','surfaces'):step(name)
         step('plateau_site','bourg')
+        if set(models)&set(SITES['lac']):step('plateau_site','lac')
         if ns.district in ('heights','all') or set(models)&set(SITES['heights']):step('plateau_site')
     with ThreadPoolExecutor(max_workers=ns.jobs) as pool:
         list(pool.map(bake,models))
@@ -103,7 +106,7 @@ def main():
         if ns.survey:seeds.append(pool.submit(step,'habitat','masks'))
         tail=[]
         if 'town' in dirty:tail.append(pool.submit(step,'town'))
-        if ns.survey or ns.paint:tail.append(pool.submit(step,'markings'))
+        if 'markings' in dirty or ns.paint:tail.append(pool.submit(step,'markings'))
         for job in seeds:job.result()
         if ns.survey:
             step('canopy')

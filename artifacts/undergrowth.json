@@ -1,16 +1,16 @@
 {
-  "brush": 436609,
-  "grasses": 1030571,
+  "brush": 436577,
+  "grasses": 1030403,
   "brushClasses": [
-    145458,
-    253525,
-    37626
+    145446,
+    253858,
+    37273
   ],
   "tuftClasses": [
-    684488,
-    223262,
-    108267,
-    14554
+    684382,
+    223139,
+    108379,
+    14503
   ],
   "ground": "Exact terrain triangles, x/z decimetres and y centimetres",
   "notes": "Classes and radius estimated from IGN LiDAR HD, BD TOPO and orthophoto land cover. Annual growth and species are illustrative."

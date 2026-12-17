@@ -297,8 +297,13 @@ export class PracticalSurvey {
       const range=veranda?16:Math.min(10.8,Math.max(2.7,1.77*aperture))
       area(f,veranda?'conservatory':'shop',f.k,peak,range)
     }
-    for(const {p,radius} of lamps){
+    for(const {p,radius,light} of lamps){
       const globe=name==='boyer',avenue=name==='avenue'
+      if(light){
+        const {k,peak,range}=light
+        this.lights.push({p,kind:'point',site:name,k,peak,range,radius})
+        continue
+      }
       // Limit the direct lobe to about three mounting heights. The low
       // terrace lanterns light their own tables. The volume carries the
       // wider diffuse response across the street.

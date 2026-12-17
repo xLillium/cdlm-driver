@@ -18,7 +18,8 @@ export class RoadNetwork {
     this.walls=new Grid(12)
     this.floors=new Grid(8)
     this.ceilings=new Grid(12)
-    for(const obj of map.railway?.underpasses??[]){
+    const covers=(map.quarters??[]).flatMap(q=>q.ceilings??[])
+    for(const obj of [...(map.railway?.underpasses??[]),...covers]){
       const xs=obj.ring.map(v=>v[0]),zs=obj.ring.map(v=>v[1])
       this.ceilings.rect(Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs),obj,7)
     }
@@ -412,6 +413,11 @@ export class RoadNetwork {
         if(start===destination&&first&&!this.allowed(first,last))continue
         const mid=this.find(start,destination,first,{next:last})
         if(!mid)continue
+        // A short trip to the end of a two-way spur and straight back
+        // can cost less than the initial heading penalty. Guide the
+        // driver out directly, without a hairpin against the kerb.
+        const next=mid[0]??last
+        if(starts.length>1&&start.out.length===1&&next.way===first.way&&next.end===first.start)continue
         if(first)legs.push({...first,from:a.s,len:Math.abs(first.to-a.s)})
         legs.push(...mid,{...last,to:b.s,len:Math.abs(b.s-last.from)})
       }

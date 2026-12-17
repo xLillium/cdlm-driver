@@ -199,6 +199,16 @@ class Fourchine(Quartier):
         super().__init__('fourchine', ORIGIN, RANGE, low)
         self.ids = list(BUILDINGS)
         self.ceilings = []
+        self.luminaires = []
+
+    def luminaire(self, x, y, z, k, peak, reach, radius):
+        # Record the centre in the current construction frame. Lettering,
+        # card terminals and pump LCDs also glow, but never light the road.
+        if self.low:
+            return
+        east, south, height = self.survey(x, y, z)
+        self.luminaires.append(dict(position=rounded([east, height, south]),
+                                     k=k, peak=peak, range=reach, radius=radius))
 
     def terrain(self, x, y):
         gx, gz, _ = self.survey(x, y, 0.0)
@@ -338,6 +348,7 @@ class Fourchine(Quartier):
             solids=self.solids,
             floors=self.floors,
             ceilings=self.ceilings,
+            luminaires=self.luminaires,
             trees=self.trees,
         )
         meta = {
@@ -479,6 +490,7 @@ def build_carrefour(S):
             vl = arch_v(ul, 0.78)
             zl = arch_top_z(ul) - canopy_thick - 0.015
             S.flat(ul - 0.55, ul + 0.55, vl - 0.14, vl + 0.14, zl, 'lampes', 0xfff2db)
+            S.luminaire(ul, vl, zl, 3500, 29, 11, 0.32)
 
     # Photo-faithful glowing RED Carrefour diamond + lowercase 'market' mounted on upper glazing!
     sign_u = arch_mid
@@ -565,6 +577,8 @@ def build_carrefour(S):
         S.sign_text('CARREFOUR DRIVE', 0.0, -3.39, drv_ceil + 0.28, 7.2, 0.28, CF_WHITE, 'lampes')
         if not S.low:
             S.flat(-6.2, 6.2, -2.2, -1.4, drv_ceil - 0.015, 'lampes', 0xfff5e4)
+            for dx in (-4.2, 0, 4.2):
+                S.luminaire(dx, -1.8, drv_ceil - 0.015, 3850, 24, 9, 0.43)
         # Shaded recessed Drive facade with framed sectional dispatch doors, parcel lockers & crate staging
         S.shop_box(13.6, 1.75, g_drv, drv_ceil, back_col=0x393f46, floor_col=0x35393e, wall_glow=0x665e52, glow_segs=3)
         for sx, num in [(-3.4, '1'), (3.4, '2')]:
@@ -668,6 +682,7 @@ def build_carrefour(S):
                 # Galvanized cantilevered dock rain hood + bulkhead lamp + QUAI plaque
                 S.block(dx, -0.68, g_res + 4.38, 4.4, 1.25, 0.14, 'iron', 0x626870)
                 S.slab(dx, -0.18, g_res + 4.24, 0.45, 0.14, 0xfff0d4, 'lampes')
+                S.luminaire(dx, -0.18, g_res + 4.24, 3600, 26, 10, 0.19)
                 S.block(dx, -1.31, g_res + 4.38, 1.35, 0.04, 0.26, 'paint', CF_SLATE)
                 S.sign_text(f'QUAI {di}', dx, -1.34, g_res + 4.38, 0.92, 0.16, CF_WHITE, 'paint')
                 # Rubber dock bumper pads + yellow wheel-guide bollards
@@ -744,6 +759,7 @@ def build_station(S):
             for lv in span(v0 + 2.0, v1 - 2.0, 3):
                 S.block(lu, lv, soffit_z - 0.02, 1.16, 0.66, 0.03, 'iron', CF_DARK)
                 S.flat(lu - 0.52, lu + 0.52, lv - 0.27, lv + 0.27, soffit_z - 0.038, 'lampes', 0xfff8eb)
+                S.luminaire(lu, lv, soffit_z - 0.038, 4070, 39, 10, 0.42)
 
     # --- Central Raised Pump Island with Close-Up Detailed Dispensers ---
     S.section('02 · Station-service', 'Îlot pompes détaillé, pistolets et CB')
@@ -984,6 +1000,7 @@ def build_galerie(S):
         S.block(-46.95, cv, 0.5 * (gc + auvent_bot), 0.16, 0.16, auvent_bot - gc + 0.15, 'iron', GAL_CHAR)
         if not S.low and cv < 42.0:
             S.flat(-48.2, -47.6, cv + 2.1, cv + 3.2, auvent_bot - 0.02, 'lampes', 0xfff0d4)
+            S.luminaire(-47.9, cv + 2.65, auvent_bot - 0.02, 3150, 16, 8, 0.32)
 
     S.floor(rectangle(-48.95, -46.65, -16.3, 45.0), g_gal + 0.05, name='Galerie marchande')
     S.ceiling(rectangle(-49.00, -46.70, -16.3, 45.0), auvent_bot, name='Auvent galerie commerciale')
@@ -1039,6 +1056,7 @@ def build_galerie(S):
                         for cs in (-0.52, 0.52):
                             S.block(tx + cs, 0.85, gs + 0.44, 0.34, 0.36, 0.44, 'piece', 0x5c3628)
                         S.lathe(tx, 0.85, [(gs + 2.02, 0.14), (gs + 2.22, 0.06)], 'lampes', 0xffdda2, 8)
+                        S.luminaire(tx, 0.85, gs + 2.12, 2770, 6, 5, 0.14)
                     # Sidewalk wooden A-frame menu chalkboard beside entrance door
                     S.block(1.35, -0.42, gs + 0.54, 0.56, 0.34, 0.96, 'oak', 0x6b482c)
                     S.slab(1.35, -0.60, gs + 0.58, 0.46, 0.68, 0x24282d, 'matte')
@@ -1536,6 +1554,7 @@ def build_parking_context(S):
         for s in (-0.72, 0.72):
             S.block(mu + s, mv, gm + mh - 0.12, 0.46, 0.24, 0.08, 'iron', CF_SLATE)
             S.flat(mu + s - 0.19, mu + s + 0.19, mv - 0.09, mv + 0.09, gm + mh - 0.165, 'lampes', 0xfff4dd)
+            S.luminaire(mu + s, mv, gm + mh - 0.165, 4090, 98, 22, 0.21)
         S.solid(rectangle(mu - 0.68, mu + 0.68, mv - 1.20, mv + 1.20), gm - 0.1, gm + mh, 'Îlot mât parking')
 
     # Pedestrian safety bollards, bike hoops & bins hugging the storefront curb
