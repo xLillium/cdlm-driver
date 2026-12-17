@@ -12,6 +12,17 @@ Map archives, models, their distance variants and textures now get a new URL whe
 
 ### From the bridge to the lake
 
-On WebGPU, fast travel under the same sky now spreads cloud updates across frames. Planar reflections on high refresh displays follow a 60 Hz update cadence. Lighting changes and still photographs keep their full refresh.
+On WebGPU, fast travel under the same sky now spreads cloud updates across frames. Planar reflections use elapsed time on fast displays. A new light or a still photograph still gets a full refresh.
 
-We tested at native 1920 × 1080 on an RTX 2080 Ti. The Clio averaged 82.2 fps on a three-minute rainy night drive. Its 95th percentile frame took 15.1 ms. The same percentile held across three lake runs. Some transitions still take longer than a frame, especially the first jump to the château.
+The game also skips groups of objects hidden behind walls, keeps unchanged parking spaces in GPU memory and moves grass preparation away from busy frames. Paint reflections have time to blend between captures. In heavy rain at night the distant shadow map can wait one more 60 Hz tick. The near shadow map still updates every frame.
+
+### Driving checks
+
+All 355 automated tests passed. We measured three-minute rainy night drives at native 1920 × 1080 on an RTX 2080 Ti.
+
+- The final RIVE run averaged 80.3 fps. The 95th percentile was 15.1 ms and the 99th was 22.6 ms. Two frames took longer than 50 ms, with a peak of 60.1 ms. Earlier builds recorded 22.4–22.5 ms at the 95th percentile.
+- The Clio averaged 82.2 fps on the earlier cache and reflection build. The 95th percentile was 15.1 ms on that drive and on three lake runs.
+
+The heaviest stretch remains the town centre in wet night traffic. The first jump to the château can also take longer than one frame.
+
+[Changes since v0.9.41](https://github.com/xLillium/cdlm-driver/compare/v0.9.41...v0.9.42)
