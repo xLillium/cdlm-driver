@@ -1,6 +1,18 @@
 import {Matrix4,Vector4} from 'three'
 import {uniform,uv,If,abs,dot,screenSize,vec2,ivec2,textureLoad} from 'three/tsl'
 
+// On a receding road a full-resolution pixel can lie between coarse
+// samples and reject all four. Allow only the smaller depth gap supported
+// on both sides, capped at a steep slope. A one-sided silhouette gets zero.
+export function depthBracket(depth,samples){
+  let front=depth,back=depth
+  for(const z of samples){
+    front=front.min(z)
+    back=back.max(z)
+  }
+  return depth.sub(front).min(back.sub(depth)).min(depth.mul(.08)).toVar()
+}
+
 // Keep one MSAA allocation while driving. Three maps the top-left origin
 // into the backend's viewport and scissor coordinates. A smaller rectangle
 // lets WebGL resolve just the used samples instead of the full surface.
@@ -82,12 +94,14 @@ export class SceneViewport {
     return result
   }
   map(q){return q.mul(this.bounds.xy).min(this.bounds.zw)}
+  observation(q){
+    return this.map(q.sub(this.jitter.xy)).max(0).mul(screenSize)
+  }
   surface(color,q){
     if(this.jitter){
       // Take the actual subpixel observation, without a bilinear tent or
       // pre-sharpening. The temporal filter weights it on the output grid.
-      const sample=this.map(q.sub(this.jitter.xy)).max(0).mul(screenSize)
-      return textureLoad(this.image.getTexture('output'),ivec2(sample)).toVar()
+      return textureLoad(this.image.getTexture('output'),ivec2(this.observation(q))).toVar()
     }
     const pixel=color.sample(q).toVar()
     // Limit local contrast recovery in linear light. An emissive strip

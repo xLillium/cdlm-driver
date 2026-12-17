@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {Fn,If,Loop,uniform,uniformArray,vec2,vec3,vec4,int,float,uv,dot,mix,smoothstep,
   interleavedGradientNoise,screenCoordinate,rtt,textureSize,textureLoad,ivec2} from 'three/tsl'
 import {HEAD,TAIL,RIVE,SAMPLES} from './beam-visibility.js'
+import {depthBracket} from './scene-viewport.js'
 import {smooth} from './math.js'
 
 const limit=16
@@ -175,12 +176,17 @@ export class NightAir {
         const size=vec2(textureSize(field))
         const q=at.mul(size).sub(.5),base=q.floor(),delta=q.fract()
         const depth=z.min(160),tolerance=depth.mul(.024).add(.026)
-        const sum=vec4(0).toVar()
+        const taps=[]
         for(const x of [0,1])for(const y of [0,1]){
           const centre=base.add(vec2(x+.5,y+.5))
           const tap=field.sample(centre.div(size)).level(0).toVar()
+          taps.push({x,y,tap})
+        }
+        const gap=depthBracket(depth,taps.map(t=>t.tap.a))
+        const sum=vec4(0).toVar()
+        for(const {x,y,tap} of taps){
           const weight=delta.sub(vec2(x,y)).abs().oneMinus()
-          const match=smoothstep(tolerance.mul(.23),tolerance,tap.a.sub(depth).abs()).oneMinus()
+          const match=smoothstep(tolerance.mul(.23),tolerance,tap.a.sub(depth).abs().sub(gap)).oneMinus()
           sum.addAssign(vec4(tap.rgb,1).mul(weight.x).mul(weight.y).mul(match))
         }
         result.assign(sum.rgb.div(sum.a.max(.16)).mul(optics.night))

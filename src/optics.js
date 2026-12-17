@@ -101,14 +101,17 @@ export class Optics {
       const occluded=visibility&&bounce&&!stage.transport.none?irradiance.mul(visibility.oneMinus()):null
       const lost=screenBounce?occluded.sub(screenBounce.incident(at,z,irradiance)):occluded
       const contact=stage.backend==='WebGPU'&&(direct||bounce)?
-        solarContact(stage,sun,radiance,mask,irradiance,ray,surfaceZ,distance):null
+        solarContact(stage,sun,radiance,mask,irradiance,ray,surfaceZ,z,distance):null
       const attenuation=lost&&contact?lost.add(contact):lost??contact
       // Reflections sit on top of diffusely lit paving. Complete the whole
       // linear light path before exposing the camera's HDR resolve.
       const {light,sheen}=gi?gi.lighting(stage,at,surfaceZ,color,bounce,irradiance):{}
-      const film=gi?color.sample(at).level(0).a.lessThan(-.035).and(this.wetness.greaterThan(.0005)):null
+      // Use the wet pass's exact observation. Filtering alpha can blend
+      // a positive motion ID into the negative film at a silhouette.
+      const pixel=view.surface(radiance,ray)
+      const film=gi?pixel.a.lessThan(-.035).and(this.wetness.greaterThan(.0005)):null
       const underFilm=gi?attenuation.sub(film.select(light,vec3(0))):attenuation
-      const wet=stage.wetStreet.compose(radiance,ray,surfaceZ,distance,underFilm,sheen)
+      const wet=stage.wetStreet.compose(pixel,radiance,ray,surfaceZ,distance,underFilm,sheen)
       const surface=gi?wet.add(film.select(vec3(0),light)).max(0):wet
       const street=stage.mist.compose(stage.transport.none||bounce?surface:surface.mul(visibility),at,z,depthAt)
       const shafts=sunlight?sunlight(street,at,z):street

@@ -25,7 +25,9 @@ export function solarGlass(m,{night,dusk}){
   // this local normal. Gently temper dusk sky haze while preserving real
   // smoked optical presence and glossy reflections at dusk and night.
   const rear=smoothstep(.15,.26,normalGeometry.x)
-  const weight=dusk.mul(.38).max(night.mul(.16))
+  // Fade out most of the dusk correction as the angle gets shallower.
+  // Keep the paired reflection and transmission response on the rake.
+  const weight=dusk.mul(smoothstep(.44,.84,c).mul(.26).add(.12)).max(night.mul(.16))
   const clear=rear.mul(smoothstep(.24,.54,c)).mul(weight)
   const alpha=through.oneMinus().mul(clear.mul(-.45).add(1))
   // The physical shader already includes one interface and ordinary

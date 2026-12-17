@@ -268,8 +268,9 @@ function runoff(lines){
 // Mobile drops stick until gravity or aerodynamic drag wins over contact
 // hysteresis. Integrate in glass coordinates, recording the actual path at
 // fixed spatial intervals so a change of speed bends an existing stream.
-function flow(p,air){
+function flow(p,water){
   if(p.r<=.0022){p.vx=p.vy=0;return}
+  const {air,pressure}=water
   const mobility=clamp((p.r-.0022)*235,0,1)
   const drift=Math.sin(p.seed+p.path*111)+.46*Math.sin(p.seed*3+p.path*287)
   const release=.68+.32*Math.sin(p.seed*7+p.path*150)
@@ -278,11 +279,11 @@ function flow(p,air){
     const belt=(p.door>0?1.32:1.89)-p.y
     // The slipstream converges towards the belt line. Its small upward
     // component below the belt counters the widening perspective aft.
-    p.vx=force*(air*(.49+.019*drift)+.004*drift)
-    p.vy=force*(-.074+air*(.014+.85*belt+.03*drift))
+    p.vx=force*(air*.49+(.004+pressure*.019)*drift)
+    p.vy=force*(-.074+pressure*(.014+.85*belt+.03*drift))
   }else{
     p.vy=force*(-.052+air*(.39-.13*p.x*p.x))
-    p.vx=force*(air*p.x*.43+(.018+air*.063)*drift)
+    p.vx=force*(air*p.x*.43+(.018+pressure*.063)*drift)
   }
 }
 
@@ -337,7 +338,7 @@ class Water {
       // Back-integrate to populate existing runnels on the very first frame.
       if(p.r>.0031){
         const x=p.x,y=p.y
-        flow(p,this.air)
+        flow(p,this)
         const n=Math.min(trail,Math.floor(Math.hypot(p.vx,p.vy)*Math.min(p.age,age)/spacing))
         for(let j=0;j<n;j++){
           const step=spacing/Math.max(.0001,Math.hypot(p.vx,p.vy))
@@ -346,17 +347,17 @@ class Water {
           p.tail[3*j]=p.x;p.tail[3*j+1]=p.y
           p.tail[3*j+2]=.34+.127*Math.cos(p.path*238+p.seed)
           p.n++
-          flow(p,this.air)
+          flow(p,this)
         }
         p.x=x;p.y=y;p.path=0
       }
     }
     p.lastX=p.x;p.lastY=p.y
-    flow(p,this.air)
+    flow(p,this)
   }
   start(rain,air){
     this.seed=0x7137fac
-    this.amount=rain;this.air=air;this.clock=0
+    this.amount=rain;this.air=air;this.pressure=Math.abs(air);this.clock=0
     this.cover=0;this.open=2
     this.phase=this.blades.phase
     this.shed=0
@@ -382,7 +383,11 @@ class Water {
     lip[at]=Math.min(2,lip[at]+p.r*p.r*p.r*1.1e7)
   }
   advance(dt,rain,air,covered){
-    this.air+=(-Math.expm1(-5*dt))*(air-this.air)
+    // Only the directed drag changes sign. Belt convergence, agitation
+    // and drying depend on wind strength through a change of direction.
+    const response=-Math.expm1(-5*dt)
+    this.air+=response*(air-this.air)
+    this.pressure+=response*(Math.abs(air)-this.pressure)
     if(covered){
       if(this.open)this.cover=0
       this.cover+=dt;this.open=0
@@ -391,7 +396,7 @@ class Water {
       this.clock=(this.clock+dt*rain*.098)%1
     }
     const supply=covered?0:rain
-    this.amount+=(-Math.expm1(-dt*(covered?.22+.34*this.air:1.7)))*(supply-this.amount)
+    this.amount+=(-Math.expm1(-dt*(covered?.22+.34*this.pressure:1.7)))*(supply-this.amount)
     const travel=Math.abs(this.blades.swept-(.5-.5*Math.cos(tau*this.phase)))
     const drain=Math.exp(-2.2*dt)
     for(const lip of this.lips)for(let i=lip.length-1;i>=0;i--){
@@ -409,7 +414,7 @@ class Water {
         this.spawn(p,false)
       }
       p.age+=dt
-      flow(p,this.air)
+      flow(p,this)
       p.x+=dt*p.vx;p.y+=dt*p.vy
       const wiped=!p.door&&this.wipeAge(p.x,p.y)<dt+.007
       if(wiped||drained(p)||p.age>p.life){
@@ -724,7 +729,7 @@ export class RainGlass {
     }
     const {water,blades}=this
     if(!this.ready||dt>0){
-      const air=Math.min(1.38,(Math.abs(car.speed)/22)**2)
+      const air=Math.sign(car.speed)*Math.min(1.38,(car.speed/22)**2)
       const rain=stage.rain**.76*(.79+.21*stage.wetness)
       const covered=underCover(stage.shower.roofs,stage.player.position)
       if(!this.ready)water.start(covered?Math.min(rain,stage.paintRain?.amount??stage.wetness):rain,air)

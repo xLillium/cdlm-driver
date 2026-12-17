@@ -181,10 +181,9 @@ export class WetStreet {
     return {normal,pool,film}
   }
 
-  compose(color,at,z,sceneAt,lost=null,sheen=null){
+  compose(pixel,color,at,z,sceneAt,lost=null,sheen=null){
     const {focal,viewToWorld,eye,up,stage}=this
     const {wetness}=stage.optics
-    const pixel=stage.optics.viewport.surface(color,at)
     if(lost)pixel.rgb.assign(pixel.rgb.sub(lost).max(0))
     // Screen UV starts at the top on both backends. Compute the local
     // carriageway plane in view space, including sloping streets and ramps.
@@ -204,7 +203,7 @@ export class WetStreet {
       const bounce=reflect(incoming,normal).toVar()
       const facing=dot(incoming.negate(),normal).clamp(0,1)
       const fresnel=pow(facing.oneMinus(),4.3).mul(.74).add(.157)
-      const reflected=this.trace(at,z,p,bounce,color,sceneAt,pool,point)
+      const reflected=this.trace(at,z,p,bounce,color,sceneAt,pool,point,facing)
       if(gpu){
         // Off-screen rays continue in world space. Micro-rippled paving
         // sees a broader sky lobe than a pool between the same stones.
@@ -253,7 +252,7 @@ export class WetStreet {
     return pixel.rgb
   }
 
-  trace(at,z,p,ray,color,sceneAt,pool,point){
+  trace(at,z,p,ray,color,sceneAt,pool,point,facing){
     // Step along the projected segment. Reciprocal depth is linear here.
     // Decode camera depth before comparison. Reject foreground occluders,
     // discontinuities and hits on the road itself.
@@ -269,7 +268,7 @@ export class WetStreet {
     // Every accepted hit lies behind z+.036. Rays directed back at the
     // eye can never reach that plane, but keep their environment return.
     if(this.hierarchy)If(endZ.greaterThan(z),()=>{
-      this.hierarchy.march(at,z,delta,depthAt,sceneAt,low,high)
+      this.hierarchy.march(at,z,delta,depthAt,sceneAt,low,high,facing)
     })
     else Loop({start:int(1),end:int(steps+1),type:'int',condition:'<'},({i})=>{
       const t=float(i).div(steps)

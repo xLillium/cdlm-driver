@@ -445,7 +445,28 @@ export class Topiary {
   }
   pack(){
     this.walls=null
-    for(const cell of this.cells.values())cell.rows=new Float32Array(cell.rows)
+    // Round the survey to its original Float32 stream before building the
+    // immutable basis. Keep spin and species for the full precision cutoff.
+    const origin=new T.Vector3(),normal=origin.clone(),size=origin.clone()
+    const forward=new T.Vector3(0,0,1),rotation=new T.Quaternion(),spin=rotation.clone()
+    const matrix=new T.Matrix4()
+    for(const cell of this.cells.values()){
+      const source=new Float32Array(cell.rows)
+      const rows=cell.rows=new Float32Array(source.length/12*17)
+      for(let i=0,j=0;i<source.length;i+=12,j+=17){
+        rotation.setFromUnitVectors(forward,normal.fromArray(source,i+3))
+          .multiply(spin.setFromAxisAngle(forward,source[i+6]))
+        const a=matrix.compose(origin,rotation,size.setScalar(source[i+7])).elements
+        // Root, spin, cedar flag, tint and three columns of the scaled rotation.
+        rows[j]=source[i];rows[j+1]=source[i+1];rows[j+2]=source[i+2]
+        rows[j+3]=source[i+6];rows[j+4]=source[i+11]
+        rows[j+5]=source[i+8];rows[j+6]=source[i+9];rows[j+7]=source[i+10]
+        for(let c=0;c<3;c++){
+          const k=j+8+c*3
+          rows[k]=a[c*4];rows[k+1]=a[c*4+1];rows[k+2]=a[c*4+2]
+        }
+      }
+    }
   }
   update(focus){
     const m=this.mesh,cells=[]
@@ -454,23 +475,24 @@ export class Topiary {
       if(cell.d<34**2)cells.push(cell)
     }
     cells.sort((a,b)=>a.d-b.d)
-    const origin=new T.Vector3(),normal=origin.clone(),size=origin.clone()
-    const forward=new T.Vector3(0,0,1),rotation=new T.Quaternion(),spin=rotation.clone()
-    const matrix=new T.Matrix4(),color=new T.Color()
-    for(const {rows} of cells)for(let i=0;i<rows.length;i+=12){
+    const a=m.instanceMatrix.array
+    for(const {rows} of cells)for(let i=0;i<rows.length;i+=17){
       if(m.count===m.instanceMatrix.count)return
-      origin.fromArray(rows,i)
       // Favour the near field in the dense parterres of Rue Gambetta.
       // A few whorls carry through to 24 m. Allow a full refresh margin.
-      const cedar=rows[i+11],end=(cedar?20:14)+10*(rows[i+6]/TAU)**2
-      if((focus.x-origin.x)**2+(focus.z-origin.z)**2>(end+4)**2)continue
-      rotation.setFromUnitVectors(forward,normal.fromArray(rows,i+3))
-        .multiply(spin.setFromAxisAngle(forward,rows[i+6]))
-      size.setScalar(rows[i+7])
+      const x=rows[i],y=rows[i+1],z=rows[i+2],cedar=rows[i+4]
+      const end=(cedar?20:14)+10*(rows[i+3]/TAU)**2
+      if((focus.x-x)**2+(focus.z-z)**2>(end+4)**2)continue
+      const index=m.count++,offset=16*index
+      // InstancedMesh starts with identities. The affine bottom row stays put.
+      for(let c=0;c<3;c++){
+        const j=offset+c*4,k=i+8+c*3
+        a[j]=rows[k];a[j+1]=rows[k+1];a[j+2]=rows[k+2]
+      }
+      a[offset+12]=x;a[offset+13]=y;a[offset+14]=z
       // The sign selects the needle tile without a second instance stream.
-      m.geometry.attributes.plantRange.setXYZW(m.count,origin.x,origin.y,origin.z,cedar?-end:end)
-      m.setMatrixAt(m.count,matrix.compose(origin,rotation,size))
-      m.setColorAt(m.count++,color.fromArray(rows,i+8))
+      m.geometry.attributes.plantRange.setXYZW(index,x,y,z,cedar?-end:end)
+      m.instanceColor.setXYZ(index,rows[i+5],rows[i+6],rows[i+7])
     }
   }
 }

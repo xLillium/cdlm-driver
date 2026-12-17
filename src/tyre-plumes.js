@@ -1,4 +1,4 @@
-import {clamp,mix,smooth,TAU} from './math.js'
+import {clamp,damp,mix,smooth,TAU} from './math.js'
 
 export const SPRAY=0,SMOKE=1,DUST=2
 const ownLimit=336,otherLimit=96
@@ -11,6 +11,7 @@ class Puff {
     this.x=this.y=this.z=this.u=this.v=this.w=this.life=0
     this.radius=this.spin=this.theta=this.amount=this.kind=this.side=this.yaw=this.speed=0
     this.outX=this.outZ=this.wake=0
+    this.strength=1
   }
   get age(){return this.ages[this.slot]}
 }
@@ -23,7 +24,7 @@ export class TyrePlumes {
   // opacity agree exactly with the original simulation at any frame rate.
   ages=new Float64Array(maxPuffs)
   particles=Array.from({length:maxPuffs},(_,i)=>new Puff(this.ages,i))
-  emit=Array.from({length:emitters},()=>({x:0,y:0,z:0,over:0,ready:false}))
+  emit=Array.from({length:emitters},()=>({x:0,y:0,z:0,over:0,heat:0,ready:false}))
   count=0
   own=0
   distant=0
@@ -36,11 +37,11 @@ export class TyrePlumes {
   reset(){
     this.ages.fill(0)
     for(const p of this.particles)p.life=0
-    for(const w of this.emit){w.ready=false;w.over=0}
+    for(const w of this.emit){w.ready=false;w.over=w.heat=0}
     this.count=this.own=this.distant=this.elapsed=0
     this.seed=37130
   }
-  create(kind,x,y,z,yaw,speed,side,amount,age,distant=false,rear=true){
+  create(kind,x,y,z,yaw,speed,side,amount,age,distant=false,rear=true,strength=1){
     const slot=distant?ownLimit+this.distant++%otherLimit:this.own++%ownLimit
     const p=this.particles[slot]
     const sn=Math.sin(yaw),cs=Math.cos(yaw)
@@ -55,7 +56,7 @@ export class TyrePlumes {
     p.u=cs*kick-sn*ahead
     p.v=wet?.69+this.random()*(.72+force*1.49):.38+this.random()*.61
     p.w=-sn*kick-cs*ahead
-    p.kind=kind;this.ages[slot]=age
+    p.kind=kind;p.strength=strength;this.ages[slot]=age
     p.yaw=yaw;p.speed=speed;p.side=side
     p.outX=cs*side;p.outZ=-sn*side
     p.wake=side*(rear?1:.42)*(.37+.63*force)
@@ -84,16 +85,21 @@ export class TyrePlumes {
       const smoke=offroad?0:dry*(rear?1:.27)
       const kind=shower>Math.max(smoke,dust)?SPRAY:dust>smoke?DUST:SMOKE
       const power=Math.max(shower,dust,smoke)
+      // Short corrections barely warm the tread. Keep each wheel's slip
+      // history local to a continuous patch of dry road.
+      if(!valid||offroad||kind!==SMOKE||(!smoke&&previous.heat<.001))previous.heat=0
+      else previous.heat=damp(previous.heat,smoke,7,dt)
       if(!valid||power<.02)previous.over=0
       else{
         const wet=kind===SPRAY
         const rate=(wet?Math.min(83,18+speed*2.15):37)*(rear?1:.68)*(.59+.41*power)
         const alpha=power*(wet?.082:.15)*(rear?1:.68)
+        const strength=kind===SMOKE?.10+.90*smooth(.04,.82,previous.heat):1
         const n=previous.over+dt*rate
         for(let j=1;j<=n;j++){
           const age=(n-j)/rate,f=1-age/dt
           this.create(kind,mix(previous.x,a.x,f),mix(previous.y,a.y,f),mix(previous.z,a.z,f),
-            driver.yaw,driver.speed,i%2?1:-1,alpha,age,false,rear)
+            driver.yaw,driver.speed,i%2?1:-1,alpha,age,false,rear,strength)
         }
         previous.over=n%1
       }
@@ -148,6 +154,8 @@ export class TyrePlumes {
       props[k+2]=p.kind
       props[k+3]=x
       if(wakes){
+        // Only the WebGPU wake shader uses the heat at emission.
+        if(p.kind===SMOKE)props[k+1]*=p.strength
         // The distant rigs emit from the rear axle alone. Give their
         // mist a little more coverage without increasing the fan count.
         if(slot>=ownLimit)props[k+1]*=1.28

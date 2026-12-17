@@ -41,8 +41,8 @@ export function underCover(roofList,position){
 
 // Both paint batches retain the original glTF frame, in metres, nose at -X.
 // Sample in that frame to keep the fine details stuck to the curved body.
-// The runner layer falls towards -Y on the doors and sheds towards +X on the
-// bonnet. The stationary population never scrolls with the car or the camera.
+// Runners fall towards -Y on vertical panels and follow the longitudinal
+// airflow on the bonnet. The stationary population stays fixed to the car.
 function drops(data,water,flow,cycle,wet){
   const {caps,tracks,spacing,stride}=data
   return Fn(()=>{
@@ -75,11 +75,14 @@ function drops(data,water,flow,cycle,wet){
       const side=sample(caps,q.xy,dx.xy,dy.xy,.37,spacing).mul(w.z).toVar()
       const end=sample(caps,q.zy,dx.zy,dy.zy,.71,spacing).mul(w.x).toVar()
       If(flow.greaterThan(.001),()=>{
-        const along=v=>vec2(v.z,v.x.negate())
-        const run=sample(tracks,along(q),along(dx),along(dy),vec2(0,water.z),stride)
+        // The baked tail points along +V. Mirror the longitudinal axis,
+        // phase and slope together as the moving layer fades through zero.
+        const axis=water.w.lessThan(0).select(1,-1)
+        const along=v=>vec2(v.z,v.x.mul(axis))
+        const run=sample(tracks,along(q),along(dx),along(dy),vec2(0,water.z.mul(axis).negate()),stride)
         const fall=sample(tracks,q.xy,dx.xy,dy.xy,vec2(.31,water.y),stride)
         const tail=sample(tracks,q.zy,dx.zy,dy.zy,vec2(.62,water.y),stride)
-        top.addAssign(vec3(run.y.negate(),run.x,run.z).mul(w.y).mul(water.w).mul(flow))
+        top.addAssign(vec3(run.y.mul(axis),run.x,run.z).mul(w.y).mul(water.w.abs()).mul(flow))
         side.addAssign(fall.mul(w.z).mul(flow))
         end.addAssign(tail.mul(w.x).mul(flow))
       })
@@ -198,7 +201,7 @@ export class PaintRain {
   reset(deposit){
     this.amount=deposit
     this.cycle.value=0
-    this.down=0;this.back=0;this.sweep=0
+    this.down=0;this.back=0;this.sweep=0;this.direction=0
   }
   update(dt,stage,speed){
     const {player,shower,rain,hour}=stage
@@ -220,12 +223,15 @@ export class PaintRain {
       this.cycle.value=(this.cycle.value+dt*caught*(.183+.061*wind))%1
       const charge=this.amount*this.amount
       this.down=(this.down+dt*(.026+.079*charge)/this.data.stride)%1
-      this.back=(this.back+dt*(.0038+.29*wind*wind)*charge*Math.sign(speed)/this.data.stride)%1
+      // Smooth the population, but keep the orientation in step with
+      // travel. Let the moving layer disappear below walking speed.
+      this.direction=Math.max(-1,Math.min(1,speed/2))
+      this.back=(this.back+dt*(.0038+.29*wind*wind)*charge*this.direction/this.data.stride)%1
       this.sweep+=(Math.min(1,wind*2.7)-this.sweep)*-Math.expm1(-3.7*dt)
     }
     // The orbit lens reaches 56 m. Let the filtered slopes converge to a
     // sheen there, without making the paint suddenly dry as the lens moves.
-    this.water.value.set(this.enabled?this.amount:0,this.down,this.back,this.sweep)
+    this.water.value.set(this.enabled?this.amount:0,this.down,this.back,this.sweep*this.direction)
     this.flow.value=stage.quality==='performance'?0:Math.min(1,Math.max(0,2.1*this.amount-.86))
   }
 }

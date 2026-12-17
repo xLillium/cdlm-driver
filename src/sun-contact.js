@@ -1,9 +1,9 @@
-import {Fn,If,abs,vec2,vec3,float,dot,smoothstep,transpose,cross,dFdx,dFdy} from 'three/tsl'
+import {Fn,If,abs,vec2,vec3,float,dot,smoothstep,transpose,cross,dFdx,dFdy,screenSize} from 'three/tsl'
 
 // The optional direct attachment is square-root encoded. In driving use
 // the measured diffuse bounce as a floor, leaving headroom for sky
 // reflection and quantisation. Ignore unlit materials and blended edges.
-export function solarContact(stage,direct,color,bounce,irradiance,at,z,sceneAt){
+export function solarContact(stage,direct,color,bounce,irradiance,at,z,observedZ,sceneAt){
   const {focal,viewToWorld}=stage.wetStreet
   const toLight=transpose(viewToWorld).mul(stage.optics.sunDir)
   return Fn(()=>{
@@ -24,8 +24,18 @@ export function solarContact(stage,direct,color,bounce,irradiance,at,z,sceneAt){
     If(z.greaterThan(.6).and(z.lessThan(32)).and(gate.greaterThan(0)).and(dot(beam,beam).greaterThan(.002)),()=>{
       const occlusion=float(0).toVar()
       const bias=z.mul(.0012).add(.006)
+      // Keep the smooth receiver plane for normals. At fractional scale,
+      // launch from the centre and depth of the observed texel so the
+      // nearest depth taps cannot shadow the slope between output rows.
+      const view=stage.optics.viewport
+      const origin=vec3(p).toVar()
+      if(view.jitter)If(view.bounds.x.lessThan(1),()=>{
+        const size=screenSize.mul(view.bounds.xy)
+        const centre=view.observation(at).floor().add(.5).div(size).add(view.jitter.xy)
+        origin.assign(vec3(centre.sub(.5).mul(vec2(2,-2)).div(focal),-1).mul(observedZ))
+      })
       for(const d of [.022,.038,.057,.081,.11,.15,.198,.26,.34,.45]){
-        const v=p.add(toLight.mul(d))
+        const v=origin.add(toLight.mul(d))
         const dist=v.z.negate().max(.1)
         const q=v.xy.mul(focal).mul(vec2(.5,-.5)).div(dist).add(.5)
         const delta=dist.sub(sceneAt(q)).toVar()

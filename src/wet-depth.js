@@ -1,6 +1,6 @@
 import {StorageTexture,FloatType,RGFormat,NearestFilter,Vector2} from 'three/webgpu'
 import {Fn,If,Loop,Break,uniform,step,texture,textureLoad,textureSize,textureStore,
-  ivec2,vec2,vec4,min,max,globalId,int,float,abs,reference,
+  ivec2,vec2,vec4,min,max,globalId,int,float,abs,reference,smoothstep,
   perspectiveDepthToViewZ,logarithmicDepthToViewZ} from 'three/tsl'
 
 // Two levels of conservative eye depth. Each invocation writes one 4×4
@@ -49,6 +49,7 @@ export class WetDepth{
     this.a=a.dst;this.b=b.dst
     stage.optics.kernels.push(a.kernel,b.kernel)
     this.size=uniform(new Vector2())
+    this.offset=view.jitter?.xy
     const draw=image.updateBefore.bind(image)
     image.updateBefore=frame=>{
       draw(frame)
@@ -71,10 +72,15 @@ export class WetDepth{
     })
   }
 
-  march(at,z,delta,depthAt,sceneAt,low,high){
+  march(at,z,delta,depthAt,sceneAt,low,high,facing){
     const extent=delta.mul(this.size)
     const speed=abs(extent.x).max(abs(extent.y)).max(1)
     const eps=float(.025).div(speed)
+    // At grazing angles a cell exit can cross the depth of the paving
+    // the ray just left. Allow for that footprint only at the start of
+    // the walk, leaving close detail and subsequent hits unbiased.
+    const start=float(3.75).div(speed).toVar()
+    const bias=z.sub(6).max(0).mul(.019).mul(smoothstep(.10,.28,facing).oneMinus()).toVar()
     const forward=step(0,extent)
     const inv=forward.mul(2).sub(1).div(abs(extent).max(.0001))
     // Interleaved gradient noise is stable across stationary frames.
@@ -85,9 +91,12 @@ export class WetDepth{
     const level=int(1).toVar()
     Loop({start:int(0),end:int(64),condition:'<'},()=>{
       const q=at.add(delta.mul(t)).toVar()
-      If(abs(q.x.sub(.5)).max(abs(q.y.sub(.5))).greaterThan(.5).or(t.greaterThan(1)),()=>{Break()})
+      // sceneAt samples q minus the camera offset. Cross exactly those
+      // raster cells, in the live viewport, while keeping the ray in q.
+      const raster=this.offset?q.sub(this.offset):q
+      If(raster.lessThan(0).any().or(raster.greaterThanEqual(1).any()).or(t.greaterThan(1)),()=>{Break()})
       const pitch=level.equal(2).select(16,level.equal(1).select(4,1))
-      const here=q.mul(this.size)
+      const here=raster.mul(this.size)
       const cell=here.div(pitch).floor()
       const exit=cell.add(forward).mul(pitch).sub(here).mul(inv)
       const next=t.add(exit.x.min(exit.y).max(0)).add(eps).min(1.00001).toVar()
@@ -101,7 +110,8 @@ export class WetDepth{
         If(depthAt(next).greaterThan(bounds.x).and(bounds.y.greaterThan(z.add(.036))),()=>{refine.assign(1)})
       }).Else(()=>{
         const dist=sceneAt(q)
-        If(depthAt(next).greaterThan(dist).and(dist.greaterThan(z.add(.036))),()=>{
+        const crossing=dist.add(t.lessThan(start).select(bias,0))
+        If(depthAt(next).greaterThan(crossing).and(dist.greaterThan(z.add(.036))),()=>{
           low.assign(t.sub(eps).max(0))
           high.assign(next.sub(eps).max(t))
           Break()
