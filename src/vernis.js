@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {shellHit} from './vehicle-reflections.js'
 import {Fn,If,uniform,cubeTexture,frontFacing,vec2,vec3,vec4,dot,attribute,positionGeometry,normalGeometry,
-  cameraPosition,positionWorld,normalWorld,renderGroup,reflect,
+  cameraPosition,positionWorld,normalWorld,renderGroup,reflect,diffuseColor,
   highpModelViewMatrix,normalViewGeometry,negateOnBackSide,materialRoughness,materialClearcoat,
   materialClearcoatRoughness,texture,dFdx,dFdy,mix,smoothstep} from 'three/tsl'
 
@@ -94,13 +94,13 @@ function drops(data,water,flow,cycle,wet){
   })()
 }
 
-// A broad sky reflection sweeps up the RIVE's flanks. Resolve it in
+// A broad sky reflection sweeps up the flanks. Resolve it in
 // reflection space so the break travels over the wings when turning,
 // including when raindrops tilt the underlying normal.
 export function paintFill(stage,primary){
   const enamel=uniform(stage.colour.enamel).setGroup(renderGroup)
   const shoulder=uniform(stage.colour.shoulder).setGroup(renderGroup)
-  return Fn(()=>{
+  return Fn(builder=>{
     const eye=cameraPosition.sub(positionWorld).normalize()
     const n=normalWorld
     const facing=dot(n,eye).saturate()
@@ -109,7 +109,13 @@ export function paintFill(stage,primary){
     const edge=facing.oneMinus().pow2()
     const height=ray.y.add(dot(stage.optics.atmosphere.celestial.sun.xz,ray.xz).mul(.094))
     const card=smoothstep(.389,.568,height).mul(smoothstep(.61,.765,height).oneMinus())
-    const base=primary?enamel:attribute('color','vec3').mul(enamel.y.mul(3.14))
+    // The Clio's diffuse colour already includes the red pigment and
+    // baked occlusion. Borrow only the livery's changing light level.
+    let base=enamel
+    if(!primary||builder.material.userData.solidPaint){
+      const pigment=primary?diffuseColor.rgb:attribute('color','vec3')
+      base=pigment.mul(enamel.y.mul(3.14))
+    }
     const tint=base.mul(rise.mul(.77).add(.35)).mul(edge.mul(.36).add(.96))
     let strip=shoulder.mul(card).mul(edge.mul(.65).add(.05))
     if((stage.reflections.sky||stage.reflections.soft)&&stage.coach){
@@ -139,11 +145,11 @@ export function paintFill(stage,primary){
   })()
 }
 
-function varnish(material,paint){
+function varnish(material,paint,masked){
   const {water,flow,data}=paint
   // Some panels are single double-sided sheets. A sky-facing roof is wet
   // on the outside only, even when its underside fills the cockpit view.
-  const wet=frontFacing.select(water.x.mul(attribute('enamel','float')),0)
+  const wet=frontFacing.select(masked?water.x.mul(attribute('enamel','float')):water.x,0)
   const field=drops(data,water,flow,paint.cycle,wet)
   // Rotate only the perturbation. Translating the world position through
   // a kilometre-scale scene here would introduce visible swimming.
@@ -181,8 +187,11 @@ export class PaintRain {
       if(!mesh.isMesh)return
       const original=mesh.material
       const trim=original.name.startsWith('RIVE · metal')
-      if(!trim&&!original.name.startsWith('01 '))return
-      if(!trim){
+      // The Clio uses a separate painted skin. RIVE's exposure values
+      // follow the original Rive37.glb vertex order and livery batches.
+      const skin=original.name==='Paint'
+      if(!skin&&!trim&&!original.name.startsWith('01 '))return
+      if(!skin&&!trim){
         const {exposure}=this.data
         if(mesh.geometry.attributes.position.count!==exposure.count)throw Error('RIVE paint exposure mismatch')
         mesh.geometry.setAttribute('enamel',exposure)
@@ -190,9 +199,10 @@ export class PaintRain {
       if(!materials.has(original)){
         const node=stage.renderer.library.fromMaterial(original)
         if(!node)return
-        varnish(node,this)
+        varnish(node,this,!skin)
         node.userData.polishedPaint=true
         node.userData.primaryPaint=!trim
+        if(skin)node.userData.solidPaint=true
         materials.set(original,node)
       }
       mesh.material=materials.get(original)

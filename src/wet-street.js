@@ -79,12 +79,15 @@ export class WetStreet {
     })()
     const body=paintFill(stage,true),livery=paintFill(stage,false)
     stage.renderer.contextNode.value.getOutput=(color,builder)=>{
-      if(builder.material.userData.polishedPaint){
+      const finish=builder.material.userData
+      if(finish.polishedPaint){
         const lit=color.rgb.add(stage.passing.gloss)
-        if(stage.reflections.bare)return vec4(lit,color.a)
-        return vec4(lit.add(builder.material.userData.primaryPaint?body:livery),color.a)
+        const paint=stage.reflections.bare?lit:lit.add(finish.primaryPaint?body:livery)
+        // RIVE has its own highlight roll-off in dressRive. Keep the red
+        // enamel's hue under a hot sky or headlamp before the HDR resolve.
+        return vec4(finish.solidPaint?limitLight(paint):paint,color.a)
       }
-      const street=builder.material.userData.surfaceFilm
+      const street=finish.surfaceFilm
       const water=builder.material.rainFilm
       if(!street&&!water)return color
       const polish=builder.material.roadPolish

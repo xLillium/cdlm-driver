@@ -1,7 +1,6 @@
 import * as T from 'three/webgpu'
 import {attribute,normalGeometry,positionGeometry,screenCoordinate,texture,textureLoad,sampler,uniform,
   vec2,vec4,ivec2,varying,wgslFn,globalId,storageTexture} from 'three/tsl'
-import {screenStation} from './vehicle_glass.js'
 import {underCover} from './vernis.js'
 
 const {clamp,lerp}=T.MathUtils
@@ -14,11 +13,12 @@ const cell=.018,stride=Math.ceil(width/cell)+2
 const lipSamples=7
 
 // Work in the sprung GLB's native frame (metres, +X aft, +Z driver's left).
-// Recover the four connected panes, not a crop by face normal: the upper
-// corners of the side lights turn over almost as far as the front glass.
+// Recover the windscreen and both front door lights by connected component.
+// The Clio also has rear quarter windows behind the B pillars.
 function panes(model){
-  const panel=model.native.getObjectByName('RIVE_37_GT_Surface')
-  const glass=panel.children.find(o=>o.material?.name.startsWith('13 '))
+  const clio=model.spec.id==='clio'
+  const panel=model.native.getObjectByName(clio?'Chassis':'RIVE_37_GT_Surface')
+  const glass=panel.children.find(o=>clio?o.material?.name==='Glass':o.material?.name.startsWith('13 '))
   const {index,attributes:{position:p,normal:n}}=glass.geometry
   const owner=Uint16Array.from({length:p.count},(_,i)=>i)
   const root=i=>{
@@ -39,18 +39,19 @@ function panes(model){
   const point=new T.Vector3(),faces=[]
   const {cockpit,shift}=model.spec,eyeX=cockpit[2]-shift
   const pitch=Math.tan(.055)
+  const halfWidth=clio ? .699 : .649,centre=clio ? -.13 : .205,belt=clio ? 1.085 : .96
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i),end=ends.get(root(i))
-    if(end<-.8)chart.setXYZ(i,z,screenStation(x,z,point),0)
+    if(end<-.8)chart.setXYZ(i,z,model.glass.station(x,y,z,point),0)
     else if(end<0){
       // Constant fore/aft X leans aft in projection as the lower glass
       // flares out. Unroll each side onto its vertical mid-height plane
       // along rays from the nominal seat. Keep the chart fixed to the car
       // when the driver looks around. The same U serves seeds and trails.
       const door=Math.sign(z)
-      const scale=(door*.649+cockpit[0])/(z+cockpit[0])
+      const scale=(door*halfWidth+cockpit[0])/(z+cockpit[0])
       const u=eyeX+(x-eyeX+(y-cockpit[1])*pitch)*scale
-      chart.setXYZ(i,u-.205,(door>0?1.32:1.89)+(y-.96)*1.06,door)
+      chart.setXYZ(i,u-centre,(door>0?1.32:1.89)+(y-belt)*1.06,door)
     }
   }
   for(let i=0;i<index.count;i++){
@@ -69,7 +70,6 @@ function panes(model){
 // surveyed glass once. This accounts for the stand-off of the blade and the
 // off-centre driver's seat. Subsequent head rotation needs no reprojection.
 function contactLines(model,geometry){
-  const keys=model.glass.rubber
   const {cockpit,shift}=model.spec
   const eye=new T.Vector3(cockpit[2]-shift,cockpit[1],-cockpit[0])
   const ray=new T.Ray(eye),hit=new T.Vector3(),weights=new T.Vector3()
@@ -101,11 +101,11 @@ function contactLines(model,geometry){
       return new T.Vector2(chart.getX(a)*x+chart.getX(b)*y+chart.getX(c)*z,
         chart.getY(a)*x+chart.getY(b)*y+chart.getY(c)*z)
     }
-    return new T.Vector2(pose[id*3+2],screenStation(pose[id*3],pose[id*3+2],point))
+    return new T.Vector2(pose[id*3+2],model.glass.station(pose[id*3],pose[id*3+1],pose[id*3+2],point))
   }
-  const result=[-1,1].map(side=>{
+  const result=model.glass.bladeTracks.map(({keys,side,onBlade})=>{
     const span=i=>keys[0][3*i+2]*side
-    const ids=Array.from({length:keys[0].length/3},(_,i)=>i).filter(i=>span(i)>0)
+    const ids=Array.from({length:keys[0].length/3},(_,i)=>i).filter(i=>onBlade(keys[0][3*i+2]))
     ids.sort((a,b)=>span(a)-span(b))
     const rings=[]
     for(let i=0;i<ids.length;i++){
@@ -232,6 +232,9 @@ function runoff(lines){
     return a
   }
   const centers=field('stroke'),sizes=field('shape')
+  // Both streams upload the same populated prefix. The renderer clears
+  // each range list after submission, so retain the descriptor here.
+  const range={start:0,count:0}
   const m=new T.NodeMaterial()
   m.transparent=true;m.depthTest=m.depthWrite=false
   const stroke=attribute('stroke','vec4'),shape=attribute('shape','vec4')
@@ -255,11 +258,10 @@ function runoff(lines){
     },
     finish(){
       geo.instanceCount=count
-      for(const field of [centers,sizes]){
-        field.clearUpdateRanges()
-        if(count)field.addUpdateRange(0,4*count)
-        field.needsUpdate=true
-      }
+      if(!count)return
+      range.count=4*count
+      centers.updateRanges[0]=sizes.updateRanges[0]=range
+      centers.needsUpdate=sizes.needsUpdate=true
     },
     dispose(){geo.dispose();m.dispose()}
   }
@@ -372,13 +374,18 @@ class Water {
     // Project the intercepted volume onto the nearest rubber section. A
     // large drop makes a local bulge which travels with that blade, even
     // after the wiped point has disappeared from the wet-film atlas.
-    const side=p.x>0?1:0,poses=this.lines[side],lip=this.lips[side]
-    const line=poses[Math.round(this.blades.swept*(poses.length-1))]
-    let best=Infinity,at=0
-    for(let i=0;i<line.length;i++){
-      const dx=line[i].x-p.x,dy=line[i].y-p.y
-      const d=dx*dx+dy*dy
-      if(d<best){best=d;at=i}
+    // Only the opposed blades can use the side of the drop as a shortcut.
+    // The passenger blade on the Clio travels across the centre line.
+    const first=this.blades.opposed&&p.x>0?1:0
+    const end=this.blades.opposed?first+1:this.lines.length
+    let best=Infinity,at=0,lip
+    for(let b=first;b<end;b++){
+      const poses=this.lines[b],line=poses[Math.round(this.blades.swept*(poses.length-1))]
+      for(let i=0;i<line.length;i++){
+        const dx=line[i].x-p.x,dy=line[i].y-p.y
+        const d=dx*dx+dy*dy
+        if(d<best){best=d;at=i;lip=this.lips[b]}
+      }
     }
     lip[at]=Math.min(2,lip[at]+p.r*p.r*p.r*1.1e7)
   }
