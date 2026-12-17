@@ -53,6 +53,7 @@ The **version** opens the original release. **Drive** takes you to the location 
 
 | Version | What to look or listen for | Drive | Compare |
 |:---|:---|:---|:---|
+| [**0.9.45**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.45) | A riverside guinguette, two moored boats, camping pitches and a closer look at the Sunday market. | [Guinguette Langeais-Loire](https://cdlm-driver.vercel.app/?place=guinguette) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.45/compare.html) · [Notes](v0.9.45) |
 | [**0.9.44**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.44) | Court rallies, shelter from the rain, shopping trips and a surveyed optical shop by the château. | [Tennis du lac](https://cdlm-driver.vercel.app/?place=tennis) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.44/compare.html) · [Notes](v0.9.44) |
 | [**0.9.43**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.43) | Walk through Sunday’s market, linger at a café and watch traffic give way on Rue Thiers. | [Sunday market](https://cdlm-driver.vercel.app/?place=marche) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.43/compare.html) · [Notes](v0.9.43) |
 | [**0.9.42**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.42) | Return to Allée du Lac with an older map in your browser cache. The Clio and its surroundings now update together. | [Tennis du lac](https://cdlm-driver.vercel.app/?car=clio&place=tennis) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.42/compare.html) · [Notes](v0.9.42) |

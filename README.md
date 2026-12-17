@@ -34,6 +34,8 @@ In the Clio, press **C** twice for the cockpit. Hold **I** to glance at the five
 
 **By the water.** Watch a rally at [Tennis du lac](https://cdlm-driver.vercel.app/?place=tennis), then press **G** for rain and follow the walkers to the [wooden shelter](https://cdlm-driver.vercel.app/?place=preau). On the way home, look for shoppers carrying groceries at [Carrefour](https://cdlm-driver.vercel.app/?place=carrefour) and the [optician’s shop](docs/brosse.md) opposite the château.
 
+**A walk along the Loire.** On WebGPU, park by the [guinguette](https://cdlm-driver.vercel.app/?place=guinguette) and press **F** to walk down to the tables. At the [slipway](https://cdlm-driver.vercel.app/?place=cale), watch the two wooden boats rock below the suspension bridge. [See the riverbank after dark](https://cdlm-driver.vercel.app/releases/?v=v0.9.45&scene=9&motion=1).
+
 Click a photo to start nearby. These are in-game captures from v0.9.38.
 
 | [![RIVE 37 GT crossing the Loire between the stone towers at sunset](docs/images/pont-suspendu.webp)](https://cdlm-driver.vercel.app/?place=bridge&evening) | [![Sunlight through the trees on the bend along Allée du Lac](docs/images/allee-du-lac.webp)](https://cdlm-driver.vercel.app/?place=lake) |
