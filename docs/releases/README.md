@@ -1,8 +1,71 @@
 # Langeais on the road
 
-[Play the current build](https://cdlm-driver.vercel.app/) · [Latest release](https://github.com/xLillium/cdlm-driver/releases/latest) · [Download an earlier version](https://github.com/xLillium/cdlm-driver/releases)
+[Back to the game guide](../../README.md) · [Play in your browser](https://cdlm-driver.vercel.app/) · [Latest release](https://github.com/xLillium/cdlm-driver/releases/latest) · [Download an earlier version](https://github.com/xLillium/cdlm-driver/releases)
 
-Each row links the change you can see or feel to the evidence behind it. The game links follow production. The version links point to the original releases or, for the first preview, the source commit.
+The **version** opens the original release. **Drive** takes you to the location in the live game. **Compare** opens the matching photographs or recordings from that release.
+
+[Light and weather](#light-weather-and-the-road-surface) · [Driving and sound](#woodland-driving-and-sound) · [Photography](#the-view-through-the-lens) · [Town and river](#stone-foliage-and-the-river) · [Earlier builds](#earlier-builds)
+
+## Light, weather and the road surface
+
+| Version | What to look or listen for | Drive | Compare |
+|:---|:---|:---|:---|
+| [**0.9.38**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.38) | Shop windows hold steadier in the wet road. Tyre smoke builds with slip and drops change direction in reverse. | [Château in rain](https://cdlm-driver.vercel.app/?place=chateau&rain) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.38/compare.html) · [Notes](v0.9.38) |
+| [**0.9.37**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.37) | Look for the thin contact shadows beneath café chairs and parked cars, especially on pale stone. | [Château terrace](https://cdlm-driver.vercel.app/?place=chateau) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.37/compare.html) · [Notes](v0.9.37) |
+| [**0.9.36**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.36) | Mist sits lower over the Loire and chimney smoke drifts above the roofs. | [Bridge at sunset](https://cdlm-driver.vercel.app/?place=bridge&evening) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.36/compare.html) · [Notes](v0.9.36) |
+| [**0.9.35**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.35) | Sunlight breaks through the canopy. Lanterns cast patterned pools of light after dark. | [Route de Lignières](https://cdlm-driver.vercel.app/?place=south) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.35/compare.html) · [Notes](v0.9.35) |
+| [**0.9.34**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.34) | Check the sky in the rear glass, the muted dusk asphalt and the joins between stone steps and pavements. | [Château at dusk](https://cdlm-driver.vercel.app/?place=chateau&evening) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.34/compare.html) · [Notes](v0.9.34) |
+| [**0.9.33**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.33) | The game prepares shaders and assembles the town in parallel to shorten the wait before a drive. | [Rue Thiers](https://cdlm-driver.vercel.app/?place=thiers) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.33/compare.html) · [Notes](v0.9.33) |
+| [**0.9.32**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.32) | Photo Mode opens faster. Mirror and reflection updates share the work across frames. | [Riverside drive](https://cdlm-driver.vercel.app/?place=bridge&evening) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.32/compare.html) · [Notes](v0.9.32) |
+| [**0.9.31**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.31) | The glass front of La Fringale lights the café terrace and the side of the RIVE. | [Kiosque at night](https://cdlm-driver.vercel.app/?place=kiosque&night) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.31/compare.html) · [Notes](v0.9.31) |
+
+## Woodland, driving and sound
+
+| Version | What to look or listen for | Drive | Compare |
+|:---|:---|:---|:---|
+| [**0.9.30**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.30) | Blue-green cedars, clipped hedges and a glass-covered Rémi timetable give the bus stop its setting. | [Bus stop](https://cdlm-driver.vercel.app/?place=bus) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.30/compare.html) · [Notes](v0.9.30) |
+| [**0.9.29**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.29) | Steps, low walls and garden planting lead from the pavement to front doors. The sky lights the gardens as it changes. | [Rue Rabelais](https://cdlm-driver.vercel.app/?place=rabelais) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.29/compare.html) · [Notes](v0.9.29) |
+| [**0.9.28**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.28) | Distant trees keep their shape and shadow as you cross the river. Follow the canopy down to its reflection. | [Pont suspendu](https://cdlm-driver.vercel.app/?place=bridge) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.28/compare.html) · [Notes](v0.9.28) |
+| [**0.9.27**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.27) | See through the wet windscreen more clearly and follow the spray behind the tyres. | [Rain on Rue Thiers](https://cdlm-driver.vercel.app/?place=thiers&night&rain&cockpit) | [Views and audio](https://cdlm-driver.vercel.app/releases/v0.9.27/compare.html) · [Notes](v0.9.27) |
+| [**0.9.26**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.26) | Watch the body settle as the car shifts, brakes and turns. The chase camera follows the weight transfer. | [Place du 14 Juillet](https://cdlm-driver.vercel.app/?place=mairie) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.26/compare.html) · [Notes](v0.9.26) |
+| [**0.9.25**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.25) | Listen to the V8 between stone walls, under the railway and out in the open. Rain sounds different inside the cockpit. | [Rue Thiers](https://cdlm-driver.vercel.app/?place=thiers) | [Listen](https://cdlm-driver.vercel.app/releases/v0.9.25/compare.html) · [Notes](v0.9.25) |
+| [**0.9.24**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.24) | Fine lines on suspension cables and the grille hold together better as the camera moves. | [Bridge deck](https://cdlm-driver.vercel.app/?place=bridge) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.24/compare.html) · [Notes](v0.9.24) |
+| [**0.9.23**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.23) | Wipers clear arcs through droplets that bend the light from passing shops. | [Wet cockpit](https://cdlm-driver.vercel.app/?place=thiers&rain&cockpit) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.23/compare.html) · [Notes](v0.9.23) |
+
+## The view through the lens
+
+| Version | What to look or listen for | Drive | Compare |
+|:---|:---|:---|:---|
+| [**0.9.22**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.22) | Look for ripples on La Roumer, the roof seams above it and the stone entrance at the tourist office. | [La Roumer](https://cdlm-driver.vercel.app/?place=river) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.22/compare.html) · [Notes](v0.9.22) |
+| [**0.9.21**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.21) | Road markings, wheels and passing cars blur according to their own motion. | [Pont suspendu](https://cdlm-driver.vercel.app/?place=bridge) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.21/compare.html) · [Notes](v0.9.21) |
+| [**0.9.20**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.20) | Focus on the RIVE in Photo Mode and open the aperture to see the lamps behind it soften. | [Château at night](https://cdlm-driver.vercel.app/?place=chateau&night&rain) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.20/compare.html) · [Notes](v0.9.20) |
+| [**0.9.19**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.19) | Local exposure and film colour grading keep detail in bright sky and shaded leather in the same frame. | [Bridge at dusk](https://cdlm-driver.vercel.app/?place=bridge&evening) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.19/compare.html) · [Notes](v0.9.19) |
+| [**0.9.18**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.18) | Walk past the café patrons and catch the sky in the driver’s helmet. | [Place Pierre de Brosse](https://cdlm-driver.vercel.app/?place=chateau) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.18/compare.html) · [Notes](v0.9.18) |
+| [**0.9.17**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.17) | Trace the ironwork around the street lamps and reflections above the cinema doors. | [Place Léon Boyer](https://cdlm-driver.vercel.app/?place=cinema) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.17/compare.html) · [Notes](v0.9.17) |
+| [**0.9.16**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.16) | Follow the stitching behind the gauges and the pleats in the leather through the rear window. | [Behind the wheel](https://cdlm-driver.vercel.app/?place=chateau&cockpit) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.16/compare.html) · [Notes](v0.9.16) |
+| [**0.9.15**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.15) | Look for gravel at the road edge and twin tracks at the foot of the embankment. | [Head for the quays](https://cdlm-driver.vercel.app/?place=bridge) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.15/compare.html) · [Notes](v0.9.15) |
+
+## Stone, foliage and the river
+
+| Version | What to look or listen for | Drive | Compare |
+|:---|:---|:---|:---|
+| [**0.9.14**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.14) | Follow the corner stones up the houses on the slope, then look across the slate rooftops. | [Rue de Saint-Laurent](https://cdlm-driver.vercel.app/?place=hills) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.14/compare.html) · [Notes](v0.9.14) |
+| [**0.9.13**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.13) | Hanging baskets, oak benches and iron grates line the square by the mairie. | [Town hall](https://cdlm-driver.vercel.app/?place=mairie) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.13/compare.html) · [Notes](v0.9.13) |
+| [**0.9.12**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.12) | Sunlit tuffeau and stone in shade pick up colour from the sky and pavement. | [Rue Thiers](https://cdlm-driver.vercel.app/?place=thiers) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.12/compare.html) · [Notes](v0.9.12) |
+| [**0.9.11**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.11) | Look for the edge of the hedge against the pale façades and leaves along the station kerb. | [Station](https://cdlm-driver.vercel.app/?place=gare) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.11/compare.html) · [Notes](v0.9.11) |
+| [**0.9.10**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.10) | Parked cars gained finer plates, glass and reflections in their paint. | [Cinema in rain](https://cdlm-driver.vercel.app/?place=cinema&rain) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.10/compare.html) · [Notes](v0.9.10) |
+| [**0.9.9**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.9) | At night, look past the reflections to the shelves inside the shops. | [Rue Thiers at night](https://cdlm-driver.vercel.app/?place=thiers&night) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.9/compare.html) · [Notes](v0.9.9) |
+| [**0.9.8**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.8) | A red sign reflects in the gutter while paving stays drier beneath the café parasols. | [Château in rain](https://cdlm-driver.vercel.app/?place=chateau&rain) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.8/compare.html) · [Notes](v0.9.8) |
+| [**0.9.7**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.7) | Follow the colours of the clouds between the bridge cables down to the Loire. | [Bridge sky](https://cdlm-driver.vercel.app/?place=bridge) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.7/compare.html) · [Notes](v0.9.7) |
+| [**0.9.6**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.6) | Window frames, shutters and fittings give individual townhouses their own façades. | [Rue Anne de Bretagne](https://cdlm-driver.vercel.app/?place=anne) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.6/compare.html) · [Notes](v0.9.6) |
+| [**0.9.5**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.5) | Worn tyre paths run across the bridge. The stone setts in town catch the light along their edges. | [Bridge deck](https://cdlm-driver.vercel.app/?place=bridge) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.5/compare.html) · [Notes](v0.9.5) |
+| [**0.9.4**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.4) | Drive onto the verge and watch the grass bend and recover. | [Route de Lignières](https://cdlm-driver.vercel.app/?place=south) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.4/compare.html) · [Notes](v0.9.4) |
+| [**0.9.3**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.3) | Look over the right rail to see the current move past the sandbar beneath the bridge. | [Pont suspendu](https://cdlm-driver.vercel.app/?place=bridge) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.3/compare.html) · [Notes](v0.9.3) |
+| [**0.9.2**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.2) | Sunlight passes through leaf clusters and branches show through the crowns of the street trees. | [Place Joseph Martin](https://cdlm-driver.vercel.app/?place=bus) | [Foliage notes](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.2) |
+
+## Earlier builds
+
+The first preview links to its source commit.
 
 | Version | What changed for the driver | Try it | Evidence |
 |:---|:---|:---|:---|

@@ -1,153 +1,149 @@
-<a href="https://cdlm-driver.vercel.app/?tour&amp;evening"><img src="public/releases/v0.2.0/loire.jpg" alt="The RIVE 37 GT beside the Pont suspendu at golden hour" width="100%"></a>
-
 <h1 align="center">Langeais · RIVE 37 GT</h1>
+
+<p align="center">Explore my hometown in France’s Loire Valley.<br>A free-roam driving game built with Three.js and WebGPU.</p>
+
 <p align="center">
-  <strong>37130 &nbsp; / &nbsp; Indre-et-Loire, France</strong><br>
-  A free drive from the south bank of the Loire to the streets above the château.
-</p>
-<p align="center">
-  <a href="https://cdlm-driver.vercel.app/"><strong>Play in your browser</strong></a> &nbsp; · &nbsp;
-  <a href="https://cdlm-driver.vercel.app/?tour&amp;evening">Evening tour</a> &nbsp; · &nbsp;
-  <a href="https://github.com/xLillium/cdlm-driver/releases/latest">What’s new</a> &nbsp; · &nbsp;
-  <a href="https://github.com/xLillium/cdlm-driver/releases">Release history</a> &nbsp; · &nbsp;
+  <a href="https://cdlm-driver.vercel.app/?drive"><strong>Play in your browser</strong></a> &nbsp; · &nbsp;
+  <a href="https://cdlm-driver.vercel.app/?tour&amp;evening"><strong>Evening tour</strong></a><br>
   <a href="#controls">Controls</a> &nbsp; · &nbsp;
-  <a href="docs/geography.md">How the map was made</a>
+  <a href="https://github.com/xLillium/cdlm-driver/releases/latest">Latest release</a> &nbsp; · &nbsp;
+  <a href="#run-locally">Run locally</a>
 </p>
 
-## Take the long way home
+<a href="https://cdlm-driver.vercel.app/?place=gambetta&amp;night&amp;rain"><img src="docs/images/langeais-at-night.webp" width="100%" alt="The teal RIVE 37 GT on rain-soaked Rue Gambetta, with the château lit up at the end of the street"></a>
 
-Start on the [Route de Lignières](https://cdlm-driver.vercel.app/?drive). Press **C** twice to settle behind the wheel, then **N** to put the minimap away. Cross the Loire and see if you can find the château by its roofline. Park on the square, press **F** and take the steps up to the drawbridge.
+<p align="center"><em>“I know a shortcut. I never take it.”</em></p>
 
-The whole map is open from the first drive. Each photograph below is an in-game capture. Click one to put the RIVE there.
+Start on the south bank of the Loire. Listen for the double thump as the wheels cross a joint in the suspension bridge. Follow the railway into town, find the château by its roofline, then park and walk up to the drawbridge.
 
-| [![Looking north through the stone towers at sunset](docs/images/loire.jpg)](https://cdlm-driver.vercel.app/?place=bridge) | [![Café tables and slate roofs on Rue Gambetta](docs/images/gambetta.jpg)](https://cdlm-driver.vercel.app/?place=gambetta) |
+The whole map is open from the start. The [cinematic tour](https://cdlm-driver.vercel.app/?tour) follows the RIVE through live traffic in 22 shots. **Steer or touch a pedal** to take the wheel at any point.
+
+For the best experience, use desktop Chrome or Edge with hardware acceleration. The first drive downloads a few hundred megabytes.
+
+## Pick a drive
+
+Click a photo to start nearby. These are in-game captures from v0.9.38.
+
+| [![RIVE 37 GT crossing the Loire between the stone towers at sunset](docs/images/pont-suspendu.webp)](https://cdlm-driver.vercel.app/?place=bridge&evening) | [![Sunlight through the trees on the bend along Allée du Lac](docs/images/allee-du-lac.webp)](https://cdlm-driver.vercel.app/?place=lake) |
 |:---|:---|
-| **Le pont suspendu** · Press **T** for golden hour. | **Rue Gambetta** · Follow the shopfronts to the château. |
-| [![Driver's view across the bridge, with rear-view mirror and gauges](docs/images/cockpit.jpg)](https://cdlm-driver.vercel.app/?place=south) | [![Hedges and houses along Allée du Champ de la Motte](docs/images/motte.jpg)](https://cdlm-driver.vercel.app/?place=motte) |
-| **Rive sud** · [Cross in the rain](https://cdlm-driver.vercel.app/?drive&rain&hood), then press **G** to clear the sky. | **Champ de la Motte** · Wind back down to the old town. |
+| **[Pont suspendu · Golden hour](https://cdlm-driver.vercel.app/?place=bridge&evening)**<br>Press **E** to hold the sunset over the Loire. Press it again to let night fall. | **[Allée du Lac · Daylight](https://cdlm-driver.vercel.app/?place=lake)**<br>Ease a wheel onto the verge. Watch the grass bend and spring back. |
+| [![The château through the rain on the windscreen, with a wiper mid-sweep](docs/images/rue-gambetta.webp)](https://cdlm-driver.vercel.app/?place=gambetta&night&rain&cockpit) | [![The driver standing beside the RIVE at the foot of the château drawbridge](docs/images/chateau-a-pied.webp)](https://cdlm-driver.vercel.app/?place=chateau) |
+| **[Rue Gambetta · Night rain](https://cdlm-driver.vercel.app/?place=gambetta&night&rain&cockpit)**<br>Look out the side window. Stop and reverse to see the drops change direction. | **[Château de Langeais · On foot](https://cdlm-driver.vercel.app/?place=chateau)**<br>Park and press **F** to get out. Press **C** for a first-person walk up the steps. |
 
-[Château](https://cdlm-driver.vercel.app/?place=chateau) &nbsp; / &nbsp; [Place Saint-Jean](https://cdlm-driver.vercel.app/?place=eglise) &nbsp; / &nbsp; [Gare](https://cdlm-driver.vercel.app/?place=gare) &nbsp; / &nbsp; [La Roumer](https://cdlm-driver.vercel.app/?place=river) &nbsp; / &nbsp; [Les Mistrais](https://cdlm-driver.vercel.app/?place=mistrais) &nbsp; / &nbsp; [Collège](https://cdlm-driver.vercel.app/?place=college)
-
-### Find a familiar street
-
-Press **M** and type `champ`, `rue de tours` or a house number and street. Accents are optional. **Set GPS** plots the drive from your current position. **Start here** moves the car straight to a public approach. The address marker stays at the recorded location, so the last stretch may be on foot.
+**Know the town?** Press **M** and search for a street, landmark or house number. Try `Rue de Tours` or `Champ de la Motte`. **Set GPS** plots the route. **Start here** moves the car to a public approach. The marker stays at the address, so you might walk the last few metres.
 
 <details>
-<summary>Open the in-game atlas</summary>
+<summary>Open the atlas and jump to more places</summary>
 
-![The atlas with the route from the south bank to the château](docs/images/atlas.jpg)
+[Station](https://cdlm-driver.vercel.app/?place=gare) · [Place Saint-Jean](https://cdlm-driver.vercel.app/?place=eglise) · [La Roumer](https://cdlm-driver.vercel.app/?place=river) · [Cinéma](https://cdlm-driver.vercel.app/?place=cinema) · [Le Kiosque](https://cdlm-driver.vercel.app/?place=kiosque&night) · [Champ de la Motte](https://cdlm-driver.vercel.app/?place=motte) · [Les Mistrais](https://cdlm-driver.vercel.app/?place=mistrais) · [Collège](https://cdlm-driver.vercel.app/?place=college)
+
+![The in-game atlas with a route from the south bank of the Loire to Château de Langeais](docs/images/atlas.jpg)
 
 </details>
 
+## Along the way
+
+- **The RIVE under braking.** Watch the nose dip as the weight shifts forward. A brief skid on dry asphalt gives a wisp of smoke. Hold the slide and the plume builds. [Compare the suspension](https://cdlm-driver.vercel.app/releases/v0.9.26/compare.html) · [Compare smoke, glass and wet streets](https://cdlm-driver.vercel.app/releases/v0.9.38/compare.html)
+- **The V8 under the railway.** Lift off as you enter the underpass. The exhaust note fills the arch, then opens out again. Inside the car the rain softens and the wipers come forward. [Listen to three matched recordings](https://cdlm-driver.vercel.app/releases/v0.9.25/compare.html)
+- **The last light over town.** Start the [evening drive](https://cdlm-driver.vercel.app/?drive&evening). In about two and a half minutes the shadows lengthen, shop windows light the pavement and the first drops reach the glass. [See the valley haze](https://cdlm-driver.vercel.app/releases/v0.9.36/compare.html) · [See the café lights](https://cdlm-driver.vercel.app/releases/v0.9.31/compare.html)
+
+[Explore the release guide](docs/releases/README.md) · [All GitHub releases](https://github.com/xLillium/cdlm-driver/releases)
+
 ## Controls
 
-Since v0.2.0, **J** starts the cinematic drive and **O** opens photo mode.
+Use **W A S D**, the arrow keys or **Z Q S D** on a French AZERTY keyboard. Press **K** for the in-game guide.
 
-| Action | Keyboard / mouse | Xbox layout |
+| Action | Keyboard and mouse | Xbox layout |
 |:---|:---|:---|
-| Drive, brake and reverse | **W S** or **↑ ↓** | RT / LT |
-| Steer and look | **A D** or **← →**, drag to look | Left / right stick |
+| Accelerate · brake and reverse | **W** · **S** | RT · LT |
+| Steer · look around | **A D** · drag | Left stick · right stick |
 | Handbrake · look behind | **Space** · **Shift** | A · B |
-| Chase, hood, cockpit, wide chase | **C** | Y |
+| Chase → bonnet → cockpit → wide chase | **C** | Y |
 | Get out when stopped · get back in | **F** | LB |
 | Walk · run | **W A S D** · **Shift** | Left stick · A |
 | Recover the car or return to it | **R** | X |
-| Atlas · clear route | **M** · **X** | View |
-| Minimap · full HUD | **N** · **H** | Right stick click for HUD |
-| Day, dusk, night · rain · headlights | **T** · **G** · **L** | Left stick click for lights |
-| Start, hold or resume the evening drive | **E** | Menu → Evening drive |
-| Bridge to château tour · take the wheel | **J** | Menu → Bridge to château |
-| Photo mode · save | **O** · **Enter** | RB · A |
+| Atlas · clear route | **M** · **X** | View opens the atlas |
+| Minimap · full HUD | **N** · **H** | Right stick click toggles HUD |
+| Day, dusk, night · rain · headlights | **T** · **G** · **L** | Left stick click toggles lights |
+| Start, hold or resume the evening | **E** | Menu → Evening drive |
+| Start or leave the tour | **J** | Menu → Bridge to château |
+| Photo Mode · save | **O** · **Enter** | RB · A |
 | Mute · adjust the mix | **V** · **Esc** → Sound | Menu → Sound |
-| Pause and settings · controls | **Esc** · **K** | Menu |
-
-On French AZERTY keyboards, use **Z Q S D** for movement.
+| Pause and settings | **Esc** | Menu |
 
 ### Photograph the drive
 
-In **Pause → Driving camera**, select **Dynamic** to feel the RIVE settle under braking and look into bends. **Steady** keeps a fixed field of view and disables the peripheral motion blur. Reduced motion starts in Steady.
+Try the cover shot. [Start near the château in the rain](https://cdlm-driver.vercel.app/?place=gambetta&night&rain), press **O** and swing the camera low behind the RIVE. Set the lens to **32 mm** at **ƒ/4**, focus on the car and leave room for the reflections. Press **Enter** to save a PNG without the controls.
 
-Press **O** to stop the action. The tour keeps the shot you were watching. Free roam opens on the RIVE or the walker. **F** switches between the original view and the orbit camera.
+<details>
+<summary>Camera, focus and framing shortcuts</summary>
 
-- Drag to orbit. Scroll to move the camera. **Shift** with drag pans, and **Shift** with scroll changes focal length. On a touchscreen use two fingers to pan and pinch to zoom.
-- Click or tap the road, bodywork or a distant landmark to focus there. Choose **Deep** under Aperture for a sharp scene. Smaller f-numbers soften out-of-focus lights. **Auto** tracks the subject as you orbit.
-- Select a dial with **← →** and adjust it with **↑ ↓**, the D-pad or the on-screen scale. **C** toggles the grid, **R** resets the camera and **H** hides the controls. Tap the image to bring them back.
-- Press **Enter** or choose **Save photo** to download a PNG at the game canvas resolution. Guides and controls stay out of the picture.
+- In the tour, Photo Mode keeps the current shot. In free roam it opens on the car or walker. **F** switches between the original view and the orbit camera.
+- Drag to orbit and scroll to move closer. Hold **Shift** while dragging to pan or while scrolling to change focal length. On touchscreens, pan with two fingers and pinch to zoom.
+- Click or tap a focal point. **Auto** tracks the subject and **Deep** keeps the scene sharp. Try a wider aperture to turn distant lamps into [soft circles of light](https://cdlm-driver.vercel.app/releases/v0.9.20/compare.html).
+- Use **← →** to select a dial and **↑ ↓** to adjust it, or use the D-pad. **C** toggles the grid, **R** resets the camera and **H** hides the controls. Tap the image to bring them back.
 
-### Drive into the evening
+</details>
 
-Press **E** in free roam to move from golden hour to a rainy night in about two and a half minutes. **E** holds the time and weather, then resumes them. **G** takes manual control of the rain while the clock keeps moving. **T** returns to the fixed time presets. The pause menu shows the local summer time during the drive. [Watch the crossing in the changing light](https://cdlm-driver.vercel.app/?tour&evening).
+## How Langeais was built
 
-[Take a closer look at the tuffeau](https://cdlm-driver.vercel.app/releases/v0.6.3/patine.html#cave). Move the lens over the cellar arch and compare the old wall with its pale repairs and rain tracks. [How the stone ages](docs/geography.md#patina-on-the-tuffeau).
+| Mapped area | Public road centre lines | Searchable address points | Driving simulation |
+|:---:|:---:|:---:|:---:|
+| **6.3 × 4.4 km** | **[102.6 km](artifacts/streets.json)** | **[2,167](artifacts/address-navigation.json)** | **[120 Hz](src/driving.js)** |
 
-[Slide along the windows of Rue Gambetta](https://cdlm-driver.vercel.app/releases/v0.6.2/rooms.html#chambre). Watch the flowers, pendant and painting move at different depths. Press **B** in the comparison to switch versions. [How the rooms work](docs/geography.md#behind-the-glass).
+One world unit is one metre. The map covers the historic centre, the southern bridge approach and the hills north of the railway. The car, traffic and route planner share a street network, including nearby connectors.
 
-[Look above the shop signs](https://cdlm-driver.vercel.app/releases/v0.6.1/walk.html#boucher). Slide between the two versions of Rue Gambetta. Look for the amber canopy at Maison De Loof, the wrought iron at Les Halles and the two corrected slate roofs near the square. [Survey and editable model](docs/geography.md#rue-gambetta).
+Laser survey data supplied the [roof shapes](artifacts/roof-survey.json) for 4,063 of 4,522 building footprints. The château, church, station and suspension bridge have their own editable Blender models. Street photographs guided the shopfronts. Some street widths, gardens and architectural details are estimates. [Read the survey notes](docs/geography.md).
 
-[Drive through the shade on Rue Gambetta](https://cdlm-driver.vercel.app/?place=gambetta&evening). A band of light moves over the teal wings, and across the ivory stripes. [Compare seven views through the evening](https://cdlm-driver.vercel.app/releases/v0.6.0/colour.html#gambetta/day) or read about the [colour script](docs/lighting.md#bleu-paon).
-
-[Compare the light at six viewpoints](https://cdlm-driver.vercel.app/releases/v0.5.0/light.html#west/sundown). In the game, look west from the bridge as the sun slips behind the ridge. Climb towards Champ de la Motte to see how quickly the low haze thins. [How the valley is lit](docs/lighting.md#valley-haze).
-
-[Stop on the bridge at 23:30](https://cdlm-driver.vercel.app/?place=bridge&night&rain&hood). Keep traffic enabled and wait about six seconds for an oncoming car. Look down at the wet lane, then press **C** for the cockpit and check the mirrors. The [lighting notes](docs/lighting.md#passing-cars) explain how the cars light each other and how to repeat the checks.
-
-[Start behind the wheel on Rue Falloux](https://cdlm-driver.vercel.app/?place=falloux&night&rain&cockpit). Drive towards the bandstand and the mairie. Add `&cockpit` to a driving link to start inside the RIVE, or use `&hood` to look along the bonnet.
-
-### Ride from the Loire to the château
-
-On the title screen, choose **Tour** or press **J**. The RIVE starts on the southern approach and drives the ordinary traffic lanes, passing the station and mairie before stopping under the château. The 22 shots follow the car's progress. Slower traffic and wet roads can change the length of the trip. Press **O** to stop for a photograph. Steer, touch either pedal or press **J** again to keep driving from the same spot.
-
-[Start the daylight tour](https://cdlm-driver.vercel.app/?tour). Click or press a key to allow sound.
-
-## Inside this preview
-
-| 6.3 × 4.4 km | 102.6 km | 2,167 | 120 Hz |
-|:---|:---|:---|:---|
-| Mapped extent | Public road centre lines, including nearby connectors | Searchable address points | Fixed simulation rate |
-
-The roads, traffic and route planner share a street network. The RIVE runs on the same road surfaces you see, with suspension travel, weight transfer and wet grip. Its original body and cabin are joined by moving instruments, mirrors, wipers and a driver rig. The château, church, station and suspension bridge have their own editable Blender assemblies.
-
-**Free exploration** is the focus. One world unit is one metre. Street widths, building details and planting still include estimates. The map covers urban Langeais and its approaches, with less detail at the edges. Directional skylight and baked night lighting reach the RIVE, wet streets and tyre spray. Pass beneath the railway and listen to how the engine echoes. Weather and time of day are under your control.
-
-**For the first drive** use desktop Chrome or Edge with hardware acceleration. Allow roughly 330 MB for a cold load. Three.js starts with WebGPU and falls back to WebGL2. Try [Performance quality](https://cdlm-driver.vercel.app/?quality=performance) or [force WebGL2](https://cdlm-driver.vercel.app/?webgl) on slower hardware. Frame rate varies with the view, weather and hardware.
-
-**High · Auto 60** starts at full size on desktop. If the game keeps missing frames, it draws the town at a smaller resolution and brings back detail as performance recovers. The interface stays sharp. Pause with **Esc** to see the current scene size below the controls. Choose **Graphics → High · Native** to lock full size, or [open a fixed-resolution drive](https://cdlm-driver.vercel.app/?place=falloux&night&rain&cockpit&quality=native). Photo mode always uses the full output of your preset.
+The [water left on the road](src/weather.js) affects tyre grip, reflections, spray and sound. [Stop beside the château in the rain](https://cdlm-driver.vercel.app/?place=chateau&rain), press **G** to clear the sky and watch the reflection of the red sign fade as the gutter dries.
 
 ## Run locally
 
-Use Node.js 22 and npm. The repository includes the playable map and models. No API keys, Blender installation or data downloads beyond the checkout and npm dependencies are needed to play.
+Use Node.js 22 and npm. The map and models are included. You can play without API keys or Blender.
 
 ```sh
-git clone git@github.com:xLillium/cdlm-driver.git
+git clone https://github.com/xLillium/cdlm-driver.git
 cd cdlm-driver
 npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. To verify and serve the production bundle, run the following from the project root.
+Open the URL Vite prints. For a production build and the project checks, run these from the repository root.
 
 ```sh
+npm run verify:fast
 npm test
 npm run check:map
 npm run build
 npm run preview
 ```
 
-### Explore the build
+<details>
+<summary>Graphics, performance and camera comfort</summary>
+
+- Three.js uses WebGPU when available, with a [WebGL2 fallback](https://cdlm-driver.vercel.app/?webgl).
+- **Esc → Graphics** shows the current preset. **High · Auto 60** varies the scene resolution to target 60 fps while keeping the interface sharp. Frame rate depends on hardware, traffic, weather and the view.
+- Choose [High · Native](https://cdlm-driver.vercel.app/?place=falloux&night&rain&cockpit&quality=native) for fixed resolution or [Performance](https://cdlm-driver.vercel.app/?drive&quality=performance) for lighter rendering. Photo Mode uses the full output size of the selected preset.
+- Under **Driving camera**, **Dynamic** follows braking and cornering. **Steady** fixes the field of view and disables peripheral motion blur. Reduced motion starts in Steady.
+
+</details>
+
+<details>
+<summary>Explore the engine, editable assets and measurements</summary>
 
 | Area | Source and notes |
 |:---|:---|
-| Survey, road geometry, roofs and addresses | [Data sources and estimates](docs/geography.md) · [Python pipeline](scripts) · [Published map checksums](artifacts/map-release.json) |
-| Bridge, château, church and public spaces | [Dimensions and references](docs/landmarks.md) · [Editable scenes](blender_out) · [Blender generators](blender_src) |
-| RIVE 37 GT, pedestrians and train | [Rig and materials](docs/vehicles.md) · [Contact and animation tests](qa/vehicle/README.md) |
-| Runtime | [Simulation](src/driving.js) · [Street network](src/network.js) · [Atlas and routing](src/navigation.js) · [Rendering](src/stage.js) |
-| Atmosphere and acoustics | [Light transport and reflections](docs/lighting.md) · [Real-time sound](docs/sound.md) |
+| Survey and street network | [Data pipeline](scripts) · [Map checksums](artifacts/map-release.json) · [Roads](src/network.js) · [Atlas and routing](src/navigation.js) |
+| Landmarks | [Measurements](docs/landmarks.md) · [Editable scenes](blender_out) · [Blender generators](blender_src) |
+| RIVE, people and trains | [Rig and materials](docs/vehicles.md) · [Contact and animation tests](qa/vehicle/README.md) |
+| Weather and sound | [Road water and evening light](src/weather.js) · [Rain on glass](src/rain-glass.js) · [Tyre plumes](src/tyre-plumes.js) · [Spatial audio](docs/sound.md) |
+| Rendering | [Three.js scene](src/stage.js) · [WebGPU passes](src/optics.js) · [Wet reflections](src/wet-depth.js) · [Contact shadows](src/gtao-craft.js) · [Local lights](src/clustered-lights.js) |
 | Cinematic tour | [Camera positions](src/promenade.js) · [Driving controller](src/pilot.js) · [Route checks](qa/tour-route.mjs) |
-| Photography | [Virtual lens](src/photo-lens.js) · [Framing checks](qa/photo-layout.mjs) · [Control and export tests](qa/viewfinder.mjs) |
-| RIVE reflections | [Compare the car](https://cdlm-driver.vercel.app/releases/v0.9.0/compare.html) · [How to reproduce the measurements](docs/reflections.md) · [Test results](docs/releases/v0.9.0/checks.json) |
-| WebGPU lighting | [Compare two renders](https://cdlm-driver.vercel.app/releases/v0.8.0/compare.html) · [Light transport and experiment switches](docs/transport.md) · [Pass timings](docs/releases/v0.8.0/checks.json) |
-| Frame pacing | [Inspect a night tour frame by frame](https://cdlm-driver.vercel.app/releases/v0.4.1/drive.html) · [Driving benchmark](docs/frame-times.md) · [Startup comparison](docs/frame-times.md#time-a-launch) |
-| Testing | [Short driving reports and matched WebGPU runs](docs/iteration.md) |
-| Releases | [Progress by version](docs/releases) · [Latest release](https://github.com/xLillium/cdlm-driver/releases/latest) · [All builds](https://github.com/xLillium/cdlm-driver/releases) |
+| Photography | [Virtual lens](src/photo-lens.js) · [Framing checks](qa/photo-layout.mjs) · [Controls and export](qa/viewfinder.mjs) |
+| Light and reflections | [Lighting the valley](docs/lighting.md) · [Light transport](docs/transport.md) · [Coachwork reflections](docs/reflections.md) |
+| Performance | [Frame times](docs/frame-times.md) · [Night drive](https://cdlm-driver.vercel.app/releases/v0.4.1/drive.html) · [Matched WebGPU checks](docs/iteration.md) |
+
+</details>
 
 ---
 
