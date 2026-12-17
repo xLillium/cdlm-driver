@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a191b">
+  <title>Langeais · v0.9.42 · One town on every visit</title>
+  <link rel="stylesheet" href="../gallery.css">
+  <script type="module" src="../gallery.js"></script>
+</head>
+<body>
+<template id="source"><nav aria-label="View">
+<button aria-pressed="true" data-caption="Both sessions began with v0.9.40 map files cached. The same turn now reveals the courts, gate and sign.">Tennis du lac</button>
+<button aria-pressed="false" data-caption="Look to the left of the Clio. The timber shelter is back on the lakeside path.">Préau du lac</button>
+<button aria-pressed="false" data-caption="The entrance steps, bicycle stands and planters now appear on the right, even when upgrading from a previous visit.">Piscine municipale</button>
+<small>WebGPU Ultra · 1440 × 900 · Returning player</small></nav>
+<figure>
+<img src="view1-before.webp" alt="The Clio faces an empty site with the earlier map cached" class="left" draggable="false">
+<img src="view1-after.webp" alt="The two courts and tennis sign across the car park" class="right" draggable="false">
+<img src="view2-before.webp" alt="The previous lakeside placeholder after updating the game" class="left" draggable="false" hidden>
+<img src="view2-after.webp" alt="Timber ribs and a clear view under the shelter beside the lake" class="right" draggable="false" hidden>
+<img src="view3-before.webp" alt="The old pool approach with the newer game code" class="left" draggable="false" hidden>
+<img src="view3-after.webp" alt="The steps and cycle stands at the municipal pool" class="right" draggable="false" hidden>
+<b>v0.9.41</b><b>v0.9.42</b></figure>
+<a class="drive" href="/?car=clio&amp;place=tennis">Visit the courts</a>
+<a class="drive" href="/?car=clio&amp;place=preau" hidden>Stop by the shelter</a>
+<a class="drive" href="/?car=clio&amp;place=piscine" hidden>Drive to the pool</a>
+</template>
+  <p id="fallback">Langeais · <a href="https://github.com/xLillium/cdlm-driver/tree/master/docs/releases">Open the release guide</a></p>
+</body>
+</html>
