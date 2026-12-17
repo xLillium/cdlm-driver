@@ -293,53 +293,231 @@ function capacity({size,grid,radius}){
   return Math.ceil(Math.PI*((radius+2+Math.SQRT2*size)*grid/size)**2)
 }
 
-function soilAt(net,blocked,x,z,hit,plot){
-  const radius=.24-vergeTrim*plot
-  if(net.water[net.index(x,z)]>0||net.deckAt(x,z,null,hit.deck)||blocked(x,z,radius-.007))return
+function gridAny(grid,x0,z0,x1,z1){
+  if(!grid?.buckets)return true
+  const {size,buckets}=grid
+  const a=Math.floor(x0/size),b=Math.floor(x1/size)
+  const c=Math.floor(z0/size),d=Math.floor(z1/size)
+  for(let j=c;j<=d;j++)for(let i=a;i<=b;i++){
+    const bucket=buckets.get(i+65536*j)
+    if(bucket&&bucket.length)return true
+  }
+  return false
+}
+
+function deckNear(net,x0,z0,x1,z1){
+  const b=net.deck
+  if(!b)return true
+  const pad=4.5
+  return !(x1<Math.min(b.x,b.x+b.dx)-pad||x0>Math.max(b.x,b.x+b.dx)+pad||
+    z1<Math.min(b.z,b.z+b.dz)-pad||z0>Math.max(b.z,b.z+b.dz)+pad)
+}
+
+// Inspect the 2 m water grid once per cell: returns 2 if entirely water (skip whole cell),
+// 1 if mixed (check per probe), 0 if completely dry (skip all water checks in cell).
+function cellWater(net,x0,z0,size){
+  if(!net.water||net.ox==null)return 1
+  const {water,ox,oz,width,depth}=net
+  const a=Math.max(0,Math.min(width-1,Math.round((x0-.26-ox)*.5)))
+  const b=Math.max(0,Math.min(width-1,Math.round((x0+size+.26-ox)*.5)))
+  const c=Math.max(0,Math.min(depth-1,Math.round((z0-.26-oz)*.5)))
+  const d=Math.max(0,Math.min(depth-1,Math.round((z0+size+.26-oz)*.5)))
+  let any=false,all=true
+  for(let j=c;j<=d;j++){
+    const row=j*width
+    for(let i=a;i<=b;i++){
+      if(water[row+i]>0)any=true
+      else all=false
+    }
+  }
+  return !any?0:all?2:1
+}
+
+// Inspect the 4 m SurfaceIndex cells covering a grass cell (+0.26 m probe margin)
+// once per cell into scratch `surf`:
+//   0      = no ground (code === 1) triangle in this 4 m bucket
+//   1      = mixed (contains non-ground or multiple ground tiles)
+//   2 + ti = pure single ground tile `ti` (safe for cached-triangle triHeight fast path)
+// Returns 0 if no bucket has ground (skip whole cell), 2 if every bucket shares one
+// pure ground tile (stored in surf.pure), or 1 for mixed.
+function cellSurface(contact,x0,z0,size,surf){
+  if(!contact?.cells){surf.w=0;surf.pure=0;return 1}
+  const {cells,pool,tiles,nx,nz,west,north}=contact
+  const a=Math.max(0,Math.min(nx-1,Math.floor((x0-.26-west)*.25)))
+  const b=Math.max(0,Math.min(nx-1,Math.floor((x0+size+.26-west)*.25)))
+  const c=Math.max(0,Math.min(nz-1,Math.floor((z0-.26-north)*.25)))
+  const d=Math.max(0,Math.min(nz-1,Math.floor((z0+size+.26-north)*.25)))
+  const w=b-a+1,grid=surf.grid
+  surf.x0=a;surf.z0=c;surf.w=w
+  let cellPure=-1,anyGround=false,idx=0
+  for(let cz=c;cz<=d;cz++){
+    const row=cz*nx
+    for(let cx=a;cx<=b;cx++){
+      const cell=row+cx
+      let groundTile=-1,pure=true,any=false
+      for(let j=cells[cell],end=cells[cell+1];j<end;j++){
+        const ti=pool[j]>>>20
+        if(tiles[ti].code===1){
+          any=true
+          if(groundTile===-1)groundTile=ti
+          else if(groundTile!==ti)pure=false
+        }else pure=false
+      }
+      if(!any){grid[idx++]=0;cellPure=0}
+      else{
+        anyGround=true
+        const tag=pure&&groundTile<65533?2+groundTile:1
+        grid[idx++]=tag
+        if(tag<2)cellPure=0
+        else if(cellPure===-1)cellPure=tag
+        else if(cellPure!==tag)cellPure=0
+      }
+    }
+  }
+  if(!anyGround){surf.pure=0;return 0}
+  surf.pure=cellPure>=2?cellPure:0
+  return surf.pure?2:1
+}
+
+function bucketSurface(contact,surf,x,z){
+  const cx=Math.min(contact.nx-1,Math.max(0,Math.floor((x-contact.west)*.25)))
+  const cz=Math.min(contact.nz-1,Math.max(0,Math.floor((z-contact.north)*.25)))
+  return surf.grid[(cz-surf.z0)*surf.w+(cx-surf.x0)]
+}
+
+// Evaluate one cached ground triangle strictly inside its interior (outside the
+// ±1e-5 shared-edge band where SurfaceIndex.lookup picks max(y) across neighbours).
+function triHeight(tri,x,z){
+  const dx=x-tri.ax,dz=z-tri.az
+  const m=(tri.s*dx-tri.v*dz)/tri.den
+  if(m<=.0001||m>=.9999)return NaN
+  const n=(tri.u*dz-tri.r*dx)/tri.den
+  if(n<=.0001||n+m>=.9999)return NaN
+  return tri.ay+m*tri.dy1+n*tri.dy2
+}
+
+// Find the pure-ground triangle covering (x,z) and populate scratch tri for reuse by
+// the 4 perimeter probes and subsequent grid samples on the same terrain triangle.
+// On shared edges (within 1e-4 barycentric margin) scan all cell triangles for max(y)
+// to stay bit-exact with SurfaceIndex.lookup.
+function findGroundTri(contact,x,z,tri,tag){
+  const {cells,pool,masks,tiles,nx,nz,west,north}=contact
+  const col=Math.min(nx*4-1,Math.max(0,Math.floor(x-west)))
+  const row=Math.min(nz*4-1,Math.max(0,Math.floor(z-north)))
+  const cell=(col>>2)+nx*(row>>2)
+  const bits=(1<<(col&3))|(16<<(row&3))
+  let top=-10000,found=false
+  for(let j=cells[cell],end=cells[cell+1];j<end;j++){
+    if((masks[j]&bits)!==bits)continue
+    const key=pool[j],tile=tiles[key>>>20],p=tile.pos,f=tile.index,i=key&0xfffff
+    const a=f[i]*3,b=f[i+1]*3,c=f[i+2]*3
+    const ax=p[a],az=p[a+2]
+    const u=p[b]-ax,v=p[c]-ax,r=p[b+2]-az,s=p[c+2]-az
+    const den=u*s-v*r
+    if(Math.abs(den)<1e-8)continue
+    const dx=x-ax,dz=z-az
+    const m=(s*dx-v*dz)/den
+    if(m<-.00001||m>1.00001)continue
+    const n=(u*dz-r*dx)/den
+    if(n<-.00001||n+m>1.00001)continue
+    const ay=p[a+1],dy1=p[b+1]-ay,dy2=p[c+1]-ay
+    const y=ay+m*dy1+n*dy2
+    if(m>.0001&&n>.0001&&m+n<.9999&&!found){
+      tri.ax=ax;tri.ay=ay;tri.az=az;tri.u=u;tri.v=v;tri.r=r;tri.s=s;tri.den=den;tri.dy1=dy1;tri.dy2=dy2;tri.tile=tag
+      return y
+    }
+    if(!found||y>top){top=y;found=true}
+  }
+  return found?top:NaN
+}
+
+function soilAt(net,blocked,managed,x,z,hit,plot,flags,tri,surf){
+  const hasWater=flags&1,hasDeck=flags&2,hasFloor=flags&4,hasWalls=flags&8,hasRoads=flags&16,pureTag=surf.pure,hasSurf=flags&64
+  if((hasWater&&net.water[net.index(x,z)]>0)||(hasDeck&&net.deckAt(x,z,null,hit.deck)))return
   const {contact}=net
+  const st=pureTag||(hasSurf?bucketSurface(contact,surf,x,z):1)
+  if(st===0)return
+  let radius=plot>=0?.24-vergeTrim*plot:0
+  if(plot>=0&&blocked(x,z,radius-.007))return
   const sample=hit.contact
-  if(contact.lookup(x,z,null,sample)?.code!==1)return
-  const y=sample.y
-  if(y<RIVER_LEVEL+x*RIVER_SLOPE+.65||net.floorAt(x,z,y)>y+.02)return
+  let y
+  if(st>=2){
+    y=tri.tile===st?triHeight(tri,x,z):NaN
+    if(y!==y)y=findGroundTri(contact,x,z,tri,st)
+    if(y!==y)return
+  }else{
+    if(contact.lookup(x,z,null,sample)?.code!==1)return
+    y=sample.y
+  }
+  if(y<RIVER_LEVEL+x*RIVER_SLOPE+.65||(hasFloor&&net.floorAt(x,z,y)>y+.02))return
   let garden=false
-  const walls=net.walls.at(x,z)
-  for(let i=0;i<walls.length;i++){
-    const wall=walls[i]
-    const t=project(wall,x,z)
-    const d=(wall.x+wall.dx*t-x)**2+(wall.z+wall.dz*t-z)**2
-    if(d<(.28+(wall.feature.radius??0))**2)return
-    if(d<16)garden=true
+  if(hasWalls){
+    const walls=net.walls.at(x,z)
+    for(let i=0;i<walls.length;i++){
+      const wall=walls[i]
+      const t=project(wall,x,z)
+      const d=(wall.x+wall.dx*t-x)**2+(wall.z+wall.dz*t-z)**2
+      if(d<(.28+(wall.feature.radius??0))**2)return
+      if(d<16)garden=true
+    }
+  }
+  // Check road margin before the 4 perimeter contact.lookup probes to reject
+  // verge-edge/roadside points without 4x extra terrain triangle scans.
+  let road=null,edge=100,town=false
+  if(hasRoads){
+    road=net.nearestSegment(x,z,edgeOptions,y)
+    if(road){
+      const t=project(road,x,z),u=road.x+t*road.dx,v=road.z+t*road.dz
+      const {way}=road
+      edge=Math.hypot(x-u,z-v)-road.halfWidth
+      if(edge<.18||way.deck&&edge<way.deck.walk+.3)return
+      town=net.hasWalk(way,u,v)||way.kind==='residential'
+    }
+  }
+  if(plot<0){
+    const weight=managed(x,z,net.groundAt(x,z))
+    plot=weight>.08?weight:0
+    radius=.24-vergeTrim*plot
+    if(blocked(x,z,radius-.007))return
   }
   let slope=0
   for(let i=0;i<probes.length;i++){
     const dx=probes[i][0],dz=probes[i][1]
     const a=x+dx*radius,b=z+dz*radius
-    if(contact.lookup(a,b,null,sample)?.code!==1||Math.abs(sample.y-y)>.21||sample.y<RIVER_LEVEL+a*RIVER_SLOPE+.65||
-        net.water[net.index(a,b)]||net.deckAt(a,b,null,hit.deck)||net.floorAt(a,b,sample.y)>sample.y+.02)return
-    slope=Math.max(slope,Math.abs(sample.y-y))
-  }
-  const road=net.nearestSegment(x,z,edgeOptions,y)
-  let edge=100,town=false
-  if(road){
-    const t=project(road,x,z),u=road.x+t*road.dx,v=road.z+t*road.dz
-    const {way}=road
-    edge=Math.hypot(x-u,z-v)-road.halfWidth
-    if(edge<.18||way.deck&&edge<way.deck.walk+.3)return
-    town=net.hasWalk(way,u,v)||way.kind==='residential'
+    if((hasWater&&net.water[net.index(a,b)])||(hasDeck&&net.deckAt(a,b,null,hit.deck)))return
+    const pst=pureTag||(hasSurf?bucketSurface(contact,surf,a,b):1)
+    if(pst===0)return
+    let py
+    if(pst>=2){
+      py=tri.tile===pst?triHeight(tri,a,b):NaN
+      if(py!==py){
+        if(contact.lookup(a,b,null,sample)?.code!==1)return
+        py=sample.y
+      }
+    }else{
+      if(contact.lookup(a,b,null,sample)?.code!==1)return
+      py=sample.y
+    }
+    const diff=Math.abs(py-y)
+    if(diff>.21||py<RIVER_LEVEL+a*RIVER_SLOPE+.65||(hasFloor&&net.floorAt(a,b,py)>py+.02))return
+    if(diff>slope)slope=diff
   }
   // A car-park aisle or a short service drive can be the nearest way
   // around a square. Keep the adjacent street's maintenance regime there.
   let plaza=false
-  const roads=net.roads.at(x,z)
-  for(let i=0;i<roads.length;i++){
-    const s=roads[i]
-    if(!s.square&&(town||!s.walk))continue
-    const t=project(s,x,z)
-    if((s.x+t*s.dx-x)**2+(s.z+t*s.dz-z)**2>13**2)continue
-    town=true
-    if(s.square){plaza=true;break}
+  if(hasRoads){
+    const roads=net.roads.at(x,z)
+    for(let i=0;i<roads.length;i++){
+      const s=roads[i]
+      if(!s.square&&(town||!s.walk))continue
+      const t=project(s,x,z)
+      if((s.x+t*s.dx-x)**2+(s.z+t*s.dz-z)**2>13**2)continue
+      town=true
+      if(s.square){plaza=true;break}
+    }
   }
   hit.y=y
+  hit.plot=plot
   hit.bank=plot?smooth(.14,.37,slope/radius)*plot:0
   hit.plaza=plaza
   hit.lawn=town||garden&&(!road||road.way.kind==='service'&&edge>3)
@@ -377,25 +555,61 @@ class ScatterRandom {
   }
 }
 
-function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand},cell){
+function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand,tri,surf},cell){
   const {x:x0,z:z0,level}=cell
   const {grid,radius,size}=bands[level],step=size/grid
-  // Each cell has its own seed. An entirely sealed cell cannot contribute
-  // a root and skipping it never changes the next cell's random sequence.
+  // Each cell has its own seed. An entirely sealed, all-water, or groundless
+  // cell cannot contribute a root and skipping it never changes another cell's sequence.
   if(blocked.sealed?.(x0,z0,size)){cell.ready=true;return}
+  const wState=cellWater(net,x0,z0,size)
+  if(wState===2){cell.ready=true;return}
+  const sState=cellSurface(net.contact,x0,z0,size,surf)
+  if(sState===0){cell.ready=true;return}
+  const flags=(wState?1:0)
+    |(deckNear(net,x0-.26,z0-.26,x0+size+.26,z0+size+.26)?2:0)
+    |(gridAny(net.floors,x0-.26,z0-.26,x0+size+.26,z0+size+.26)?4:0)
+    |(gridAny(net.walls,x0,z0,x0+size-.001,z0+size-.001)?8:0)
+    |(gridAny(net.roads,x0,z0,x0+size-.001,z0+size-.001)?16:0)
+    |(surf.w?64:0)
+  tri.tile=0
+  const cacheCover=!!cover.tiles,cacheBars=!!bars.tiles
+  let cu=Infinity,cv=Infinity,cdata=null
+  let bu=Infinity,bv=Infinity,bdata=null
   rand.seed=Math.imul(x0,73856093)^Math.imul(z0,19349663)^Math.imul(level+1,83492791)
   const turf=scratch[level===2?1:0]
   let min=Infinity,max=-Infinity
   for(let j=0;j<grid;j++)for(let k=0;k<grid;k++){
     // Survey the same single-precision XZ that will reach the GPU.
     const x=Math.fround(x0+(k+.04+.92*rand.next())*step),z=Math.fround(z0+(j+.04+.92*rand.next())*step)
-    const {u,v,data}=cover.at(x,z)
+    let u,v,data
+    if(cacheCover){
+      if(x<cu||x>=cu+128||z<cv||z>=cv+128){
+        const tile=cover.at(x,z)
+        cu=tile.u;cv=tile.v;cdata=tile.data
+      }
+      u=cu;v=cv;data=cdata
+    }else{
+      const tile=cover.at(x,z)
+      u=tile.u;v=tile.v;data=tile.data
+    }
     const a=x-u+.5,b=z-v+.5,i=4*(Math.floor(a)+130*Math.floor(b))
     const dx=a%1,dz=b%1
     const vegetation=sample(data,i,dx,dz)
-    const weight=managed(x,z,net.groundAt(x,z)),plot=weight>.08?weight:0
-    let density=Math.max(smooth(.061,.34,vegetation),plot*.95)
-    if(density<.1||rand.next()>.36+.64*density||!soilAt(net,blocked,x,z,hit,plot))continue
+    const vegDensity=smooth(.061,.34,vegetation)
+    let plot,density
+    if(vegDensity>=.95){
+      // plot*0.95 cannot exceed vegDensity, so density and the RNG gate are
+      // independent of managed(); defer managed() inside soilAt() past cheap rejections.
+      density=vegDensity
+      if(rand.next()>.36+.64*density)continue
+      if(!soilAt(net,blocked,managed,x,z,hit,-1,flags,tri,surf))continue
+      plot=hit.plot
+    }else{
+      const weight=managed(x,z,net.groundAt(x,z))
+      plot=weight>.08?weight:0
+      density=Math.max(vegDensity,plot*.95)
+      if(density<.1||rand.next()>.36+.64*density||!soilAt(net,blocked,managed,x,z,hit,plot,flags,tri,surf))continue
+    }
     const {y,edge}=hit
     const lawn=plot?1+plot:hit.lawn
     if(hit.plaza){
@@ -404,7 +618,15 @@ function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand},cell){
     }
     const fall=y-RIVER_LEVEL-x*RIVER_SLOPE
     if(fall<3.55&&z>=-100&&z<=1700){
-      const sediment=sample(bars.at(x,z).data,i+1,dx,dz)
+      let barData
+      if(cacheBars){
+        if(x<bu||x>=bu+128||z<bv||z>=bv+128){
+          const tile=bars.at(x,z)
+          bu=tile.u;bv=tile.v;bdata=tile.data
+        }
+        barData=bdata
+      }else barData=bars.at(x,z).data
+      const sediment=sample(barData,i+1,dx,dz)
       density*=1-smooth(.11,.62,sediment)*(1-smooth(2.42,3.55,fall))
       if(density<.1)continue
     }
@@ -449,7 +671,7 @@ function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand},cell){
     const {count,data}=scratch[i]
     if(!count)continue
     const block=cell.blocks[i]=reserve(pool,count)
-    for(let j=0;j<count*stride;j++)block.data[j]=data[j]
+    block.data.set(data.subarray(0,count*stride))
     scratch[i].count=0
   }
   cell.ready=true
@@ -559,11 +781,14 @@ const scatterOrder=(a,b)=>b.priority-a.priority
 // subset left by a time-sliced drive before testing it against the lens.
 export class GrassRegion {
   last=new T.Vector3(Infinity,Infinity,Infinity)
-  hit={deck:{},contact:{y:0,code:0},y:NaN,lawn:false,plaza:false,edge:NaN}
+  hit={deck:{},contact:{y:0,code:0},y:NaN,plot:0,lawn:false,plaza:false,edge:NaN}
+  tri={tile:0,ax:0,ay:0,az:0,u:0,v:0,r:0,s:0,den:1,dy1:0,dy2:0}
+  surf={x0:0,z0:0,w:0,pure:0,grid:new Uint16Array(36)}
   rand=new ScatterRandom()
   pool=Array.from({length:1+Math.ceil(Math.log2(maxRoots))},()=>[])
   spare=[]
   regionId=0
+  cellMs=.45
   cache=new Map()
   queue=[]
   cells=[]
@@ -581,11 +806,13 @@ export class GrassRegion {
     let pending=0,visible=0
     for(let level=0;level<bands.length;level++){
       const {size:SIZE}=bands[level]
-      const radius=bands[level].radius+Math.SQRT2*SIZE/2,reach=radius+8
+      const radius=bands[level].radius+Math.SQRT2*SIZE/2,reach=radius+8,reach2=reach*reach
       for(let z=Math.floor((focus.z-reach)/SIZE)*SIZE;z<focus.z+reach;z+=SIZE){
+        const dz=z+SIZE/2-focus.z,dz2=dz*dz
         for(let x=Math.floor((focus.x-reach)/SIZE)*SIZE;x<focus.x+reach;x+=SIZE){
-          const d=Math.hypot(x+SIZE/2-focus.x,z+SIZE/2-focus.z)-radius
-          if(d>8)continue
+          const dx=x+SIZE/2-focus.x,d2=dx*dx+dz2
+          if(d2>reach2)continue
+          const d=Math.sqrt(d2)-radius
           const key=(x+z*8192)*4+level
           let cell=cache.get(key)
           if(!cell){
@@ -625,6 +852,7 @@ export class GrassRegion {
     this.last.copy(focus)
   }
   populate(focus,stream,budgetMs=1.35){
+    const stop=performance.now()+budgetMs
     const moved=this.last.distanceToSquared(focus)>3.24
     if(moved)this.region(focus)
     const queue=this.queue
@@ -632,12 +860,16 @@ export class GrassRegion {
     if(queue.length){
       // A single cell is the indivisible unit of work. Frozen views drain
       // the complete visible disk, even if a jump was still streaming.
-      const stop=performance.now()+budgetMs
+      // During live streaming, include region() cost in the budget and avoid
+      // starting an extra cell whose expected scatter time would overshoot stop.
       do{
+        const t0=performance.now()
         const cell=queue.pop()
         scatter(this,cell)
+        const dt=performance.now()-t0
+        if(!cell.box.isEmpty())this.cellMs=this.cellMs*.8+dt*.2
         if(cell.d<=2&&!cell.box.isEmpty())changed=true
-      }while(queue.length&&(!stream&&queue.at(-1).d<=2||performance.now()<stop))
+      }while(queue.length&&(!stream&&queue.at(-1).d<=2||performance.now()+this.cellMs*.55<stop))
     }
     return changed
   }
