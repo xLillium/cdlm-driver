@@ -101,7 +101,7 @@ export class Optics {
       const occluded=visibility&&bounce&&!stage.transport.none?irradiance.mul(visibility.oneMinus()):null
       const lost=screenBounce?occluded.sub(screenBounce.incident(at,z,irradiance)):occluded
       const contact=stage.backend==='WebGPU'&&(direct||bounce)?
-        solarContact(stage,sun,radiance,mask,irradiance,ray,surfaceZ,distance):null
+        solarContact(stage,sun,radiance,mask,irradiance,ray,surfaceZ,z,distance):null
       const attenuation=lost&&contact?lost.add(contact):lost??contact
       // Reflections sit on top of diffusely lit paving. Complete the whole
       // linear light path before exposing the camera's HDR resolve.

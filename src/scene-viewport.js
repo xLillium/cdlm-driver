@@ -94,12 +94,14 @@ export class SceneViewport {
     return result
   }
   map(q){return q.mul(this.bounds.xy).min(this.bounds.zw)}
+  observation(q){
+    return this.map(q.sub(this.jitter.xy)).max(0).mul(screenSize)
+  }
   surface(color,q){
     if(this.jitter){
       // Take the actual subpixel observation, without a bilinear tent or
       // pre-sharpening. The temporal filter weights it on the output grid.
-      const sample=this.map(q.sub(this.jitter.xy)).max(0).mul(screenSize)
-      return textureLoad(this.image.getTexture('output'),ivec2(sample)).toVar()
+      return textureLoad(this.image.getTexture('output'),ivec2(this.observation(q))).toVar()
     }
     const pixel=color.sample(q).toVar()
     // Limit local contrast recovery in linear light. An emissive strip
