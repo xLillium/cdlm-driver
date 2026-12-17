@@ -10,7 +10,7 @@ Motion is optional. Before indexing, add a [motion.json](../public/releases/v0.9
 
 ## Inspecting wet reflections
 
-[Open the wet road at the château](https://cdlm-driver.vercel.app/?qa&quality=native&place=chateau&rain&wetView=source) on WebGPU High. Drag the top slider to move the boundary between the finished picture on the left and the diagnostic on the right. Try the same bend while moving, the [cinema car park](https://cdlm-driver.vercel.app/?qa&quality=native&place=cinema&rain&wetView=surface) and [the bridge at night](https://cdlm-driver.vercel.app/?qa&quality=native&place=bridge&rain&night&wetView=rejection). The diagnostic covers wet street materials. The river, glass, paint and other pixels outside this pass appear in dim grey.
+Run `npm run dev` in the game checkout, then [open the wet road at the château](http://127.0.0.1:5188/?qa&quality=native&place=chateau&rain&wetView=source) on WebGPU High. Drag the top slider to move the boundary between the finished picture on the left and the diagnostic on the right. Try the same bend while moving, the [cinema car park](http://127.0.0.1:5188/?qa&quality=native&place=cinema&rain&wetView=surface) and [the bridge at night](http://127.0.0.1:5188/?qa&quality=native&place=bridge&rain&night&wetView=rejection). The diagnostic covers wet street materials. The river, glass, paint and other pixels outside this pass appear in dim grey.
 
 | `wetView` | What the colours tell you |
 |---|---|

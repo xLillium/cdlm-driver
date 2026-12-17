@@ -58,7 +58,7 @@ for (const tag of readdirSync(root).filter(tag => release.test(tag))) {
     throw Error('Expected a generated still comparison. Retain bespoke pages as originals.')
   const entry = readFileSync(join(root, 'index.html'), 'utf8')
     .replace('<title>Langeais · Release gallery</title>', () => '<title>' + title + '</title>')
-    .replace('href="./', 'href="../').replace('src="./', 'src="../')
+    .replace('href="/releases/', 'href="../').replace('src="/releases/', 'src="../')
     .replace('<body>', () => '<body>\n<template id="source">' + data.trim() + '</template>')
   writeFileSync(file, entry)
 }
