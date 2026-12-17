@@ -1,0 +1,44 @@
+{
+  "asset": "landmark_fourchine_lod",
+  "triangles": 2904,
+  "vertices": 2126,
+  "minXYZ": [
+    -76.19808959960938,
+    -90.4027328491211,
+    -0.7615296840667725
+  ],
+  "maxXYZ": [
+    81.19844818115234,
+    67.35447692871094,
+    8.430000305175781
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 12,
+  "zeroAreaTriangles": 0,
+  "bytes": 195876,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    1482.0,
+    41.0,
+    -826.0
+  ],
+  "buildings": [
+    329363,
+    20062944,
+    329365,
+    329359,
+    329361,
+    329362,
+    329364,
+    329366,
+    329367
+  ],
+  "solids": 16,
+  "walkPlanes": 3,
+  "ceilings": 6,
+  "modelNotes": "Zone commerciale de la Fourchine / ZI Sud (Rue Carnot) : Carrefour Market (26 Rue Carnot), station-service 24h/24 et lavage, galerie commerciale (12–24 Rue Carnot : Le Garden, Krys, Amplifon, MG Styl’Dog, Nath’n Hair) et Mr. Bricolage (28 Rue Carnot). Emprises IGN BD TOPO, altimétrie LiDAR HD et sol data/wide/grade.npy. Enseignes et détails interprétés.",
+  "source": "IGN BD TOPO, LiDAR HD (0505-6696.laz), BD ORTHO (ortho8.jpg), BAN Rue Carnot et OpenStreetMap. Façades et aménagements interprétés."
+}
