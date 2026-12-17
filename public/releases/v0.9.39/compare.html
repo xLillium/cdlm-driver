@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a191b">
+  <title>Langeais · v0.9.39 · Tyre tracks, turn signals and the voice of the RIVE</title>
+  <link rel="stylesheet" href="../gallery.css">
+  <script type="module" src="../gallery.js"></script>
+</head>
+<body>
+<template id="source"><nav aria-label="View">
+<button aria-pressed="true" data-caption="Follow the two arcs of rubber back from the rear wheels once the smoke has cleared.">Skid marks</button>
+<button aria-pressed="false" data-caption="Watch the water film on either side of the red reflections. Fine lines follow the tyre tread.">Wet tracks</button>
+<button aria-pressed="false" data-caption="Look at the upper amber lens on the left. The brake lamps below stay red while the driver waits to turn.">Turn signals</button>
+<button aria-pressed="false" data-caption="Look above the white line. The diagonal rows of dots have disappeared from the smoke.">Tyre smoke</button>
+<small>WebGPU High · Native 1080p</small></nav>
+<figure>
+<img src="view1-before.webp" alt="The RIVE after a slide on the suspension bridge in v0.9.38" class="left" draggable="false">
+<img src="view1-after.webp" alt="The RIVE after a slide on the suspension bridge in v0.9.39" class="right" draggable="false">
+<img src="view2-before.webp" alt="The wet cobbles behind the RIVE on Rue Gambetta in v0.9.38" class="left" draggable="false" hidden>
+<img src="view2-after.webp" alt="The wet cobbles behind the RIVE on Rue Gambetta in v0.9.39" class="right" draggable="false" hidden>
+<img src="view3-before.webp" alt="A city car waiting to turn left on Rue Falloux in v0.9.38" class="left" draggable="false" hidden>
+<img src="view3-after.webp" alt="A city car waiting to turn left on Rue Falloux in v0.9.39" class="right" draggable="false" hidden>
+<img src="view4-before.webp" alt="Tyre smoke curling over the centre line on the bridge in v0.9.38" class="left" draggable="false" hidden>
+<img src="view4-after.webp" alt="Tyre smoke curling over the centre line on the bridge in v0.9.39" class="right" draggable="false" hidden>
+<b>v0.9.38</b><b>v0.9.39</b><span id="line"><i>↔</i></span></figure>
+<input type="range" min="0" max="100" value="50" step="0.1" aria-label="Percentage of the frame showing v0.9.38 on the left">
+<footer><button id="a">Before · v0.9.38</button><button id="split">Split view</button><button id="b">After · v0.9.39</button></footer>
+<p id="caption" aria-live="polite">Follow the two arcs of rubber back from the rear wheels once the smoke has cleared.</p>
+<p><a class="drive" href="/?place=bridge">Start on the bridge</a>
+<a class="drive" href="/?place=gambetta&amp;rain" hidden>Drive Rue Gambetta in rain</a>
+<a class="drive" href="/?place=falloux" hidden>Visit Rue Falloux</a>
+<a class="drive" href="/?place=bridge" hidden>Drive on the bridge</a>
+ &nbsp; · &nbsp; <a href="https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.39">Release notes</a></p></template>
+  <p id="fallback">Langeais · <a href="https://github.com/xLillium/cdlm-driver/tree/master/docs/releases">Open the release guide</a></p>
+</body>
+</html>

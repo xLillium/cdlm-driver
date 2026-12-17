@@ -44,6 +44,7 @@ Click a photo to start nearby. These are in-game captures from v0.9.38.
 
 ## Along the way
 
+- **A trail on the bridge.** Pull the handbrake with **Space**, then hold **Shift** to look back at the rubber left by the rear wheels. Press **G** for rain and watch water return to the tyre tracks. In town, listen to the horn with **B** and watch for amber signals as traffic turns. [See the tracks and signals in motion](https://cdlm-driver.vercel.app/releases/?v=v0.9.39&scene=1&motion=1)
 - **The RIVE under braking.** Watch the nose dip as the weight shifts forward. A brief skid on dry asphalt gives a wisp of smoke. Hold the slide and the plume builds. [Compare the suspension](https://cdlm-driver.vercel.app/releases/v0.9.26/compare.html) · [Compare smoke, glass and wet streets](https://cdlm-driver.vercel.app/releases/v0.9.38/compare.html)
 - **The V8 under the railway.** Lift off as you enter the underpass. The exhaust note fills the arch, then opens out again. Inside the car the rain softens and the wipers come forward. [Listen to three matched recordings](https://cdlm-driver.vercel.app/releases/v0.9.25/compare.html)
 - **The last light over town.** Start the [evening drive](https://cdlm-driver.vercel.app/?drive&evening). In about two and a half minutes the shadows lengthen, shop windows light the pavement and the first drops reach the glass. [See the valley haze](https://cdlm-driver.vercel.app/releases/v0.9.36/compare.html) · [See the café lights](https://cdlm-driver.vercel.app/releases/v0.9.31/compare.html)

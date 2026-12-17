@@ -25,6 +25,7 @@ The **version** opens the original release. **Drive** takes you to the location 
 
 | Version | What to look or listen for | Drive | Compare |
 |:---|:---|:---|:---|
+| [**0.9.39**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.39) | Skids leave rubber on the bridge. Wet tracks fill back in, traffic signals before turns and the two-tone horn echoes under the railway. | [Bridge](https://cdlm-driver.vercel.app/?place=bridge) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.39/compare.html) · [Notes](v0.9.39) |
 | [**0.9.30**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.30) | Blue-green cedars, clipped hedges and a glass-covered Rémi timetable give the bus stop its setting. | [Bus stop](https://cdlm-driver.vercel.app/?place=bus) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.30/compare.html) · [Notes](v0.9.30) |
 | [**0.9.29**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.29) | Steps, low walls and garden planting lead from the pavement to front doors. The sky lights the gardens as it changes. | [Rue Rabelais](https://cdlm-driver.vercel.app/?place=rabelais) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.29/compare.html) · [Notes](v0.9.29) |
 | [**0.9.28**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.28) | Distant trees keep their shape and shadow as you cross the river. Follow the canopy down to its reflection. | [Pont suspendu](https://cdlm-driver.vercel.app/?place=bridge) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.28/compare.html) · [Notes](v0.9.28) |
