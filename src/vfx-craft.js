@@ -99,10 +99,13 @@ export function plumeMaterial(mat,stage,map,depth,viewport){
   const rush=smoothstep(.78,1,abs(wake.w))
   const eddy=sin(props.x.add(wake.z.mul(5.3)))
   const roll=wake.z.mul(water.select(rush.mul(5).add(11),smoke.select(eddy.mul(3.1).add(7.4),7.4)))
-  const entrain=smoothstep(0,water.select(rush.mul(-.073).add(.22),.173),wake.z).mul(abs(wake.w))
-  const swell=entrain.mul(water.select(rush.mul(.15).add(.29),.64))
-  const lift=entrain.mul(cos(roll).oneMinus().mul(.11).add(water.select(rush.mul(.13).add(.116),.44)))
-  const out=entrain.mul(sin(roll).mul(.15).add(water.select(.19,.32))).add(smoke.select(eddy.mul(entrain).mul(.13),0))
+  // Keep hot rubber close to the contact patch before the wake picks
+  // it up. Give successive wisps slightly different rates of expansion.
+  const rise=smoke.select(eddy.mul(.042).add(.27),.173)
+  const entrain=smoothstep(0,water.select(rush.mul(-.073).add(.22),rise),wake.z).mul(abs(wake.w))
+  const swell=entrain.mul(water.select(rush.mul(.15).add(.29),smoke.select(.48,.64)))
+  const lift=entrain.mul(cos(roll).oneMinus().mul(.11).add(water.select(rush.mul(.13).add(.116),smoke.select(.29,.44))))
+  const out=entrain.mul(sin(roll).mul(.15).add(water.select(.19,smoke.select(.28,.32)))).add(smoke.select(eddy.mul(entrain).mul(.13),0))
   const centre=point.xyz.add(vec3(wake.x.mul(out),lift,wake.y.mul(out)))
   const radius=point.w.add(swell)
   const angle=props.x.add(wake.w.mul(roll).mul(.24))
@@ -136,7 +139,11 @@ export function plumeMaterial(mat,stage,map,depth,viewport){
     const tangent=turn(field.rg.mul(2).sub(1),cos(swirl),sin(swirl).negate())
     const slope=turn(tangent,basis.x,basis.y)
     const n=vec3(slope,dot(slope,slope).oneMinus().max(.001).sqrt())
-    const thickness=field.a.mul(field.b.mul(water.select(1.64,.94)).add(water.select(.21,.56)))
+    // Let the advected fine strands open gaps in a smoke column. Water
+    // and mineral dust keep their original, more uniform scattering.
+    const strands=smoothstep(.29,.70,field.b).mul(1.18).add(.25)
+    const grain=field.b.mul(water.select(1.64,.94)).add(water.select(.21,.56))
+    const thickness=field.a.mul(smoke.select(strands,grain))
     const facing=dot(n,sunlight.xyz).mul(.5).add(.5)
     const rim=n.z.oneMinus().mul(.76).add(field.a.oneMinus().mul(.41))
     // Occlude the direct beam along the sun-facing column. The underside
@@ -165,11 +172,8 @@ export function plumeMaterial(mat,stage,map,depth,viewport){
     const near=smoothstep(2.02,4.06,positionView.z.negate())
     // Once the core disperses, the same mass covers a larger projected
     // area. Without dilution a car turning through its own wake whites out.
-    const dilution=radius.sub(.79).max(0).mul(1.63).pow2().add(1).reciprocal()
-    // Concentrate the extra extinction in dense, newly released columns.
-    // The smoke dispersing behind the car retains its original falloff.
-    const fresh=smoothstep(.096,.38,wake.z).oneMinus().mul(smoothstep(.12,.74,thickness))
-    const dry=dust.select(2.82,thickness.mul(1.89).add(6.96).add(fresh.mul(8.7))).mul(dilution)
+    const dilution=radius.sub(.79).max(0).mul(smoke.select(1.4,1.63)).pow2().add(1).reciprocal()
+    const dry=dust.select(2.82,thickness.mul(2.1).add(5.4)).mul(dilution)
     const density=props.y.mul(thickness).mul(water.select(3.03,dry))
     let opacity=exp(density.negate()).oneMinus().mul(near)
     if(depth){
