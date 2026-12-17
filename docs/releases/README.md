@@ -53,6 +53,7 @@ The **version** opens the original release. **Drive** takes you to the location 
 
 | Version | What to look or listen for | Drive | Compare |
 |:---|:---|:---|:---|
+| [**0.9.41**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.41) | Walk through Les Halles, see the two pools and timber shelter by the lake, then drive through La Fourchine after dark. | [Les Halles](https://cdlm-driver.vercel.app/?place=halles) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.41/compare.html) · [Notes](v0.9.41) |
 | [**0.9.14**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.14) | Follow the corner stones up the houses on the slope, then look across the slate rooftops. | [Rue de Saint-Laurent](https://cdlm-driver.vercel.app/?place=hills) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.14/compare.html) · [Notes](v0.9.14) |
 | [**0.9.13**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.13) | Hanging baskets, oak benches and iron grates line the square by the mairie. | [Town hall](https://cdlm-driver.vercel.app/?place=mairie) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.13/compare.html) · [Notes](v0.9.13) |
 | [**0.9.12**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.12) | Sunlit tuffeau and stone in shade pick up colour from the sky and pavement. | [Rue Thiers](https://cdlm-driver.vercel.app/?place=thiers) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.12/compare.html) · [Notes](v0.9.12) |

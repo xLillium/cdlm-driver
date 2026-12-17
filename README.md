@@ -28,6 +28,8 @@ The **RIVE 37 GT** is the default. Choose **Switch to Clio I Chipie** during loa
 
 In the Clio, press **C** twice for the cockpit. Hold **I** to glance at the five-speed lever, then accelerate or tap **Space**. Watch the right glove leave the wheel, work the control and return to the turning rim. Release **I** to look ahead. [See the gear change and handbrake in motion](https://cdlm-driver.vercel.app/releases/?v=v0.9.40&scene=2&motion=1).
 
+**Eleven new stops in v0.9.41.** Walk under the brick arches of [Les Halles](https://cdlm-driver.vercel.app/?place=halles), follow the path from the [municipal pool](https://cdlm-driver.vercel.app/?place=piscine) to the [timber shelter](https://cdlm-driver.vercel.app/?place=preau), then take the Clio to [La Fourchine after dark](https://cdlm-driver.vercel.app/?car=clio&place=carrefour&night). [Compare the four locations in motion](https://cdlm-driver.vercel.app/releases/?v=v0.9.41&scene=1&motion=1).
+
 Click a photo to start nearby. These are in-game captures from v0.9.38.
 
 | [![RIVE 37 GT crossing the Loire between the stone towers at sunset](docs/images/pont-suspendu.webp)](https://cdlm-driver.vercel.app/?place=bridge&evening) | [![Sunlight through the trees on the bend along Allée du Lac](docs/images/allee-du-lac.webp)](https://cdlm-driver.vercel.app/?place=lake) |
