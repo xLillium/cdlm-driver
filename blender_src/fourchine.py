@@ -214,46 +214,6 @@ class Fourchine(Quartier):
         h_ngf = round(float(self.survey(0.0, 0.0, underside_z)[2]), 4)
         self.ceilings.append({'name': name, 'ring': pts, 'ceiling': h_ngf})
 
-    def sign_text(self, text, x, y, z, w, h, ink=0xffffff, mat='lampes', align='CENTER', depth=0.0):
-        """Crisp 3D font-outline signage facing local -Y (zero external texture atlas)."""
-        if self.low:
-            return
-        if not hasattr(self, 'glyphs'):
-            self.glyphs = {}
-        if text not in self.glyphs:
-            f = bpy.data.curves.new('FourchineGlyph', 'FONT')
-            f.body = text
-            f.resolution_u = 3
-            f.fill_mode = 'FRONT'
-            obj = bpy.data.objects.new('FourchineGlyphObj', f)
-            bpy.context.scene.collection.objects.link(obj)
-            bpy.context.view_layer.update()
-            dg = bpy.context.evaluated_depsgraph_get()
-            mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(dg))
-            A = np.array([v.co[:2] for v in mesh.vertices], dtype=np.float64)
-            span_xy = np.maximum(np.ptp(A, axis=0), 1e-5)
-            A = (A - (A.max(axis=0) + A.min(axis=0)) * 0.5) / span_xy
-            F = [tuple(p.vertices) for p in mesh.polygons if len(p.vertices) >= 3]
-            self.glyphs[text] = (A, F)
-            bpy.data.objects.remove(obj, do_unlink=True)
-            bpy.data.meshes.remove(mesh)
-            bpy.data.curves.remove(f)
-        A, F = self.glyphs[text]
-        x += {'LEFT': 0.5, 'RIGHT': -0.5, 'CENTER': 0.0}[align] * w
-        verts = [(x + w * u, y, z + h * v) for u, v in A]
-        valid = []
-        for poly in F:
-            p0, p1, p2 = verts[poly[0]], verts[poly[1]], verts[poly[2]]
-            ux, uz = p1[0] - p0[0], p1[2] - p0[2]
-            vx, vz = p2[0] - p0[0], p2[2] - p0[2]
-            if abs(ux * vz - uz * vx) * 0.5 > 1e-8:
-                valid.append(poly)
-        if valid:
-            self.put(verts, valid, mat, ink)
-        if depth > 0.002 and valid:
-            back = [(x + w * u, y + depth, z + h * v) for u, v in A]
-            self.put(back, [tuple(reversed(p)) for p in valid], 'paint', CF_DARK)
-
     def carrefour_logo(self, x, y, z, size=1.35, lit=True, mono_col=None):
         """Geometric Carrefour diamond chevron emblem facing local -Y.
         If mono_col is set (e.g. CF_RED_BRIGHT on glass rotunda or CF_WHITE on red totem),
@@ -296,32 +256,59 @@ class Fourchine(Quartier):
         ]
         self.put(blue_r, [(0, 1, 2, 3), (0, 3, 4), (0, 4, 5, 6)], m_right, c_right)
 
-    def shop_box(self, w, depth, z0, z1, back_col=INT_BACK, floor_col=INT_FLOOR, wall_glow=0x8d8170):
+    def shop_box(self, w, depth, z0, z1, back_col=INT_BACK, floor_col=INT_FLOOR, wall_glow=0x6e6456, glow_segs=3):
         """Realistic tonally-shaded recessed shop interior (replaces flat bare slabs).
         Local X = width centered at 0, local Y = 0 (glass) -> depth (rear wall), Z = z0..z1.
+        Uses segmented recessed wall-wash pools instead of a single continuous bright ruler bar.
         """
         hw = w * 0.5
         # Dark tiled floor + shaded ceiling plenum
         self.flat(-hw, hw, 0.0, depth, z0 + 0.02, 'matte', floor_col)
         self.flat(-hw, hw, 0.0, depth, z1 - 0.02, 'matte', INT_CEIL)
         # Vertical tonal gradient on rear wall (darker low, subtly warmer/lit high)
-        c_bot = mod(back_col, 0.68)
-        c_top = mod(back_col, 1.10)
+        c_bot = mod(back_col, 0.65)
+        c_top = mod(back_col, 1.04)
         self.quad((-hw, depth, z0), (hw, depth, z0), (hw, depth, z1), (-hw, depth, z1),
                   'matte', [c_bot, c_bot, c_top, c_top])
-        # Subtle warm night bounce strip high on rear wall (small band, not full wall!)
-        self.slab(0.0, depth - 0.04, z1 - 0.42, w * 0.90, 0.58, wall_glow, 'nuit')
+        # Subtle segmented warm indirect bounce pools high on rear wall (no unbroken white stripe)
+        if not self.low and glow_segs > 0:
+            seg_span = (w * 0.84) / glow_segs
+            seg_w = seg_span * 0.62
+            for k in range(glow_segs):
+                gx = -w * 0.42 + (k + 0.5) * seg_span
+                self.slab(gx, depth - 0.04, z1 - 0.48, seg_w, 0.42, wall_glow, 'nuit')
         # Side return walls inside display depth
         for s in (-1, 1):
             sx = s * hw
             self.quad((sx, 0.0, z0), (sx, depth, z0), (sx, depth, z1), (sx, 0.0, z1),
-                      'matte', [mod(back_col, 0.75), c_bot, c_top, mod(back_col, 0.95)])
+                      'matte', [mod(back_col, 0.72), c_bot, c_top, mod(back_col, 0.92)])
 
     def hose_curve(self, pts, radius=0.019, mat='matte', col=0x17191c):
         """Multi-segment curved rubber fuel hose built from smooth pipe segments."""
         for a, b in zip(pts, pts[1:]):
             if math.dist(a, b) > 0.005:
                 self.beam(a, b, radius * 2.0, mat, col, sides=6)
+
+    def paved_pad(self, u0, u1, v0, v1, nu=4, nv=4, mat='sport', col=0x4b4f54, lift=0.03):
+        """Terrain-conforming paved apron sampling grade.npy at every grid vertex."""
+        us = span(u0, u1, nu)
+        vs = span(v0, v1, nv)
+        pts = [[(u, v, self.terrain(u, v) + lift) for u in us] for v in vs]
+        for j in range(nv):
+            for i in range(nu):
+                self.quad(pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i], mat, col)
+        # Grounded perimeter edge skirts (-0.14 m) so apron never looks paper-thin at grade breaks
+        drop = 0.14
+        for i in range(nu):
+            a, b = pts[0][i], pts[0][i + 1]
+            self.quad((a[0], a[1], a[2] - drop), (b[0], b[1], b[2] - drop), b, a, 'beton', 0x7b7872)
+            a, b = pts[nv][i + 1], pts[nv][i]
+            self.quad((a[0], a[1], a[2] - drop), (b[0], b[1], b[2] - drop), b, a, 'beton', 0x7b7872)
+        for j in range(nv):
+            a, b = pts[j + 1][0], pts[j][0]
+            self.quad((a[0], a[1], a[2] - drop), (b[0], b[1], b[2] - drop), b, a, 'beton', 0x7b7872)
+            a, b = pts[j][nu], pts[j + 1][nu]
+            self.quad((a[0], a[1], a[2] - drop), (b[0], b[1], b[2] - drop), b, a, 'beton', 0x7b7872)
 
     def finish(self, notes):
         val = dict(
@@ -487,44 +474,62 @@ def build_carrefour(S):
         S.carrefour_logo(-6.6, -0.04, sign_z, size=2.15, lit=False, mono_col=CF_RED_BRIGHT)
         S.sign_text('market', 1.5, -0.04, sign_z - 0.05, 11.4, 1.65, CF_RED_BRIGHT, 'paint', depth=0.08)
 
-    # Rich, layered, shaded retail interior behind the curved glass rotunda!
+    # Rich, layered, lived-in supermarket interior behind the curved glass rotunda!
     S.section('01 · Carrefour Market', 'Intérieur vestibule, caisses et rayons')
     with S.local(-17.5, -9.90, 0.0, pi):
-        S.shop_box(38.0, 3.65, g_front, g_front + 4.20, back_col=0x464b52, floor_col=0x3e4248, wall_glow=0x8d8272)
+        S.shop_box(38.0, 3.65, g_front, g_front + 4.20, back_col=0x3c4148, floor_col=0x383c42, wall_glow=0x665e52, glow_segs=6)
         if not S.low:
-            # Automatic sliding glass entry/exit portal frames with crisp headers
+            # Automatic sliding glass entry/exit portals with raised headers, dark floor mats & stainless rails
             for dx, lbl, hcol in [(-5.4, 'ENTREE', CF_RED), (5.4, 'SORTIE', CF_SLATE)]:
-                S.block(dx, -2.55, g_front + 2.48, 4.1, 0.20, 0.34, 'paint', hcol)
-                S.sign_text(lbl, dx, -2.66, g_front + 2.48, 1.9, 0.20, CF_WHITE, 'lampes')
+                S.block(dx, -2.55, g_front + 2.66, 4.3, 0.22, 0.36, 'paint', hcol)
+                S.sign_text(lbl, dx, -2.67, g_front + 2.66, 1.85, 0.19, CF_WHITE, 'lampes')
+                S.flat(dx - 1.9, dx + 1.9, -2.9, -1.6, g_front + 0.035, 'matte', 0x22252a)
                 for s in (-1, 1):
-                    S.block(dx + s * 2.0, -2.55, g_front + 1.24, 0.10, 0.14, 2.48, 'iron', CF_DARK)
-            # Layered checkout counters + black belts + POS screens + shoppers' divider bars
+                    S.block(dx + s * 2.05, -2.55, g_front + 1.30, 0.10, 0.14, 2.60, 'iron', CF_DARK)
+            # Layered checkout lanes: dark counters, conveyor belts, acrylic dividers, POS monitors & lane cubes
             for j in range(-4, 5):
                 cx = j * 3.85
-                S.block(cx, 1.15, g_front + 0.46, 0.95, 1.85, 0.92, 'piece', 0x5c636b)
-                S.block(cx, 1.15, g_front + 0.94, 0.52, 1.75, 0.05, 'matte', 0x222529)
-                S.block(cx + 0.25, 0.65, g_front + 1.18, 0.36, 0.08, 0.30, 'iron', CF_DARK)
-                # Overhead aisle number cubes & red/blue promotional signs
-                S.block(cx, 1.85, g_front + 2.95, 0.42, 0.42, 0.42, 'paint', CF_RED if j % 2 else CF_BLUE)
-            # Deeper stocked supermarket shelving gondolas against rear wall
+                S.block(cx, 1.15, g_front + 0.45, 0.92, 1.90, 0.90, 'piece', 0x4b5159)
+                S.block(cx, 1.15, g_front + 0.92, 0.50, 1.80, 0.04, 'matte', 0x1e2126)
+                S.block(cx + 0.28, 0.68, g_front + 1.18, 0.34, 0.07, 0.28, 'iron', CF_DARK)
+                S.block(cx - 0.36, 1.30, g_front + 1.05, 0.06, 0.95, 0.24, 'iron', 0x767d85)
+                # Modest suspended checkout number plaques
+                S.block(cx, 1.75, g_front + 2.95, 0.36, 0.36, 0.36, 'paint', CF_RED if j % 2 else CF_BLUE)
+            # Natural, varied supermarket shelving bays (muted organic grocery clusters — NO giant primary bars!)
+            shelf_pal = (0x8c7a62, 0x6b5a4a, 0x9c8c74, 0x5c6b58, 0x7a4e46, 0x646c75, 0xa89268, 0x4d5661)
             for j in range(-5, 6):
-                gx = j * 3.2
-                S.block(gx, 3.15, g_front + 1.10, 2.6, 0.55, 2.15, 'piece', 0x62666c)
-                for row_k, scol in enumerate((0xb8483e, 0xd4a448, 0x45739e, 0x5c8b52)):
-                    S.block(gx, 2.86, g_front + 0.52 + row_k * 0.44, 2.35, 0.16, 0.28, 'piece', scol)
-            # Warm recessed linear LED rows in the dark ceiling plenum
-            for strip_y in (-0.8, 0.8, 2.2):
-                S.flat(-16.5, 16.5, strip_y - 0.14, strip_y + 0.14, g_front + 4.10, 'lampes', 0xfff3de)
+                gx = j * 3.25
+                # Dark-grey steel gondola frame + slim off-white shelf decks
+                S.block(gx, 3.22, g_front + 1.12, 2.65, 0.46, 2.20, 'iron', 0x3b4047)
+                for s in (-1.30, 1.30):
+                    S.block(gx + s, 3.00, g_front + 1.12, 0.06, 0.52, 2.22, 'iron', 0x555c64)
+                for row_k in range(4):
+                    sz = g_front + 0.42 + row_k * 0.46
+                    S.block(gx, 2.98, sz - 0.08, 2.54, 0.42, 0.04, 'piece', 0x8f949a)
+                    # 4 small varied, staggered product packs per shelf with realistic gaps
+                    for pk in range(4):
+                        px = gx - 0.90 + pk * 0.60 + (((j * 7 + row_k * 3 + pk) % 3) - 1) * 0.04
+                        pw = 0.34 + ((j + pk * 2 + row_k) % 3) * 0.08
+                        ph = 0.20 + ((j * 3 + pk + row_k) % 3) * 0.06
+                        pcol = shelf_pal[(j * 5 + row_k * 3 + pk * 2) % len(shelf_pal)]
+                        S.block(px, 2.94, sz + ph * 0.5 - 0.05, pw, 0.24, ph, 'piece', pcol)
+            # Subtle segmented overhead linear lighting strips in dark ceiling plenum
+            for seg_x in (-12.0, -4.0, 4.0, 12.0):
+                S.flat(seg_x - 3.2, seg_x + 3.2, 0.65, 0.95, g_front + 4.10, 'lampes', 0xffeccf)
 
     # Outdoor seasonal red/white market kiosk on east shoulder of rotunda (clear of aisle way 240)
     if not S.low:
         ku, kv = 5.8, -8.2
         gk = S.terrain(ku, kv)
         with S.local(ku, kv, 0.0, 0.0):
-            S.block(0.0, 0.0, gk + 1.12, 3.4, 2.2, 2.24, 'panel', CF_WHITE)
-            S.prism([(-1.9, gk + 2.24), (1.9, gk + 2.24), (0.0, gk + 2.92)], -1.3, 1.3, 'paint', CF_RED, 1)
-            S.block(0.0, 1.12, gk + 1.35, 2.1, 0.08, 0.95, 'vitrine', 0x2c3842)
-            S.block(0.0, 1.22, gk + 0.90, 2.3, 0.32, 0.08, 'oak', WARM_WOOD)
+            S.block(0.0, 0.0, gk + 0.14, 3.48, 2.28, 0.36, 'beton', CF_PLINTH)
+            S.block(0.0, 0.0, gk + 1.20, 3.4, 2.2, 2.10, 'panel', 0xe6e3dc)
+            S.prism([(-1.92, gk + 2.24), (1.92, gk + 2.24), (0.0, gk + 2.90)], -1.32, 1.32, 'paint', CF_RED, 1)
+            # Shuttered counter window, awning valance, wood counter shelf & dark interior shadow
+            S.block(0.0, 1.06, gk + 1.38, 2.15, 0.14, 0.96, 'matte', 0x2a2d32)
+            S.block(0.0, 1.13, gk + 1.38, 2.05, 0.06, 0.88, 'vitrine', 0x26313b)
+            S.block(0.0, 1.24, gk + 1.88, 2.30, 0.30, 0.18, 'paint', CF_RED)
+            S.block(0.0, 1.26, gk + 0.92, 2.35, 0.34, 0.08, 'oak', WARM_WOOD)
             S.solid(rectangle(-1.85, 1.85, -1.25, 1.25), gk - 0.15, gk + 3.0, 'Kiosque parvis')
 
     # Walkable entrance promenade & rain ceiling under the curved brow
@@ -712,13 +717,16 @@ def build_station(S):
                         S.sign_text(rtxt, -0.07, -0.044, g_st + rz, 0.28, 0.072, 0x162218, 'paint')
                     S.sign_text('EUR', 0.21, -0.042, g_st + 1.68, 0.13, 0.052, CF_WHITE, 'paint')
                     S.sign_text('L',   0.18, -0.042, g_st + 1.53, 0.05, 0.052, CF_WHITE, 'paint')
-                    # Unobstructed center-lower integrated CB payment terminal (screen + 3x3 keypad + card slot)
+                    # Unobstructed center-lower integrated CB payment terminal (screen + 3x3 keypad + red/yel/grn keys)
                     S.block(0.0, -0.035, g_st + 1.18, 0.34, 0.07, 0.36, 'iron', 0x262a30, ch=0.008)
-                    S.slab(-0.02, -0.072, g_st + 1.28, 0.22, 0.10, 0x8cc8f0, 'lampes')
+                    S.slab(-0.02, -0.071, g_st + 1.28, 0.24, 0.115, 0x16222c, 'matte')
+                    S.slab(-0.02, -0.073, g_st + 1.28, 0.21, 0.09, 0x88c2eb, 'lampes')
                     S.slab(0.12, -0.072, g_st + 1.28, 0.04, 0.08, 0x111417, 'matte')
                     for kr in range(3):
                         for kc in range(3):
-                            S.slab(-0.09 + kc * 0.055, -0.072, g_st + 1.07 + kr * 0.042, 0.036, 0.026, 0xa8aeb4, 'iron')
+                            S.slab(-0.09 + kc * 0.055, -0.072, g_st + 1.09 + kr * 0.036, 0.036, 0.022, 0xa8aeb4, 'iron')
+                    for kc, kcol in enumerate((CF_RED, YELLOW_SAFE, FUEL_GREEN)):
+                        S.slab(-0.09 + kc * 0.055, -0.072, g_st + 1.045, 0.036, 0.020, kcol, 'paint')
                     # 4 Side-Wing Nozzle Holsters + Ergonomic Angled Nozzles + Unobstructed Sweeping Hoses!
                     wing_nozzles = [
                         (-0.48, -1, YELLOW_SAFE),
@@ -783,11 +791,17 @@ def build_station(S):
                         for dx in (0.10, 0.30, 0.44, 0.57):
                             S.slab(dx, -0.216, gt + gz, 0.09, 0.030, 0xffb347, 'lampes')
                         S.slab(0.20, -0.216, gt + gz - 0.055, 0.030, 0.030, 0xffb347, 'lampes')
-        # Adjacent small white utility / transformer cabin east of totem (Panoramax c1cdc308)
-        S.block(3.4, -1.2, gt + 1.15, 2.5, 2.2, 2.5, 'panel', 0xe2e2dd)
-        S.block(3.4, -1.2, gt + 2.42, 2.65, 2.35, 0.14, 'iron', 0x6f757c)
+        # Adjacent small utility / transformer cabin east of totem (Panoramax c1cdc308) with plinth, louvers & hazard plate
+        S.block(3.4, -1.2, gt + 0.14, 2.58, 2.28, 0.36, 'beton', CF_PLINTH)
+        S.block(3.4, -1.2, gt + 1.26, 2.50, 2.20, 2.24, 'panel', 0xdcdcd6)
+        S.block(3.4, -1.2, gt + 2.42, 2.68, 2.38, 0.14, 'iron', 0x5c6269)
         if not S.low:
-            S.block(3.4, -2.32, gt + 1.05, 1.2, 0.05, 1.95, 'iron', 0x9aa0a6)
+            S.block(3.4, -2.32, gt + 1.10, 1.20, 0.05, 1.95, 'iron', 0x8c939a)
+            # West-facing louvered steel vent grille & yellow electrical danger plaque (visible in station.jpg!)
+            S.block(2.14, -1.2, gt + 1.48, 0.06, 0.92, 0.62, 'iron', 0x4b5159)
+            for lv in range(5):
+                S.block(2.11, -1.2, gt + 1.26 + lv * 0.11, 0.03, 0.84, 0.035, 'matte', 0x262a2f)
+            S.block(2.14, -1.2, gt + 0.82, 0.04, 0.26, 0.26, 'paint', YELLOW_SAFE)
         S.solid(rectangle(-0.96, 0.96, -0.38, 0.38), gt - 0.3, gt + totem_h + 0.2, 'Totem carburants')
         S.solid(rectangle(2.1, 4.7, -2.35, -0.05), gt - 0.2, gt + 2.55, 'Poste transformateur')
         S.zone(rectangle(-1.8, 5.2, -3.0, 1.6))
@@ -817,10 +831,17 @@ def build_station(S):
             S.sign_text('LAVAGE', 0.0, -0.84, gw + gh - 0.16, 1.8, 0.20, CF_WHITE, 'lampes')
             with S.local(0.0, 0.84, 0.0, pi):
                 S.sign_text('LAVAGE', 0.0, 0.0, gw + gh - 0.16, 1.8, 0.20, CF_WHITE, 'lampes')
-            # Payment & vacuum/air kiosk beside pad
+            # Payment & vacuum/air kiosk beside pad with gauge faceplate & coiled black air hose
             S.block(2.65, 2.4, gw + 0.72, 0.44, 0.38, 1.56, 'paint', CF_BLUE)
+            S.block(2.65, 2.4, gw + 0.04, 0.54, 0.48, 0.14, 'beton', 0x7c7a74)
             with S.local(2.65, 2.60, 0.0, pi):
-                S.sign_text('AIR', 0.0, 0.0, gw + 1.24, 0.26, 0.13, CF_WHITE, 'paint')
+                S.sign_text('AIR', 0.0, 0.0, gw + 1.32, 0.26, 0.13, CF_WHITE, 'paint')
+                S.block(0.0, -0.02, gw + 1.00, 0.26, 0.03, 0.34, 'iron', 0x262a30)
+                S.slab(0.0, -0.04, gw + 1.06, 0.16, 0.12, 0xd4dde4, 'piece')
+                S.hose_curve([
+                    (0.24, 0.14, gw + 1.02), (0.32, 0.16, gw + 0.72),
+                    (0.29, 0.16, gw + 0.38), (0.24, 0.15, gw + 0.68), (0.22, 0.14, gw + 0.92),
+                ], radius=0.014)
         # Small dark-grey technical booth on west edge of pad
         S.block(-2.95, -0.8, gw + 1.15, 1.75, 3.0, 2.45, 'panel', 0x72777d)
         S.solid(rectangle(-3.9, -1.4, -2.5, 1.4), gw - 0.2, gw + gh, 'Portique et local lavage')
@@ -932,39 +953,52 @@ def build_galerie(S):
             if not S.low:
                 for mx in span(-sw * 0.46, sw * 0.46, 5):
                     S.block(mx, 0.03, win_z, 0.065, 0.12, win_h, 'iron', GAL_CHAR)
-                # Bespoke layered interior furnishings per trade
+                # Bespoke layered interior furnishings per trade (zero giant blank white slabs!)
                 if style == 'restaurant':
-                    # Warm oak dining tables, dark chairs, bar counter & hanging pendant bulbs
-                    S.block(0.0, 1.85, gs + 0.56, sw * 0.72, 0.55, 1.12, 'oak', WARM_WOOD)
+                    # Warm oak dining tables, dark chairs, bar counter, slatted timber wall & pendant bulbs
+                    S.block(0.0, 1.92, gs + 0.56, sw * 0.72, 0.55, 1.12, 'oak', WARM_WOOD)
+                    for sl_x in span(-sw * 0.40, sw * 0.40, 10):
+                        S.block(sl_x, 2.20, gs + 1.45, 0.08, 0.06, 2.1, 'oak', 0x7c5534)
                     for tx in (-3.6, -1.6, 1.8, 3.8):
-                        S.block(tx, 0.88, gs + 0.72, 0.88, 0.82, 0.06, 'oak', 0xa87a4c)
-                        S.lathe(tx, 0.88, [(gs + 0.04, 0.18), (gs + 0.70, 0.05)], 'iron', CF_DARK, 6)
+                        S.block(tx, 0.85, gs + 0.74, 0.90, 0.84, 0.06, 'oak', 0xa87a4c)
+                        S.lathe(tx, 0.85, [(gs + 0.04, 0.18), (gs + 0.72, 0.05)], 'iron', CF_DARK, 6)
                         for cs in (-0.52, 0.52):
-                            S.block(tx + cs, 0.88, gs + 0.44, 0.34, 0.36, 0.42, 'piece', 0x623b2c)
-                        S.lathe(tx, 0.88, [(gs + 2.02, 0.15), (gs + 2.22, 0.06)], 'lampes', 0xffdda2, 8)
+                            S.block(tx + cs, 0.85, gs + 0.44, 0.34, 0.36, 0.44, 'piece', 0x5c3628)
+                        S.lathe(tx, 0.85, [(gs + 2.02, 0.14), (gs + 2.22, 0.06)], 'lampes', 0xffdda2, 8)
+                    # Sidewalk wooden A-frame menu chalkboard beside entrance door
+                    S.block(1.35, -0.42, gs + 0.54, 0.56, 0.34, 0.96, 'oak', 0x6b482c)
+                    S.slab(1.35, -0.60, gs + 0.58, 0.46, 0.68, 0x24282d, 'matte')
                 elif style == 'optician':
-                    # Illuminated optical frame display bays + sleek white consultation tables
-                    for kx in (-3.4, -1.5, 1.5, 3.4):
-                        S.block(kx, 1.98, gs + 1.38, 1.45, 0.14, 1.85, 'piece', 0xdfe4ea)
-                        S.block(kx, 1.90, gs + 2.24, 1.42, 0.10, 0.08, 'lampes', 0xfff5e4)
+                    # Sleek dark-navy & oak optical display bays (no blank white slabs!) + fitting tables
+                    for kx in (-3.5, -1.5, 1.5, 3.5):
+                        S.block(kx, 2.04, gs + 1.38, 1.38, 0.16, 1.85, 'piece', 0x283548)
+                        S.block(kx, 1.95, gs + 2.28, 1.34, 0.08, 0.05, 'lampes', 0xffe8c2)
                         for ry in range(5):
-                            S.slab(kx, 1.89, gs + 0.72 + ry * 0.28, 1.25, 0.03, 0x3b4958, 'iron')
-                        S.block(kx, 0.95, gs + 0.42, 0.95, 0.55, 0.80, 'piece', 0xd2d6dc)
+                            S.slab(kx, 1.94, gs + 0.72 + ry * 0.28, 1.22, 0.035, 0xa88254, 'oak')
+                            for fx in (-0.38, 0.0, 0.38):
+                                S.block(kx + fx, 1.91, gs + 0.78 + ry * 0.28, 0.18, 0.04, 0.06, 'iron', 0x1c2026)
+                        S.block(kx, 0.95, gs + 0.40, 0.92, 0.52, 0.78, 'oak', 0x9b7a54)
+                        S.block(kx, 0.95, gs + 0.81, 0.86, 0.46, 0.04, 'piece', 0x3b4552)
                 elif style == 'salon':
-                    # 3 backlit salon mirrors + black styling chairs + product shelf
+                    # Framed dark-slate salon mirrors with slim vertical side sconces + styling consoles & chairs
                     for kx in (-3.2, 0.0, 3.2):
-                        S.block(kx, 1.95, gs + 1.48, 1.10, 0.08, 1.52, 'lampes', 0xffe8c6)
-                        S.block(kx, 1.90, gs + 1.48, 0.96, 0.06, 1.38, 'glass', 0x45515c)
-                        S.block(kx, 1.15, gs + 0.46, 0.56, 0.56, 0.88, 'piece', 0x26292e)
+                        S.block(kx, 2.02, gs + 1.48, 1.06, 0.06, 1.46, 'iron', 0x202328)
+                        S.block(kx, 1.98, gs + 1.48, 0.94, 0.04, 1.34, 'glass', 0x2c343e)
+                        for sx in (-0.54, 0.54):
+                            S.block(kx + sx, 1.99, gs + 1.48, 0.035, 0.04, 1.20, 'lampes', 0xffe2b5)
+                        S.block(kx, 1.82, gs + 0.76, 1.02, 0.32, 0.06, 'oak', WARM_WOOD)
+                        S.block(kx, 1.15, gs + 0.46, 0.56, 0.56, 0.88, 'piece', 0x24272c)
                 else:
-                    # Reception desk, stocked display shelving & window display pedestal
-                    S.block(0.0, 1.55, gs + 0.52, 2.8, 0.65, 1.04, 'piece', 0xc9c3b8)
+                    # Reception desk, dark stocked display shelving & varied muted merchandise clusters
+                    S.block(0.0, 1.55, gs + 0.52, 2.7, 0.62, 1.02, 'oak', 0x8e7256)
+                    S.block(0.0, 1.55, gs + 1.05, 2.74, 0.66, 0.05, 'piece', 0x3f454d)
                     for kx in (-3.4, 3.4):
-                        S.block(kx, 1.92, gs + 1.15, 2.2, 0.42, 2.1, 'piece', 0x8a8f96)
-                        for ry, rc in enumerate((0xb45542, 0x4c7c78, 0xc9a354, 0x5c7291)):
-                            S.block(kx, 1.68, gs + 0.55 + ry * 0.42, 1.9, 0.16, 0.26, 'piece', rc)
-                        S.block(kx, 0.75, gs + 0.38, 1.2, 0.62, 0.74, 'piece', 0xaba59a)
-                S.flat(-sw * 0.38, sw * 0.38, 0.55, 0.88, gs + win_h - 0.08, 'lampes', 0xfff0d4)
+                        S.block(kx, 1.98, gs + 1.15, 2.15, 0.40, 2.05, 'iron', 0x454b52)
+                        for ry, rc in enumerate((0x7c5446, 0x4b6a68, 0x9b8258, 0x566475)):
+                            for pk in (-0.62, 0.0, 0.62):
+                                S.block(kx + pk, 1.76, gs + 0.55 + ry * 0.42, 0.44, 0.18, 0.24, 'piece', rc)
+                        S.block(kx, 0.78, gs + 0.38, 1.15, 0.58, 0.72, 'piece', 0x585d64)
+                S.flat(-sw * 0.34, sw * 0.34, 0.58, 0.86, gs + win_h - 0.08, 'lampes', 0xffebd0)
                 # Glazed entrance door leaf + handle
                 S.block(0.0, -0.01, gs + 1.08, 1.08, 0.08, 2.16, 'iron', GAL_CHAR)
                 S.slab(0.0, 0.01, gs + 1.08, 0.92, 1.98, 0x2a3742, 'vitrine')
@@ -1030,10 +1064,11 @@ def build_mr_bricolage(S):
             S.block(bx, 0.22, parapet_z + 0.48, 0.10, 0.10, 0.72, 'iron', CF_SLATE)
         S.sign_text('Mr.Bricolage', 0.0, -0.04, sign_z, 17.2, 1.24, BRICO_RED, 'paint', depth=0.09)
 
-        # Dark charcoal overhanging entrance canopy with bold red front fascia lip
+        # Dark charcoal overhanging entrance canopy with bold red front fascia lip & concrete curbed apron
         S.block(0.0, -1.25, ent_soffit + 0.18, 16.0, 2.60, 0.36, 'iron', BRICO_CHAR, ch=0.02)
         S.slab(0.0, -2.56, ent_soffit + 0.18, 16.0, 0.24, BRICO_RED, 'paint')
-        S.flat(-7.6, 7.6, -2.5, 2.9, g_front + 0.03, 'beton', 0xc2beb4)
+        S.block(0.0, -1.15, g_front - 0.02, 29.2, 3.0, 0.16, 'beton', 0xb4b0a6, ch=0.04)
+        S.flat(-2.2, 2.2, -2.6, -0.4, g_front + 0.065, 'matte', 0x24282e)
         if not S.low:
             for cx in (-7.4, -2.5, 2.5, 7.4):
                 S.block(cx, -2.25, 0.5 * (g_front + ent_soffit), 0.16, 0.16, ent_soffit - g_front + 0.15, 'iron', BRICO_CHAR)
@@ -1041,23 +1076,32 @@ def build_mr_bricolage(S):
                 S.flat(lx - 0.7, lx + 0.7, -1.6, -1.0, ent_soffit - 0.015, 'lampes', 0xfff4e0)
 
         # Richly shaded 2.9 m deep DIY store interior behind vitrine!
-        S.shop_box(15.0, 2.90, g_front, g_front + 3.25, back_col=0x44484e, floor_col=0x3c4045, wall_glow=0x827664)
-        S.slab(0.0, 0.08, g_front + 1.62, 15.0, 3.22, 0x2c3843, 'vitrine')
+        S.shop_box(15.0, 2.90, g_front, g_front + 3.25, back_col=0x3c4046, floor_col=0x383c41, wall_glow=0x665e52, glow_segs=4)
+        S.slab(0.0, 0.08, g_front + 1.62, 15.0, 3.22, 0x28343f, 'vitrine')
         if not S.low:
             for mx in span(-7.5, 7.5, 6):
                 S.block(mx, 0.04, g_front + 1.62, 0.08, 0.14, 3.25, 'iron', CF_DARK)
-            # Multi-tier orange/blue steel DIY warehouse racking stocked with goods!
-            for rx in (-5.2, -1.8, 1.8, 5.2):
-                # Vertical rack uprights + horizontal crossbeams
+            # Central automatic sliding glass entrance door with ENTREE header
+            S.block(0.0, -0.02, g_front + 2.42, 3.2, 0.12, 0.28, 'paint', BRICO_RED)
+            S.sign_text('ENTREE', 0.0, -0.09, g_front + 2.42, 1.35, 0.15, CF_WHITE, 'lampes')
+            # Varied DIY warehouse racking (staggered boxes, paint tubs, timber packs — never 4 identical clones!)
+            diy_pal = (0x8c7050, 0x625a52, 0x9c5538, 0x546270, 0xa89476, 0x4b5848)
+            for ri, rx in enumerate((-5.4, -2.2, 2.2, 5.4)):
                 for s in (-0.95, 0.95):
-                    S.block(rx + s, 1.95, g_front + 1.35, 0.08, 0.65, 2.65, 'iron', 0x244a7c)
-                for lvl, box_col in [(0.75, 0xb88f5a), (1.45, 0xd46b34), (2.15, 0xc8ccd0)]:
-                    S.block(rx, 1.95, g_front + lvl, 1.95, 0.62, 0.07, 'paint', 0xd65e24)
-                    S.block(rx - 0.42, 1.92, g_front + lvl + 0.26, 0.76, 0.50, 0.44, 'piece', box_col)
-                    S.block(rx + 0.42, 1.92, g_front + lvl + 0.24, 0.72, 0.48, 0.40, 'piece', mod(box_col, 0.82))
-            # Foreground DIY promo pallet displays & checkout desk
-            S.block(0.0, 0.85, g_front + 0.46, 2.2, 0.65, 0.92, 'piece', 0x5c6168)
-            S.flat(-6.8, 6.8, 0.5, 1.1, g_front + 3.12, 'lampes', 0xfff5e2)
+                    S.block(rx + s, 2.02, g_front + 1.35, 0.08, 0.62, 2.65, 'iron', 0x24426b)
+                for lv_i, lvl in enumerate((0.68, 1.38, 2.08)):
+                    S.block(rx, 2.02, g_front + lvl, 1.96, 0.58, 0.06, 'paint', 0xb84c20)
+                    for pk in range(3):
+                        px = rx - 0.58 + pk * 0.58
+                        pw = 0.36 + ((ri + lv_i + pk) % 3) * 0.08
+                        ph = 0.26 + ((ri * 2 + pk + lv_i) % 3) * 0.10
+                        pcol = diy_pal[(ri * 3 + lv_i * 2 + pk) % len(diy_pal)]
+                        S.block(px, 1.98, g_front + lvl + ph * 0.5 + 0.03, pw, 0.44, ph, 'piece', pcol)
+            # Foreground low service desk, DIY promo pallet & segmented ceiling LEDs
+            S.block(-0.4, 0.95, g_front + 0.46, 2.0, 0.62, 0.92, 'piece', 0x4c5158)
+            S.block(3.4, 0.85, g_front + 0.38, 1.15, 0.85, 0.72, 'oak', 0xa68052)
+            for lx in (-4.4, 0.0, 4.4):
+                S.flat(lx - 1.5, lx + 1.5, 0.5, 1.0, g_front + 3.12, 'lampes', 0xffeccf)
             # Flanking red JARDIN / BATI department boards + stacked garden/timber pallets
             for px, lbl in [(-11.4, 'JARDIN'), (11.4, 'BATI')]:
                 S.block(px, -0.06, g_front + 2.55, 4.0, 0.12, 0.58, 'paint', BRICO_RED)
@@ -1162,14 +1206,21 @@ def build_carnot32(S):
         if not S.low:
             for mx in (-8.5, -6.0, -3.3, -1.4, 1.4, 3.3, 6.0, 8.5):
                 S.block(mx, 0.02, win_z, 0.07, 0.12, win_h, 'iron', CF_DARK)
-            # Bulk wooden shelving inside Graines de Loire + desks in Adecco + mirrors in Hair Box
+            # Bulk wooden shelving inside Graines de Loire + desks in Adecco + framed salon mirrors in Hair Box
             for gx in (-1.6, 0.0, 1.6):
                 S.block(gx, 1.45, g32 + 1.05, 1.25, 0.40, 1.85, 'oak', WARM_WOOD)
-            S.block(-6.0, 1.25, g32 + 0.45, 2.2, 0.70, 0.82, 'piece', 0xc8ccd0)
-            S.block(6.0, 1.75, g32 + 1.45, 1.2, 0.08, 1.4, 'lampes', 0xffe8c6)
-            # Signature grounded wooden plank boardwalk approaching Graines de Loire (Panoramax 133a7e81!)
-            S.block(0.0, -3.2, g32 - 0.02, 1.65, 6.2, 0.16, 'oak', 0x9b8262)
-            S.flat(-8.0, 8.0, 0.4, 0.9, g32 + 2.75, 'lampes', 0xfff0d4)
+            S.block(-6.0, 1.25, g32 + 0.45, 2.2, 0.70, 0.82, 'piece', 0x626870)
+            # Hair Box framed dark reflective mirrors + styling console + salon chairs (no big glowing square!)
+            for hx in (4.8, 7.2):
+                S.block(hx, 1.88, g32 + 1.48, 0.96, 0.06, 1.38, 'iron', 0x202328)
+                S.block(hx, 1.84, g32 + 1.48, 0.84, 0.04, 1.26, 'glass', 0x2d353e)
+                S.block(hx, 1.68, g32 + 0.76, 0.96, 0.30, 0.06, 'oak', WARM_WOOD)
+                S.block(hx, 1.12, g32 + 0.46, 0.52, 0.52, 0.86, 'piece', 0x26292e)
+            # Curbed concrete sidewalk apron along 30-32 west storefront + grounded wooden plank boardwalk
+            S.block(0.0, -1.10, g32 - 0.05, 18.2, 2.2, 0.14, 'beton', 0xb6b2a8, ch=0.03)
+            S.block(0.0, -3.2, g32 - 0.01, 1.65, 6.2, 0.15, 'oak', 0x9b8262)
+            for lx in (-6.0, 0.0, 6.0):
+                S.flat(lx - 1.8, lx + 1.8, 0.45, 0.85, g32 + 2.75, 'lampes', 0xffebd0)
 
     # Adecco red fascia wrap onto the Rue Carnot north corner (u=71..79, v=56.9)
     with S.local(75.5, 56.95, 0.0, pi):
@@ -1199,10 +1250,17 @@ def build_pointp(S):
     S.block(-103.85, 53.05, roof_z - 1.65, 13.4, 2.5, 3.30, 'tray', CF_SILVER)
     S.prism(ccw_xy(RING_POINTP_FULL), roof_z - 0.04, roof_z + 0.04, 'sport', 0x5b5f65, 2)
     S.solid(ccw_xy(RING_POINTP_FULL), toe, parapet_z, 'Point.P Matériaux')
-    S.zone(rectangle(-116.2, -93.8, -18.5, 56.5))
+    # Clear grass/shrubs over the entire Point.P tarmac forecourt & materials yard
+    S.zone(rectangle(-117.5, -65.5, -19.5, 60.5))
+
+    # Paved terrain-conforming tarmac forecourt, yard court & raised concrete sidewalk curb (no building on grass/dirt!)
+    g_fn = S.terrain(-105.0, 54.5)
+    S.paved_pad(-116.5, -93.5, 54.2, 60.5, nu=4, nv=2, mat='sport', col=0x4b4f54, lift=0.03)
+    S.paved_pad(-95.2,  -66.5, -18.5, 56.5, nu=4, nv=8, mat='sport', col=0x4b4f54, lift=0.03)
+    # Raised chamfered concrete showroom sidewalk apron + curb along Point.P north & east entry
+    S.block(-105.0, 55.4, g_fn + 0.01, 21.0, 2.5, 0.16, 'beton', 0xb6b2a8, ch=0.04)
 
     # Rue Carnot North corner frontage (u=-115..-95, v=54.3): bold red/white POINT.P fascia!
-    g_fn = S.terrain(-105.0, 54.5)
     pp_ceil = g_fn + 3.25
     with S.local(-105.0, 54.32, 0.0, pi):
         S.block(0.0, -0.08, parapet_z - 0.58, 20.4, 0.28, 1.25, 'paint', CF_WHITE, ch=0.02)
@@ -1214,20 +1272,42 @@ def build_pointp(S):
         # Recessed trade counter glazing & red entrance canopy cleanly inside recess u=[-110.5..-97.25]
         with S.local(-1.1, 0.0, 0.0):
             S.block(0.0, -1.05, pp_ceil + 0.16, 12.6, 2.20, 0.32, 'paint', POINTP_RED, ch=0.02)
-            S.shop_box(12.2, 2.4, g_fn, pp_ceil, back_col=0x464a50, floor_col=0x3d4146)
-            S.slab(0.0, 0.08, g_fn + 1.60, 12.2, 3.15, 0x2d3944, 'vitrine')
+            S.shop_box(12.2, 2.4, g_fn, pp_ceil, back_col=0x3d4249, floor_col=0x363a40, wall_glow=0x665e52, glow_segs=3)
+            S.slab(0.0, 0.08, g_fn + 1.60, 12.2, 3.15, 0x293540, 'vitrine')
             if not S.low:
                 for mx in span(-6.0, 6.0, 5):
                     S.block(mx, 0.04, g_fn + 1.60, 0.08, 0.12, 3.18, 'iron', CF_DARK)
-                for rx in (-3.6, 0.0, 3.5):
-                    S.block(rx, 1.45, g_fn + 0.95, 2.2, 0.55, 1.85, 'piece', 0xb86238 if rx < 0 else 0x8a9198)
-                S.flat(-5.2, 5.2, 0.4, 1.0, g_fn + 3.05, 'lampes', 0xfff2dc)
+                # Glazed entrance double door + dark rubber mat + stainless pull handles
+                S.flat(-0.2, 2.0, -1.4, 0.2, g_fn + 0.085, 'matte', 0x22252a)
+                for hs in (0.72, 1.08):
+                    S.block(hs, -0.04, g_fn + 1.06, 0.035, 0.06, 0.45, 'iron', 0xc9cdd1)
+                # Lived-in Point.P pro showroom: low trade counter + monitors + slatted tile/wood sample walls + tool racks!
+                S.block(-2.6, 1.25, g_fn + 0.52, 4.6, 0.72, 1.04, 'piece', 0x4b5158)
+                S.block(-2.6, 1.25, g_fn + 1.06, 4.68, 0.78, 0.05, 'oak', 0x9b7a54)
+                for cx in (-3.8, -1.6):
+                    S.block(cx, 1.18, g_fn + 1.28, 0.46, 0.06, 0.32, 'iron', CF_DARK)
+                # Rear material sample display boards (terracotta, timber, stone & slate swatches — no big blank cubes!)
+                for bi, (bx, bcol) in enumerate([(-4.4, 0x94523c), (-2.6, 0x8e7254), (-0.8, 0x767a80), (1.8, 0x5c646d), (3.8, 0x7c6852)]):
+                    S.block(bx, 2.26, g_fn + 1.48, 1.25, 0.10, 1.75, 'iron', 0x2d3238)
+                    for sy in range(3):
+                        S.block(bx, 2.19, g_fn + 0.90 + sy * 0.54, 1.06, 0.06, 0.42, 'piece', mod(bcol, 0.85 + sy * 0.12))
+                # Right-side low palletized building supplies & tool display stand
+                S.block(3.4, 1.25, g_fn + 0.48, 2.4, 0.65, 0.92, 'iron', 0x3b424c)
+                for px, pcol in [(2.6, 0xb85428), (3.4, 0x8c8a84), (4.2, 0x456282)]:
+                    S.block(px, 1.22, g_fn + 1.08, 0.52, 0.42, 0.28, 'piece', pcol)
+                for lx in (-3.6, 0.0, 3.6):
+                    S.flat(lx - 1.3, lx + 1.3, 0.45, 0.95, g_fn + 3.05, 'lampes', 0xffebd0)
+        # Exterior trade yard details along right/west facade wall (stacked pallets & steel protective bollards)
+        if not S.low:
+            for bx in (-8.8, -6.2, 6.2, 8.8):
+                S.lathe(bx, -2.15, [(g_fn - 0.06, 0.065), (g_fn + 0.82, 0.062)], 'paint', YELLOW_SAFE, 8)
+            S.block(7.8, -0.95, g_fn + 0.52, 2.6, 1.25, 0.96, 'oak', 0xa67e50)
     S.ceiling(rectangle(-110.2, -97.4, 54.3, 56.4), pp_ceil, name='Auvent comptoir Point.P')
 
-    # East yard frontage return (u=-94.9, v=39..54) with POINT.P repeat & loading shutter
-    with S.local(-94.95, 46.8, 0.0, pi / 2):
-        S.block(0.0, -0.06, parapet_z - 0.58, 14.8, 0.22, 1.25, 'paint', CF_WHITE)
-        S.block(0.0, -0.08, parapet_z - 1.22, 14.8, 0.24, 0.24, 'paint', POINTP_RED)
+    # East yard frontage return (u=-94.9, v=39.5..54.3) cleanly mitered flush at north corner!
+    with S.local(-94.95, 46.9, 0.0, pi / 2):
+        S.block(0.0, -0.06, parapet_z - 0.58, 14.6, 0.22, 1.25, 'paint', CF_WHITE)
+        S.block(0.0, -0.08, parapet_z - 1.22, 14.6, 0.24, 0.24, 'paint', POINTP_RED)
         S.sign_text('POINT.P', 0.0, -0.20, parapet_z - 0.56, 6.2, 0.56, POINTP_RED, 'paint')
 
     # 2 Covered Timber / Materials Cantilever Sheds (21602287 & 21602285) in south-east yard
@@ -1286,11 +1366,28 @@ def build_parking_context(S):
                 S.block(s * sw * 0.48, 0.0, gs + 0.82, 0.06, sl, 0.10, 'paint', CF_RED)
                 S.block(s * sw * 0.48, 0.0, gs + 0.25, 0.06, sl, 0.08, 'iron', 0x828990)
             if not S.low:
+                # Two unmistakable nested chains of 7 French supermarket shopping trolleys inside exact shelter bounds!
                 for lane_x in (-0.52, 0.52):
-                    for k in range(5):
-                        ty = -1.6 + k * 0.48
-                        S.block(lane_x, ty, gs + 0.62, 0.54, 0.40, 0.48, 'wire', 0xb6bcc2)
-                        S.block(lane_x, ty - 0.18, gs + 0.92, 0.56, 0.04, 0.05, 'paint', CF_RED)
+                    # Continuous nested chrome lower chassis rails + rear upright frames + red push-handles
+                    S.block(lane_x, -0.25, gs + 0.20, 0.54, 2.75, 0.045, 'iron', 0xbac0c6)
+                    for k in range(7):
+                        ty = -1.65 + k * 0.34
+                        # 4 caster wheels + upright rear handle tubes + red handle bar + coin lock
+                        for ws in (-0.23, 0.23):
+                            S.block(lane_x + ws, ty, gs + 0.08, 0.045, 0.09, 0.11, 'matte', 0x202328)
+                            S.block(lane_x + ws, ty - 0.18, gs + 0.56, 0.032, 0.032, 0.72, 'iron', 0xc2c8ce)
+                        # Solid chrome rimmed basket top/bottom + dark child-seat flap + bright red handlebar
+                        S.block(lane_x, ty + 0.12, gs + 0.80, 0.52, 0.62, 0.04, 'iron', 0xc2c8ce)
+                        S.block(lane_x, ty + 0.12, gs + 0.44, 0.44, 0.54, 0.04, 'iron', 0xa6acb2)
+                        for bs in (-0.24, 0.24):
+                            S.block(lane_x + bs, ty + 0.12, gs + 0.62, 0.028, 0.58, 0.36, 'iron', 0xb6bcc2)
+                        S.block(lane_x, ty - 0.08, gs + 0.66, 0.44, 0.05, 0.26, 'paint', CF_DARK)
+                        S.block(lane_x, ty - 0.19, gs + 0.93, 0.56, 0.055, 0.06, 'paint', CF_RED)
+                        S.block(lane_x + 0.14, ty - 0.19, gs + 0.93, 0.09, 0.08, 0.08, 'paint', CF_BLUE)
+                    # Front nose of the lead trolley in the nested chain
+                    S.block(lane_x, 0.85, gs + 0.62, 0.48, 0.04, 0.38, 'iron', 0xc2c8ce)
+                    for ws in (-0.21, 0.21):
+                        S.block(lane_x + ws, 0.78, gs + 0.08, 0.045, 0.09, 0.11, 'matte', 0x202328)
             S.solid(rectangle(-sw * 0.55, sw * 0.55, -sl * 0.55, sl * 0.55), gs - 0.15, gs + sh, sname)
             S.zone(rectangle(-sw * 0.70, sw * 0.70, -sl * 0.70, sl * 0.70))
 

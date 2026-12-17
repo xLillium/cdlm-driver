@@ -1,9 +1,9 @@
 {
   "asset": "landmark_fourchine_lod",
-  "triangles": 3600,
-  "vertices": 2820,
+  "triangles": 3762,
+  "vertices": 3096,
   "minXYZ": [
-    -126.8730239868164,
+    -131.0338134765625,
     -90.4027328491211,
     -0.7615296840667725
   ],
@@ -17,7 +17,7 @@
   ],
   "parts": 18,
   "zeroAreaTriangles": 0,
-  "bytes": 246592,
+  "bytes": 257932,
   "draws": 1,
   "embeddedMaps": 0,
   "position": [
