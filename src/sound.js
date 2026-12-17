@@ -16,7 +16,7 @@ export class SoundStage {
     this.enabled = this.playing = this.fault = false
     this.ctx = this.source = this.mix = null
     this.reset()
-    this.frame = {type: 'drive', canopy: 0, horn: false, deckPhase: null, deckDir: 0}
+    this.frame = {type: 'drive', car: 'rive', canopy: 0, horn: false, deckPhase: null, deckDir: 0}
     this.footstep = {}
     this.deckInfo = {phase: 0, dir: 0}
     this.car = null
@@ -118,6 +118,7 @@ export class SoundStage {
     const {car, cam, walk, stage, model, net} = game, f = this.frame
     this.car = car
     const park = walk.active, cabin = !!car.cockpit
+    f.car = car.id
     f.speed = park ? 0 : Math.abs(car.speed)
     f.wheelbase = car.car.base
     f.throttle = car.throttle

@@ -1,4 +1,5 @@
 import {Motor} from './motor.js'
+import {ClioMotor} from './clio-motor.js'
 import {Horn} from './horn.js'
 import {Road} from './road.js'
 import {Strikes} from './strikes.js'
@@ -10,17 +11,21 @@ import {spatialVoices} from './sources.js'
 export class DriveSynth {
   constructor(rate) {
     this.motor = new Motor(rate)
+    this.clio = new ClioMotor(rate)
     this.horn = new Horn(rate)
     this.road = new Road(rate)
     this.strikes = new Strikes(rate)
     this.weather = new Weather(rate)
     this.sources = spatialVoices(rate)
     this.active = false
+    this.isClio = false
   }
   message(data) {
     switch (data.type) {
       case 'drive':
-        this.motor.set(data)
+        this.isClio = data.car === 'clio'
+        if (this.isClio) this.clio.set(data)
+        else this.motor.set(data)
         this.horn.set(data)
         this.road.set(data)
         this.weather.set(data)
@@ -32,8 +37,13 @@ export class DriveSynth {
         break
       case 'hit':
         if (!this.active) return
-        if (data.kind === 'shift') this.motor.shift(data.power)
-        this.strikes.hit(data.kind, data.power, data.pan)
+        if (data.kind === 'shift') {
+          if (this.isClio) this.clio.shift(data.power)
+          else this.motor.shift(data.power)
+          this.strikes.hit(this.isClio ? 'clioShift' : 'shift', data.power, data.pan)
+        } else {
+          this.strikes.hit(data.kind, data.power, data.pan)
+        }
         break
       case 'horn':
         if (!data.on) this.horn.clear()
@@ -47,7 +57,8 @@ export class DriveSynth {
   }
   render(out) {
     if (!this.active) return
-    this.motor.render(out[0][0], out[0][1])
+    if (this.isClio) this.clio.render(out[0][0], out[0][1])
+    else this.motor.render(out[0][0], out[0][1])
     this.horn.add(out[0][0], out[0][1])
     this.road.render(out[1][0], out[1][1])
     this.strikes.add(out[1][0], out[1][1])

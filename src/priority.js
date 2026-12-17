@@ -165,6 +165,13 @@ function conflict(control,q,d){
   if(control.rule==='left'&&id===171599787)return true
   if(control.rule==='levée'&&(id===171599787||id===1297372556))return true
   if(control.rule==='ring'&&way?.ring)return true
+  // At a stop, a car rounding a bend can cross our path even when its
+  // current heading points clear of the junction. Use the same time horizon.
+  if(control.kind==='stop'&&d<5&&q.route&&q.speed>1){
+    const end=q.s+q.speed*3.2
+    const n=q.route.nearest(control.x,control.z,q.s,end,nearScratch)
+    if(n.dist<3.3&&n.s>q.s&&n.s<=end)return true
+  }
   if(Math.abs(across)>3.3)return false
   if(delta>2.65&&Math.abs(across)>1.67)return false
   return d>2.8||forward<7
