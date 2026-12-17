@@ -17,9 +17,10 @@ const base=attribute('coachColor','vec3')
 const emission=attribute('lampColor','vec3')
 const bodyColor=mix(base,paint,input.z)
 const signalMask=smoothstep(-.35,.35,signal.y)
-const signalGain=signal.x.lessThan(-.5).select(lamps.z,signal.x.greaterThan(.5).select(lamps.w,float(0))).mul(signalMask)
+const signalLevel=signal.x.lessThan(-.5).select(lamps.z,signal.x.greaterThan(.5).select(lamps.w,float(0)))
+const signalGain=signalLevel.mul(signalMask)
 const baseLight=emission.mul(mix(lamps.x,lamps.y,input.w))
-const signalLight=mix(baseLight,vec3(1,.34,.016).mul(signalGain),signalGain.clamp(0,1))
+const signalLight=mix(baseLight,vec3(1,.09,0).mul(signalGain),signalLevel.clamp(0,1).mul(signalMask))
 const local=Fn(()=>{
   // The paint, glass and lamps enter after the skinning step. Their
   // coordinates are already body-local. Avoid a world-space round trip.
@@ -47,7 +48,7 @@ function join(parts,gpu=false){
   let headMinX=Infinity,headMaxX=-Infinity,tailMinX=Infinity,tailMaxX=-Infinity,tailMinY=Infinity,tailMaxY=-Infinity
   if(gpu)for(const p of parts){
     const a=p.geometry.attributes,name=p.material.name
-    if(a.color&&!p.material.emissiveIntensity){
+    if(a.color&&name!=='Headlamp'&&name!=='Brake'&&name!=='Paint'){
       for(let i=0;i<a.position.count;i++){
         if(swatch.fromBufferAttribute(a.color,i).getHex()===0xfa973a){hasAmber=true;break}
       }
@@ -157,8 +158,8 @@ export function trafficFinish(model,stage){
     f.userData.lamps.set(
       front.material.emissiveIntensity,
       stop.material.emissiveIntensity,
-      s?s.left*3.8:0,
-      s?s.right*3.8:0
+      s?s.left*2.3:0,
+      s?s.right*2.3:0
     )
   }
   skin.parent.add(batch)

@@ -210,26 +210,36 @@ test('WebGPU trafficFinish builds balanced left/right indicator masks on all 4 t
     assert.ok(fin,`WebGPU trafficFinish failed for ${id}`)
     const sig=fin.batch.geometry.getAttribute('lampSignal')
     const pos=fin.batch.geometry.getAttribute('position')
+    const lamp=fin.batch.geometry.getAttribute('lampColor')
+    const finAttr=fin.batch.geometry.getAttribute('coachFinish')
     assert.ok(sig,`WebGPU ${id} missing lampSignal attribute`)
-    let leftLit=0,rightLit=0,chmslLit=0,plateLit=0
+    let fl=0,fr=0,rl=0,rr=0,chmslLit=0,plateLit=0,cityBrakeLit=0,fogLit=0
     for(let i=0;i<sig.count;i++){
       const side=sig.getX(i),zone=sig.getY(i)
       if(zone>.35&&Math.abs(side)>.5){
-        if(side<0)leftLit++; else rightLit++
-        const px=-pos.getZ(i),py=pos.getY(i)
+        const px=-pos.getZ(i),py=pos.getY(i),pz=pos.getX(i)
+        if(pz<0&&side<0)fl++
+        else if(pz<0&&side>0)fr++
+        else if(pz>=0&&side<0)rl++
+        else rr++
         if(Math.abs(px)<.35&&py>1.2)chmslLit++
         if(Math.abs(px)<.2)plateLit++
+        if(pz<0&&py<.48)fogLit++
+        if(id==='city'&&(lamp.getX(i)>0||finAttr.getW(i)>0))cityBrakeLit++
       }
     }
-    assert.ok(leftLit>0&&rightLit>0&&leftLit===rightLit,`${id} must have symmetric L/R indicator verts (L=${leftLit}, R=${rightLit})`)
+    assert.ok(fl>0&&fr>0&&fl===fr,`${id} must have symmetric front L/R indicator verts (FL=${fl}, FR=${fr})`)
+    assert.ok(rl>0&&rr>0&&rl===rr,`${id} must have symmetric rear L/R indicator verts (RL=${rl}, RR=${rr})`)
     assert.equal(chmslLit,0,`${id} must never blink CHMSL`)
     assert.equal(plateLit,0,`${id} must never blink license plate`)
+    assert.equal(fogLit,0,`${id} must never blink low fog lamps`)
+    assert.equal(cityBrakeLit,0,'city must blink dedicated upper AMBER lenses, never lower Brake/Headlamp')
     model.update({signal:-1,blink:1,lights:false,brake:0},1/60)
     fin.batch.onBeforeRender()
-    assert.ok(fin.batch.material.userData.lamps.z>3&&fin.batch.material.userData.lamps.w===0)
+    assert.ok(fin.batch.material.userData.lamps.z>1.8&&fin.batch.material.userData.lamps.z<2.8&&fin.batch.material.userData.lamps.w===0)
     model.update({signal:1,blink:1,lights:false,brake:0},1/60)
     fin.batch.onBeforeRender()
-    assert.ok(fin.batch.material.userData.lamps.w>3&&fin.batch.material.userData.lamps.z===0)
+    assert.ok(fin.batch.material.userData.lamps.w>1.8&&fin.batch.material.userData.lamps.w<2.8&&fin.batch.material.userData.lamps.z===0)
     fin.dispose()
   }
   }finally{globalThis.document=origDoc}
