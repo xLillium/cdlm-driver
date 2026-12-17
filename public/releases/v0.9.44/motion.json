@@ -1,0 +1,27 @@
+[
+  {
+    "file": "view1.mp4",
+    "fps": 30,
+    "caption": "Follow a return from one end of the court to the other."
+  },
+  {
+    "file": "view2.mp4",
+    "fps": 30,
+    "caption": "Follow the ramp from the car park towards the pool entrance."
+  },
+  {
+    "file": "view3.mp4",
+    "fps": 30,
+    "caption": "Look through the posts as the walkers come in from the rain."
+  },
+  {
+    "file": "view4.mp4",
+    "fps": 30,
+    "caption": "Watch the shopper reach the parked car and lift the bag."
+  },
+  {
+    "file": "view5.mp4",
+    "fps": 30,
+    "caption": "Move across the square to see both shopfronts and the recessed displays."
+  }
+]

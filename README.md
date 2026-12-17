@@ -32,6 +32,8 @@ In the Clio, press **C** twice for the cockpit. Hold **I** to glance at the five
 
 **Sunday in town.** Choose [Marché du dimanche](https://cdlm-driver.vercel.app/?place=marche) on WebGPU and press **F** to walk between the stalls. Leave by the library, follow the path to the mairie and watch the crossing on Rue Thiers. Select **Les Halles** on the map to return to the everyday square. [Watch the town wake up](https://cdlm-driver.vercel.app/releases/?v=v0.9.43&scene=1&motion=1).
 
+**By the water.** Watch a rally at [Tennis du lac](https://cdlm-driver.vercel.app/?place=tennis), then press **G** for rain and follow the walkers to the [wooden shelter](https://cdlm-driver.vercel.app/?place=preau). On the way home, look for shoppers carrying groceries at [Carrefour](https://cdlm-driver.vercel.app/?place=carrefour) and the [optician’s shop](docs/brosse.md) opposite the château.
+
 Click a photo to start nearby. These are in-game captures from v0.9.38.
 
 | [![RIVE 37 GT crossing the Loire between the stone towers at sunset](docs/images/pont-suspendu.webp)](https://cdlm-driver.vercel.app/?place=bridge&evening) | [![Sunlight through the trees on the bend along Allée du Lac](docs/images/allee-du-lac.webp)](https://cdlm-driver.vercel.app/?place=lake) |
