@@ -49,6 +49,7 @@ export class WetDepth{
     this.a=a.dst;this.b=b.dst
     stage.optics.kernels.push(a.kernel,b.kernel)
     this.size=uniform(new Vector2())
+    this.offset=view.jitter?.xy
     const draw=image.updateBefore.bind(image)
     image.updateBefore=frame=>{
       draw(frame)
@@ -85,9 +86,12 @@ export class WetDepth{
     const level=int(1).toVar()
     Loop({start:int(0),end:int(64),condition:'<'},()=>{
       const q=at.add(delta.mul(t)).toVar()
-      If(abs(q.x.sub(.5)).max(abs(q.y.sub(.5))).greaterThan(.5).or(t.greaterThan(1)),()=>{Break()})
+      // sceneAt samples q minus the camera offset. Cross exactly those
+      // raster cells, in the live viewport, while keeping the ray in q.
+      const raster=this.offset?q.sub(this.offset):q
+      If(raster.lessThan(0).any().or(raster.greaterThanEqual(1).any()).or(t.greaterThan(1)),()=>{Break()})
       const pitch=level.equal(2).select(16,level.equal(1).select(4,1))
-      const here=q.mul(this.size)
+      const here=raster.mul(this.size)
       const cell=here.div(pitch).floor()
       const exit=cell.add(forward).mul(pitch).sub(here).mul(inv)
       const next=t.add(exit.x.min(exit.y).max(0)).add(eps).min(1.00001).toVar()
