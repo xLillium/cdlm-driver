@@ -1,9 +1,9 @@
 {
   "asset": "landmark_fourchine",
-  "triangles": 38721,
-  "vertices": 30591,
+  "triangles": 39629,
+  "vertices": 31503,
   "minXYZ": [
-    -131.0338134765625,
+    -130.93434143066406,
     -95.34544372558594,
     -0.7615296840667725
   ],
@@ -32,7 +32,7 @@
   ],
   "parts": 19,
   "zeroAreaTriangles": 0,
-  "bytes": 8849940,
+  "bytes": 8934592,
   "draws": 16,
   "embeddedMaps": 24,
   "position": [
@@ -57,7 +57,7 @@
     21602287,
     21602285
   ],
-  "solids": 34,
+  "solids": 36,
   "walkPlanes": 3,
   "ceilings": 8,
   "modelNotes": "Zone commerciale de la Fourchine / ZI Sud (Rue Carnot) : Carrefour Market (26 Rue Carnot, rotonde vitrée et Drive), station-service 24/24 (auvent courbe, pompes détaillées, totem rouge, portique lavage et parc gaz), galerie commerciale (12–24 : Le Garden, Krys, Amplifon, MG Styl’Dog, Nath’n Hair), Mr. Bricolage (28), pavillon 30–32 (Adecco, Graines de Loire, Hair Box) et Point.P (8). Emprises IGN BD TOPO, altimétrie LiDAR HD, sol grade.npy et références Panoramax (atchisson, oct. 2026).",

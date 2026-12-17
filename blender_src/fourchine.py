@@ -289,15 +289,33 @@ class Fourchine(Quartier):
             if math.dist(a, b) > 0.005:
                 self.beam(a, b, radius * 2.0, mat, col, sides=6)
 
-    def paved_pad(self, u0, u1, v0, v1, nu=4, nv=4, mat='sport', col=0x4b4f54, lift=0.03):
-        """Terrain-conforming paved apron sampling grade.npy at every grid vertex."""
+    def paved_pad(self, u0, u1, v0, v1, nu=4, nv=4, mat='sport', col=0x5c6066, lift=0.05, feather=0.0):
+        """Terrain-conforming paved apron sampling grade.npy at every grid vertex.
+        When feather > 0, adds a gentle sloped outer skirt tapering smoothly from +lift
+        down to -0.025 m underneath the surrounding grade (zero hard step across drives).
+        """
+        if feather > 0.0:
+            us = [u0 - feather] + list(span(u0, u1, nu)) + [u1 + feather]
+            vs = [v0 - feather] + list(span(v0, v1, nv)) + [v1 + feather]
+            nu_t, nv_t = len(us) - 1, len(vs) - 1
+            pts = []
+            for j, v in enumerate(vs):
+                row = []
+                for i, u in enumerate(us):
+                    on_edge = (i == 0 or i == nu_t or j == 0 or j == nv_t)
+                    dz = -0.025 if on_edge else lift
+                    row.append((u, v, self.terrain(u, v) + dz))
+                pts.append(row)
+            for j in range(nv_t):
+                for i in range(nu_t):
+                    self.quad(pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i], mat, col)
+            return
         us = span(u0, u1, nu)
         vs = span(v0, v1, nv)
         pts = [[(u, v, self.terrain(u, v) + lift) for u in us] for v in vs]
         for j in range(nv):
             for i in range(nu):
                 self.quad(pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i], mat, col)
-        # Grounded perimeter edge skirts (-0.20 m) so apron never looks paper-thin at grade breaks
         drop = 0.20
         for i in range(nu):
             a, b = pts[0][i], pts[0][i + 1]
@@ -1312,12 +1330,14 @@ def build_pointp(S):
     # Clear grass/shrubs over the entire Point.P tarmac forecourt & materials yard
     S.zone(rectangle(-117.5, -65.5, -19.5, 60.5))
 
-    # Paved terrain-conforming tarmac forecourt, yard court & raised concrete sidewalk curb (dense grid = zero ground bleed!)
+    # Feathered terrain-conforming tarmac yard & forecourt (aligned flush taper along v=55.8 — zero step or notch!)
     g_fn = S.terrain(-105.0, 54.5)
-    S.paved_pad(-116.5, -93.5, 54.2, 60.5, nu=6, nv=2, mat='sport', col=0x4b4f54, lift=0.07)
-    S.paved_pad(-95.2,  -66.5, -18.5, 56.5, nu=8, nv=14, mat='sport', col=0x4b4f54, lift=0.08)
-    # Raised chamfered concrete showroom sidewalk apron + curb along Point.P north & east entry
-    S.block(-105.0, 55.4, g_fn + 0.04, 21.0, 2.5, 0.18, 'beton', 0xb6b2a8, ch=0.04)
+    S.paved_pad(-115.4, -94.0, 54.0, 55.2, nu=6, nv=2, mat='sport', col=0x60646a, lift=0.045, feather=2.6)
+    S.paved_pad(-94.8,  -64.2, -17.5, 52.8, nu=10, nv=16, mat='sport', col=0x60646a, lift=0.095, feather=3.0)
+    # Low chamfered concrete showroom sidewalk apron flush along Point.P north entry (no thick overhanging step)
+    S.block(-105.0, 55.3, g_fn + 0.02, 20.6, 2.2, 0.10, 'beton', 0xb6b2a8, ch=0.03)
+    # Clean silver corner trim pilaster closing the NE vitrine return cleanly
+    S.block(-97.15, 53.05, 0.5 * (g_fn + roof_z - 3.2), 0.24, 2.4, roof_z - 3.2 - g_fn + 0.2, 'tray', CF_SILVER)
 
     # Rue Carnot North corner frontage (u=-115..-95, v=54.3): bold red/white POINT.P fascia!
     pp_ceil = g_fn + 3.25
@@ -1368,6 +1388,51 @@ def build_pointp(S):
         S.block(0.0, -0.06, parapet_z - 0.58, 14.6, 0.22, 1.25, 'paint', CF_WHITE)
         S.block(0.0, -0.08, parapet_z - 1.22, 14.6, 0.24, 0.24, 'paint', POINTP_RED)
         S.sign_text('POINT.P', 0.0, -0.20, parapet_z - 0.56, 6.2, 0.56, POINTP_RED, 'paint')
+
+    # Authentic Point.P east yard elevation (u=-94.9, v=-16..39): plinth, pilasters, loading bays & rain hood (0 new lights!)
+    with S.local(-94.92, 12.0, 0.0, pi / 2):
+        g_ey = S.terrain(-94.9, 12.0)
+        S.block(0.0, -0.02, g_ey + 0.34, 54.0, 0.14, 0.85, 'beton', CF_PLINTH)
+        if not S.low:
+            for py in span(-26.0, 26.0, 9):
+                S.block(py, -0.04, 0.5 * (g_ey + roof_z), 0.16, 0.12, roof_z - g_ey, 'iron', CF_SLATE)
+            # 2 Industrial yard loading shutters (v=27 -> x=-15, v=9 -> x=+3) with rubber seals, rain hood & bollards
+            for bx, hood in [(-15.0, True), (3.0, False)]:
+                for rs in (-2.05, 2.05):
+                    S.block(bx + rs, -0.08, g_ey + 2.15, 0.22, 0.18, 4.15, 'matte', 0x202328)
+                S.block(bx, -0.08, g_ey + 4.18, 4.30, 0.18, 0.22, 'matte', 0x202328)
+                S.block(bx, -0.02, g_ey + 2.10, 3.85, 0.14, 4.05, 'iron', 0x525962)
+                for sl in range(1, 8):
+                    S.slab(bx, -0.10, g_ey + sl * 0.52, 3.65, 0.028, 0x2b2e33, 'matte')
+                for bs in (-2.25, 2.25):
+                    S.block(bx + bs, -0.35, g_ey + 0.52, 0.16, 0.16, 1.05, 'paint', YELLOW_SAFE)
+                if hood:
+                    S.block(bx, -0.78, g_ey + 4.46, 5.4, 1.45, 0.16, 'iron', CF_SLATE)
+                    S.block(bx, -1.52, g_ey + 4.46, 4.8, 0.05, 0.36, 'paint', POINTP_RED)
+                    S.sign_text('ENLEVEMENT MATERIAUX', bx, -1.56, g_ey + 4.46, 4.2, 0.20, CF_WHITE, 'paint')
+
+    # Authentic Point.P east yard perimeter storage (u=-66..-69, v=6..38, >18 m clear of drive way 493706701!)
+    if not S.low:
+        # 3 Precast concrete aggregate storage U-bunkers (sand / gravel / crushed stone) hugging Galerie rear wall
+        g_bk = S.terrain(-66.5, 30.0)
+        for bi, (bv, hcol) in enumerate([(35.5, 0xc9b486), (30.5, 0x9b9890), (25.5, 0x7b7d80)]):
+            S.block(-66.2, bv + 2.4, g_bk + 0.95, 3.6, 0.24, 1.85, 'beton', 0x96938b)
+            if bi == 2:
+                S.block(-66.2, bv - 2.4, g_bk + 0.95, 3.6, 0.24, 1.85, 'beton', 0x96938b)
+            S.block(-64.5, bv, g_bk + 0.95, 0.26, 4.8, 1.85, 'beton', 0x96938b)
+            # Sloped granular aggregate mound inside each bunker
+            S.prism([(-67.6, g_bk + 0.12), (-64.6, g_bk + 0.12), (-64.6, g_bk + 1.45), (-65.8, g_bk + 1.38)],
+                    bv - 2.2, bv + 2.2, 'matte', hcol, 1)
+        S.solid(rectangle(-68.1, -64.3, 23.0, 38.0), g_bk - 0.2, g_bk + 1.9, 'Casiers granulats Point.P')
+        # Neat row of palletized bricks, concrete blocks & bagged mortar south of bunkers (u=-66.8, v=8..21)
+        g_pl = S.terrain(-66.8, 14.5)
+        for pv, pcol, h_st in [
+            (20.0, 0xa8553b, 1.15), (17.2, 0x8e9296, 1.25), (14.4, 0x456892, 1.05),
+            (11.6, 0xa8553b, 1.15), ( 8.8, 0xb88f5a, 1.30),
+        ]:
+            S.block(-66.8, pv, g_pl + 0.12, 2.2, 2.1, 0.14, 'oak', 0x9c7b52)
+            S.block(-66.8, pv, g_pl + 0.18 + h_st * 0.5, 2.0, 1.9, h_st, 'piece', pcol)
+        S.solid(rectangle(-68.0, -65.6, 7.6, 21.2), g_pl - 0.2, g_pl + 1.6, 'Palettes matériaux Point.P')
 
     # 2 Covered Timber / Materials Cantilever Sheds (21602287 & 21602285) in south-east yard
     S.section('06 · Point.P (8 Rue Carnot)', 'Racks couverts et cour matériaux')
