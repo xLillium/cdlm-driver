@@ -5,8 +5,8 @@ import {meadowMaterial} from './terrain.js'
 import {archiveBytes} from './archive.js'
 import {geometryParts,SurfaceIndex} from './contact.js'
 
-const revisions=typeof __STREET_ASSETS__==='undefined'?{}:__STREET_ASSETS__
-export const url=path=>import.meta.env.BASE_URL+path+(revisions[path]?'?v='+revisions[path]:'')
+import {url} from './asset-url.js'
+
 const decoder=new TextDecoder()
 export async function compressed(file,json=false,folder){
   const wide=import.meta.env.DEV&&new URLSearchParams(location.search).has('wide')

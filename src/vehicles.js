@@ -13,6 +13,7 @@ import { dressRive } from './rive-craft.js'
 import { tyreContact } from './vehicle_contact.js'
 import { CARS, DEFAULT_CAR } from './driving.js'
 import { kerbContact } from './kerb-contact.js'
+import { url } from './asset-url.js'
 
 const V = THREE.Vector3
 const { clamp } = THREE.MathUtils
@@ -524,7 +525,7 @@ export async function loadVehicles({ explore = false, player = DEFAULT_CAR } = {
   else for (const id of Object.keys(specs)) names.push(id, id + '_lod')
   if (names.includes('rive')) names.push('rive_cabin')
   const entries = await Promise.all(names.map(async key => {
-    const { scene } = await loader.loadAsync('./assets/' + vehicleAsset(key) + '.glb')
+    const { scene } = await loader.loadAsync(url('assets/' + vehicleAsset(key) + '.glb'))
     return [key, scene]
   }))
   return vehicleFactory(Object.fromEntries(entries), player)

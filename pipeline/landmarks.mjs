@@ -79,15 +79,18 @@ export function landmarkDelivery(){
     name:'langeais-landmarks',
     config(config,{command}){
       if(command!=='build')return
-      // The frontage shader and its two projections have to agree with
-      // the UVs in the GLB. Keep unchanged files in the browser cache.
-      // Shared Blender images already carry their own content digest.
+      // The world manifest chooses which models to request. A cached manifest
+      // can silently remove whole districts even if the new models are live.
+      // Version each input independently so unchanged files stay reusable.
+      // Shared Blender images already carry their own digest in the filename.
       const root=resolve(config.root??'.',config.publicDir??'public')
       const revisions={}
-      for(const path of ['assets/landmark_gambetta.glb','map/lamplight.bin.gz',
-        'textures/logis.webp','textures/reflets.webp','map/land.bin.gz',
-        ...['calade','ruban','fonte'].flatMap(label=>['','-n','-r'].map(suffix=>'textures/'+label+suffix+'.webp'))]){
-        revisions[path]=createHash('sha256').update(readFileSync(join(root,path))).digest('hex').slice(0,16)
+      for(const dir of ['map','assets','textures']){
+        for(const name of readdirSync(join(root,dir)).sort()){
+          if(!/\.(?:gz|glb|webp|png)$/.test(name))continue
+          const path=dir+'/'+name
+          revisions[path]=createHash('sha256').update(readFileSync(join(root,path))).digest('hex').slice(0,16)
+        }
       }
       return {define:{__STREET_ASSETS__:JSON.stringify(revisions)}}
     },

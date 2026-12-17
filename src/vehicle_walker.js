@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js'
 import { clamp, damp, mix, random, smooth, TAU } from './math.js'
+import { url } from './asset-url.js'
 
 const V = THREE.Vector3
 const Q = THREE.Quaternion
@@ -432,6 +433,6 @@ export async function loadWalker() {
   const loader = new GLTFLoader()
   const keys = ['walker', 'local_a', 'local_b', 'local_c', 'local_d', 'local_e', 'local_f']
   const models = await Promise.all(keys.map(async key =>
-    (await loader.loadAsync('./assets/vehicle_' + key + '.glb')).scene))
+    (await loader.loadAsync(url('assets/vehicle_' + key + '.glb'))).scene))
   return walkerFactory(models)
 }

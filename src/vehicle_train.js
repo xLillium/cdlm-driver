@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js'
+import { url } from './asset-url.js'
 
 const V = THREE.Vector3
 const Q = THREE.Quaternion
@@ -322,6 +323,6 @@ export function trainFactory(template) {
  * left or +1 right facing increasing chainage even for a reverse service.
  */
 export async function loadTrain() {
-  const asset = await new GLTFLoader().loadAsync('./assets/vehicle_train.glb')
+  const asset = await new GLTFLoader().loadAsync(url('assets/vehicle_train.glb'))
   return trainFactory(asset.scene)
 }
