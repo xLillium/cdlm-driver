@@ -3,10 +3,12 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import * as T from 'three/webgpu'
+import {bool,positionLocal,vec4} from 'three/tsl'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {nursery} from '../src/foliage-craft.js'
 import {canopyNormals} from '../src/foliage-shading.js'
-import {packJoints} from '../src/woodland.js'
+import {canopyDepth,packJoints} from '../src/woodland.js'
+import {STREET_LAYER} from '../src/survey.js'
 import {Wind} from '../src/wind.js'
 import {stationCedars} from '../src/planting.js'
 import {kioskDisplay,markCivic} from '../src/civic-craft.js'
@@ -25,6 +27,41 @@ async function library(name){
   }))
   return (await loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')).scene
 }
+
+test('leaf depth shares coverage and transforms, stays behind the colour surface and never enters reflections',()=>{
+  const m=new T.MeshStandardNodeMaterial({side:T.DoubleSide,vertexColors:true,
+    alphaTest:.395,alphaToCoverage:true})
+  m.positionNode=positionLocal
+  m.colorNode=vec4(1)
+  m.maskNode=bool(true)
+  const frame=new T.MeshStandardNodeMaterial()
+  const g=new T.PlaneGeometry()
+  const make=material=>new T.InstancedMesh(g,material,12)
+  const first=make(m),second=make(m),bark=make(frame)
+  first.setColorAt(0,new T.Color())
+  first.count=3
+  first.intersectsFrustum=f=>f.inView
+  canopyDepth([first,second,bark],m)
+  const z=first.canopyDepth
+  assert.equal(z.parent,first)
+  assert.equal(z.count,3)
+  assert.equal(z.geometry,g)
+  assert.equal(z.instanceMatrix,first.instanceMatrix)
+  assert.equal(z.instanceColor,first.instanceColor)
+  assert.equal(z.material,second.canopyDepth.material)
+  assert.equal(z.material.contextNode.value.invariant,true)
+  for(const key of ['positionNode','colorNode','maskNode','contextNode'])assert.equal(z.material[key],m[key])
+  assert.equal(bark.children.length,0)
+  assert.equal(z.layers.mask,1<<STREET_LAYER)
+  assert.equal(z.castShadow,false)
+  assert.equal(z.material.colorWrite,false)
+  assert.ok(z.material.polygonOffset&&z.material.polygonOffsetUnits>0)
+  assert.ok(z.material.alphaToCoverage&&z.material.alphaTest>m.alphaTest)
+  assert.equal(z.intersectsFrustum({inView:false}),false)
+  assert.equal(z.intersectsFrustum({inView:true}),true)
+  m.visible=false
+  assert.equal(z.intersectsFrustum({inView:true}),false)
+})
 
 test('all twenty woodland streams share their branch pivots and fit the instance vertex budget',async()=>{
   const root=await library('woodland')

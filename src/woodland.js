@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {attribute,float,normalViewGeometry} from 'three/tsl'
+import {attribute,context,float,normalViewGeometry} from 'three/tsl'
 import {loadModel,compressed,tex} from './assets.js'
 import {clamp} from './math.js'
 import {brushHeight,crownTiles,FADE,GroundLayer,MARGIN,sprays,treeForm} from './thicket.js'
@@ -7,6 +7,7 @@ import {PlantLight,canopyNormals,shadeLeaves} from './foliage-shading.js'
 import {bakeImpostors,brushQuad,octahedralImpostor} from './impostor-craft.js'
 import {Topiary,shadeBark,needleAtlas} from './foliage-craft.js'
 import {Grass} from './grass.js'
+import {STREET_LAYER} from './survey.js'
 
 const palette=[[.944,.98,.916],[.86,.94,.87],[.832,.894,.938],[.947,.965,.76],[.712,.813,.795]]
 // Estimated summer pigments for spreading oak, poplar, willow, ash and pine.
@@ -46,8 +47,44 @@ function write(m,x,y,z,yaw,w,h,depth,tint,k,start,end,warmth=0){
   m.instanceColor.setXYZ(i,tint[0]*k*(1+warmth),tint[1]*k,tint[2]*k*(1-warmth))
   return true
 }
+// The interiors of overlapping sprays can reject hidden lighting before
+// the colour pass. Share coverage, wind, LOD and live instance buffers.
+// Inset the cutout and push depth away from the eye so a rounding difference
+// cannot reject the visible leaf. The original colour pass owns every edge.
+export function canopyDepth(district,foliage,thorns,shoots){
+  const materials=new Map()
+  for(const source of district){
+    const m=source.material
+    if(m!==foliage&&m!==thorns&&m!==shoots)continue
+    if(!materials.has(m)){
+      const depth=new T.MeshBasicNodeMaterial({side:m.side,fog:false,colorWrite:false,
+        vertexColors:m.vertexColors,alphaTest:m.alphaTest+.035,alphaToCoverage:true,
+        polygonOffset:true,polygonOffsetUnits:16})
+      // Both vertex programs must agree on clip position, including on Metal.
+      depth.contextNode=m.contextNode=context({...m.contextNode?.value,invariant:true})
+      depth.positionNode=m.positionNode
+      depth.colorNode=m.colorNode
+      depth.maskNode=m.maskNode
+      materials.set(m,depth)
+    }
+    const mesh=new T.InstancedMesh(source.geometry,materials.get(m),0)
+    mesh.name='Feuillage · profondeur'
+    mesh.instanceMatrix=source.instanceMatrix
+    mesh.instanceColor=source.instanceColor
+    mesh.count=source.count
+    mesh.matrixAutoUpdate=false
+    mesh.layers.set(STREET_LAYER)
+    mesh.renderOrder=-.25
+    mesh.intersectsFrustum=f=>source.material===m&&m.visible&&
+      (!source.frustumCulled||source.intersectsFrustum(f))
+    source.add(mesh)
+    source.canopyDepth=mesh
+  }
+}
+
 function finish(m){
   m.visible=m.count>0
+  if(m.canopyDepth)m.canopyDepth.count=m.count
   if(!m.visible)return
   for(const a of [m.instanceMatrix,m.instanceColor,m.geometry.attributes.plantRange]){
     if(!a)continue
@@ -208,6 +245,7 @@ export class Woodland {
     }))
     this.topiary=new Topiary(this,shoots)
     this.district.push(this.topiary.mesh)
+    if(this.stage.renderer.reversedDepthBuffer)canopyDepth(this.district,this.foliage,this.thorns,shoots)
     this.cover=new Grass(this.stage,this.net)
     this.parts.push(...this.cover.parts)
   }
