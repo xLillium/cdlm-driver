@@ -15,7 +15,9 @@ fn posterReturn(head:u32,areas:u32,P:vec3f,N:vec3f)->vec3f{
     let info=practicals.value[id+3u];
     if(info.w> -1.||!practicalVisible(info.x,-delta,d2)){continue;}
     let fall=(1.-smoothstep(.71,info.w*info.w,d2))*(.32+.68*saturate(N.y));
-    light+=practicals.value[id+2u].rgb*(.138*fall);
+    // Let the printed dye, including the amber case, colour the footing.
+    // Keep the receiver cone, occlusion and surveyed reach unchanged.
+    light+=practicals.value[id+2u].rgb*(.181*fall);
   }
   return light;
 }`,[visible])

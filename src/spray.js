@@ -174,7 +174,11 @@ function curtain(stage,mat,base,jet,roll,forward,out,force){
       const toZ=stage.renderer.logarithmicDepthBuffer?logarithmicDepthToViewZ:perspectiveDepthToViewZ
       opacity=opacity.mul(smoothstep(0,.068,positionView.z.sub(toZ(z,cameraNear,cameraFar))))
     }
-    return vec4(shade.rgb,opacity)
+    // A fast bead close to the chase lens occupies more than one pixel
+    // over the shutter. Feather its edges without dimming the central jet.
+    const corner=smoothstep(.24,.47,screenUV.x.sub(.5).abs()).mul(smoothstep(.67,.97,screenUV.y))
+    const soften=corner.mul(smoothstep(7,25,abs(speed))).mul(film.select(0,.42))
+    return vec4(shade.rgb,opacity.mul(a.oneMinus().mul(soften).oneMinus()))
   })()
   return mat
 }
