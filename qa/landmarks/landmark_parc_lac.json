@@ -1,0 +1,48 @@
+{
+  "asset": "landmark_parc_lac",
+  "triangles": 15229,
+  "vertices": 12598,
+  "minXYZ": [
+    -22.4600887298584,
+    -41.45258331298828,
+    -0.6862631440162659
+  ],
+  "maxXYZ": [
+    38.31516647338867,
+    90.48607635498047,
+    6.926000118255615
+  ],
+  "materials": [
+    "Val de Loire | Paint",
+    "Val de Loire | Mailles",
+    "Val de Loire | Enrobe",
+    "Val de Loire | Beton",
+    "Val de Loire | Matte",
+    "Val de Loire | Chene",
+    "Val de Loire | Crepi",
+    "Val de Loire | Bacacier",
+    "Val de Loire | Iron",
+    "Val de Loire | Glass",
+    "Val de Loire | Ardoise",
+    "Val de Loire | Buis",
+    "Val de Loire | Rameaux"
+  ],
+  "parts": 8,
+  "zeroAreaTriangles": 0,
+  "bytes": 9694340,
+  "draws": 13,
+  "embeddedMaps": 27,
+  "position": [
+    992.95,
+    40,
+    -514.0
+  ],
+  "buildings": [
+    329311,
+    329312
+  ],
+  "solids": 31,
+  "walkPlanes": 4,
+  "modelNotes": "Camping du lac. Accueil et annexe BD TOPO 329311 et 329312, auvent LiDAR HD. Détails de l’accueil d’après les vues municipales. Courts OSM 222773659 et 222773779. Mobilier interprété.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

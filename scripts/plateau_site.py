@@ -30,4 +30,5 @@ def build(name="plateau",bounds=BOUNDS,datum=DATUM):
     print(manifest, np.percentile(grid,[0,50,100]))
 if __name__=='__main__':
     if 'bourg' in sys.argv:build('bourg',(-242,-392,535,186),61)
+    elif 'lac' in sys.argv:build('lac',(825,-610,1040,-440),40)
     else:build()

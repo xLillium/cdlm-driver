@@ -5,7 +5,7 @@ from meshpack import MeshPack, Batch, tint
 import triangle as tr
 import cv2, time
 from shapely.ops import substring
-import bridges,paving,stream,douve,vistas,mistrais,lotissements,boyer,juillet,martin,voie_thiers as thiers
+import bridges,paving,stream,douve,etang,vistas,mistrais,lotissements,boyer,juillet,martin,voie_thiers as thiers
 
 D=BRIDGE_DIR
 R=np.array([-D[1],D[0]])
@@ -258,6 +258,7 @@ def main():
     start=time.time();groups=shapes(data)
     heights=paving.Curbs(data)
     branch=douve.Banks(groups) if WIDE and data.get('channelLevel') else None
+    lake=etang.Lake(data,groups) if WIDE else None
     for g in groups:shp.prepare(g)
     print('surfaces',[(round(g.area),g.is_valid) for g in groups],flush=True)
     (WORK/'surfaces.bin').write_bytes(b'\n'.join(shp.to_wkb(g,hex=True).encode() for g in groups))
@@ -269,7 +270,10 @@ def main():
             area=box(max(x0,X0),max(z0,Z0),min(x0+500,X1),min(z0+500,Z1))
             banks=branch if branch and area.contains(branch.area) else None
             p,idx,category=tile_mesh(area,groups,dist,field,shore,banks)
+            waterside=lake and area.intersects(lake.area)
+            if waterside:p,idx,category=lake.refine(area,p,idx,category)
             h=top_heights(field,p)
+            if waterside:lake.sculpt(p,h)
             first=len(pack.headers)
             curbs(pack,p,idx,category,field,heights,dist)
             centers=p[idx].mean(axis=1)

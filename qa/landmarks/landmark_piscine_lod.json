@@ -1,0 +1,35 @@
+{
+  "asset": "landmark_piscine_lod",
+  "triangles": 4712,
+  "vertices": 4104,
+  "minXYZ": [
+    -26.030534744262695,
+    -52.76716232299805,
+    -1.5800000429153442
+  ],
+  "maxXYZ": [
+    60.483943939208984,
+    32.39817810058594,
+    5.057000160217285
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 8,
+  "zeroAreaTriangles": 0,
+  "bytes": 331480,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    892.9,
+    40,
+    -526.405
+  ],
+  "buildings": [
+    328398
+  ],
+  "solids": 15,
+  "walkPlanes": 11,
+  "modelNotes": "Piscine municipale de Langeais. BD TOPO 328398. Altimétrie LiDAR HD et emprise des deux bassins de 25 m sur orthophoto. Accueil, plages, rampes et équipements interprétés d’après les vues de la rénovation de 2023.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

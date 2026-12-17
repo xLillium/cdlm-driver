@@ -1,0 +1,41 @@
+{
+  "asset": "landmark_preau",
+  "triangles": 8632,
+  "vertices": 6528,
+  "minXYZ": [
+    -14.995099067687988,
+    -17.037548065185547,
+    -0.4300000071525574
+  ],
+  "maxXYZ": [
+    15.891776084899902,
+    16.884553909301758,
+    7.10699987411499
+  ],
+  "materials": [
+    "Val de Loire | Beton",
+    "Val de Loire | Enrobe",
+    "Val de Loire | Rameaux",
+    "Val de Loire | Iron",
+    "Val de Loire | Chene",
+    "Val de Loire | Bacacier",
+    "Val de Loire | Paint"
+  ],
+  "parts": 8,
+  "zeroAreaTriangles": 0,
+  "bytes": 5842500,
+  "draws": 7,
+  "embeddedMaps": 15,
+  "position": [
+    992.95,
+    40,
+    -514.0
+  ],
+  "buildings": [
+    329329
+  ],
+  "solids": 12,
+  "walkPlanes": 55,
+  "modelNotes": "Préau ouvert du lac. Emprise BD TOPO 329329. Deux pans LiDAR HD, faîtage NGF 47,05. Charpente, contreventements et quincaillerie interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

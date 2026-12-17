@@ -40,7 +40,7 @@ class Quartier(Rue):
         self.asset=name
         self.origin=origin
         self.ids=[]
-        self.clear=[];self.solids=[];self.floors=[];self.trees=[]
+        self.clear=[];self.solids=[];self.floors=[];self.trees=[];self.ceilings=[]
         self.distance=distance
         self.rng=random.Random(13790)
     def survey(self,x,y,z=0.):
@@ -56,17 +56,65 @@ class Quartier(Rue):
     def solid(self,ring,bottom,top,name='Mur'):
         self.solids.append(dict(name=name,ring=self.ring(ring),base=round(self.survey(0,0,bottom)[2],4),
                                 top=round(self.survey(0,0,top)[2],4)))
-    def obstacle(self,x0,x1,y0,y1,bottom,top,name='Clôture'):
+    def obstacle(self,x0,x1,y0,y1,bottom,top,name='Clôture',*,symbol=None):
         self.solid(rectangle(x0,x1,y0,y1),bottom,top,name)
-    def floor(self,ring,height,grade_x=0.,grade_y=0.,name='Allée'):
+        if symbol:self.solids[-1]['symbol']=symbol
+    def floor(self,ring,height,grade_x=0.,grade_y=0.,name='Allée',*,symbol=None):
         a,b,c=self.survey(0,0,height)
         u=grade_x*self.c-grade_y*self.s
         v=-grade_x*self.s-grade_y*self.c
         w=c-u*a-v*b
         self.floors.append(dict(name=name,ring=self.ring(ring),plane=[round(float(t),8) for t in (u,v,w)]))
+        if symbol:self.floors[-1]['symbol']=symbol
+    def sign_text(self, text, x, y, z, w, h, ink=0xffffff, mat='lampes', align='CENTER', depth=0.0):
+        """Crisp 3D font-outline signage facing local -Y (zero external texture atlas)."""
+        if self.low:
+            return
+        if not hasattr(self, 'glyphs'):
+            self.glyphs = {}
+        if text not in self.glyphs:
+            f = bpy.data.curves.new('SiteGlyph', 'FONT')
+            f.body = text
+            f.resolution_u = 3
+            f.fill_mode = 'FRONT'
+            obj = bpy.data.objects.new('SiteGlyphObj', f)
+            bpy.context.scene.collection.objects.link(obj)
+            bpy.context.view_layer.update()
+            dg = bpy.context.evaluated_depsgraph_get()
+            mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(dg))
+            A = np.array([v.co[:2] for v in mesh.vertices], dtype=np.float64)
+            span_xy = np.maximum(np.ptp(A, axis=0), 1e-5)
+            A = (A - (A.max(axis=0) + A.min(axis=0)) * 0.5) / span_xy
+            F = [tuple(p.vertices) for p in mesh.polygons if len(p.vertices) >= 3]
+            self.glyphs[text] = (A, F)
+            bpy.data.objects.remove(obj, do_unlink=True)
+            bpy.data.meshes.remove(mesh)
+            bpy.data.curves.remove(f)
+        A, F = self.glyphs[text]
+        x += {'LEFT': 0.5, 'RIGHT': -0.5, 'CENTER': 0.0}[align] * w
+        verts = [(x + w * u, y, z + h * v) for u, v in A]
+        valid = []
+        for poly in F:
+            p0, p1, p2 = verts[poly[0]], verts[poly[1]], verts[poly[2]]
+            ux, uz = p1[0] - p0[0], p1[2] - p0[2]
+            vx, vz = p2[0] - p0[0], p2[2] - p0[2]
+            if abs(ux * vz - uz * vx) * 0.5 > 1e-8:
+                valid.append(poly)
+        if valid:
+            self.put(verts, valid, mat, ink)
+        if depth > 0.002 and valid:
+            back = [(x + w * u, y + depth, z + h * v) for u, v in A]
+            self.put(back, [tuple(reversed(p)) for p in valid], 'paint', 0x1f2328)
+
+    def cover(self,ring,underside):
+        # Local XY faces up, game XZ faces down. Network.headroom and the
+        # rain catchment both expect a convex, positive-winding XZ quad.
+        self.ceilings.append(dict(ring=self.ring(ring)[::-1],
+                                  ceiling=round(self.survey(0,0,underside)[2],4)))
     def finish(self,notes):
         val=dict(asset=self.asset,position=self.origin,range=self.distance,buildings=self.ids,clear=self.clear,
                  solids=self.solids,floors=self.floors,trees=self.trees)
+        if self.ceilings:val['ceilings']=self.ceilings
         meta={'position':self.origin,'buildings':self.ids,'solids':len(self.solids),'walkPlanes':len(self.floors),
                 'modelNotes':notes,'source':'IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue.'}
         self.write(meta)
