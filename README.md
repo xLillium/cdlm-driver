@@ -30,6 +30,8 @@ In the Clio, press **C** twice for the cockpit. Hold **I** to glance at the five
 
 **Eleven new stops in v0.9.41.** Walk under the brick arches of [Les Halles](https://cdlm-driver.vercel.app/?place=halles), follow the path from the [municipal pool](https://cdlm-driver.vercel.app/?place=piscine) to the [timber shelter](https://cdlm-driver.vercel.app/?place=preau), then take the Clio to [La Fourchine after dark](https://cdlm-driver.vercel.app/?car=clio&place=carrefour&night). [Compare the four locations in motion](https://cdlm-driver.vercel.app/releases/?v=v0.9.41&scene=1&motion=1).
 
+**Sunday in town.** Choose [Marché du dimanche](https://cdlm-driver.vercel.app/?place=marche) on WebGPU and press **F** to walk between the stalls. Leave by the library, follow the path to the mairie and watch the crossing on Rue Thiers. Select **Les Halles** on the map to return to the everyday square. [Watch the town wake up](https://cdlm-driver.vercel.app/releases/?v=v0.9.43&scene=1&motion=1).
+
 Click a photo to start nearby. These are in-game captures from v0.9.38.
 
 | [![RIVE 37 GT crossing the Loire between the stone towers at sunset](docs/images/pont-suspendu.webp)](https://cdlm-driver.vercel.app/?place=bridge&evening) | [![Sunlight through the trees on the bend along Allée du Lac](docs/images/allee-du-lac.webp)](https://cdlm-driver.vercel.app/?place=lake) |
