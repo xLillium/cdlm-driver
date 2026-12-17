@@ -159,6 +159,7 @@ class Langeais {
       if(type==='reset'){
         this.takeWheel()
         this.stage.mist.reset()
+        this.stage.tyreTracks?.reset()
         this.traffic.makeSpace(this.car,5.25)
         this.cam.reset()
         this.notify(power==='water'?'Back on dry ground':power==='boundary'?'Edge of mapped area':power==='rail'?'Clear of the railway':'Back on the road')
@@ -337,6 +338,7 @@ class Langeais {
     this.confirmHeld=controls.gamepad
     observation.offsetX=observation.offsetY=0
     this.stage.mist.reset()
+    this.stage.tyreTracks?.reset()
     promenade.begin()
     this.traffic.makeSpace(car,55)
     this.ui.timer=0
@@ -357,6 +359,7 @@ class Langeais {
     if(!this.nav.travel(p))return
     this.stage.optics.taa?.reset()
     this.stage.mist.reset()
+    this.stage.tyreTracks?.reset()
     this.started=true;this.change('play');this.cam.reset()
     this.traffic.makeSpace(this.car)
   }
@@ -575,6 +578,7 @@ class Langeais {
     stage.paintRain?.update(sim,stage,car.speed)
     stage.optics.rainGlass?.update(sim,stage,car,state==='photo')
     stage.mist.update(sim,model,car,this.settings.traffic?traffic.near:null)
+    stage.tyreTracks?.update(sim,car,model.wheels,stage.wetness)
     stage.wetStreet.update(model,car)
     this.civilians.update(sim,this.focus,traffic,this.through(this.playTime,focus,this.settings.traffic))
     stage.optics.shutter?.track(stage.camera,pose,car,
@@ -594,6 +598,7 @@ class Langeais {
     this.started=true
     const {stage,weather}=this
     stage.mist.reset()
+    stage.tyreTracks?.reset()
     this.evening.end(weather)
     weather.rain=stage.rain=stage.wetness=name.includes('rain')?1:0
     stage.paintRain?.reset(stage.rain)

@@ -59,6 +59,7 @@ Use **W A S D**, the arrow keys or **Z Q S D** on a French AZERTY keyboard. Pres
 | Accelerate · brake and reverse | **W** · **S** | RT · LT |
 | Steer · look around | **A D** · drag | Left stick · right stick |
 | Handbrake · look behind | **Space** · **Shift** | A · B |
+| Sound the horn while driving | Hold **B** | — |
 | Chase → bonnet → cockpit → wide chase | **C** | Y |
 | Get out when stopped · get back in | **F** | LB |
 | Walk · run | **W A S D** · **Shift** | Left stick · A |

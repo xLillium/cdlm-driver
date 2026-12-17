@@ -17,7 +17,7 @@ function hide(node,value){
 }
 const keyBindings=[
  ['Accelerate · reverse / brake','W · S  /  ↑ · ↓'],['Steer left · right','A · D  /  ← · →'],
- ['Handbrake','Space'],['Look behind','Shift'],['Look around','Drag'],['Cycle cameras','C'],
+ ['Handbrake · horn','Space · B'],['Look behind','Shift'],['Look around','Drag'],['Cycle cameras','C'],
  ['Park and get out · get in','F'],['Walk · run','WASD · Shift'],['Recover car · return to car','R'],
  ['Map · GPS display','M · N'],['Toggle HUD · photo mode','H · O'],['Bridge to château · take the wheel','J'],
  ['Headlights · time of day','L · T'],['Evening drive · hold or resume','E'],['Wet weather · mute','G · V'],['Pause · confirm','Esc · Enter']
