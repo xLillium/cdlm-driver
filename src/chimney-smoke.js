@@ -183,10 +183,11 @@ function smokeMaterial(stage,map,depth,viewport){
     // plume. Warm reflected light from the cornice falls off with height.
     const lamp=stage.lamps.at(point.xyz).w
     const eave=stage.lamps.at(point.xyz.sub(vec3(0,lift.add(5),0))).w
-    const bounce=eave.mul(.89).add(lamp).min(.86).add(.14).mul(lift.mul(-1.72).exp())
+    const bounce=eave.mul(.82).add(lamp).min(.86).add(.087).mul(lift.mul(-1.72).exp())
     const amber=vec3(1,.52,.176).mul(vapour.select(lamp.mul(.3),bounce))
     const moon=vec3(.105,.156,.246).mul(smoothstep(.15,1.9,lift).mul(.88).add(.33))
-    const gold=vec3(.86,.61,.387).mul(rim.mul(.39).add(.63))
+    const gold=mix(vec3(.86,.61,.387),vec3(.693,.591,.504),smoothstep(1.2,5.3,lift))
+      .mul(rim.mul(.39).add(.63))
     const sun=mix(vec3(.48,.53,.61),gold,dusk)
     return vec4(mix(sun,moon,night).add(amber),rim)
   })())
@@ -202,7 +203,12 @@ function smokeMaterial(stage,map,depth,viewport){
     const edge=smoothstep(.12,.235,dot(local,local)).oneMinus()
     const density=field.a.mul(field.b.mul(1.91).sub(.07).max(0)).mul(edge)
     const z=toZ(texture(depth,viewport.map(screenUV)).level(0).r,cameraNear,cameraFar)
-    const soft=smoothstep(0,point.w.mul(.29).add(.026),positionView.z.sub(z))
+    // Keep the thin, nearby exhaust in contact with the pipes. At a tree
+    // line, taper the column over its own radius and the depth footprint
+    // of a distant leaf instead of cutting the billow off at a hard plane.
+    const span=point.w.mul(.29).add(.026)
+    const fringe=smoothstep(22,112,positionView.z.negate()).mul(point.w.mul(.18).add(.14))
+    const soft=smoothstep(0,span.add(fringe),positionView.z.sub(z))
     const alpha=flow.y.mul(density).mul(soft).mul(smoothstep(.8,2.1,positionView.z.negate()))
     const rim=field.a.oneMinus().mul(light.w.mul(.45).add(.31)).mul(dusk)
     const tint=light.rgb.add(vec3(.74,.53,.3).mul(rim))
@@ -253,7 +259,7 @@ export class ChimneySmoke {
       const swell=Math.sin(roll)+.51*Math.sin(roll*2.35)
       const width=.293+age*(.49+.097*swell)
       const fade=(1-smooth(.36,1,u))*(1-far*(1-smooth(0,.27,age)))
-      const alpha=power*fade*(.178+.05*swell)/(1+.22*age)
+      const alpha=power*fade*(.178+.05*swell)*(.63+.37*smooth(.018,.28,age))/(1+.22*age)
       this.pack(width,phase+.75*age+1.13*Math.sin(roll),alpha,u,this.point.y-p.y)
     }
   }

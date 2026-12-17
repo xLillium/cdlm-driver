@@ -386,7 +386,7 @@ export class Stage {
     this.hour=sky.hour;this.dusk=sky.dusk
     this.wetness=roadWater(this.wetness,this.rain,this.hour,this.dusk,dt)
   }
-  update(dt,focus,weather,driving=true,cut=false){
+  update(dt,focus,weather,driving=true,cut=false,framing=false){
     // The railway loads concurrently with the town. Both are present
     // before the first simulation tick, even on a cold download.
     if(this.railTraffic?.train){
@@ -453,7 +453,9 @@ export class Stage {
     }
     this.wind.update(this,dt)
     this.canopy?.update()
-    this.woodland.update(focus,stream)
+    // Keep filling a recent jump in bounded slices while framing. Saving a
+    // photo (zero-delta render) and deterministic shots drain the full disk.
+    this.woodland.update(focus,stream||framing)
     this.parking?.update(focus,195,this.quality==='performance'?35:58)
     this.plants?.update(focus)
     if(this.backend==='WebGPU'){

@@ -44,21 +44,22 @@ export class District {
     const xmin=Math.floor(x/this.spacing),zmin=Math.floor(z/this.spacing)
     for(const m of this.meshes)m.count=0
     const candidates=this.candidates
-    candidates.length=0
+    let used=0
     for(let i=-span;i<=span;i++)for(let j=-span;j<=span;j++){
       const rows=this.cells.get(xmin+j+(zmin+i)*65536)
       if(!rows)continue
       for(const row of rows){
         row.d=(x-row.x)**2+(z-row.z)**2
-        if(row.d<max)candidates.push(row)
+        if(row.d<max)candidates[used++]=row
       }
     }
-    candidates.sort((a,b)=>a.d-b.d)
+    candidates.length=used
+    candidates.sort(byDistance)
     this.visible=0
     const s=scale*scale
     for(const row of candidates){
       for(const {limit,meshes} of this.groups[row.group]){
-        if(row.d>limit*s||meshes.some(m=>m.count>=m.instanceMatrix.count))continue
+        if(row.d>limit*s||full(meshes))continue
         for(const m of meshes){
           m.setMatrixAt(m.count,row.matrix)
           if(m.instanceColor&&row.color)m.setColorAt(m.count,row.color)
@@ -80,4 +81,10 @@ export class District {
     }
     return true
   }
+}
+
+const byDistance=(a,b)=>a.d-b.d
+function full(meshes){
+  for(let i=0;i<meshes.length;i++)if(meshes[i].count>=meshes[i].instanceMatrix.count)return true
+  return false
 }

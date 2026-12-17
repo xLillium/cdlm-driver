@@ -66,6 +66,7 @@ function townMaterial(stage,light,ambient,shadowed=false){
 // Reuse the same surveyed crowns, ground heights and species atlas as the
 // long-distance landscape, this time always facing the reflection centre.
 class ReflectedTrees extends T.Mesh {
+  treeRow=[]
   constructor(stage,ambient,light){
     const material=new T.MeshBasicNodeMaterial({side:T.DoubleSide,name:'RIVE · frondaisons',fog:false})
     const start=attribute('stem','vec4'),form=attribute('form','vec4')
@@ -102,7 +103,7 @@ class ReflectedTrees extends T.Mesh {
       const rows=cells.get(u+i+512*(v+j))
       if(!rows)continue
       for(const id of rows){
-        const [x,z,y,h,r,kind]=net.map.trees[id]
+        const [x,z,y,h,r,kind]=net.map.trees.at(id,this.treeRow)
         if((x-centre.x)**2+(z-centre.z)**2>(captureDistance+(this.stage.streaming?16:6)+r)**2)continue
         const style=kind===5?3:kind
         stem.setXYZW(count,x,y-.05,z,h)

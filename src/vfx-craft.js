@@ -89,7 +89,9 @@ export function plumeMaterial(mat,stage,map,depth,viewport){
   const point=attribute('mistCentre','vec4'),props=attribute('mistSpin','vec4')
   const wake=attribute('mistWake','vec4')
   const water=props.z.lessThan(.5),dust=props.z.greaterThan(1.5)
-  const smoke=props.z.equal(1)
+  // Perspective interpolation can move the material ID a few ulps
+  // either side of one. Use the same boundaries as water and dust.
+  const smoke=water.or(dust).not()
   const {sunDir,night,rain,overcast,dusk}=stage.optics
   const wet=stage.wetStreet
   // The flow follows the axle at emission even after the car has turned.

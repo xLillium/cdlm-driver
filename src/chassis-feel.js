@@ -7,7 +7,7 @@ export function resetChassis(d){
   d.compression=[0,0,0,0];d.hub=[0,0,0,0];d.hubVel=[0,0,0,0]
   d.roadInput=[0,0,0,0];d.bay=[NaN,NaN,NaN,NaN]
   d.wheelSpeeds=[0,0,0,0];d.spin=[0,0,0,0]
-  d.wheelspin=d.absPulse=d.shiftImpulse=d.jointImpulse=d.curbImpulse=0
+  d.wheelspin=d.absPulse=d.shiftImpulse=d.jointImpulse=d.curbImpulse=d.curbSide=0
   d.heave=d.sway=d.grit=d.stone=d.rimKick=d.rimVel=d.torqueRoll=0
 }
 
@@ -49,12 +49,13 @@ export function tyreInput(d,i,w,x,z,gate,speed){
     }
   }
   d.roadInput[i]=height
-  if(d.lastCurb[i]===w.curb||speed<=1.8)return 0
-  const power=clamp(speed*.034,.18,.95),strike=w.curb?power:-power*.53
+  if(d.lastCurb[i]===w.curb||speed<=1.1)return 0
+  const power=clamp(speed*.034,.14,.95),strike=w.curb?power:-power*.53
   d.hubVel[i]+=3.8*strike
   d.vel[i]-=.73*strike
   d.rimVel+=(i%2?-1:1)*(i<2?8.2:1.9)*strike
   d.curbImpulse=Math.max(d.curbImpulse,Math.abs(strike))
+  d.curbSide=i%2?1:-1
   return power
 }
 

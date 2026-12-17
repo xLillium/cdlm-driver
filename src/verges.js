@@ -56,14 +56,27 @@ export function lawnSurvey(net,edges,bake=true){
     const [x,z]=axis[i-1],[a,b]=axis[i]
     rail.segment(lineSegment(x,z,a,b),18)
   }
+  // Adjacent soil probes frequently sit inside the same pavement buffer.
+  // Reuse only a proven full weight. Outside the inner radius the exact
+  // nearest distance still comes from the complete survey.
+  let lastTown,lastRail
   function near(grid,x,z,inner,outer){
+    const last=grid===town?lastTown:lastRail
+    if(last){
+      const t=project(last,x,z)
+      if((last.x+t*last.dx-x)**2+(last.z+t*last.dz-z)**2<=inner*inner)return 1
+    }
     let best=outer*outer
     const segments=grid.at(x,z)
     for(let i=0;i<segments.length;i++){
       const s=segments[i]
       const t=project(s,x,z)
       best=min(best,(s.x+t*s.dx-x)**2+(s.z+t*s.dz-z)**2)
-      if(best<=inner*inner)return 1
+      if(best<=inner*inner){
+        if(grid===town)lastTown=s
+        else lastRail=s
+        return 1
+      }
     }
     return 1-smooth(inner,outer,Math.sqrt(best))
   }

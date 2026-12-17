@@ -11,6 +11,7 @@ import {Stage} from './stage.js'
 import {EveningDrive} from './weather.js'
 import {GOLD} from './daylight.js'
 import {RoadNetwork} from './network.js'
+import {TreeSurvey} from './tree-survey.js'
 import {Driver,STEP} from './driving.js'
 import {CameraRig} from './camera.js'
 import {Promenade} from './promenade.js'
@@ -86,6 +87,7 @@ class Langeais {
     ])
     progress(12,'Surveying the valley')
     await tick()
+    if(stage.backend==='WebGPU')map.trees=new TreeSurvey(map.trees)
     const net=this.net=new RoadNetwork(map,ground)
     await tick()
     const car=this.car=new Driver(net)
@@ -159,6 +161,7 @@ class Langeais {
       if(type==='reset'){
         this.takeWheel()
         this.stage.mist.reset()
+        this.stage.tyreTracks?.reset()
         this.traffic.makeSpace(this.car,5.25)
         this.cam.reset()
         this.notify(power==='water'?'Back on dry ground':power==='boundary'?'Edge of mapped area':power==='rail'?'Clear of the railway':'Back on the road')
@@ -337,6 +340,7 @@ class Langeais {
     this.confirmHeld=controls.gamepad
     observation.offsetX=observation.offsetY=0
     this.stage.mist.reset()
+    this.stage.tyreTracks?.reset()
     promenade.begin()
     this.traffic.makeSpace(car,55)
     this.ui.timer=0
@@ -357,6 +361,7 @@ class Langeais {
     if(!this.nav.travel(p))return
     this.stage.optics.taa?.reset()
     this.stage.mist.reset()
+    this.stage.tyreTracks?.reset()
     this.started=true;this.change('play');this.cam.reset()
     this.traffic.makeSpace(this.car)
   }
@@ -571,10 +576,11 @@ class Langeais {
     const focus=walk.active?walk.figure.root.position:model.root.position
     if(title)this.sceneTime+=dt
     stage.update(state==='photo'?0:dt,focus,card?this.cardLight:weather,live&&!this.hold,
-      this.promenade.active?cut!==this.promenade.cut:cut)
+      this.promenade.active?cut!==this.promenade.cut:cut,state==='photo'&&dt>0&&!this.hold)
     stage.paintRain?.update(sim,stage,car.speed)
     stage.optics.rainGlass?.update(sim,stage,car,state==='photo')
     stage.mist.update(sim,model,car,this.settings.traffic?traffic.near:null)
+    stage.tyreTracks?.update(sim,car,model.wheels,stage.wetness)
     stage.wetStreet.update(model,car)
     this.civilians.update(sim,this.focus,traffic,this.through(this.playTime,focus,this.settings.traffic))
     stage.optics.shutter?.track(stage.camera,pose,car,
@@ -594,6 +600,7 @@ class Langeais {
     this.started=true
     const {stage,weather}=this
     stage.mist.reset()
+    stage.tyreTracks?.reset()
     this.evening.end(weather)
     weather.rain=stage.rain=stage.wetness=name.includes('rain')?1:0
     stage.paintRain?.reset(stage.rain)

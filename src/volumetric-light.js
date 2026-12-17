@@ -31,8 +31,9 @@ export function volumetricLight(stage,noise,depthAt){
   const inverse=uniform(camera.projectionMatrixInverse),world=uniform(camera.matrixWorld)
   const {sunDir,atmosphere,dusk,rain}=optics
   const {offset,weight,paths}=atmosphere.clouds
-  const beam=reference('color','color',sun).mul(reference('intensity','float',sun))
   const clearDay=smoothstep(0,.4,dusk.max(optics.night).max(optics.overcast)).oneMinus()
+  const beam=reference('color','color',sun).mul(reference('intensity','float',sun))
+    .mul(vec3(.065,.009,-.092).mul(clearDay).add(1))
   const integrate=(at,z)=>{
     const view=inverse.mul(vec4(at.sub(.5).mul(vec2(2,-2)),0,1)).xyz
     const eye=world.element(3).xyz

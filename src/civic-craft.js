@@ -544,14 +544,22 @@ fn mobilier(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
       let gap=(.084+.37*fract(seed*11.37))*detail.x;
       let hem=abs(cloth.x+(seed-.5)*.11)-gap+.024*pleat;
       let veil=smoothstep(-pixel-.016,pixel+.032,hem);
-      let linen=mix(vec3f(.24,.216,.19),vec3f(.156,.187,.21),seed)*(.89+.25*pleat);
+      // One fabric and one roller height for the entire measured bay.
+      // Keep neighbouring flats distinct even when the panes reflect sky.
+      let fabric=fract(seed*5.13+.39);
+      let linen=mix(vec3f(.284,.243,.188),vec3f(.15,.188,.207),fabric)*(.89+.25*pleat);
       let voile=linen*(sky*1.03+vec3f(.56)*day+bulb*lit*.95);
       let head=(1.-q.y)*detail.y;
       let under=1.-smoothstep(.014,.108+pixel,head);
-      let slat=.74+.15*cos(head*154.)*(1.-smoothstep(.012,.036,pixel));
-      let shutter=1.-smoothstep(.019,.056+pixel,head);
+      let drop=fract(seed*9.71+.12);
+      let bottom=.037+.49*smoothstep(.53,1.,drop)*min(detail.y,1.56);
+      let edgeWidth=.014+pixel*.6;
+      let hemBar=1.-smoothstep(.009,.021+pixel,abs(head-bottom+.014));
+      let slat=.76+.13*cos((head-bottom)*154.)*(1.-smoothstep(.012,.036,pixel))-.28*hemBar;
+      let shutter=1.-smoothstep(bottom-edgeWidth,bottom+edgeWidth,head);
       inside=mix(room+lamp*lit*bulb*.43,voile,veil*.84)*(1.-.61*under);
-      inside=mix(inside,vec3f(.28,.276,.25)*sky*slat,shutter);
+      let blind=mix(vec3f(.325,.30,.264),vec3f(.216,.24,.254),dyeKey);
+      inside=mix(inside,blind*(sky+vec3f(.26)*day)*slat,shutter);
       // The rebate stays dark around each surveyed opening, including
       // when the near jamb hides the room at an oblique angle.
       let recess=1.-smoothstep(.0,.049+pixel,min(min(q.x,1.-q.x)*detail.x,min(q.y,1.-q.y)*detail.y));

@@ -22,7 +22,7 @@ export class RoadNetwork {
       const xs=obj.ring.map(v=>v[0]),zs=obj.ring.map(v=>v[1])
       this.ceilings.rect(Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs),obj,7)
     }
-    this.trees=new Grid(20)
+    this.trees=map.trees.trunks??new Grid(20)
     this.links=[]
     this.byId=new Map()
     this.turns=new Map()
@@ -117,7 +117,7 @@ export class RoadNetwork {
       const xx=obj.ring.map(v=>v[0]),zz=obj.ring.map(v=>v[1])
       this.floors.rect(Math.min(...xx),Math.min(...zz),Math.max(...xx),Math.max(...zz),obj)
     }
-    for (const [x,z,y,h,r] of map.trees){
+    if(!map.trees.trunks)for(const [x,z,y,h,r] of map.trees){
       const size=clamp(r*.059,.10,.46)
       this.trees.rect(x,z,x,z,{x,z,y,h,r:size},3.7)
     }

@@ -33,6 +33,29 @@ test('a saturated WebGPU queue preserves real elapsed time and leaves idle and W
   assert.deepEqual(ticks,[0,8,16,48,64,72])
 })
 
+test('a cut and a developing photograph reserve one presentation slot without changing the game clock',async()=>{
+  const times=[],retire=[]
+  const queue={onSubmittedWorkDone:()=>new Promise(resolve=>retire.push(resolve))}
+  const stage={backend:'WebGPU',renderer:{backend:{device:{queue}}},budget:{cut:true},optics:{taa:{locked:false}}}
+  const game={state:'play',frame:0,stage,loop(t){times.push(t);this.frame++}}
+  const draw=presentationLoop(game)
+  draw(0);stage.budget.cut=false;draw(8);draw(16)
+  assert.deepEqual(times,[0,8])
+  for(const time of [24,32]){
+    retire.shift()()
+    await Promise.resolve()
+    draw(time)
+  }
+  draw(40)
+  assert.deepEqual(times,[0,8,24,32,40])
+  retire.shift()()
+  await Promise.resolve()
+  game.state='photo';draw(48)
+  assert.equal(times.at(-1),40)
+  stage.optics.taa.locked=true;draw(56)
+  assert.equal(times.at(-1),56)
+})
+
 test('a parked camera reuses practical lists across rain and lamp strength changes, but never a pan or zoom',()=>{
   let dispatches=0
   const stage={renderer:{contextNode:{value:{}},compute(){dispatches++}},

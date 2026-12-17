@@ -162,7 +162,11 @@ export class ValleyMist {
         const key=vec3(.95,.56,.201).mul(sunlit).mul(mie.mul(.82).add(.109)).mul(dusk)
         const amber=vec3(1.02,.656,.30).mul(mie.mul(.42).add(.68))
         const haze=paths.z.mul(.00152).mul(dusk)
-        const tau=paths.x.mul(.0071).add(haze)
+        // The sheltered side of the channel picks up very little direct
+        // light. Ease only the near inversion there so the ripples survive
+        // under the bridge. Leave the far bank and valley aerosol intact.
+        const shelter=fade(45,155,depth).mul(sunlit.oneMinus()).mul(dusk)
+        const tau=paths.x.mul(.0071).mul(shelter.mul(-.32).add(1)).add(haze)
         const light=airlight(mix(sky.add(key),amber,haze.div(tau.max(.00001))))
         const opacity=exp(tau.mul(amount).negate()).oneMinus().mul(smoothstep(clear,full,z))
         result.assign(mix(result,light,opacity))

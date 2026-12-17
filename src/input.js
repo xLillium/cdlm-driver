@@ -26,17 +26,18 @@ export class Controls {
     this.pulse={duration:58,startDelay:0,strongMagnitude:0,weakMagnitude:0}
     this.rumbling=false;this.cooldown=0
     const handle=e=>{
+      if(e.type==='keyup'){this.keys.delete(e.code);return}
       if(e.metaKey||e.ctrlKey||e.altKey||!this.enabled)return
+      if(e.target?.tagName==='INPUT')return
       if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Space','Tab'].includes(e.code))e.preventDefault()
-      if(e.type==='keydown'){
-        this.keys.add(e.code)
-        if(actions[e.code]&&(!e.repeat||this.photo&&e.code.startsWith('Arrow')))this.action(actions[e.code],'keyboard')
-      }else this.keys.delete(e.code)
+      this.keys.add(e.code)
+      if(actions[e.code]&&(!e.repeat||this.photo&&e.code.startsWith('Arrow')))this.action(actions[e.code],'keyboard')
     }
     window.addEventListener('keydown',handle)
     window.addEventListener('keyup',handle)
     window.addEventListener('blur',()=>this.clear())
-    window.addEventListener('pagehide',()=>this.stopRumble())
+    window.addEventListener('pagehide',()=>this.clear())
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)this.clear()})
     window.addEventListener('gamepaddisconnected',()=>this.stopRumble())
     window.addEventListener('pointerup',e=>this.touch.delete(e.pointerId))
     for(const button of document.querySelectorAll('[data-hold]')){
@@ -49,7 +50,7 @@ export class Controls {
       for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,up)
     }
   }
-  clear(){this.keys.clear();this.touch.clear();this.stopRumble()}
+  clear(){this.keys.clear();this.touch.clear();this.input.horn=0;this.stopRumble()}
   stopRumble(){
     if(!this.rumbling)return
     this.rumbling=false;this.cooldown=0
@@ -104,6 +105,7 @@ export class Controls {
     input.gas=Math.max(this.down('KeyW','ArrowUp','Gas'),value(pad,7))
     input.brake=Math.max(this.down('KeyS','ArrowDown','Brake'),value(pad,6))
     input.hand=Math.max(this.keys.has('Space')||this.touch.has('Hand')?1:0,value(pad,0))
+    input.horn=this.keys.has('KeyB')||this.touch.has('Horn')?1:0
     input.steer=clamp(keyTurn-stick,-1,1)
     input.analog=keyTurn===0&&Math.abs(stick)>.01
     input.gamepadSteer=keyTurn===0&&!!pad

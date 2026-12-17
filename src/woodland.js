@@ -78,7 +78,7 @@ export class Woodland {
     this.stage=stage;this.net=net
     this.lastX=Infinity;this.lastZ=Infinity
     this.parts=[];this.entries=[];this.brush=[];this.grass=[]
-    this.cells=new Map();this.lots=[];this.pool=[]
+    this.cells=new Map();this.lots=[];this.pool=[];this.treeRow=[]
   }
   batch(geo,material,size,shadow=false,receive=true){
     if(this.far.fadeDetail)geo.setAttribute('plantRange',new T.InstancedBufferAttribute(new Float32Array(size*4),4))
@@ -191,7 +191,7 @@ export class Woodland {
     const {cells}=this
     const rows=this.net.map.trees
     for(let i=0;i<rows.length;i++){
-      const a=rows[i]
+      const a=rows.at(i,this.treeRow)
       const key=Math.floor(a[0]/48)+Math.floor(a[1]/48)*512
       let ids=cells.get(key)
       if(!ids)cells.set(key,ids=[])
@@ -239,7 +239,7 @@ export class Woodland {
       const cell=this.cells.get((v+j)*512+(u+i))
       if(!cell)continue
       for(const id of cell){
-        const row=trees[id]
+        const row=trees.at(id,this.treeRow)
         const d=(row[0]-x)**2+(row[1]-z)**2
         if(d>mid*mid)continue
         const lot=this.pool[used]??={d:NaN,id:0}
@@ -251,7 +251,7 @@ export class Woodland {
     lots.sort(byDistance)
     const band=transition(near,lit,near-2*FADE+3)
     for(const {d,id} of lots){
-      const row=trees[id],kind=row[5]
+      const row=trees.at(id,this.treeRow),kind=row[5]
       const shape=kind===5?3:kind
       const [tree,grove]=this.entries[shape],paint=this.tones[shape]
       const use=d<band.near2&&tree.leaves.count<tree.leaves.instanceMatrix.count

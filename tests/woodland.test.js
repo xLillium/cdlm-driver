@@ -6,6 +6,35 @@ import {crownTiles,treeForm} from '../src/thicket.js'
 import {brushQuad} from '../src/impostor-craft.js'
 import {STREET_LAYER,CAPTURE_LAYER} from '../src/survey.js'
 import {IndexRuns} from '../src/ranges.js'
+import {TreeSurvey} from '../src/tree-survey.js'
+import {Grid,clamp} from '../src/math.js'
+import {Acoustics} from '../src/sound/acoustics.js'
+
+test('packed crowns keep the original precision, collision order and padded grid boundaries',()=>{
+  const rows=[[-17.13,18.79,37.92,12,.54,4],[-20,20,39,14,9,0],[.31,-.02,41.02,13,3,1]]
+  const trees=new TreeSurvey(rows),grid=new Grid(20)
+  for(const [x,z,y,h,r] of rows)grid.rect(x,z,x,z,{x,z,y,h,r:clamp(r*.059,.10,.46)},3.7)
+  assert.deepEqual([...trees],rows)
+  const near=[],reflection=[]
+  assert.equal(trees.at(1,near),near)
+  trees.at(2,reflection)
+  assert.deepEqual(near,rows[1])
+  assert.deepEqual(reflection,rows[2])
+  for(let x=-46;x<46;x+=4)for(let z=-44;z<44;z+=4){
+    assert.deepEqual(trees.trunks.at(x,z),grid.at(x,z))
+  }
+})
+
+test('canopy ambience reads sorted woodland lot distances and IDs and follows the listener',()=>{
+  const rows=[[45,0,38,7,5,0],[1,0,40,9,4,1]]
+  const lots=[{id:1,d:1},{id:0,d:2025}]
+  for(const trees of [rows,new TreeSurvey(rows)]){
+    const sound=new Acoustics({map:{trees,waters:[]}})
+    assert.equal(sound.canopyCover(lots,{x:0,z:0}),.47*(16/25))
+    assert.equal(sound.canopyCover(lots,{x:4,z:0}),.47*(16/33))
+    assert.equal(sound.canopyCover([],{x:1,z:0}),0)
+  }
+})
 
 function nursery(){
   const species=Array.from({length:8},(_,i)=>({
