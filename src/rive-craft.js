@@ -262,8 +262,29 @@ fn riveHide(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, id: i32, frame:
   let sky = .24+.76*saturate(.52+.48*n.y);
   let fibre = select(.027,.039,suede)*edge + .004;
   let bounce = (base*select(.49,.72,dark) + vec3f(.9,.96,1.)*fibre*ao)*sky;
+  // The headrest and the parcel shelf mask different parts of the sky.
+  // Attenuate indirect light and the local window fill in the upholstery,
+  // before the separate solar glass draw adds its reflection.
+  var open = 1.;
+  if (seat) {
+    let back = smoothstep(.16,.76,n.x);
+    let neck = (1.-smoothstep(.112,.172,across))*(1.-smoothstep(.008,.052,abs(p.y-.979)));
+    let lower = 1.-smoothstep(.765,.934,p.y);
+    let bolster = 1.-smoothstep(.001,.028,abs(across-.155));
+    let cushion = 1.-smoothstep(.94,1.008,p.y);
+    open = 1.-back*(.49*neck + cushion*(.36*lower+.18*bolster));
+  } else if (dash && id == 16 && p.z >= .699 && p.y <= .819) {
+    // The fitted liner uses cabin coordinates (+Z rearward). Two recessed
+    // speaker grilles are centred 284 mm either side of the tunnel.
+    let x = abs(p.x);
+    let grille = length(vec2f(x-.284,p.z-.906));
+    let lip = 1.-smoothstep(.112,.148,grille);
+    let seatShade = (1.-smoothstep(.70,.963,p.z))*(1.-smoothstep(.135,.288,abs(x-.337)));
+    let surround = smoothstep(.43,.58,x);
+    open = (1.-.44*lip)*(1.-.38*seatShade)*(1.-.32*surround);
+  }
   return mat4x4f(vec4f(base,rough),vec4f(slope,0.,0.),
-    vec4f(bounce*(1.+relief),select(.055,0.,suede)),vec4f(0.,0.,.42,ao));
+    vec4f(bounce*(1.+relief)*open,select(.055,0.,suede)),vec4f(0.,0.,.42,ao*open));
 }`)
 
 // 2 over, 2 under. Alternating tows catch the sky in orthogonal
