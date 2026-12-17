@@ -181,10 +181,9 @@ export class WetStreet {
     return {normal,pool,film}
   }
 
-  compose(color,at,z,sceneAt,lost=null,sheen=null){
+  compose(pixel,color,at,z,sceneAt,lost=null,sheen=null){
     const {focal,viewToWorld,eye,up,stage}=this
     const {wetness}=stage.optics
-    const pixel=stage.optics.viewport.surface(color,at)
     if(lost)pixel.rgb.assign(pixel.rgb.sub(lost).max(0))
     // Screen UV starts at the top on both backends. Compute the local
     // carriageway plane in view space, including sloping streets and ramps.
