@@ -158,13 +158,21 @@ test('a late downshift holds the clutch through the visible throw, even after th
   car.dispose()
 })
 
-test('opaque panels occlude street shading early while glass and contact shadow keep their passes',()=>{
+test('Clio writes colour and depth together before the street, without reprojecting clear-coated panels',()=>{
   const car=make()
   car.batchFinishes()
   const glass=surface(car,'Glass')
   const order=glass.renderOrder,shadow=car.shadow.renderOrder
-  vehicleDepth({player:car.root,survey:new Group()},car.spec.id)
-  assert.equal(surface(car,'Paint').renderOrder,-1)
+  const survey=new Group()
+  vehicleDepth({player:car.root,survey},car.spec.id)
+  const duplicates=[]
+  survey.traverse(o=>{if(o.isMesh&&!o.material.colorWrite)duplicates.push(o.name)})
+  assert.deepEqual(duplicates,[])
+  for(const name of ['Paint','Brake','Registration','Amber']){
+    const panel=surface(car,name)
+    assert.equal(panel.renderOrder,-1,name)
+    assert.ok(panel.material.colorWrite&&panel.material.depthWrite,name)
+  }
   assert.equal(surface(car,'Dashboard_Print').renderOrder,-1)
   assert.equal(glass.renderOrder,order)
   assert.equal(car.shadow.renderOrder,shadow)

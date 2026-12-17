@@ -11,9 +11,13 @@ export function vehicleDepth(stage,player){
   stage.player.traverse(source=>{
     if(!source.isMesh||source.isSkinnedMesh||source.isInstancedMesh||!source.layers.isEnabled(0))return
     const m=source.material
-    // The Clio retains its textured GLB materials. Like the RIVE, let its
-    // opaque panels and dashboard reject hidden street fragments early.
-    if(player==='clio'&&!m.transparent&&source.renderOrder===0)source.renderOrder=-1
+    // The Clio's textured panels already occlude the street in their colour
+    // draw. A separate vertex program can round depth one ULP closer, cutting
+    // sky-coloured holes through the paint, lenses and registration plate.
+    if(player==='clio'){
+      if(!m.transparent&&source.renderOrder===0)source.renderOrder=-1
+      return
+    }
     if(!m.clearcoatNode&&!m.clearcoat)return
     if(m.transparent||m.alphaTest||m.alphaHash||m.alphaMap||m.alphaToCoverage||m.alphaTestNode||
       m.maskNode||m.positionNode||m.depthNode||m.vertexNode||m.displacementMap||m.polygonOffset||
@@ -39,5 +43,5 @@ export function vehicleDepth(stage,player){
     }
     group.add(depth)
   })
-  stage.survey.add(group)
+  if(group.children.length)stage.survey.add(group)
 }
