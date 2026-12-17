@@ -1,13 +1,15 @@
 """Zone de la Fourchine / ZI Sud (Rue Carnot) — Carrefour Market, Station-service,
-Galerie commerciale (12–24 Rue Carnot) & Mr. Bricolage (28 Rue Carnot).
+Galerie commerciale (12–24 Rue Carnot), Mr. Bricolage (28 Rue Carnot),
+30–32 Rue Carnot (Adecco / Graines de Loire / Hair Box) & 8 Rue Carnot (Point.P).
 
 Authored in metres in Blender Z-up from local IGN BD TOPO footprints, IGN LiDAR HD
-(0505-6696.laz), 20 cm BD ORTHO (ortho8.jpg), BAN house numbers and OSM tenant tags.
+(0505-6696.laz), 20 cm BD ORTHO (ortho8.jpg), BAN house numbers, OpenStreetMap tenant
+tags, and Oct 2026 CC BY-SA 4.0 Panoramax street-level visual references (atchisson).
 Samples data/wide/grade.npy directly so every plinth, island, curb and threshold sits
 flush on the playable driving surface without touching shared terrain generators.
 
 Run headless with Blender 5.3.1:
-    blender -b --factory-startup --python-exit-code 1 --python blender_src/fourchine.py
+    blender -b --factory-startup --threads 4 --python-exit-code 1 --python blender_src/fourchine.py
 """
 from pathlib import Path
 import json
@@ -29,42 +31,43 @@ from pavillon import (
 # Surveyed site datum & alignment (RGF93 / Lambert-93 origin 504100 E, 6694800 N)
 # ---------------------------------------------------------------------------
 ORIGIN = [1482.0, 41.0, -826.0]  # Three.js [X_east, Y_ngf, Z_south = -N_rel]
-RANGE = 340
+RANGE = 420
 SITE_DEG = 30.9                  # ENE Rue Carnot / retail park axis
 SITE_RAD = math.radians(SITE_DEG)
 
-# 9 verified IGN BD TOPO building IDs replaced by this assembly
+# 15 verified IGN BD TOPO building IDs replaced by this assembly (all in world.json.gz)
 BUILDINGS = [
-    329363,    # Carrefour Market main hall + arched NW entrance (26 Rue Carnot)
+    329363,    # Carrefour Market main hall + curved glazed rotunda (26 Rue Carnot)
     20062944,  # Carrefour Market rear delivery / reserve hall (Rue Lavoisier)
     329365,    # East service link corridor
-    329359,    # Station-service Carrefour Market fuel canopy (Rue Carnot)
+    329359,    # Station-service Carrefour Market curved fuel canopy (Rue Carnot)
     329361,    # Galerie commerciale retail strip (12-24 Rue Carnot)
     329362,    # Galerie commerciale continuous covered promenade canopy
     329364,    # Mr. Bricolage main store (28 Rue Carnot)
     329366,    # Mr. Bricolage east materials / bati depot
     329367,    # Mr. Bricolage NE covered garden / materials shelter
+    329282,    # 30-32 Rue Carnot commercial pavilion (Adecco / Graines de Loire / Hair Box)
+    329285,    # 30-32 Rue Carnot south commercial wing
+    329286,    # 30-32 Rue Carnot east annex awning
+    329294,    # 8 Rue Carnot Point.P main hall
+    21602287,  # Point.P covered timber / materials rack shed north
+    21602285,  # Point.P covered timber / materials rack shed south
 ]
 
 # Surveyed BD TOPO rings in local site (u = ENE, v = NNW toward Rue Carnot) frame
-# Carrefour main hall shell clipped behind the cantilevered curved front brow (v <= -10.0)
-# and recessed at the glazed entrance vestibule & Drive bay so interiors are genuinely open.
 RING_CARREFOUR_SHELL = [
-    (-46.63, -10.05), (-31.60, -10.05), (-31.60, -12.80), (-3.40, -12.80),
-    (-3.40, -10.05), (10.20, -10.05), (10.20, -11.90), (22.80, -11.90),
-    (22.80, -10.07), (26.96, -10.07), (26.90, -18.54), (27.02, -37.61),
+    (-46.63, -10.05), (-37.20, -10.05), (-37.20, -13.60), (2.20, -13.60),
+    (2.20, -10.05), (9.60, -10.05), (9.60, -11.90), (23.40, -11.90),
+    (23.40, -10.07), (26.96, -10.07), (26.90, -18.54), (27.02, -37.61),
     (26.99, -59.85), (7.22, -59.79), (7.05, -62.60), (6.97, -67.80),
     (2.20, -67.98), (2.42, -62.74), (-62.16, -62.78), (-62.10, -28.21),
     (-46.49, -28.22), (-46.68, -16.46),
 ]
 RING_RESERVE = [(-55.39, -62.76), (-3.55, -62.79), (-4.14, -72.34), (-55.35, -72.22)]
 RING_LINK = [(7.05, -62.60), (27.00, -62.77), (26.99, -59.85), (7.22, -59.79)]
-RING_STATION = [(30.53, 43.03), (36.62, 42.89), (37.16, 55.85), (31.08, 56.22)]
-# Galerie 329361: solid backing shell recessed 1.9 m behind the storefront glazing line
 RING_GALERIE_FULL = [(-61.65, -16.36), (-48.74, -16.39), (-49.15, 45.04), (-61.99, 44.80)]
-RING_GALERIE_BACK = [(-61.65, -16.36), (-50.90, -16.39), (-51.15, 45.04), (-61.99, 44.80)]
+RING_GALERIE_BACK = [(-61.65, -16.36), (-51.40, -16.39), (-51.65, 45.04), (-61.99, 44.80)]
 RING_AUVENT = [(-48.74, -16.39), (-46.68, -16.46), (-46.63, -9.96), (-47.09, 44.97), (-49.15, 45.04)]
-# Mr. Bricolage 329364: recessed 2.1 m across the glazed front entrance bay u=[34.4..49.0]
 RING_BRICO_FULL = [
     (26.90, -18.54), (27.02, -37.61), (30.61, -37.66), (30.70, -63.59),
     (48.28, -63.62), (48.49, -37.76), (56.64, -37.97), (56.46, -18.40),
@@ -72,35 +75,64 @@ RING_BRICO_FULL = [
 RING_BRICO_SHELL = [
     (26.90, -18.54), (27.02, -37.61), (30.61, -37.66), (30.70, -63.59),
     (48.28, -63.62), (48.49, -37.76), (56.64, -37.97), (56.46, -18.40),
-    (49.10, -18.45), (49.10, -20.65), (34.30, -20.65), (34.30, -18.52),
+    (49.40, -18.45), (49.40, -21.40), (34.00, -21.40), (34.00, -18.52),
 ]
 RING_BRICO_DEPOT = [(48.28, -63.62), (56.53, -63.66), (56.64, -37.97), (48.49, -37.76)]
 RING_BRICO_SHELTER = [(56.46, -18.40), (60.18, -18.42), (60.45, -38.04), (56.64, -37.97)]
 
-# Palette (modern French commercial retail architecture — crisp, realistic, restrained)
-CF_BLUE = 0x134a94
-CF_RED = 0xd4262b
-CF_WHITE = 0xf2f4f6
-CF_SILVER = 0xd2d7dc
-CF_SLATE = 0x2f353d
-CF_DARK = 0x22262b
-CF_PLINTH = 0x52575e
+# Priority A — 30-32 Rue Carnot (Adecco / Graines de Loire / Hair Box)
+RING_CARNOT32_FULL = [(72.66, 39.03), (70.38, 39.12), (71.06, 57.00), (72.89, 56.95), (94.28, 56.27), (94.04, 38.35)]
+RING_CARNOT32_BACK = [(72.95, 38.95), (73.15, 54.40), (94.20, 54.00), (94.04, 38.45)]
+RING_CARNOT32_SOUTH = [(96.97, 29.61), (97.00, 31.80), (77.95, 32.49), (77.10, 20.17), (96.77, 19.35), (96.82, 21.77)]
+RING_CARNOT32_ANNEX = [(96.97, 29.61), (96.82, 21.77), (98.44, 21.74), (98.44, 29.54)]
 
-BRICO_RED = 0xc62328
-BRICO_CHAR = 0x3b4047
+# Priority B — 8 Rue Carnot (Point.P hall + 2 covered yard sheds)
+RING_POINTP_FULL = [(-115.18, 51.34), (-114.97, -17.43), (-94.75, -16.94), (-95.14, 54.26), (-115.27, 54.31)]
+RING_POINTP_SHELL = [
+    (-115.18, 51.34), (-114.97, -17.43), (-94.75, -16.94),
+    (-95.08, 39.50), (-97.20, 39.50), (-97.25, 51.80),
+    (-110.50, 51.80), (-110.50, 54.30), (-115.27, 54.31),
+]
+RING_PP_SHED_N = [(-67.37, -7.22), (-82.00, -7.32), (-81.94, -2.35), (-67.29, -2.03)]
+RING_PP_SHED_S = [(-69.32, -16.90), (-83.70, -16.79), (-84.17, -11.73), (-68.79, -12.32)]
+
+# Palette calibrated against Oct 2026 Panoramax street photos of Zone de la Fourchine
+CF_BLUE = 0x144990
+CF_RED = 0xc92228
+CF_RED_BRIGHT = 0xdc262c
+CF_WHITE = 0xeeeff1
+CF_MID_GREY = 0x777c82       # Real Carrefour flanking metallic cladding
+CF_SILVER = 0xc4c9ce         # Real Mr. Bricolage & Point.P light silver cladding
+CF_SLATE = 0x2c3239          # Real Carrefour curved rotunda roof & dark mullions
+CF_DARK = 0x1f2328
+CF_PLINTH = 0x43484f
+
+BRICO_RED = 0xc82228
+BRICO_CHAR = 0x343940
 BRICO_STEEL = 0x8e949b
 
-GAL_CREAM = 0xe8e4dc
-GAL_CHAR = 0x2d3238
-KRYS_BLUE = 0x16386b
+GAL_GREY = 0x62676d
+GAL_CREAM = 0xe4e0d8
+GAL_CHAR = 0x2a2f35
+KRYS_BLUE = 0x153a72
 AMPLI_CORAL = 0xd23b3c
-PET_TEAL = 0x2f6c6a
-SALON_DARK = 0x26292e
-WARM_WOOD = 0x9c6e44
+PET_TEAL = 0x2c6b69
+SALON_DARK = 0x24282d
+GARDEN_BRICK = 0x8d5742
+WARM_WOOD = 0x9b6d43
+
+GRAINES_TEAL = 0x2aa89c      # Graines de Loire distinctive turquoise fascia
+ADECCO_RED = 0xd4252a
+HAIRBOX_CREAM = 0xede5d6
+POINTP_RED = 0xcc2027
+
 YELLOW_SAFE = 0xe2b11e
-FUEL_GREEN = 0x228b3b
-FUEL_BLUE = 0x1c5bb0
-WASH_BLUE = 0x2a73a8
+FUEL_GREEN = 0x208839
+FUEL_BLUE = 0x1b59ad
+WASH_BLUE = 0x2972a6
+INT_FLOOR = 0x3b3f44         # Shaded realistic retail interiors (never bare white)
+INT_BACK = 0x45494f
+INT_CEIL = 0x2b2f35
 
 
 # ---------------------------------------------------------------------------
@@ -125,7 +157,6 @@ def sample_grade_ngf(x_game, z_game):
     grid = _grade_grid()
     if grid.shape == (1, 1):
         return float(ORIGIN[1])
-    # Exact scripts/geo.py mapping: RECT = (-3500, -2700, 2800, 1700), MID = SHIFT - 0.5
     fx = float(x_game) + 3500.0 - 0.5
     fz = float(z_game) + 2700.0 - 0.5
     h, w = grid.shape
@@ -223,23 +254,28 @@ class Fourchine(Quartier):
             back = [(x + w * u, y + depth, z + h * v) for u, v in A]
             self.put(back, [tuple(reversed(p)) for p in valid], 'paint', CF_DARK)
 
-    def carrefour_logo(self, x, y, z, size=1.35, lit=True):
+    def carrefour_logo(self, x, y, z, size=1.35, lit=True, mono_col=None):
         """Geometric Carrefour diamond chevron emblem facing local -Y.
-        Keep white backing in lampes (warm glow) and colored chevrons in paint so
-        ShopLights emissive never washes out the red/blue chroma at dusk or night.
+        If mono_col is set (e.g. CF_RED_BRIGHT on glass rotunda or CF_WHITE on red totem),
+        renders the modern monochrome emblem; otherwise renders red/white/blue chevrons.
         """
         if self.low:
-            self.slab(x, y, z, size * 1.15, size * 0.85, CF_BLUE, 'paint')
+            self.slab(x, y, z, size * 1.15, size * 0.85, mono_col or CF_RED, 'paint')
             return
-        back_m = 'lampes' if lit else 'paint'
         s = size * 0.5
-        diamond = [
-            (x - s * 1.18, y + 0.014, z),
-            (x, y + 0.014, z - s * 0.86),
-            (x + s * 1.18, y + 0.014, z),
-            (x, y + 0.014, z + s * 0.86),
-        ]
-        self.panel3(diamond, back_m, CF_WHITE)
+        if mono_col is None:
+            back_m = 'lampes' if lit else 'paint'
+            diamond = [
+                (x - s * 1.18, y + 0.014, z),
+                (x, y + 0.014, z - s * 0.86),
+                (x + s * 1.18, y + 0.014, z),
+                (x, y + 0.014, z + s * 0.86),
+            ]
+            self.panel3(diamond, back_m, CF_WHITE)
+        m_left = 'lampes' if (mono_col == CF_WHITE and lit) else 'paint'
+        m_right = m_left
+        c_left = mono_col if mono_col is not None else CF_RED
+        c_right = mono_col if mono_col is not None else CF_BLUE
         red_l = [
             (x - s * 1.05, y, z),
             (x - s * 0.34, y, z - s * 0.66),
@@ -248,7 +284,7 @@ class Fourchine(Quartier):
             (x - s * 0.14, y, z + s * 0.44),
             (x - s * 0.34, y, z + s * 0.66),
         ]
-        self.put(red_l, [(0, 1, 2, 3), (0, 3, 4, 5)], 'paint', CF_RED)
+        self.put(red_l, [(0, 1, 2, 3), (0, 3, 4, 5)], m_left, c_left)
         blue_r = [
             (x + s * 1.05, y, z),
             (x + s * 0.18, y, z + s * 0.70),
@@ -258,18 +294,34 @@ class Fourchine(Quartier):
             (x - s * 0.02, y, z - s * 0.42),
             (x + s * 0.18, y, z - s * 0.70),
         ]
-        self.put(blue_r, [(0, 1, 2, 3), (0, 3, 4), (0, 4, 5, 6)], 'paint', CF_BLUE)
+        self.put(blue_r, [(0, 1, 2, 3), (0, 3, 4), (0, 4, 5, 6)], m_right, c_right)
 
-    def brico_emblem(self, x, y, z, size=1.1):
-        """Stylized Mr. Bricolage red/white pitched-house emblem facing local -Y."""
-        if self.low:
-            return
-        s = size * 0.5
-        self.slab(x, y + 0.014, z, size * 1.05, size * 1.05, CF_WHITE, 'lampes')
-        roof = [(x - s * 0.85, y, z + s * 0.05), (x + s * 0.85, y, z + s * 0.05), (x, y, z + s * 0.82)]
-        self.panel3(roof, 'paint', BRICO_RED)
-        self.slab(x, y, z - s * 0.38, size * 0.62, size * 0.48, BRICO_RED, 'paint')
-        self.slab(x, y - 0.008, z - s * 0.46, size * 0.22, size * 0.32, CF_WHITE, 'lampes')
+    def shop_box(self, w, depth, z0, z1, back_col=INT_BACK, floor_col=INT_FLOOR, wall_glow=0x8d8170):
+        """Realistic tonally-shaded recessed shop interior (replaces flat bare slabs).
+        Local X = width centered at 0, local Y = 0 (glass) -> depth (rear wall), Z = z0..z1.
+        """
+        hw = w * 0.5
+        # Dark tiled floor + shaded ceiling plenum
+        self.flat(-hw, hw, 0.0, depth, z0 + 0.02, 'matte', floor_col)
+        self.flat(-hw, hw, 0.0, depth, z1 - 0.02, 'matte', INT_CEIL)
+        # Vertical tonal gradient on rear wall (darker low, subtly warmer/lit high)
+        c_bot = mod(back_col, 0.68)
+        c_top = mod(back_col, 1.10)
+        self.quad((-hw, depth, z0), (hw, depth, z0), (hw, depth, z1), (-hw, depth, z1),
+                  'matte', [c_bot, c_bot, c_top, c_top])
+        # Subtle warm night bounce strip high on rear wall (small band, not full wall!)
+        self.slab(0.0, depth - 0.04, z1 - 0.42, w * 0.90, 0.58, wall_glow, 'nuit')
+        # Side return walls inside display depth
+        for s in (-1, 1):
+            sx = s * hw
+            self.quad((sx, 0.0, z0), (sx, depth, z0), (sx, depth, z1), (sx, 0.0, z1),
+                      'matte', [mod(back_col, 0.75), c_bot, c_top, mod(back_col, 0.95)])
+
+    def hose_curve(self, pts, radius=0.019, mat='matte', col=0x17191c):
+        """Multi-segment curved rubber fuel hose built from smooth pipe segments."""
+        for a, b in zip(pts, pts[1:]):
+            if math.dist(a, b) > 0.005:
+                self.beam(a, b, radius * 2.0, mat, col, sides=6)
 
     def finish(self, notes):
         val = dict(
@@ -291,8 +343,9 @@ class Fourchine(Quartier):
             'ceilings': len(self.ceilings),
             'modelNotes': notes,
             'source': (
-                'IGN BD TOPO, LiDAR HD (0505-6696.laz), BD ORTHO (ortho8.jpg), '
-                'BAN Rue Carnot et OpenStreetMap. Façades et aménagements interprétés.'
+                'IGN BD TOPO, LiDAR HD (0505-6696.laz), BD ORTHO (ortho8.jpg), BAN Rue Carnot, '
+                'OpenStreetMap et vues de rue Panoramax (atchisson, oct. 2026, CC BY-SA 4.0). '
+                'Géométrie originale, aucune image photographique intégrée.'
             ),
         }
         self.write(meta)
@@ -302,180 +355,218 @@ class Fourchine(Quartier):
 
 
 # ---------------------------------------------------------------------------
-# Building & Forecourt Assemblies
+# 1. Carrefour Market (329363), Rear Reserve (20062944) & East Link (329365)
 # ---------------------------------------------------------------------------
 
 def build_carrefour(S):
-    """Carrefour Market (329363), rear reserve (20062944) and east link (329365)."""
-    S.section('01 · Carrefour Market', 'Halle principale et auvent courbe')
+    """Photo-faithful Carrefour Market: full-height dark-glazed curved rotunda,
+    red 'market' branding, medium-grey flanking cladding, rich Drive & rear docks.
+    """
+    S.section('01 · Carrefour Market', 'Halle principale et façades latérales')
     g_main = S.terrain(-15.0, -30.0)
     toe = g_main - 0.55
     roof_z = 45.67 - ORIGIN[1]       # 4.67 m local (LiDAR p50 = 45.67 m NGF)
-    parapet_z = roof_z + 0.45        # 5.12 m local
+    parapet_z = roof_z + 0.42        # 5.09 m local
 
-    # Main hall shell: clipped straight behind the cantilevered curved brow (v <= -10.05)
-    # and recessed at the glazed entrance vestibule (-31.6..-3.4) & Drive bay (10.2..22.8).
+    # Main sales hall shell behind the curved glazed rotunda & Drive bay
     main_ring = ccw_xy(RING_CARREFOUR_SHELL)
-    S.prism(main_ring, toe, roof_z, 'tray', CF_SILVER, 2)
-    # Upper spandrel beam closing the roof line above the recessed vestibule & Drive glazing
-    S.block(-17.5, -11.4, roof_z - 0.62, 28.4, 2.8, 1.24, 'tray', CF_SILVER)
-    S.block(16.5, -11.0, roof_z - 0.72, 12.8, 1.9, 1.44, 'tray', CF_SILVER)
-    # Dark gravel/membrane flat roof deck
-    S.prism(main_ring, roof_z - 0.04, roof_z + 0.04, 'sport', 0x62666b, 2)
+    S.prism(main_ring, toe, roof_z, 'tray', CF_MID_GREY, 2)
+    # Roof bridge closing behind the curved rotunda & above Drive recess
+    S.block(-17.5, -11.8, roof_z - 0.45, 39.8, 3.6, 0.90, 'tray', CF_MID_GREY)
+    S.block(16.5, -11.0, roof_z - 0.65, 14.0, 1.9, 1.30, 'tray', CF_MID_GREY)
+    S.prism(main_ring, roof_z - 0.04, roof_z + 0.04, 'sport', 0x565a60, 2)
 
-    # Perimeter coping, pilasters & dark plinth on solid exterior walls
+    # Medium-grey architectural coping, pilasters & dark plinth (Panoramax c289e0cc)
     for a, b in zip(main_ring, main_ring[1:] + [main_ring[0]]):
         seg_len = hypot(b[0] - a[0], b[1] - a[1])
         if seg_len < 0.35:
             continue
         mx, my = (a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5
-        # Skip exterior cladding inside the recessed glazing bays & under the curved brow
-        in_vestibule = (-31.8 <= mx <= -3.2 and my > -13.0)
-        in_drive = (10.0 <= mx <= 23.0 and my > -12.1)
-        if in_vestibule or in_drive:
+        if (-37.4 <= mx <= 2.4 and my > -13.8) or (9.4 <= mx <= 23.6 and my > -12.1):
             continue
         with S.edge(a, b) as L:
-            S.block(L * 0.5, 0.08, parapet_z - 0.22, L + 0.06, 0.26, 0.46, 'panel', CF_WHITE)
-            S.block(L * 0.5, 0.06, parapet_z + 0.03, L + 0.10, 0.32, 0.08, 'iron', CF_SLATE)
-            S.block(L * 0.5, -0.02, g_main + 0.42, L + 0.04, 0.10, 0.96, 'beton', CF_PLINTH)
-            if not S.low and L > 8.0:
+            S.block(L * 0.5, 0.08, parapet_z - 0.20, L + 0.06, 0.26, 0.42, 'iron', CF_SLATE)
+            S.block(L * 0.5, -0.02, g_main + 0.38, L + 0.04, 0.10, 0.88, 'beton', CF_PLINTH)
+            if not S.low and L > 6.0:
+                # Subtle Carrefour red architectural trim stripe on front flanking piers
+                if my > -12.0:
+                    S.slab(L * 0.5, -0.04, parapet_z - 0.48, L, 0.16, CF_RED, 'paint')
                 n_pil = max(1, int(L / 6.5))
                 for k in range(1, n_pil):
                     px = L * k / n_pil
-                    S.block(px, -0.03, (g_main + roof_z) * 0.5, 0.16, 0.12, roof_z - g_main, 'iron', CF_SLATE)
+                    S.block(px, -0.03, (g_main + roof_z) * 0.5, 0.14, 0.10, roof_z - g_main, 'iron', CF_SLATE)
 
-    # Collisions & clearing for main hall (keep recessed arched entrance bay & Drive open!)
     S.solid(rectangle(-46.65, 26.98, -62.78, -10.10), toe, parapet_z + 3.2, 'Carrefour Market')
     S.solid(rectangle(-62.16, -46.49, -62.78, -28.21), toe, parapet_z, 'Carrefour Réserve Ouest')
-    S.zone(rectangle(-63.5, 28.0, -73.5, -3.5))
+    S.zone(rectangle(-63.5, 28.0, -73.5, -3.2))
 
-    # --- Signature Cantilevered Curved Arched Entrance Brow (LiDAR 47.4..49.35 m NGF) ---
-    S.section('01 · Carrefour Market', 'Façade courbe et galerie d’entrée')
+    # --- Signature Full-Height Glazed Curved Rotunda (Panoramax c289e0cc / 4b8d695c) ---
+    S.section('01 · Carrefour Market', 'Rotonde vitrée courbe et enseigne market')
     g_front = S.terrain(-17.5, -6.0)
-    soffit_z = 44.35 - ORIGIN[1]     # 3.35 m local (~3.45 m clear walk-under headroom)
     arch_u0, arch_u1 = -39.0, 3.53
     arch_mid = 0.5 * (arch_u0 + arch_u1)
     arch_half = 0.5 * (arch_u1 - arch_u0)
 
-    def arch_v(u):
-        # Smooth parabolic fit matching the 7 BD TOPO curve vertices
+    # Real rotunda profile from LiDAR + Panoramax: tall glazed curtain wall curving smoothly
+    # under a crisp, thin cantilevered dark-slate arched roof deck (47.5..49.25 m NGF).
+    def arch_v(u, inset=0.0):
         t = max(-1.0, min(1.0, (u - arch_mid) / arch_half))
-        return -9.87 + 5.65 * (1.0 - t * t)
+        base = -9.87 + 5.70 * (1.0 - t * t)
+        if inset > 0.0:
+            return base - inset * (1.0 - 0.82 * t * t)
+        return base
 
     def arch_top_z(u):
-        # LiDAR profile: ~47.35 m at shoulders rising to 49.35 m NGF at apex
         t = max(-1.0, min(1.0, (u - arch_mid) / arch_half))
-        return (47.35 + 2.00 * (1.0 - t * t)) - ORIGIN[1]
+        return (47.55 + 1.75 * (1.0 - t * t)) - ORIGIN[1]
 
-    steps = 6 if S.low else 26
+    canopy_thick = 0.48
+    steps = 6 if S.low else 24
     us = span(arch_u0, arch_u1, steps)
     for i, (u0, u1) in enumerate(zip(us, us[1:])):
-        v0, v1 = arch_v(u0), arch_v(u1)
+        # Cantilevered dark-slate roof brow (projects 1.55 m past the curved glass line)
+        v0, v1 = arch_v(u0, 0.0), arch_v(u1, 0.0)
         z0, z1 = arch_top_z(u0), arch_top_z(u1)
-        # Outer white Alucobond-style curved fascia panel (elevated above soffit_z!)
-        S.quad((u0, v0, soffit_z), (u1, v1, soffit_z), (u1, v1, z1), (u0, v0, z0), 'panel', CF_WHITE)
-        # Roof deck sloping cleanly back to main roof behind v = -10.05
-        S.quad((u0, v0, z0), (u1, v1, z1), (u1, -10.05, z1 - 0.50), (u0, -10.05, z0 - 0.50), 'tray', CF_SLATE)
-        # Flat pale ceiling soffit underneath the cantilevered curved canopy
-        S.quad((u0, -10.05, soffit_z), (u1, -10.05, soffit_z), (u1, v1, soffit_z), (u0, v0, soffit_z), 'paint', 0xe4e7eb)
-        # Dark slate top coping rim
-        S.quad((u0, v0 + 0.04, z0 - 0.24), (u1, v1 + 0.04, z1 - 0.24),
-               (u1, v1 + 0.04, z1 + 0.08), (u0, v0 + 0.04, z0 + 0.08), 'iron', CF_SLATE)
-        # Continuous crisp blue & red Carrefour accent bands along lower edge of curved fascia
-        S.quad((u0, v0 + 0.04, soffit_z), (u1, v1 + 0.04, soffit_z),
-               (u1, v1 + 0.04, soffit_z + 0.22), (u0, v0 + 0.04, soffit_z + 0.22), 'paint', CF_BLUE)
-        S.quad((u0, v0 + 0.04, soffit_z + 0.22), (u1, v1 + 0.04, soffit_z + 0.22),
-               (u1, v1 + 0.04, soffit_z + 0.44), (u0, v0 + 0.04, soffit_z + 0.44), 'paint', CF_RED)
-        # Subtle vertical composite panel joints on the curved brow
-        if not S.low and i > 0 and i % 3 == 0:
-            S.beam((u0, v0 + 0.03, soffit_z + 0.46), (u0, v0 + 0.03, z0 - 0.24), 0.035, 'iron', 0xb6bcc2)
-    # Shoulder end-caps tying the curved canopy back into v = -10.05
+        zb0, zb1 = z0 - canopy_thick, z1 - canopy_thick
+        # Thin sleek dark-slate cantilevered fascia rim
+        S.quad((u0, v0, zb0), (u1, v1, zb1), (u1, v1, z1), (u0, v0, z0), 'iron', CF_SLATE)
+        # Subtle red pinstripe along underside edge of roof rim
+        S.quad((u0, v0 + 0.02, zb0), (u1, v1 + 0.02, zb1),
+               (u1, v1 + 0.02, zb1 + 0.09), (u0, v0 + 0.02, zb0 + 0.09), 'paint', CF_RED)
+        # Curved standing-seam dark roof deck tying back to v = -10.05
+        S.quad((u0, v0, z0), (u1, v1, z1), (u1, -10.05, z1 - 0.55), (u0, -10.05, z0 - 0.55), 'tray', CF_SLATE)
+        # Dark interior acoustic spandrel/rear atrium closure above main hall roof so sky never bleeds through upper glass
+        S.quad((u0, -10.05, roof_z - 0.55), (u1, -10.05, roof_z - 0.55),
+               (u1, -10.05, z1 - 0.52), (u0, -10.05, z0 - 0.52), 'matte', 0x2a2e34)
+        # Warm-grey acoustic slatted soffit underneath the overhang
+        vg0, vg1 = arch_v(u0, 1.55), arch_v(u1, 1.55)
+        S.quad((u0, vg0, zb0), (u1, vg1, zb1), (u1, v1, zb1), (u0, v0, zb0), 'paint', 0x4b5057)
+
+        # Full-height curved glazed curtain wall set 1.55 m inside the overhang!
+        # Lower dark-grey spandrel kicker (0.32 m), glazed bay up to roof soffit
+        S.quad((u0, vg0, g_front + 0.32), (u1, vg1, g_front + 0.32),
+               (u1, vg1, zb1), (u0, vg0, zb0), 'vitrine', 0x26313b)
+        S.quad((u0, vg0 + 0.02, g_front - 0.15), (u1, vg1 + 0.02, g_front - 0.15),
+               (u1, vg1 + 0.02, g_front + 0.34), (u0, vg0 + 0.02, g_front + 0.34), 'iron', CF_DARK)
+        # Crisp dark aluminum vertical mullions & two horizontal transoms (Panoramax c289e0cc)
+        if not S.low:
+            S.beam((u0, vg0 + 0.04, g_front), (u0, vg0 + 0.04, zb0), 0.09, 'iron', CF_DARK)
+            for tz in (g_front + 2.48, g_front + 4.45):
+                if tz < min(zb0, zb1) - 0.15:
+                    S.beam((u0, vg0 + 0.04, tz), (u1, vg1 + 0.04, tz), 0.08, 'iron', CF_DARK)
+
+    # End piers closing the curved glazing back into v = -10.05
     for end_u in (arch_u0, arch_u1):
-        ev = arch_v(end_u)
+        ev = arch_v(end_u, 0.0)
         ez = arch_top_z(end_u)
-        S.block(end_u, 0.5 * (ev - 10.05), 0.5 * (soffit_z + ez), 0.35, max(0.35, ev + 10.05), ez - soffit_z, 'panel', CF_WHITE)
+        S.block(end_u, 0.5 * (ev - 10.05), 0.5 * (g_front + ez), 0.32, max(0.35, ev + 10.05), ez - g_front + 0.2, 'iron', CF_SLATE)
 
-    # Structural steel columns supporting the cantilevered curved canopy + bright soffit LEDs
-    for uc in (-34.5, -26.2, -17.7, -9.2, -1.2):
-        vc = arch_v(uc) - 0.48
+    # Slim dark steel canopy columns along the outer curve overhang + recessed warm soffit LEDs
+    for uc in (-34.2, -26.0, -17.7, -9.4, -1.2):
+        vc = arch_v(uc, 0.35)
         gc = S.terrain(uc, vc)
-        S.lathe(uc, vc, [(gc - 0.20, 0.16), (gc + 0.90, 0.16), (soffit_z + 0.06, 0.14)], 'iron', CF_SLATE, 10)
+        zt = arch_top_z(uc) - canopy_thick + 0.06
+        S.lathe(uc, vc, [(gc - 0.18, 0.13), (zt, 0.12)], 'iron', CF_DARK, 10)
         if not S.low:
-            S.lathe(uc, vc, [(gc, 0.19), (gc + 0.55, 0.19)], 'paint', CF_RED, 10)
-            S.lathe(uc, vc, [(gc + 0.55, 0.19), (gc + 0.72, 0.19)], 'paint', CF_WHITE, 10)
+            S.lathe(uc, vc, [(gc, 0.16), (gc + 0.45, 0.16)], 'paint', CF_RED, 10)
     if not S.low:
-        for ul in span(-33.5, -1.5, 9):
-            vl = 0.5 * (arch_v(ul) - 9.95)
-            S.flat(ul - 0.70, ul + 0.70, vl - 0.18, vl + 0.18, soffit_z - 0.015, 'lampes', 0xfff5e4)
+        for ul in span(-34.0, -1.5, 10):
+            vl = arch_v(ul, 0.78)
+            zl = arch_top_z(ul) - canopy_thick - 0.015
+            S.flat(ul - 0.55, ul + 0.55, vl - 0.14, vl + 0.14, zl, 'lampes', 0xfff2db)
 
-    # Prominent backlit CARREFOUR MARKET sign proud of the curved brow apex (zero clipping!)
+    # Photo-faithful glowing RED Carrefour diamond + lowercase 'market' mounted on upper glazing!
     sign_u = arch_mid
-    sign_v = arch_v(sign_u) + 0.34
-    sign_z = soffit_z + 2.22
+    sign_v = arch_v(sign_u, 1.38)
+    sign_z = g_front + 5.45
     with S.local(sign_u, sign_v, 0.0, pi):
-        # Architectural signboard box mounted on brackets off the curved fascia
-        S.block(0.0, 0.14, sign_z, 19.6, 0.24, 2.38, 'paint', CF_SLATE, ch=0.02)
-        for bx in (-8.4, -3.0, 3.0, 8.4):
-            # Mounting struts reaching back cleanly into the curved white fascia
-            S.block(bx, 0.95, sign_z, 0.18, 1.45, 0.18, 'iron', CF_DARK)
-        S.carrefour_logo(-7.4, -0.02, sign_z, size=1.88, lit=True)
-        S.sign_text('CARREFOUR', 0.9, -0.02, sign_z + 0.44, 12.6, 0.88, CF_WHITE, 'lampes', depth=0.04)
-        S.sign_text('MARKET', 0.9, -0.02, sign_z - 0.52, 8.6, 0.72, 0xe83036, 'paint', depth=0.04)
+        # Horizontal aluminum carrier rail across the curved glazing
+        S.block(0.0, 0.18, sign_z, 19.2, 0.12, 0.14, 'iron', CF_DARK)
+        S.block(0.0, 0.18, sign_z - 0.65, 19.2, 0.12, 0.10, 'iron', CF_DARK)
+        # Signature red Carrefour chevron + bold lowercase red 'market' (matches Panoramax c289e0cc!)
+        S.carrefour_logo(-6.6, -0.04, sign_z, size=2.15, lit=False, mono_col=CF_RED_BRIGHT)
+        S.sign_text('market', 1.5, -0.04, sign_z - 0.05, 11.4, 1.65, CF_RED_BRIGHT, 'paint', depth=0.08)
 
-    # Open recessed glazed entry vestibule at u=[-31.6..-3.4], v=-10.05..-12.80!
-    with S.local(-17.5, -10.12, 0.0, pi):
-        # Warm glowing retail interior back wall, checkout bays & ceiling light rows
-        S.slab(0.0, 2.58, g_front + 1.72, 28.0, 3.45, 0xf2e6cf, 'nuit')
-        S.slab(0.0, 2.52, g_front + 0.58, 28.0, 1.15, 0xd8ccb6, 'piece')
-        # Pale ceramic vestibule floor slab
-        S.flat(-14.0, 14.0, -0.20, 2.65, g_front + 0.03, 'beton', 0xd5d2c8)
+    # Rich, layered, shaded retail interior behind the curved glass rotunda!
+    S.section('01 · Carrefour Market', 'Intérieur vestibule, caisses et rayons')
+    with S.local(-17.5, -9.90, 0.0, pi):
+        S.shop_box(38.0, 3.65, g_front, g_front + 4.20, back_col=0x464b52, floor_col=0x3e4248, wall_glow=0x8d8272)
         if not S.low:
-            for j in range(-3, 4):
-                S.block(j * 3.6, 1.72, g_front + 0.52, 1.25, 0.88, 1.04, 'piece', 0xcfd6dc)
-                S.block(j * 3.6, 1.80, g_front + 2.75, 2.30, 0.12, 0.36, 'piece', CF_RED if j % 2 else CF_BLUE)
-            for strip_y in (0.65, 1.75):
-                S.flat(-12.6, 12.6, strip_y - 0.16, strip_y + 0.16, g_front + 3.26, 'lampes', 0xfff3de)
-        # Tall glazed storefront curtain wall (vitrine + anthracite aluminum mullions)
-        S.slab(0.0, 0.12, g_front + 1.70, 27.8, 3.36, 0x3b4956, 'vitrine')
-        if not S.low:
-            for k in range(13):
-                mx = -13.9 + k * 2.316
-                S.block(mx, 0.08, g_front + 1.70, 0.075, 0.12, 3.38, 'iron', CF_DARK)
-            S.block(0.0, 0.08, g_front + 3.36, 27.9, 0.14, 0.11, 'iron', CF_DARK)
-            S.block(0.0, 0.08, g_front + 2.42, 27.9, 0.10, 0.08, 'iron', CF_DARK)
-            # Paired automatic sliding glass doors (ENTREE / SORTIE)
-            for dx, lbl in [(-4.6, 'ENTREE'), (4.6, 'SORTIE')]:
-                S.block(dx, -0.02, g_front + 2.55, 3.85, 0.24, 0.38, 'paint', CF_BLUE if lbl == 'ENTREE' else CF_SLATE)
-                S.sign_text(lbl, dx, -0.15, g_front + 2.55, 1.85, 0.22, CF_WHITE, 'lampes')
+            # Automatic sliding glass entry/exit portal frames with crisp headers
+            for dx, lbl, hcol in [(-5.4, 'ENTREE', CF_RED), (5.4, 'SORTIE', CF_SLATE)]:
+                S.block(dx, -2.55, g_front + 2.48, 4.1, 0.20, 0.34, 'paint', hcol)
+                S.sign_text(lbl, dx, -2.66, g_front + 2.48, 1.9, 0.20, CF_WHITE, 'lampes')
                 for s in (-1, 1):
-                    S.block(dx + s * 1.88, 0.02, g_front + 1.22, 0.09, 0.16, 2.44, 'iron', CF_SLATE)
-                S.slab(dx, -0.01, g_front + 1.12, 3.55, 0.07, CF_WHITE, 'paint')
-                S.slab(dx, -0.01, g_front + 1.48, 3.55, 0.07, CF_WHITE, 'paint')
-            # Flanked backlit retail promo posters on the solid wall piers outside the vestibule
-            for px in (-16.8, 16.8):
-                S.block(px, -0.06, g_front + 1.68, 1.65, 0.10, 2.15, 'iron', CF_SLATE)
-                S.slab(px, -0.12, g_front + 1.68, 1.45, 1.92, 0xf2e8d6, 'piece')
-                S.slab(px, -0.13, g_front + 2.28, 1.45, 0.36, CF_RED if px < 0 else CF_BLUE, 'paint')
+                    S.block(dx + s * 2.0, -2.55, g_front + 1.24, 0.10, 0.14, 2.48, 'iron', CF_DARK)
+            # Layered checkout counters + black belts + POS screens + shoppers' divider bars
+            for j in range(-4, 5):
+                cx = j * 3.85
+                S.block(cx, 1.15, g_front + 0.46, 0.95, 1.85, 0.92, 'piece', 0x5c636b)
+                S.block(cx, 1.15, g_front + 0.94, 0.52, 1.75, 0.05, 'matte', 0x222529)
+                S.block(cx + 0.25, 0.65, g_front + 1.18, 0.36, 0.08, 0.30, 'iron', CF_DARK)
+                # Overhead aisle number cubes & red/blue promotional signs
+                S.block(cx, 1.85, g_front + 2.95, 0.42, 0.42, 0.42, 'paint', CF_RED if j % 2 else CF_BLUE)
+            # Deeper stocked supermarket shelving gondolas against rear wall
+            for j in range(-5, 6):
+                gx = j * 3.2
+                S.block(gx, 3.15, g_front + 1.10, 2.6, 0.55, 2.15, 'piece', 0x62666c)
+                for row_k, scol in enumerate((0xb8483e, 0xd4a448, 0x45739e, 0x5c8b52)):
+                    S.block(gx, 2.86, g_front + 0.52 + row_k * 0.44, 2.35, 0.16, 0.28, 'piece', scol)
+            # Warm recessed linear LED rows in the dark ceiling plenum
+            for strip_y in (-0.8, 0.8, 2.2):
+                S.flat(-16.5, 16.5, strip_y - 0.14, strip_y + 0.14, g_front + 4.10, 'lampes', 0xfff3de)
 
-    # Walkable entrance promenade & ceiling cover under the arched brow
-    S.floor(rectangle(-36.0, 2.0, -10.05, -4.50), g_front + 0.03, name='Parvis Carrefour Market')
-    S.ceiling(rectangle(-35.0, 1.5, -10.05, -5.00), soffit_z, name='Auvent Carrefour Market')
+    # Outdoor seasonal red/white market kiosk on east shoulder of rotunda (clear of aisle way 240)
+    if not S.low:
+        ku, kv = 5.8, -8.2
+        gk = S.terrain(ku, kv)
+        with S.local(ku, kv, 0.0, 0.0):
+            S.block(0.0, 0.0, gk + 1.12, 3.4, 2.2, 2.24, 'panel', CF_WHITE)
+            S.prism([(-1.9, gk + 2.24), (1.9, gk + 2.24), (0.0, gk + 2.92)], -1.3, 1.3, 'paint', CF_RED, 1)
+            S.block(0.0, 1.12, gk + 1.35, 2.1, 0.08, 0.95, 'vitrine', 0x2c3842)
+            S.block(0.0, 1.22, gk + 0.90, 2.3, 0.32, 0.08, 'oak', WARM_WOOD)
+            S.solid(rectangle(-1.85, 1.85, -1.25, 1.25), gk - 0.15, gk + 3.0, 'Kiosque parvis')
 
-    # --- NE Carrefour Drive pickup bay (u=[10.2..22.8], recessed v=-10.07..-11.90) ---
+    # Walkable entrance promenade & rain ceiling under the curved brow
+    S.floor(rectangle(-36.5, 2.5, -10.05, -4.40), g_front + 0.03, name='Parvis Carrefour Market')
+    S.ceiling(rectangle(-36.0, 2.0, -10.05, -5.00), 47.0 - ORIGIN[1], name='Auvent Carrefour Market')
+
+    # --- Rich Carrefour Drive Pickup Bay (NE corner u=[9.6..23.4], v=-10.07..-11.90) ---
+    S.section('01 · Carrefour Market', 'Carrefour Drive et bornes de retrait')
     with S.local(16.5, -10.12, 0.0, pi):
         g_drv = S.terrain(0.0, -1.0)
-        S.block(0.0, -0.95, g_drv + 3.35, 14.5, 2.00, 0.38, 'paint', CF_BLUE, ch=0.02)
-        S.sign_text('DRIVE', 0.0, -1.98, g_drv + 3.35, 3.4, 0.30, CF_WHITE, 'lampes')
-        S.slab(0.0, 1.68, g_drv + 1.55, 12.4, 2.95, 0xe8dec9, 'nuit')
-        S.slab(0.0, 0.10, g_drv + 1.55, 12.4, 2.95, 0x3b4956, 'vitrine')
+        drv_ceil = g_drv + 3.25
+        # Crisp dark-slate/blue overhanging Drive canopy + soffit LED strips
+        S.block(0.0, -1.65, drv_ceil + 0.24, 14.6, 3.45, 0.46, 'paint', CF_BLUE, ch=0.02)
+        S.slab(0.0, -3.38, drv_ceil + 0.08, 14.6, 0.12, CF_WHITE, 'paint')
+        S.sign_text('CARREFOUR DRIVE', 0.0, -3.39, drv_ceil + 0.28, 7.2, 0.28, CF_WHITE, 'lampes')
         if not S.low:
-            for s in (-5.8, 0.0, 5.8):
-                S.block(s, -1.75, g_drv + 1.65, 0.14, 0.14, 3.35, 'iron', CF_SLATE)
-            for s, txt in [(-3.0, '1'), (3.0, '2')]:
-                S.block(s, -0.04, g_drv + 2.55, 0.58, 0.08, 0.58, 'paint', CF_WHITE)
-                S.sign_text(txt, s, -0.09, g_drv + 2.55, 0.25, 0.34, CF_BLUE, 'paint')
+            S.flat(-6.2, 6.2, -2.2, -1.4, drv_ceil - 0.015, 'lampes', 0xfff5e4)
+        # Shaded recessed Drive facade with 2 industrial sectional dispatch doors + glazed window
+        S.shop_box(13.6, 1.75, g_drv, drv_ceil, back_col=0x3f454c, floor_col=0x393d42, wall_glow=0x7c7468)
+        for sx, num in [(-3.4, '1'), (3.4, '2')]:
+            # Sectional metal dispatch door with vision window & safety bumper posts
+            S.block(sx, 0.15, g_drv + 1.45, 2.9, 0.14, 2.9, 'iron', 0x565d66)
+            if not S.low:
+                for sl in range(1, 6):
+                    S.slab(sx, 0.07, g_drv + sl * 0.48, 2.7, 0.028, CF_DARK, 'matte')
+                S.slab(sx, 0.06, g_drv + 1.72, 2.2, 0.42, 0x35434f, 'vitrine')
+                # Numbered Drive bay header plaque + curbside check-in terminal post
+                S.block(sx, -3.10, drv_ceil - 0.48, 0.72, 0.10, 0.62, 'paint', CF_WHITE)
+                S.sign_text(num, sx, -3.16, drv_ceil - 0.48, 0.28, 0.38, CF_BLUE, 'paint')
+                S.block(sx - 1.85, -2.55, g_drv + 0.78, 0.34, 0.28, 1.56, 'paint', CF_BLUE, ch=0.02)
+                S.slab(sx - 1.85, -2.70, g_drv + 1.25, 0.24, 0.30, 0xd8f0ff, 'lampes')
+                for bs in (-1.58, 1.58):
+                    S.block(sx + bs, -0.25, g_drv + 0.48, 0.14, 0.14, 0.96, 'paint', YELLOW_SAFE)
+        # Central glazed dispatch office window with stacked blue Drive crates behind glass
+        S.slab(0.0, 0.08, g_drv + 1.45, 2.6, 2.5, 0x313e49, 'vitrine')
+        if not S.low:
+            S.block(0.0, 0.95, g_drv + 0.65, 1.6, 0.65, 1.25, 'piece', CF_BLUE)
+            for s in (-6.6, 0.0, 6.6):
+                S.block(s, -3.15, 0.5 * (g_drv + drv_ceil), 0.16, 0.16, drv_ceil - g_drv + 0.15, 'iron', CF_SLATE)
+        S.ceiling(rectangle(-7.1, 7.1, -3.35, 0.0), drv_ceil, name='Auvent Carrefour Drive')
 
-    # --- Rooftop skylights (3 rows matching ortho8.jpg) & HVAC chillers ---
+    # --- Rooftop skylights & HVAC chillers ---
     if not S.low:
         S.section('01 · Carrefour Market', 'Lanterneaux et équipements toiture')
         for row_v in (-22.0, -37.0, -51.0):
@@ -495,9 +586,9 @@ def build_carrefour(S):
     S.section('01 · Carrefour Market', 'Réserve arrière et quais de livraison')
     res_ring = ccw_xy(RING_RESERVE)
     g_res = S.terrain(-28.0, -67.5)
-    res_top = 47.77 - ORIGIN[1]      # 6.77 m local
-    S.prism(res_ring, g_res - 0.55, res_top, 'tray', 0xbcc3ca, 2)
-    S.prism(res_ring, res_top - 0.04, res_top + 0.04, 'sport', 0x5c6065, 2)
+    res_top = 47.77 - ORIGIN[1]
+    S.prism(res_ring, g_res - 0.55, res_top, 'tray', 0x9ea5ac, 2)
+    S.prism(res_ring, res_top - 0.04, res_top + 0.04, 'sport', 0x565a60, 2)
     S.solid(res_ring, g_res - 0.55, res_top, 'Réserve Carrefour')
     with S.local(-29.5, -72.30, 0.0, 0.0):
         S.block(0.0, 0.12, res_top + 0.18, 51.4, 0.28, 0.36, 'iron', CF_SLATE)
@@ -510,13 +601,21 @@ def build_carrefour(S):
                     S.block(dx + s, -0.35, g_res + 0.55, 0.20, 0.20, 1.15, 'paint', YELLOW_SAFE)
     link_ring = ccw_xy(RING_LINK)
     link_top = 45.52 - ORIGIN[1]
-    S.prism(link_ring, g_res - 0.55, link_top, 'tray', 0xb2b9c0, 2)
+    S.prism(link_ring, g_res - 0.55, link_top, 'tray', 0x9ea5ac, 2)
     S.solid(link_ring, g_res - 0.55, link_top, 'Liaison technique')
 
 
+# ---------------------------------------------------------------------------
+# 2. Station-service (329359), Close-Up Pumps, Red Totem, Rollover Wash & Gas
+# ---------------------------------------------------------------------------
+
 def build_station(S):
-    """Station-service Carrefour Market (329359), pump island, Rue Carnot totem & wash bay."""
-    S.section('02 · Station-service', 'Auvent carburants 24h/24')
+    """Photo-faithful Carrefour fuel station (Panoramax c1cdc308, 9369eb69, 4b8d695c):
+    slim arched dark-grey canopy with red columns & rooftop 24/24, close-up detailed
+    dispensers with curved hoses/nozzles/CB/LED digits, all-red Rue Carnot totem,
+    open rollover brush car-wash pad, and galvanized gas-cylinder rack bank.
+    """
+    S.section('02 · Station-service', 'Auvent courbe carburants 24h/24')
     u0, u1 = 30.53, 37.16
     v0, v1 = 42.89, 56.22
     uc = 0.5 * (u0 + u1)
@@ -524,312 +623,457 @@ def build_station(S):
     cw, cl = u1 - u0, v1 - v0
     g_st = S.terrain(uc, vc)
 
-    soffit_z = 45.25 - ORIGIN[1]     # 4.25 m local (~4.30 m drive-under clearance!)
-    fascia_top = 46.17 - ORIGIN[1]   # 5.17 m local (LiDAR p75/p90 = 46.25 m NGF)
-    fascia_h = fascia_top - soffit_z
+    soffit_z = 45.25 - ORIGIN[1]     # 4.25 m local (~4.30 m clear drive-under headroom)
+    edge_top = 45.78 - ORIGIN[1]     # Slim curved edge fascia
+    crown_top = 46.28 - ORIGIN[1]    # Gently arched roof crown (LiDAR p90 = 46.31 m NGF)
 
-    # Crisp modern flat canopy box
-    S.block(uc, vc, 0.5 * (soffit_z + fascia_top), cw, cl, fascia_h, 'paint', CF_WHITE, ch=0.03)
-    S.flat(u0 + 0.12, u1 - 0.12, v0 + 0.12, v1 - 0.12, fascia_top + 0.01, 'tray', 0x9aa2aa)
-    # Signature Carrefour blue top band + red lower band on all 4 fascia edges
-    for side_y, ang in [(v1 + 0.02, pi), (v0 - 0.02, 0.0)]:
-        with S.local(uc, side_y, 0.0, ang):
-            S.slab(0.0, -0.01, fascia_top - 0.14, cw + 0.02, 0.24, CF_BLUE, 'paint')
-            S.slab(0.0, -0.01, soffit_z + 0.14, cw + 0.02, 0.24, CF_RED, 'paint')
-            S.carrefour_logo(-1.75, -0.03, 0.5 * (soffit_z + fascia_top), size=0.58, lit=True)
-            S.sign_text('24h/24', 0.85, -0.03, 0.5 * (soffit_z + fascia_top), 2.5, 0.34, CF_BLUE, 'paint')
-    for side_x, ang in [(u0 - 0.02, -pi / 2), (u1 + 0.02, pi / 2)]:
-        with S.local(side_x, vc, 0.0, ang):
-            S.slab(0.0, -0.01, fascia_top - 0.14, cl + 0.02, 0.24, CF_BLUE, 'paint')
-            S.slab(0.0, -0.01, soffit_z + 0.14, cl + 0.02, 0.24, CF_RED, 'paint')
-            S.carrefour_logo(-4.2, -0.03, 0.5 * (soffit_z + fascia_top), size=0.58, lit=True)
-            S.sign_text('CARREFOUR MARKET', 0.65, -0.03, 0.5 * (soffit_z + fascia_top), 7.6, 0.34, CF_SLATE, 'paint')
+    # Gracefully arched slim dark-grey/silver canopy (matches Panoramax 9369eb69 & 133a7e81!)
+    n_seg = 4 if S.low else 12
+    profile = []
+    for i in range(n_seg + 1):
+        t = (i / n_seg) * 2.0 - 1.0  # -1..+1 across width u
+        zu = edge_top + (crown_top - edge_top) * (1.0 - t * t)
+        profile.append((uc + t * cw * 0.5, zu))
+    # Arch roof shell extruded along v0..v1
+    for (x0, z0), (x1, z1) in zip(profile, profile[1:]):
+        S.quad((x0, v0, z0), (x1, v0, z1), (x1, v1, z1), (x0, v1, z0), 'tray', 0x666c73)
+        S.quad((x0, v0, soffit_z), (x0, v1, soffit_z), (x1, v1, soffit_z), (x1, v0, soffit_z), 'paint', 0xdde1e5)
+    # Closed arched north & south gable fascia bands + slim dark-grey side rims with red trim
+    for vy in (v0, v1):
+        pts_g = [(x, vy, soffit_z) for x, _ in profile] + [(x, vy, z) for x, z in reversed(profile)]
+        # Build clean quads across the arched fascia
+        for (x0, z0), (x1, z1) in zip(profile, profile[1:]):
+            if vy == v1:
+                S.quad((x0, vy, soffit_z), (x1, vy, soffit_z), (x1, vy, z1), (x0, vy, z0), 'iron', CF_SLATE)
+            else:
+                S.quad((x1, vy, soffit_z), (x0, vy, soffit_z), (x0, vy, z0), (x1, vy, z1), 'iron', CF_SLATE)
+    for sx, ang in [(u0, -pi / 2), (u1, pi / 2)]:
+        S.block(sx, vc, 0.5 * (soffit_z + edge_top), 0.12, cl + 0.06, edge_top - soffit_z, 'iron', CF_SLATE)
+        with S.local(sx + (-0.07 if sx == u0 else 0.07), vc, 0.0, ang):
+            S.slab(0.0, -0.01, soffit_z + 0.08, cl + 0.04, 0.14, CF_RED, 'paint')
+            S.carrefour_logo(-4.0, -0.02, 0.5 * (soffit_z + edge_top) + 0.04, size=0.46, lit=True)
+            S.sign_text('CARREFOUR MARKET', 0.65, -0.02, 0.5 * (soffit_z + edge_top) + 0.04, 6.8, 0.26, CF_WHITE, 'lampes')
+    # Rooftop red '24/24' sign perched above the arched canopy crown (Panoramax c1cdc308!)
+    for face_ang in (0.0, pi):
+        with S.local(uc, vc, 0.0, face_ang):
+            S.block(0.0, -0.05, crown_top + 0.34, 2.4, 0.12, 0.58, 'paint', CF_RED)
+            S.sign_text('24/24', 0.0, -0.12, crown_top + 0.34, 1.85, 0.38, CF_WHITE, 'lampes')
 
-    # Recessed LED soffit lighting panels (8 bright warm-white ceiling luminaires)
+    # Recessed LED soffit canopy luminaires (8 crisp panels)
     if not S.low:
         for lu in (uc - 1.65, uc + 1.65):
             for lv in span(v0 + 2.0, v1 - 2.0, 3):
-                S.flat(lu - 0.55, lu + 0.55, lv - 0.32, lv + 0.32, soffit_z - 0.012, 'lampes', 0xfff8eb)
+                S.block(lu, lv, soffit_z - 0.02, 1.16, 0.66, 0.03, 'iron', CF_DARK)
+                S.flat(lu - 0.52, lu + 0.52, lv - 0.27, lv + 0.27, soffit_z - 0.038, 'lampes', 0xfff8eb)
 
-    # Central raised pump island (leaves TWO 2.65 m drive-under lanes completely open!)
-    S.section('02 · Station-service', 'Îlot pompes et bornes CB')
+    # --- Central Raised Pump Island with Close-Up Detailed Dispensers ---
+    S.section('02 · Station-service', 'Îlot pompes détaillé, pistolets et CB')
     isl_w = 1.24
     isl_v0, isl_v1 = v0 + 1.4, v1 - 1.4
-    S.block(uc, vc, g_st + 0.02, isl_w, isl_v1 - isl_v0, 0.32, 'beton', 0xb6b2a8, ch=0.04)
-    for pv in (vc - 3.25, vc + 3.25):
-        S.block(uc, pv, 0.5 * (g_st + soffit_z), 0.38, 0.42, soffit_z - g_st + 0.15, 'iron', CF_SLATE, ch=0.02)
+    S.block(uc, vc, g_st + 0.02, isl_w, isl_v1 - isl_v0, 0.32, 'beton', 0xb0aca2, ch=0.05)
+    # Steel island curb bumper rim
+    if not S.low:
+        S.block(uc, vc, g_st + 0.17, isl_w + 0.04, isl_v1 - isl_v0 + 0.04, 0.04, 'iron', 0x62676d)
+    # 2 signature RED canopy columns (matches Panoramax 9369eb69 / 133a7e81!)
+    for pv in (vc - 3.35, vc + 3.35):
+        S.block(uc, pv, 0.5 * (g_st + soffit_z), 0.34, 0.38, soffit_z - g_st + 0.15, 'paint', CF_RED, ch=0.02)
         if not S.low:
-            S.block(uc, pv, g_st + 0.65, 0.44, 0.48, 0.92, 'paint', CF_WHITE)
-            S.block(uc, pv, g_st + 0.26, 0.46, 0.50, 0.24, 'paint', CF_RED)
-            S.block(uc, pv, soffit_z - 0.45, 0.85, 0.10, 0.38, 'paint', CF_BLUE)
+            S.block(uc, pv, g_st + 0.35, 0.42, 0.46, 0.42, 'iron', CF_DARK)
+            # Small red fire-extinguisher cabinet & paper-towel box on column base
+            S.block(uc, pv + (0.34 if pv > vc else -0.34), g_st + 0.88, 0.28, 0.24, 0.58, 'paint', CF_RED, ch=0.01)
+            S.block(uc, pv, soffit_z - 0.42, 0.90, 0.10, 0.36, 'paint', CF_SLATE)
+            for s_ang, num_lbl in [(0.0, '1  2' if pv < vc else '3  4'), (pi, '1  2' if pv < vc else '3  4')]:
+                with S.local(uc, pv, 0.0, s_ang):
+                    S.sign_text(num_lbl, 0.0, -0.06, soffit_z - 0.42, 0.62, 0.22, CF_WHITE, 'lampes')
 
-    # 2 double-sided multi-fuel dispensers (with CB terminal, screen & colored nozzles)
+    # 2 Close-Up Detailed Multi-Fuel Dispensers (curved hoses, nozzles, LED digits, CB!)
     for pv in (vc - 1.35, vc + 1.35):
-        S.block(uc, pv, g_st + 1.05, 0.84, 1.18, 1.88, 'paint', CF_WHITE, ch=0.02)
-        S.block(uc, pv, g_st + 1.92, 0.88, 1.24, 0.26, 'paint', CF_BLUE)
-        S.block(uc, pv, g_st + 0.38, 0.88, 1.22, 0.42, 'iron', CF_SLATE)
+        # Lower hydraulic base cabinet + slim upper electronics head + recessed side hose arch
+        S.block(uc, pv, g_st + 0.62, 0.78, 1.12, 0.92, 'iron', CF_SLATE, ch=0.02)
+        S.block(uc, pv, g_st + 1.56, 0.76, 1.08, 0.98, 'paint', CF_WHITE, ch=0.02)
+        S.block(uc, pv, g_st + 2.12, 0.82, 1.16, 0.22, 'paint', CF_RED, ch=0.02)
+        # Overhead stainless hose-mast bridge
+        S.block(uc, pv, g_st + 2.28, 0.16, 1.18, 0.10, 'iron', 0x9aa0a6)
         if not S.low:
             for side in (-1, 1):
-                sx = uc + side * 0.435
-                S.block(sx, pv, g_st + 1.46, 0.03, 0.78, 0.46, 'paint', CF_DARK)
-                S.block(sx + side * 0.016, pv, g_st + 1.48, 0.012, 0.64, 0.28, 'lampes', 0xd8f0ff)
-                for k, ncol in enumerate((YELLOW_SAFE, FUEL_GREEN, FUEL_GREEN, FUEL_BLUE)):
-                    ny = pv - 0.33 + k * 0.22
-                    S.block(sx + side * 0.025, ny, g_st + 0.98, 0.07, 0.11, 0.22, 'paint', ncol)
-                    S.beam((sx + side * 0.04, ny, g_st + 1.55), (sx + side * 0.08, ny, g_st + 0.85), 0.026, 'matte', 0x1a1c1e, sides=6)
+                # Rotate local frame so local -Y faces outward toward the waiting car!
+                # Center x=[-0.30..+0.30] holds unobstructed LCD digits & CB terminal;
+                # side wings x=±0.39, ±0.49 hold the 4 nozzles & sweeping curved hoses!
+                fang = -pi / 2 if side < 0 else pi / 2
+                with S.local(uc + side * 0.39, pv, 0.0, fang):
+                    # Unobstructed center electronics display bezel (B7/E10/E5/E85 + EUR / L LCDs)
+                    S.block(0.0, -0.01, g_st + 1.66, 0.64, 0.05, 0.56, 'iron', CF_DARK, ch=0.01)
+                    for bi, (blbl, bcol) in enumerate([('B7', YELLOW_SAFE), ('E10', FUEL_GREEN), ('E5', FUEL_GREEN), ('E85', FUEL_BLUE)]):
+                        bx = -0.225 + bi * 0.15
+                        S.block(bx, -0.036, g_st + 1.88, 0.13, 0.015, 0.10, 'paint', bcol)
+                        S.sign_text(blbl, bx, -0.048, g_st + 1.88, 0.095, 0.055, CF_DARK if bcol == YELLOW_SAFE else CF_WHITE, 'paint')
+                    for rz, rtxt in [(1.68, '00.00'), (1.53, '00.00')]:
+                        S.slab(-0.07, -0.038, g_st + rz, 0.40, 0.11, 0xd8ead8, 'lampes')
+                        S.sign_text(rtxt, -0.07, -0.044, g_st + rz, 0.28, 0.072, 0x162218, 'paint')
+                    S.sign_text('EUR', 0.21, -0.042, g_st + 1.68, 0.13, 0.052, CF_WHITE, 'paint')
+                    S.sign_text('L',   0.18, -0.042, g_st + 1.53, 0.05, 0.052, CF_WHITE, 'paint')
+                    # Unobstructed center-lower integrated CB payment terminal (screen + 3x3 keypad + card slot)
+                    S.block(0.0, -0.035, g_st + 1.18, 0.34, 0.07, 0.36, 'iron', 0x262a30, ch=0.008)
+                    S.slab(-0.02, -0.072, g_st + 1.28, 0.22, 0.10, 0x8cc8f0, 'lampes')
+                    S.slab(0.12, -0.072, g_st + 1.28, 0.04, 0.08, 0x111417, 'matte')
+                    for kr in range(3):
+                        for kc in range(3):
+                            S.slab(-0.09 + kc * 0.055, -0.072, g_st + 1.07 + kr * 0.042, 0.036, 0.026, 0xa8aeb4, 'iron')
+                    # 4 Side-Wing Nozzle Holsters + Ergonomic Angled Nozzles + Unobstructed Sweeping Hoses!
+                    wing_nozzles = [
+                        (-0.48, -1, YELLOW_SAFE),
+                        (-0.38, -1, FUEL_GREEN),
+                        ( 0.38,  1, FUEL_GREEN),
+                        ( 0.48,  1, FUEL_BLUE),
+                    ]
+                    for nx, sgn, ncol in wing_nozzles:
+                        S.block(nx, -0.015, g_st + 1.20, 0.085, 0.06, 0.25, 'matte', 0x181a1d)
+                        S.block(nx, -0.062, g_st + 1.21, 0.054, 0.085, 0.16, 'paint', ncol, ch=0.01)
+                        S.beam((nx, -0.052, g_st + 1.28), (nx, -0.01, g_st + 1.35), 0.022, 'iron', 0xb6bcc2, sides=6)
+                        S.block(nx, -0.090, g_st + 1.18, 0.020, 0.045, 0.085, 'iron', 0x353940)
+                        # Sweeping hose routed cleanly down the outer side frame (zero overlap with LCD/CB!)
+                        hx_out = nx + sgn * 0.05
+                        hose_pts = [
+                            (nx, -0.02, g_st + 2.24),
+                            (hx_out, -0.07, g_st + 1.98),
+                            (hx_out + sgn * 0.02, -0.10, g_st + 1.45),
+                            (hx_out, -0.11, g_st + 0.78),
+                            (nx + sgn * 0.02, -0.10, g_st + 0.54),
+                            (nx, -0.085, g_st + 0.84),
+                            (nx, -0.072, g_st + 1.12),
+                        ]
+                        S.hose_curve(hose_pts, radius=0.016)
 
+    # Crash-protection yellow steel hoops + waste/glove bins at both island ends
     if not S.low:
         for tip_v in (isl_v0 + 0.25, isl_v1 - 0.25):
             for s in (-0.42, 0.42):
                 S.lathe(uc + s, tip_v, [(g_st - 0.1, 0.055), (g_st + 0.88, 0.055)], 'paint', YELLOW_SAFE, 8)
             S.beam((uc - 0.42, tip_v, g_st + 0.86), (uc + 0.42, tip_v, g_st + 0.86), 0.10, 'paint', YELLOW_SAFE, sides=8)
-            S.block(uc, tip_v + (0.65 if tip_v > vc else -0.65), g_st + 0.46, 0.36, 0.36, 0.72, 'iron', 0x454a50)
+            S.block(uc, tip_v + (0.65 if tip_v > vc else -0.65), g_st + 0.46, 0.38, 0.38, 0.76, 'iron', 0x454a50)
 
     S.solid(rectangle(uc - 0.68, uc + 0.68, isl_v0 - 0.15, isl_v1 + 0.15), g_st - 0.2, soffit_z, 'Îlot pompes station')
     S.ceiling(rectangle(u0, u1, v0, v1), soffit_z, name='Auvent station-service')
     S.zone(rectangle(u0 - 1.5, u1 + 1.5, v0 - 1.5, v1 + 1.5))
 
-    # --- Rue Carnot Fuel Totem (LiDAR peak at u=19.64, v=59.10, z_max=46.94 m NGF) ---
-    S.section('02 · Station-service', 'Totem carburants Rue Carnot')
+    # --- ALL-RED Rue Carnot Fuel Totem + Adjacent White Transformer Box (Panoramax c1cdc308!) ---
+    S.section('02 · Station-service', 'Totem rouge Rue Carnot et poste technique')
     tu, tv = 19.64, 59.10
     gt = S.terrain(tu, tv)
-    totem_h = 5.75
+    totem_h = 5.85
     with S.local(tu, tv, 0.0, 0.0):
-        # Solid embedded concrete plinth (extends 0.30 m below grade, zero shadow gap)
-        S.block(0.0, 0.0, gt + 0.02, 1.95, 0.70, 0.62, 'beton', 0x9c9890, ch=0.03)
-        S.block(0.0, 0.0, gt + totem_h * 0.5 + 0.20, 1.68, 0.36, totem_h, 'paint', CF_WHITE, ch=0.03)
-        S.block(0.0, 0.0, gt + totem_h - 0.22, 1.72, 0.40, 0.90, 'paint', CF_BLUE, ch=0.02)
-        S.block(0.0, 0.0, gt + 0.52, 1.72, 0.40, 0.65, 'paint', CF_RED, ch=0.02)
+        # Solid embedded plinth + ALL-RED Carrefour monolith (matches Panoramax c1cdc308!)
+        S.block(0.0, 0.0, gt + 0.02, 1.85, 0.66, 0.56, 'beton', 0x949088, ch=0.03)
+        S.block(0.0, 0.0, gt + totem_h * 0.5 + 0.20, 1.56, 0.36, totem_h, 'paint', CF_RED, ch=0.03)
         for face_ang in (0.0, pi):
             with S.local(0.0, 0.0, 0.0, face_ang):
-                S.carrefour_logo(-0.48, -0.21, gt + totem_h - 0.22, size=0.46, lit=True)
-                S.sign_text('24h/24', 0.28, -0.21, gt + totem_h - 0.22, 0.78, 0.24, CF_WHITE, 'lampes')
-                # 4 fuel grade strips with crisp geometric amber LED blank dashes (no fabricated prices)
+                S.carrefour_logo(0.0, -0.20, gt + totem_h - 0.45, size=0.82, lit=True, mono_col=CF_WHITE)
+                S.sign_text('24/24', 0.0, -0.20, gt + totem_h - 1.18, 0.88, 0.26, CF_WHITE, 'lampes')
                 grades = [
-                    ('GAZOLE', YELLOW_SAFE, 4.15),
-                    ('SP95-E10', FUEL_GREEN, 3.35),
-                    ('SP98', FUEL_GREEN, 2.55),
-                    ('E85', FUEL_BLUE, 1.75),
+                    ('GAZOLE', YELLOW_SAFE, 3.85),
+                    ('SP95-E10', FUEL_GREEN, 3.12),
+                    ('SP98', FUEL_GREEN, 2.39),
+                    ('E85', FUEL_BLUE, 1.66),
                 ]
                 for label, gcol, gz in grades:
-                    S.block(0.0, -0.19, gt + gz, 1.48, 0.04, 0.58, 'paint', CF_DARK)
-                    S.block(-0.68, -0.21, gt + gz, 0.10, 0.02, 0.50, 'paint', gcol)
-                    S.sign_text(label, -0.32, -0.215, gt + gz, 0.54, 0.15, CF_WHITE, 'paint')
+                    S.block(0.0, -0.19, gt + gz, 1.38, 0.04, 0.54, 'paint', CF_DARK)
+                    S.block(-0.63, -0.21, gt + gz, 0.09, 0.02, 0.46, 'paint', gcol)
+                    S.sign_text(label, -0.30, -0.215, gt + gz, 0.48, 0.14, CF_WHITE, 'paint')
                     if not S.low:
-                        # Clean amber LED blank indicators ("— . — —")
-                        for dx in (0.12, 0.34, 0.49, 0.63):
-                            S.slab(dx, -0.216, gt + gz, 0.10, 0.032, 0xffb347, 'lampes')
-                        S.slab(0.23, -0.216, gt + gz - 0.06, 0.032, 0.032, 0xffb347, 'lampes')
-        S.solid(rectangle(-1.02, 1.02, -0.40, 0.40), gt - 0.3, gt + totem_h + 0.2, 'Totem carburants')
-        S.zone(rectangle(-1.8, 1.8, -1.2, 1.2))
+                        for dx in (0.10, 0.30, 0.44, 0.57):
+                            S.slab(dx, -0.216, gt + gz, 0.09, 0.030, 0xffb347, 'lampes')
+                        S.slab(0.20, -0.216, gt + gz - 0.055, 0.030, 0.030, 0xffb347, 'lampes')
+        # Adjacent small white utility / transformer cabin east of totem (Panoramax c1cdc308)
+        S.block(3.4, -1.2, gt + 1.15, 2.5, 2.2, 2.5, 'panel', 0xe2e2dd)
+        S.block(3.4, -1.2, gt + 2.42, 2.65, 2.35, 0.14, 'iron', 0x6f757c)
+        if not S.low:
+            S.block(3.4, -2.32, gt + 1.05, 1.2, 0.05, 1.95, 'iron', 0x9aa0a6)
+        S.solid(rectangle(-0.96, 0.96, -0.38, 0.38), gt - 0.3, gt + totem_h + 0.2, 'Totem carburants')
+        S.solid(rectangle(2.1, 4.7, -2.35, -0.05), gt - 0.2, gt + 2.55, 'Poste transformateur')
+        S.zone(rectangle(-1.8, 5.2, -3.0, 1.6))
 
-    # --- High-Pressure Car Wash, Tire Inflation & Gas Bottle Cage (LiDAR u=10..17.5, v=44..50.5) ---
-    S.section('02 · Station-service', 'Lavage auto, gonflage et bouteilles de gaz')
+    # --- Open Rollover Brush Car-Wash Pad + Gas-Bottle Rack Bank (Panoramax 4b8d695c & c289e0cc!) ---
+    S.section('02 · Station-service', 'Portique lavage rouleaux et parc gaz')
     wu, wv = 13.8, 47.4
     gw = S.terrain(wu, wv)
-    wash_w, wash_l = 4.8, 6.4
-    wash_ceil = 43.65 - ORIGIN[1]    # 2.65 m local (~2.70 m clear wash height)
-    wash_top = 44.10 - ORIGIN[1]     # 3.10 m local (LiDAR max = 44.15 m NGF)
     with S.local(wu, wv, 0.0, 0.0):
-        S.block(0.0, 0.0, 0.5 * (wash_ceil + wash_top), wash_w + 0.3, wash_l + 0.3, wash_top - wash_ceil, 'paint', CF_WHITE, ch=0.02)
-        S.block(0.0, 0.0, wash_top - 0.12, wash_w + 0.34, wash_l + 0.34, 0.20, 'paint', WASH_BLUE)
+        # Curbed concrete wash pad apron (matches Panoramax 4b8d695c!)
+        S.block(0.0, 0.0, gw - 0.04, 6.2, 9.2, 0.22, 'beton', 0xaca89e, ch=0.05)
+        # Tall white/silver rollover brush gantry (portique à rouleaux)
+        gh = 3.25
         for s in (-1, 1):
-            S.block(s * wash_w * 0.5, 0.0, 0.5 * (gw + wash_ceil), 0.14, wash_l - 0.6, wash_ceil - gw - 0.2, 'glass', 0x5d8eb0)
-            for py in (-wash_l * 0.45, 0.0, wash_l * 0.45):
-                S.block(s * wash_w * 0.5, py, 0.5 * (gw + wash_ceil), 0.16, 0.16, wash_ceil - gw + 0.2, 'iron', 0x707880)
-            S.solid(rectangle(s * wash_w * 0.5 - 0.18, s * wash_w * 0.5 + 0.18, -wash_l * 0.5, wash_l * 0.5),
-                    gw - 0.2, wash_top, 'Paroi station lavage')
+            S.block(s * 1.75, 0.0, gw + gh * 0.5, 0.55, 1.55, gh, 'panel', CF_WHITE, ch=0.03)
+            S.block(s * 1.75, 0.0, gw + gh * 0.5, 0.58, 0.42, gh - 0.5, 'iron', 0x76828e)
+        S.block(0.0, 0.0, gw + gh - 0.28, 4.10, 1.65, 0.58, 'panel', CF_WHITE, ch=0.03)
+        S.block(0.0, 0.0, gw + gh - 0.14, 4.14, 1.68, 0.20, 'paint', WASH_BLUE)
         if not S.low:
-            S.flat(-1.2, 1.2, -1.6, 1.6, wash_ceil - 0.015, 'lampes', 0xf2f9ff)
-            # Properly oriented LAVAGE signs on both N (+v) and S (-v) ends
-            S.sign_text('LAVAGE', 0.0, -wash_l * 0.5 - 0.18, wash_top - 0.18, 2.2, 0.26, CF_WHITE, 'lampes')
-            with S.local(0.0, wash_l * 0.5 + 0.18, 0.0, pi):
-                S.sign_text('LAVAGE', 0.0, 0.0, wash_top - 0.18, 2.2, 0.26, CF_WHITE, 'lampes')
-        S.ceiling(rectangle(-wash_w * 0.5, wash_w * 0.5, -wash_l * 0.5, wash_l * 0.5), wash_ceil, name='Portique lavage auto')
-        # Adjacent technical cabin, inflation post & mesh gas cylinder cage
-        S.block(-wash_w * 0.5 - 1.15, -0.5, gw + 1.15, 1.9, 3.2, 2.7, 'panel', CF_SILVER)
-        S.block(-wash_w * 0.5 - 1.15, 2.1, gw + 1.05, 1.6, 1.8, 2.1, 'wire', 0xadb4ba)
-        if not S.low:
-            for k in range(3):
-                for j in range(2):
-                    cx = -wash_w * 0.5 - 1.55 + j * 0.72
-                    cy = 1.55 + k * 0.55
-                    S.lathe(cx, cy, [(gw + 0.05, 0.15), (gw + 0.58, 0.15), (gw + 0.65, 0.08)],
-                            'paint', CF_BLUE if (k + j) % 2 else CF_RED, 8)
-            S.block(wash_w * 0.5 + 0.95, 1.6, gw + 0.72, 0.42, 0.36, 1.58, 'paint', CF_BLUE)
-            with S.local(wash_w * 0.5 + 0.95, 1.79, 0.0, pi):
-                S.sign_text('AIR', 0.0, 0.0, gw + 1.25, 0.28, 0.14, CF_WHITE, 'paint')
-        S.solid(rectangle(-wash_w * 0.5 - 2.2, -wash_w * 0.5 - 0.15, -2.2, 3.1), gw - 0.2, gw + 2.6, 'Local lavage et gaz')
-        S.zone(rectangle(-wash_w * 0.5 - 2.8, wash_w * 0.5 + 1.6, -wash_l * 0.5 - 0.8, wash_l * 0.5 + 0.8))
+            # Iconic blue spinning vertical + horizontal car-wash brushes inside gantry!
+            for s in (-1.05, 1.05):
+                S.lathe(s, 0.0, [(gw + 0.25, 0.42), (gw + 2.15, 0.42)], 'paint', 0x1e60a8, 10)
+            S.beam((-1.25, 0.0, gw + 2.42), (1.25, 0.0, gw + 2.42), 0.52, 'paint', 0x1e60a8, sides=10)
+            # Guide rails on concrete pad + payment terminal + LAVAGE signage
+            for s in (-1.65, 1.65):
+                S.block(s, 0.0, gw + 0.10, 0.12, 7.6, 0.12, 'iron', 0x757b82)
+            S.sign_text('LAVAGE', 0.0, -0.84, gw + gh - 0.16, 1.8, 0.20, CF_WHITE, 'lampes')
+            with S.local(0.0, 0.84, 0.0, pi):
+                S.sign_text('LAVAGE', 0.0, 0.0, gw + gh - 0.16, 1.8, 0.20, CF_WHITE, 'lampes')
+            # Payment & vacuum/air kiosk beside pad
+            S.block(2.65, 2.4, gw + 0.72, 0.44, 0.38, 1.56, 'paint', CF_BLUE)
+            with S.local(2.65, 2.60, 0.0, pi):
+                S.sign_text('AIR', 0.0, 0.0, gw + 1.24, 0.26, 0.13, CF_WHITE, 'paint')
+        # Small dark-grey technical booth on west edge of pad
+        S.block(-2.95, -0.8, gw + 1.15, 1.75, 3.0, 2.45, 'panel', 0x72777d)
+        S.solid(rectangle(-3.9, -1.4, -2.5, 1.4), gw - 0.2, gw + gh, 'Portique et local lavage')
+        S.solid(rectangle(1.45, 2.15, -0.9, 0.9), gw - 0.2, gw + gh, 'Montant portique lavage')
+        S.ceiling(rectangle(-1.5, 1.5, -1.2, 1.2), gw + gh - 0.56, name='Portique lavage auto')
+        S.zone(rectangle(-4.4, 3.3, -5.0, 5.0))
 
+    # Galvanized gas-cylinder rack bank & blue protective bollards west of wash (Panoramax c289e0cc!)
+    gu, gv = 1.2, 48.0
+    gg = S.terrain(gu, gv)
+    with S.local(gu, gv, 0.0, 0.0):
+        S.block(0.0, 0.0, gg - 0.03, 7.6, 4.2, 0.18, 'beton', 0xa8a49c, ch=0.04)
+        for rx in (-2.2, 0.0, 2.2):
+            S.block(rx, 0.0, gg + 1.05, 1.65, 1.65, 2.10, 'wire', 0xadb4ba)
+            S.block(rx, 0.0, gg + 2.12, 1.72, 1.72, 0.08, 'iron', 0x7b8288)
+            if not S.low:
+                for k in range(3):
+                    for j in range(2):
+                        S.lathe(rx - 0.35 + j * 0.70, -0.52 + k * 0.52,
+                                [(gg + 0.06, 0.15), (gg + 0.58, 0.15), (gg + 0.65, 0.08)],
+                                'paint', CF_BLUE if (k + j) % 2 else CF_RED, 6)
+        if not S.low:
+            for bx in (-3.6, -1.8, 0.0, 1.8, 3.6):
+                for by in (-2.05, 2.05):
+                    S.lathe(bx, by, [(gg - 0.08, 0.07), (gg + 0.82, 0.07)], 'paint', CF_BLUE, 8)
+                    S.lathe(bx, by, [(gg + 0.64, 0.074), (gg + 0.74, 0.074)], 'paint', CF_WHITE, 8)
+        S.solid(rectangle(-3.8, 3.8, -2.1, 2.1), gg - 0.2, gg + 2.2, 'Parc bouteilles de gaz')
+        S.zone(rectangle(-4.3, 4.3, -2.6, 2.6))
+
+    # Clear stray auto-generated fence/wall stubs along the Rue Carnot frontage strip (v=54..64)
+    S.zone(rectangle(-40.0, 52.0, 54.0, 64.0))
+
+
+# ---------------------------------------------------------------------------
+# 3. Galerie Commerciale (329361 + 329362, 12–24 Rue Carnot)
+# ---------------------------------------------------------------------------
 
 def build_galerie(S):
-    """Galerie commerciale (329361 + 329362 canopy, 12–24 Rue Carnot) with 5 OSM tenants."""
+    """Galerie commerciale with rich shaded interiors for all 5 OSM tenants
+    plus Le Garden's real warm north terrace & pergola facing Rue Carnot (6a1e0765).
+    """
     S.section('03 · Galerie commerciale', 'Corps principal et galerie couverte')
     g_gal = S.terrain(-55.0, 14.0)
     toe = g_gal - 0.55
-    roof_z = 45.27 - ORIGIN[1]       # 4.27 m local (LiDAR p50 = 45.27 m NGF)
-    auvent_top = 45.77 - ORIGIN[1]   # 4.77 m local (LiDAR p50 = 45.77 m NGF)
-    auvent_bot = 44.55 - ORIGIN[1]   # 3.55 m local (~3.51 m clear walk-under height)
+    roof_z = 45.27 - ORIGIN[1]
+    auvent_top = 45.77 - ORIGIN[1]
+    auvent_bot = 44.55 - ORIGIN[1]
 
-    # Rear solid body of 329361 recessed 1.9 m behind storefront line so vitrines have real depth!
     gal_back = ccw_xy(RING_GALERIE_BACK)
     S.prism(gal_back, toe, roof_z, 'panel', GAL_CREAM, 2)
-    # Full continuous roof slab over 329361 above auvent_bot (covering the 1.9 m recessed shop interiors)
     gal_full = ccw_xy(RING_GALERIE_FULL)
     S.prism(gal_full, auvent_bot - 0.08, roof_z, 'panel', GAL_CREAM, 2)
-    S.prism(gal_full, roof_z - 0.04, roof_z + 0.04, 'sport', 0x61656a, 2)
-    # Solid end walls closing north (v = +45) & south (v = -16.4) faces of the 1.9 m shop depth
-    S.block(-50.05, 44.95, 0.5 * (toe + roof_z), 2.35, 0.24, roof_z - toe, 'panel', GAL_CREAM)
-    S.block(-49.85, -16.32, 0.5 * (toe + roof_z), 2.35, 0.24, roof_z - toe, 'panel', GAL_CREAM)
+    S.prism(gal_full, roof_z - 0.04, roof_z + 0.04, 'sport', 0x565a60, 2)
+    S.block(-50.25, 44.95, 0.5 * (toe + roof_z), 2.75, 0.24, roof_z - toe, 'panel', GAL_CREAM)
+    S.block(-50.05, -16.32, 0.5 * (toe + roof_z), 2.75, 0.24, roof_z - toe, 'panel', GAL_CREAM)
     S.solid(gal_full, toe, auvent_top, 'Galerie commerciale')
 
-    # Continuous overhanging covered gallery walkway (329362)
     auv_ring = ccw_xy(RING_AUVENT)
     S.prism(auv_ring, auvent_bot, auvent_top, 'paint', GAL_CHAR, 2)
     S.prism(auv_ring, auvent_top - 0.06, auvent_top + 0.04, 'iron', CF_SLATE, 2)
-    # Pale soffit plate beneath canopy + slim columns along outer edge u = -46.92
-    S.flat(-49.10, -46.85, -16.2, 44.9, auvent_bot - 0.01, 'paint', 0xe5e3dc)
-    # Smooth gallery pavement slab flush with ground
-    S.flat(-50.90, -46.65, -16.3, 45.0, g_gal + 0.03, 'beton', 0xd0cdc3)
+    S.flat(-49.10, -46.85, -16.2, 44.9, auvent_bot - 0.01, 'paint', 0xd6d3cb)
+    # Raised curbed promenade pavement slab
+    S.block(-47.85, 14.3, g_gal - 0.02, 2.45, 61.5, 0.14, 'beton', 0xc6c2b8)
     for cv in span(-15.0, 44.0, 11):
         gc = S.terrain(-46.95, cv)
         S.block(-46.95, cv, 0.5 * (gc + auvent_bot), 0.16, 0.16, auvent_bot - gc + 0.15, 'iron', GAL_CHAR)
         if not S.low and cv < 42.0:
             S.flat(-48.2, -47.6, cv + 2.1, cv + 3.2, auvent_bot - 0.02, 'lampes', 0xfff0d4)
 
-    S.floor(rectangle(-48.95, -46.65, -16.3, 45.0), g_gal + 0.04, name='Galerie marchande')
+    S.floor(rectangle(-48.95, -46.65, -16.3, 45.0), g_gal + 0.05, name='Galerie marchande')
     S.ceiling(rectangle(-49.00, -46.70, -16.3, 45.0), auvent_bot, name='Auvent galerie commerciale')
-    S.zone(rectangle(-63.0, -46.2, -17.2, 46.2))
+    S.zone(rectangle(-63.0, -45.5, -17.2, 50.5))
 
-    # 5 OSM-verified shopfronts facing +u (parking lot) along the surveyed east edge of 329361!
-    # In local(u, v, 0, +pi/2): local -Y faces +u (parking lot!), +X runs North (+v), +Y goes IN (-u)!
-    S.section('03 · Galerie commerciale', 'Vitrines et enseignes (12–24 Rue Carnot)')
+    # 5 OSM-verified shopfronts with shaded, furnished 3D interiors!
+    S.section('03 · Galerie commerciale', 'Vitrines et intérieurs (12–24 Rue Carnot)')
     shops = [
-        # (v_north, v_south, name, fascia_col, text_col, interior_col, style)
-        (44.4, 32.6, 'LE GARDEN',   WARM_WOOD,   CF_WHITE,    0xf4dfb8, 'restaurant'),
-        (32.2, 20.4, 'KRYS',        KRYS_BLUE,   CF_WHITE,    0xe8f1f8, 'optician'),
-        (20.0,  8.2, 'AMPLIFON',    CF_WHITE,    AMPLI_CORAL, 0xf2ebe0, 'clinic'),
-        ( 7.8, -3.6, "MG STYL'DOG", PET_TEAL,    0xf7efd8,    0xece5d4, 'pet'),
-        (-4.0,-15.6, "NATH'N HAIR", SALON_DARK,  0xe8d5b0,    0xf4e4ca, 'salon'),
+        (44.4, 32.6, 'LE GARDEN',   WARM_WOOD,   CF_WHITE,    0x5a4738, 'restaurant'),
+        (32.2, 20.4, 'KRYS',        KRYS_BLUE,   CF_WHITE,    0x293b54, 'optician'),
+        (20.0,  8.2, 'AMPLIFON',    CF_WHITE,    AMPLI_CORAL, 0x524c48, 'clinic'),
+        ( 7.8, -3.6, "MG STYL'DOG", PET_TEAL,    0xf7efd8,    0x3f4c4a, 'pet'),
+        (-4.0,-15.6, "NATH'N HAIR", SALON_DARK,  0xe8d5b0,    0x373436, 'salon'),
     ]
-    # Exact east frontage line of 329361: u(v) = -48.74 + (-49.15 - (-48.74)) * (v + 16.39) / 61.43
+
     def gal_east_u(v):
         return -48.74 + (-0.41) * (v + 16.39) / 61.43
 
-    for vn, vs, title, fcol, tcol, icol, style in shops:
+    for vn, vs, title, fcol, tcol, back_col, style in shops:
         vmid = 0.5 * (vn + vs)
         sw = vn - vs
         u_face = gal_east_u(vmid)
         gs = S.terrain(u_face, vmid)
         with S.local(u_face, vmid, 0.0, pi / 2):
-            # Demising party pilasters between shops
             for s in (-1, 1):
-                S.block(s * (sw * 0.5 - 0.08), 0.90, 0.5 * (gs + auvent_bot), 0.18, 1.95, auvent_bot - gs, 'panel', GAL_CREAM)
-            # Colored shop fascia band directly under gallery soffit
+                S.block(s * (sw * 0.5 - 0.08), 1.15, 0.5 * (gs + auvent_bot), 0.18, 2.45, auvent_bot - gs, 'panel', GAL_CREAM)
             fmat = 'oak' if style == 'restaurant' else 'paint'
             S.block(0.0, -0.04, auvent_bot - 0.42, sw - 0.22, 0.14, 0.72, fmat, fcol, ch=0.01)
             if style == 'clinic':
                 S.slab(0.0, -0.12, auvent_bot - 0.72, sw - 0.28, 0.10, AMPLI_CORAL, 'paint')
-            # Crisp 3D shopfront sign facing +u (use paint for colored text on light fascia)
             lw = min(sw * 0.62, len(title) * 0.44)
             tmat = 'paint' if style == 'clinic' else 'lampes'
             S.sign_text(title, 0.0, -0.125, auvent_bot - 0.40, lw, 0.36, tcol, tmat)
-            # Recessed shop interior (+Y = inside building) & clear vitrine glazing
+
             win_h = auvent_bot - 0.80 - gs
             win_z = gs + win_h * 0.5
-            S.slab(0.0, 1.82, win_z, sw - 0.36, win_h, icol, 'nuit')
-            S.slab(0.0, 0.06, win_z, sw - 0.38, win_h - 0.06, 0x3b4852, 'vitrine')
-            S.block(0.0, 0.02, gs + 0.14, sw - 0.20, 0.16, 0.28, 'iron', GAL_CHAR)
+            # Shaded 2.25 m deep furnished interior box (NEVER a blank bright sheet!)
+            S.shop_box(sw - 0.36, 2.25, gs, gs + win_h, back_col=back_col, floor_col=0x373a3f, wall_glow=0x8c7b66)
+            S.slab(0.0, 0.06, win_z, sw - 0.38, win_h - 0.06, 0x2a3742, 'vitrine')
+            S.block(0.0, 0.02, gs + 0.18, sw - 0.20, 0.16, 0.36, 'iron', GAL_CHAR)
             if not S.low:
                 for mx in span(-sw * 0.46, sw * 0.46, 5):
                     S.block(mx, 0.03, win_z, 0.065, 0.12, win_h, 'iron', GAL_CHAR)
-                for k in (-2.8, 0.0, 2.8):
-                    if style == 'restaurant':
-                        S.block(k, 1.05, gs + 0.42, 0.85, 0.85, 0.78, 'piece', 0x875f3d)
-                        S.lathe(k, 1.05, [(gs + 2.05, 0.14), (gs + 2.22, 0.08)], 'lampes', 0xffdda8, 8)
-                    elif style == 'salon':
-                        S.block(k, 1.55, gs + 1.45, 0.92, 0.08, 1.45, 'lampes', 0xffeacc)
-                        S.block(k, 1.15, gs + 0.45, 0.55, 0.55, 0.85, 'piece', 0x3a3d42)
-                    else:
-                        S.block(k, 1.25, gs + 1.05, 1.65, 0.35, 1.65, 'piece', 0xdcd7ce)
-                S.flat(-sw * 0.38, sw * 0.38, 0.65, 1.15, gs + win_h - 0.12, 'lampes', 0xfff0d4)
+                # Bespoke layered interior furnishings per trade
+                if style == 'restaurant':
+                    # Warm oak dining tables, dark chairs, bar counter & hanging pendant bulbs
+                    S.block(0.0, 1.85, gs + 0.56, sw * 0.72, 0.55, 1.12, 'oak', WARM_WOOD)
+                    for tx in (-3.6, -1.6, 1.8, 3.8):
+                        S.block(tx, 0.88, gs + 0.72, 0.88, 0.82, 0.06, 'oak', 0xa87a4c)
+                        S.lathe(tx, 0.88, [(gs + 0.04, 0.18), (gs + 0.70, 0.05)], 'iron', CF_DARK, 6)
+                        for cs in (-0.52, 0.52):
+                            S.block(tx + cs, 0.88, gs + 0.44, 0.34, 0.36, 0.42, 'piece', 0x623b2c)
+                        S.lathe(tx, 0.88, [(gs + 2.02, 0.15), (gs + 2.22, 0.06)], 'lampes', 0xffdda2, 8)
+                elif style == 'optician':
+                    # Illuminated optical frame display bays + sleek white consultation tables
+                    for kx in (-3.4, -1.5, 1.5, 3.4):
+                        S.block(kx, 1.98, gs + 1.38, 1.45, 0.14, 1.85, 'piece', 0xdfe4ea)
+                        S.block(kx, 1.90, gs + 2.24, 1.42, 0.10, 0.08, 'lampes', 0xfff5e4)
+                        for ry in range(5):
+                            S.slab(kx, 1.89, gs + 0.72 + ry * 0.28, 1.25, 0.03, 0x3b4958, 'iron')
+                        S.block(kx, 0.95, gs + 0.42, 0.95, 0.55, 0.80, 'piece', 0xd2d6dc)
+                elif style == 'salon':
+                    # 3 backlit salon mirrors + black styling chairs + product shelf
+                    for kx in (-3.2, 0.0, 3.2):
+                        S.block(kx, 1.95, gs + 1.48, 1.10, 0.08, 1.52, 'lampes', 0xffe8c6)
+                        S.block(kx, 1.90, gs + 1.48, 0.96, 0.06, 1.38, 'glass', 0x45515c)
+                        S.block(kx, 1.15, gs + 0.46, 0.56, 0.56, 0.88, 'piece', 0x26292e)
+                else:
+                    # Reception desk, stocked display shelving & window display pedestal
+                    S.block(0.0, 1.55, gs + 0.52, 2.8, 0.65, 1.04, 'piece', 0xc9c3b8)
+                    for kx in (-3.4, 3.4):
+                        S.block(kx, 1.92, gs + 1.15, 2.2, 0.42, 2.1, 'piece', 0x8a8f96)
+                        for ry, rc in enumerate((0xb45542, 0x4c7c78, 0xc9a354, 0x5c7291)):
+                            S.block(kx, 1.68, gs + 0.55 + ry * 0.42, 1.9, 0.16, 0.26, 'piece', rc)
+                        S.block(kx, 0.75, gs + 0.38, 1.2, 0.62, 0.74, 'piece', 0xaba59a)
+                S.flat(-sw * 0.38, sw * 0.38, 0.55, 0.88, gs + win_h - 0.08, 'lampes', 0xfff0d4)
+                # Glazed entrance door leaf + handle
                 S.block(0.0, -0.01, gs + 1.08, 1.08, 0.08, 2.16, 'iron', GAL_CHAR)
-                S.slab(0.0, 0.01, gs + 1.08, 0.92, 1.98, 0x3b4852, 'vitrine')
+                S.slab(0.0, 0.01, gs + 1.08, 0.92, 1.98, 0x2a3742, 'vitrine')
                 S.block(0.36, -0.06, gs + 1.05, 0.035, 0.06, 0.42, 'iron', 0xc9cdd1)
 
-    if not S.low:
-        gn = S.terrain(-54.0, 46.5)
-        for pu in (-59.5, -55.0, -50.5):
-            S.block(pu, 46.8, gn + 0.32, 2.2, 0.55, 0.64, 'oak', WARM_WOOD, ch=0.02)
-            S.block(pu, 46.8, gn + 0.72, 2.0, 0.42, 0.28, 'hedge', 0x5c743a)
+    # Le Garden north terrace & wooden pergola facing Rue Carnot (Panoramax 6a1e0765!)
+    S.section('03 · Galerie commerciale', 'Terrasse Le Garden côté Rue Carnot')
+    gn = S.terrain(-54.5, 47.0)
+    with S.local(-54.5, 47.2, 0.0, pi):
+        # Warm terracotta/brick north gable accent wall & slatted timber pergola
+        S.slab(0.0, 2.18, gn + 1.10, 12.2, 2.2, GARDEN_BRICK, 'brick')
+        S.block(0.0, 0.0, gn - 0.02, 11.4, 4.2, 0.18, 'oak', 0x8d6945)
+        for px in (-5.2, -1.8, 1.8, 5.2):
+            S.block(px, -1.9, gn + 1.45, 0.14, 0.14, 2.9, 'oak', 0x6f4d30)
+            S.block(px, 1.9, gn + 1.45, 0.14, 0.14, 2.9, 'oak', 0x6f4d30)
+        S.block(0.0, -1.9, gn + 2.86, 10.6, 0.16, 0.18, 'oak', 0x6f4d30)
+        if not S.low:
+            for py in span(-1.7, 1.7, 8):
+                S.block(0.0, py, gn + 2.94, 10.6, 0.08, 0.10, 'oak', 0x7d5838)
+            for bx in (-3.6, 0.0, 3.6):
+                S.block(bx, -2.05, gn + 0.42, 2.4, 0.45, 0.72, 'oak', WARM_WOOD)
+                S.block(bx, -2.05, gn + 0.88, 2.2, 0.34, 0.30, 'hedge', 0x587236)
+                S.block(bx, 0.0, gn + 0.74, 0.92, 0.92, 0.06, 'oak', 0x9b7048)
+                S.lathe(bx, 0.0, [(gn + 0.08, 0.16), (gn + 0.72, 0.045)], 'iron', CF_DARK, 6)
+        S.solid(rectangle(-5.6, 5.6, -2.2, 2.1), gn - 0.2, gn + 2.9, 'Terrasse Le Garden')
 
+
+# ---------------------------------------------------------------------------
+# 4. Mr. Bricolage (329364, 329366, 329367 — 28 Rue Carnot)
+# ---------------------------------------------------------------------------
 
 def build_mr_bricolage(S):
-    """Mr. Bricolage (329364 main hall, 329366 east bati depot, 329367 NE garden shelter)."""
+    """Photo-faithful Mr. Bricolage (Panoramax 4b8d695c & 133a7e81): light silver-grey
+    cladding, proud red rooftop channel letters standing above the parapet, dark entrance
+    canopy with red trim, richly stocked DIY interior, and NE garden/bati yard.
+    """
     S.section('04 · Mr. Bricolage', 'Magasin principal (28 Rue Carnot)')
     g_br = S.terrain(41.5, -35.0)
     toe = g_br - 0.55
     roof_z = 46.60 - ORIGIN[1]       # 5.60 m local (LiDAR p50 = 46.60 m NGF)
-    fascia_top = 47.45 - ORIGIN[1]   # 6.45 m local (LiDAR p99 = 47.48 m NGF)
+    parapet_z = 46.92 - ORIGIN[1]    # Clean light-grey parapet line
 
-    # Main L-shaped building shell recessed 2.1 m across the glazed front entrance bay!
+    # Light silver-grey cladding matching real Mr. Bricolage Langeais (Panoramax 4b8d695c!)
     brico_shell = ccw_xy(RING_BRICO_SHELL)
-    S.prism(brico_shell, toe, roof_z, 'tray', BRICO_CHAR, 2)
-    # Upper beam closing the front wall above the glazed entrance canopy
-    S.block(41.7, -19.55, roof_z - 1.10, 15.0, 2.25, 2.20, 'tray', BRICO_CHAR)
+    S.prism(brico_shell, toe, roof_z, 'tray', CF_SILVER, 2)
+    S.block(41.7, -19.90, roof_z - 1.05, 15.6, 2.95, 2.10, 'tray', CF_SILVER)
     S.prism(ccw_xy(RING_BRICO_FULL), roof_z - 0.04, roof_z + 0.04, 'sport', 0x565a60, 2)
-    S.solid(ccw_xy(RING_BRICO_FULL), toe, fascia_top, 'Mr. Bricolage')
-    S.zone(rectangle(26.5, 61.8, -64.8, -15.5))
+    S.solid(ccw_xy(RING_BRICO_FULL), toe, parapet_z + 1.5, 'Mr. Bricolage')
+    S.zone(rectangle(26.5, 61.8, -64.8, -15.0))
 
-    # Front NW signature Mr. Bricolage red crowning fascia & open glazed entrance
     g_front = S.terrain(41.7, -18.0)
-    ent_soffit = 44.30 - ORIGIN[1]   # 3.30 m local (~3.40 m clear entrance canopy)
+    ent_soffit = 44.30 - ORIGIN[1]
     with S.local(41.7, -18.42, 0.0, pi):
         w_front = 29.6
-        # Bold Mr. Bricolage red upper fascia band with crisp white coping
-        S.block(0.0, -0.08, fascia_top - 0.85, w_front + 0.16, 0.34, 1.65, 'paint', BRICO_RED, ch=0.02)
-        S.block(0.0, -0.10, fascia_top + 0.02, w_front + 0.24, 0.40, 0.14, 'paint', CF_WHITE)
-        S.block(0.0, -0.06, fascia_top - 1.72, w_front + 0.12, 0.26, 0.12, 'paint', CF_WHITE)
-        # Prominent backlit Mr.Bricolage 3D signage + pitched-house emblem
-        S.brico_emblem(-8.2, -0.27, fascia_top - 0.85, size=1.22)
-        S.sign_text('Mr.Bricolage', 1.4, -0.27, fascia_top - 0.84, 15.2, 0.92, CF_WHITE, 'lampes', depth=0.04)
-        # Protective overhanging entrance canopy (projecting 2.4 m toward parking)
-        S.block(0.0, -1.25, ent_soffit + 0.18, 15.6, 2.55, 0.34, 'paint', BRICO_CHAR, ch=0.02)
-        S.slab(0.0, -2.54, ent_soffit + 0.18, 15.6, 0.22, BRICO_RED, 'paint')
-        S.flat(-7.4, 7.4, -2.4, 2.2, g_front + 0.03, 'beton', 0xcac6bc)
+        # Clean upper parapet coping + dark charcoal plinth band + signature thin red lower trim
+        S.block(0.0, -0.06, parapet_z - 0.14, w_front + 0.14, 0.28, 0.34, 'iron', CF_SLATE)
+        S.block(0.0, -0.03, g_front + 0.42, w_front + 0.06, 0.12, 0.94, 'beton', CF_PLINTH)
+        # Proud RED Mr.Bricolage channel letters perched ABOVE the parapet against the sky!
+        # (Exact silhouette visible across the car park in Panoramax 4b8d695c & 133a7e81!)
+        sign_z = parapet_z + 0.74
+        S.block(0.0, 0.16, parapet_z + 0.18, 17.8, 0.12, 0.14, 'iron', CF_SLATE)
+        for bx in (-7.5, -2.5, 2.5, 7.5):
+            S.block(bx, 0.22, parapet_z + 0.48, 0.10, 0.10, 0.72, 'iron', CF_SLATE)
+        S.sign_text('Mr.Bricolage', 0.0, -0.04, sign_z, 17.2, 1.24, BRICO_RED, 'paint', depth=0.09)
+
+        # Dark charcoal overhanging entrance canopy with bold red front fascia lip
+        S.block(0.0, -1.25, ent_soffit + 0.18, 16.0, 2.60, 0.36, 'iron', BRICO_CHAR, ch=0.02)
+        S.slab(0.0, -2.56, ent_soffit + 0.18, 16.0, 0.24, BRICO_RED, 'paint')
+        S.flat(-7.6, 7.6, -2.5, 2.9, g_front + 0.03, 'beton', 0xc2beb4)
         if not S.low:
-            for cx in (-7.2, -2.4, 2.4, 7.2):
+            for cx in (-7.4, -2.5, 2.5, 7.4):
                 S.block(cx, -2.25, 0.5 * (g_front + ent_soffit), 0.16, 0.16, ent_soffit - g_front + 0.15, 'iron', BRICO_CHAR)
             for lx in (-5.0, 0.0, 5.0):
                 S.flat(lx - 0.7, lx + 0.7, -1.6, -1.0, ent_soffit - 0.015, 'lampes', 0xfff4e0)
-        # Fully unoccluded glazed storefront & automatic DIY doors!
-        S.slab(0.0, 2.10, g_front + 1.65, 14.6, 3.25, 0xefe3cb, 'nuit')
-        S.slab(0.0, 0.08, g_front + 1.65, 14.6, 3.25, 0x3b4852, 'vitrine')
+
+        # Richly shaded 2.9 m deep DIY store interior behind vitrine!
+        S.shop_box(15.0, 2.90, g_front, g_front + 3.25, back_col=0x44484e, floor_col=0x3c4045, wall_glow=0x827664)
+        S.slab(0.0, 0.08, g_front + 1.62, 15.0, 3.22, 0x2c3843, 'vitrine')
         if not S.low:
-            for mx in span(-7.3, 7.3, 6):
-                S.block(mx, 0.04, g_front + 1.65, 0.08, 0.14, 3.25, 'iron', CF_DARK)
-            # Interior orange/grey DIY racking aisles clearly visible through glazing
-            for rx in (-4.8, -1.6, 1.6, 4.8):
-                S.block(rx, 1.45, g_front + 1.25, 0.45, 0.75, 2.25, 'piece', 0xc95a2b if rx > 0 else 0x8a9199)
-            S.flat(-6.5, 6.5, 0.6, 1.3, g_front + 3.08, 'lampes', 0xfff5e2)
-            # Flanking backlit DIY promo lightboxes + outdoor seasonal planter pallets
+            for mx in span(-7.5, 7.5, 6):
+                S.block(mx, 0.04, g_front + 1.62, 0.08, 0.14, 3.25, 'iron', CF_DARK)
+            # Multi-tier orange/blue steel DIY warehouse racking stocked with goods!
+            for rx in (-5.2, -1.8, 1.8, 5.2):
+                # Vertical rack uprights + horizontal crossbeams
+                for s in (-0.95, 0.95):
+                    S.block(rx + s, 1.95, g_front + 1.35, 0.08, 0.65, 2.65, 'iron', 0x244a7c)
+                for lvl, box_col in [(0.75, 0xb88f5a), (1.45, 0xd46b34), (2.15, 0xc8ccd0)]:
+                    S.block(rx, 1.95, g_front + lvl, 1.95, 0.62, 0.07, 'paint', 0xd65e24)
+                    S.block(rx - 0.42, 1.92, g_front + lvl + 0.26, 0.76, 0.50, 0.44, 'piece', box_col)
+                    S.block(rx + 0.42, 1.92, g_front + lvl + 0.24, 0.72, 0.48, 0.40, 'piece', mod(box_col, 0.82))
+            # Foreground DIY promo pallet displays & checkout desk
+            S.block(0.0, 0.85, g_front + 0.46, 2.2, 0.65, 0.92, 'piece', 0x5c6168)
+            S.flat(-6.8, 6.8, 0.5, 1.1, g_front + 3.12, 'lampes', 0xfff5e2)
+            # Flanking red JARDIN / BATI department boards + stacked garden/timber pallets
             for px, lbl in [(-11.4, 'JARDIN'), (11.4, 'BATI')]:
-                S.block(px, -0.06, g_front + 2.35, 3.8, 0.12, 0.56, 'paint', BRICO_RED)
-                S.sign_text(lbl, px, -0.13, g_front + 2.35, 2.2, 0.30, CF_WHITE, 'lampes')
-                S.block(px, -1.15, g_front + 0.45, 3.6, 1.3, 0.88, 'oak', 0xb68b58)
-                S.block(px, -1.15, g_front + 1.05, 3.2, 1.0, 0.36, 'hedge', 0x587236)
+                S.block(px, -0.06, g_front + 2.55, 4.0, 0.12, 0.58, 'paint', BRICO_RED)
+                S.sign_text(lbl, px, -0.13, g_front + 2.55, 2.3, 0.30, CF_WHITE, 'lampes')
+                S.block(px, -1.15, g_front + 0.45, 3.8, 1.35, 0.88, 'oak', 0xb68b58)
+                S.block(px, -1.15, g_front + 1.05, 3.4, 1.05, 0.38, 'hedge', 0x587236)
 
     S.floor(rectangle(33.8, 49.6, -18.4, -15.8), g_front + 0.03, name='Entrée Mr. Bricolage')
     S.ceiling(rectangle(33.9, 49.5, -18.42, -15.90), ent_soffit, name='Auvent entrée Mr. Bricolage')
 
-    # --- NE Covered Garden / Bati Shelter (329367, roof 44.15 m NGF, open-sided) ---
+    # NE Covered Garden / Bati Shelter (329367) + East Materials Depot (329366)
     S.section('04 · Mr. Bricolage', 'Abri jardin et cour matériaux')
     g_sh = S.terrain(58.5, -28.0)
-    sh_top = 44.15 - ORIGIN[1]       # 3.15 m local (LiDAR p50 = 44.15 m NGF)
-    sh_bot = 43.65 - ORIGIN[1]       # 2.65 m local (~2.67 m clear shelter height)
+    sh_top = 44.15 - ORIGIN[1]
+    sh_bot = 43.65 - ORIGIN[1]
     S.prism(ccw_xy(RING_BRICO_SHELTER), sh_bot, sh_top, 'tray', BRICO_STEEL, 2)
-    # Local +pi/2 so -Y faces +u (outward to east yard/aisle)
     with S.local(60.30, -28.22, 0.0, pi / 2):
         S.block(0.0, -0.04, 0.5 * (sh_bot + sh_top), 19.6, 0.14, sh_top - sh_bot + 0.08, 'paint', BRICO_RED)
         S.sign_text('JARDINERIE - MATERIAUX', 0.0, -0.12, 0.5 * (sh_bot + sh_top), 7.4, 0.24, CF_WHITE, 'lampes')
@@ -842,18 +1086,182 @@ def build_mr_bricolage(S):
     S.solid(ccw_xy(RING_BRICO_SHELTER), g_sh - 0.3, sh_top, 'Cour jardin Mr. Bricolage')
     S.ceiling(rectangle(56.5, 60.2, -37.9, -18.5), sh_bot, name='Auvent jardinerie Mr. Bricolage')
 
-    # --- East Materials Depot (329366, roof 44.05 m NGF) ---
     dep_ring = ccw_xy(RING_BRICO_DEPOT)
     g_dep = S.terrain(52.5, -50.5)
-    dep_top = 44.05 - ORIGIN[1]      # 3.05 m local (LiDAR p50 = 44.05 m NGF)
+    dep_top = 44.05 - ORIGIN[1]
     S.prism(dep_ring, g_dep - 0.45, dep_top, 'tray', BRICO_STEEL, 2)
     S.prism(dep_ring, dep_top - 0.04, dep_top + 0.04, 'sport', 0x5c6064, 2)
     S.solid(dep_ring, g_dep - 0.45, dep_top, 'Dépôt matériaux Mr. Bricolage')
 
 
+# ---------------------------------------------------------------------------
+# 5. Priority A Neighbour — 30-32 Rue Carnot (Adecco / Graines de Loire / Hair Box)
+# ---------------------------------------------------------------------------
+
+def build_carnot32(S):
+    """30-32 Rue Carnot (329282, 329285, 329286) directly opposite station exit SORTIE
+    (Panoramax 133a7e81 & 9369eb69): white modern pavilion with Adecco red corner,
+    Graines de Loire bright turquoise shopfront + timber boardwalk, and Hair Box.
+    """
+    S.section('05 · 30–32 Rue Carnot', 'Adecco, Graines de Loire et Hair Box')
+    g32 = S.terrain(82.0, 48.0)
+    toe = g32 - 0.55
+    roof_z = 45.43 - ORIGIN[1]       # LiDAR p50 = 45.43 m NGF
+    parapet_z = 45.92 - ORIGIN[1]    # Crisp white parapet
+
+    # Main pavilion 329282 (recessed along north Rue Carnot & west station-exit fronts for glazing)
+    S.prism(ccw_xy(RING_CARNOT32_BACK), toe, roof_z, 'panel', CF_WHITE, 2)
+    S.prism(ccw_xy(RING_CARNOT32_FULL), roof_z - 0.75, parapet_z, 'panel', CF_WHITE, 2)
+    S.prism(ccw_xy(RING_CARNOT32_FULL), roof_z - 0.04, roof_z + 0.04, 'sport', 0x62666b, 2)
+    S.solid(ccw_xy(RING_CARNOT32_FULL), toe, parapet_z, 'Pavillon 30-32 Rue Carnot')
+
+    # South commercial wing 329285 + east awning 329286
+    g_s = S.terrain(87.0, 26.0)
+    top_s = 45.65 - ORIGIN[1]
+    S.prism(ccw_xy(RING_CARNOT32_SOUTH), g_s - 0.55, top_s, 'panel', 0xe6e6e2, 2)
+    S.prism(ccw_xy(RING_CARNOT32_SOUTH), top_s - 0.04, top_s + 0.04, 'sport', 0x5f6368, 2)
+    S.solid(ccw_xy(RING_CARNOT32_SOUTH), g_s - 0.55, top_s, 'Bâtiment 30 bis Rue Carnot')
+    S.prism(ccw_xy(RING_CARNOT32_ANNEX), top_s - 0.85, top_s - 0.25, 'tray', 0x868c92, 2)
+    S.solid(ccw_xy(RING_CARNOT32_ANNEX), g_s - 0.3, top_s, 'Annexe 329286')
+    S.zone(rectangle(69.5, 99.0, 18.5, 58.2))
+
+    # North frontage along v = 56.6 (facing Rue Carnot & station exit: Adecco | Graines de Loire | Hair Box)
+    # Wait: in Panoramax 133a7e81 looking SE from station exit (u≈56, v≈52):
+    # We see the WEST/NW frontage along u = 70.7 (Adecco left/north, Graines de Loire center, Hair Box right/south)!
+    # Let's dress BOTH the station-facing WEST elevation (u=70.7, v=39..57) AND the Rue Carnot NORTH corner!
+    # West facade facing -u (toward station exit): local(u, v, 0, -pi/2) -> local -Y faces -u!
+    # West facade facing -u (toward station exit), aligned dead-flush with surveyed west edge (70.38,39.12)->(71.06,57.00)
+    w_ang = -pi / 2 - math.atan2(71.06 - 70.38, 57.00 - 39.12)
+    with S.local(70.72, 48.06, 0.0, w_ang):
+        # 3 distinct bays along the 17.8 m station-facing frontage (left=+v north -> right=-v south):
+        # Local +X runs South (-v), so Adecco (north) is at x = -6.0, Graines center x = 0.0, Hair Box x = +6.0!
+        win_top = parapet_z - 1.08
+        win_h = win_top - g32
+        win_z = g32 + win_h * 0.5
+        # Solid white structural dividing piers framing the 3 shopfronts cleanly
+        for px in (-8.75, -3.15, 3.15, 8.75):
+            S.block(px, 1.15, 0.5 * (g32 + parapet_z), 0.32, 2.50, parapet_z - g32 + 0.2, 'panel', CF_WHITE)
+        # Adecco (left/north corner, bold red fascia + corner glazing)
+        with S.local(-6.0, 0.0, 0.0):
+            S.block(0.0, -0.06, parapet_z - 0.62, 5.4, 0.16, 0.88, 'paint', ADECCO_RED, ch=0.01)
+            S.sign_text('Adecco', 0.0, -0.15, parapet_z - 0.62, 3.0, 0.36, CF_WHITE, 'lampes')
+            S.shop_box(5.3, 2.25, g32, win_top, back_col=0x4a4e54, floor_col=0x3d4147)
+            S.slab(0.0, 0.06, win_z, 5.3, win_h, 0x2c3944, 'vitrine')
+        # Graines de Loire (center, distinctive bright turquoise fascia & warm bulk shelves!)
+        with S.local(0.0, 0.0, 0.0):
+            S.block(0.0, -0.06, parapet_z - 0.62, 6.2, 0.16, 0.94, 'paint', GRAINES_TEAL, ch=0.01)
+            S.sign_text('Graines de Loire', 0.0, -0.15, parapet_z - 0.62, 4.6, 0.32, CF_WHITE, 'lampes')
+            S.shop_box(6.0, 2.25, g32, win_top, back_col=0x584d3f, floor_col=0x474139)
+            S.slab(0.0, 0.06, win_z, 6.0, win_h, 0x2d3c44, 'vitrine')
+        # Hair Box (right/south bay, crisp cream fascia & bold dark-burgundy salon signage)
+        with S.local(6.0, 0.0, 0.0):
+            S.block(0.0, -0.06, parapet_z - 0.62, 5.4, 0.16, 0.88, 'paint', HAIRBOX_CREAM, ch=0.01)
+            S.sign_text('Hair Box', 0.0, -0.15, parapet_z - 0.62, 3.4, 0.38, 0x6b181d, 'paint', depth=0.03)
+            S.shop_box(5.3, 2.25, g32, win_top, back_col=0x3e3a3c, floor_col=0x383638)
+            S.slab(0.0, 0.06, win_z, 5.3, win_h, 0x2b3640, 'vitrine')
+        if not S.low:
+            for mx in (-8.5, -6.0, -3.3, -1.4, 1.4, 3.3, 6.0, 8.5):
+                S.block(mx, 0.02, win_z, 0.07, 0.12, win_h, 'iron', CF_DARK)
+            # Bulk wooden shelving inside Graines de Loire + desks in Adecco + mirrors in Hair Box
+            for gx in (-1.6, 0.0, 1.6):
+                S.block(gx, 1.45, g32 + 1.05, 1.25, 0.40, 1.85, 'oak', WARM_WOOD)
+            S.block(-6.0, 1.25, g32 + 0.45, 2.2, 0.70, 0.82, 'piece', 0xc8ccd0)
+            S.block(6.0, 1.75, g32 + 1.45, 1.2, 0.08, 1.4, 'lampes', 0xffe8c6)
+            # Signature grounded wooden plank boardwalk approaching Graines de Loire (Panoramax 133a7e81!)
+            S.block(0.0, -3.2, g32 - 0.02, 1.65, 6.2, 0.16, 'oak', 0x9b8262)
+            S.flat(-8.0, 8.0, 0.4, 0.9, g32 + 2.75, 'lampes', 0xfff0d4)
+
+    # Adecco red fascia wrap onto the Rue Carnot north corner (u=71..79, v=56.9)
+    with S.local(75.5, 56.95, 0.0, pi):
+        S.block(0.0, -0.06, parapet_z - 0.68, 8.8, 0.16, 0.82, 'paint', ADECCO_RED, ch=0.01)
+        S.sign_text('Adecco', 0.0, -0.15, parapet_z - 0.68, 3.4, 0.38, CF_WHITE, 'lampes')
+        S.shop_box(7.6, 2.2, g32, parapet_z - 1.05, back_col=0x4a4e54, floor_col=0x3d4147)
+        S.slab(0.0, 0.06, g32 + 1.48, 7.6, 2.95, 0x2c3944, 'vitrine')
+
+
+# ---------------------------------------------------------------------------
+# 6. Priority B Neighbour — 8 Rue Carnot Point.P (329294, 21602287, 21602285)
+# ---------------------------------------------------------------------------
+
+def build_pointp(S):
+    """8 Rue Carnot — Point.P (Panoramax 6a1e0765): light silver-grey trade hall
+    (roof 47.95 m NGF), bold red/white POINT.P corner fascia, recessed trade entrance,
+    and 2 covered yard racking sheds (21602287, 21602285) clear of way 245 (u=-88.5).
+    """
+    S.section('06 · Point.P (8 Rue Carnot)', 'Halle matériaux et comptoir pro')
+    g_pp = S.terrain(-105.0, 18.0)
+    toe = g_pp - 0.55
+    roof_z = 47.95 - ORIGIN[1]       # LiDAR p50 = 47.95 m NGF (~6.9 m tall!)
+    parapet_z = roof_z + 0.38
+
+    # Main Point.P hall (light silver-grey cladding matching Panoramax 6a1e0765!)
+    S.prism(ccw_xy(RING_POINTP_SHELL), toe, roof_z, 'tray', CF_SILVER, 2)
+    S.block(-103.85, 53.05, roof_z - 1.65, 13.4, 2.5, 3.30, 'tray', CF_SILVER)
+    S.prism(ccw_xy(RING_POINTP_FULL), roof_z - 0.04, roof_z + 0.04, 'sport', 0x5b5f65, 2)
+    S.solid(ccw_xy(RING_POINTP_FULL), toe, parapet_z, 'Point.P Matériaux')
+    S.zone(rectangle(-116.2, -93.8, -18.5, 56.5))
+
+    # Rue Carnot North corner frontage (u=-115..-95, v=54.3): bold red/white POINT.P fascia!
+    g_fn = S.terrain(-105.0, 54.5)
+    pp_ceil = g_fn + 3.25
+    with S.local(-105.0, 54.32, 0.0, pi):
+        S.block(0.0, -0.08, parapet_z - 0.58, 20.4, 0.28, 1.25, 'paint', CF_WHITE, ch=0.02)
+        S.block(0.0, -0.10, parapet_z - 1.22, 20.4, 0.30, 0.24, 'paint', POINTP_RED)
+        # Bold POINT.P red badge + crisp lettering facing Rue Carnot approach
+        S.block(-4.5, -0.23, parapet_z - 0.56, 7.2, 0.08, 0.86, 'paint', POINTP_RED)
+        S.sign_text('POINT.P', -4.5, -0.28, parapet_z - 0.56, 5.8, 0.56, CF_WHITE, 'lampes')
+        S.sign_text('MATERIAUX', 4.4, -0.24, parapet_z - 0.56, 6.2, 0.38, CF_SLATE, 'paint')
+        # Recessed trade counter glazing & red entrance canopy cleanly inside recess u=[-110.5..-97.25]
+        with S.local(-1.1, 0.0, 0.0):
+            S.block(0.0, -1.05, pp_ceil + 0.16, 12.6, 2.20, 0.32, 'paint', POINTP_RED, ch=0.02)
+            S.shop_box(12.2, 2.4, g_fn, pp_ceil, back_col=0x464a50, floor_col=0x3d4146)
+            S.slab(0.0, 0.08, g_fn + 1.60, 12.2, 3.15, 0x2d3944, 'vitrine')
+            if not S.low:
+                for mx in span(-6.0, 6.0, 5):
+                    S.block(mx, 0.04, g_fn + 1.60, 0.08, 0.12, 3.18, 'iron', CF_DARK)
+                for rx in (-3.6, 0.0, 3.5):
+                    S.block(rx, 1.45, g_fn + 0.95, 2.2, 0.55, 1.85, 'piece', 0xb86238 if rx < 0 else 0x8a9198)
+                S.flat(-5.2, 5.2, 0.4, 1.0, g_fn + 3.05, 'lampes', 0xfff2dc)
+    S.ceiling(rectangle(-110.2, -97.4, 54.3, 56.4), pp_ceil, name='Auvent comptoir Point.P')
+
+    # East yard frontage return (u=-94.9, v=39..54) with POINT.P repeat & loading shutter
+    with S.local(-94.95, 46.8, 0.0, pi / 2):
+        S.block(0.0, -0.06, parapet_z - 0.58, 14.8, 0.22, 1.25, 'paint', CF_WHITE)
+        S.block(0.0, -0.08, parapet_z - 1.22, 14.8, 0.24, 0.24, 'paint', POINTP_RED)
+        S.sign_text('POINT.P', 0.0, -0.20, parapet_z - 0.56, 6.2, 0.56, POINTP_RED, 'paint')
+
+    # 2 Covered Timber / Materials Cantilever Sheds (21602287 & 21602285) in south-east yard
+    S.section('06 · Point.P (8 Rue Carnot)', 'Racks couverts et cour matériaux')
+    for ring_sh, name_sh, top_ngf in [
+        (RING_PP_SHED_N, 'Rack matériaux Nord Point.P', 46.15),
+        (RING_PP_SHED_S, 'Rack matériaux Sud Point.P', 46.20),
+    ]:
+        us = [p[0] for p in ring_sh]
+        vs = [p[1] for p in ring_sh]
+        cu, cv = 0.5 * (min(us) + max(us)), 0.5 * (min(vs) + max(vs))
+        sw, sd = max(us) - min(us), max(vs) - min(vs)
+        gs = S.terrain(cu, cv)
+        sh_top = top_ngf - ORIGIN[1]
+        S.prism(ccw_xy(ring_sh), sh_top - 0.35, sh_top, 'tray', 0x7b8288, 2)
+        for rx in span(min(us) + 1.2, max(us) - 1.2, 4):
+            S.block(rx, cv, 0.5 * (gs + sh_top - 0.35), 0.18, 0.18, sh_top - 0.35 - gs + 0.15, 'iron', 0x3b4450)
+            if not S.low:
+                # Stacked lumber packs & palletized building blocks inside cantilever racks
+                for lvl, col in [(0.70, 0xc99f65), (1.95, 0xb88c52), (3.15, 0xa87d48)]:
+                    S.block(rx, cv, gs + lvl, 2.8, 2.6, 0.92, 'oak', col)
+        S.solid(ccw_xy(ring_sh), gs - 0.3, sh_top, name_sh)
+        S.zone(rectangle(min(us) - 0.8, max(us) + 0.8, min(vs) - 0.8, max(vs) + 0.8))
+
+
+# ---------------------------------------------------------------------------
+# 7. Parking-Lot Furniture, Pedestrian Islands & Street Lighting (No Bay Markings!)
+# ---------------------------------------------------------------------------
+
 def build_parking_context(S):
-    """Trolley shelters, twin-head LED parking masts and promenade bollards — all clear of aisles."""
-    S.section('05 · Abords et parking', 'Abris chariots et mâts d’éclairage')
+    """Trolley shelters, curbed landscaped divider islands, twin-head LED masts & bollards.
+    All placed cleanly on bay dividers well clear of world.json driving ways; zero stall paint.
+    """
+    S.section('07 · Abords et parking', 'Abris chariots, îlots paysagers et mâts')
 
     shelters = [
         (-13.3, 17.0, 'Abri chariots Ouest'),
@@ -864,6 +1272,8 @@ def build_parking_context(S):
         gs = S.terrain(su, sv)
         sw, sl, sh = 2.35, 5.2, 2.25
         with S.local(su, sv, 0.0, 0.0):
+            # Subtle concrete kerbed pad under trolley shelter
+            S.block(0.0, 0.0, gs - 0.03, sw + 0.30, sl + 0.30, 0.14, 'beton', 0x9e9a90, ch=0.03)
             n_arc = 5 if S.low else 10
             pts_arc = [(-sw * 0.5 + sw * (i / n_arc), gs + sh - 0.35 + 0.35 * sin(pi * i / n_arc))
                        for i in range(n_arc + 1)]
@@ -873,7 +1283,7 @@ def build_parking_context(S):
             for s in (-1, 1):
                 for py in (-sl * 0.46, 0.0, sl * 0.46):
                     S.block(s * sw * 0.48, py, gs + (sh - 0.35) * 0.5, 0.07, 0.07, sh - 0.35 + 0.15, 'iron', 0x828990)
-                S.block(s * sw * 0.48, 0.0, gs + 0.82, 0.06, sl, 0.10, 'paint', CF_BLUE)
+                S.block(s * sw * 0.48, 0.0, gs + 0.82, 0.06, sl, 0.10, 'paint', CF_RED)
                 S.block(s * sw * 0.48, 0.0, gs + 0.25, 0.06, sl, 0.08, 'iron', 0x828990)
             if not S.low:
                 for lane_x in (-0.52, 0.52):
@@ -881,9 +1291,10 @@ def build_parking_context(S):
                         ty = -1.6 + k * 0.48
                         S.block(lane_x, ty, gs + 0.62, 0.54, 0.40, 0.48, 'wire', 0xb6bcc2)
                         S.block(lane_x, ty - 0.18, gs + 0.92, 0.56, 0.04, 0.05, 'paint', CF_RED)
-            S.solid(rectangle(-sw * 0.52, sw * 0.52, -sl * 0.52, sl * 0.52), gs - 0.15, gs + sh, sname)
-            S.zone(rectangle(-sw * 0.65, sw * 0.65, -sl * 0.65, sl * 0.65))
+            S.solid(rectangle(-sw * 0.55, sw * 0.55, -sl * 0.55, sl * 0.55), gs - 0.15, gs + sh, sname)
+            S.zone(rectangle(-sw * 0.70, sw * 0.70, -sl * 0.70, sl * 0.70))
 
+    # 6 Twin-head galvanized parking-lot LED masts on curbed landscaped islands (pulls eye through lot!)
     masts = [
         (-28.5, 25.0), (-13.3, 30.0), (1.6, 25.0),
         (16.7, 30.0),  (31.7, 25.0),  (46.8, 25.0),
@@ -893,15 +1304,20 @@ def build_parking_context(S):
             continue
         gm = S.terrain(mu, mv)
         mh = 7.4
-        S.lathe(mu, mv, [(gm - 0.20, 0.26), (gm + 0.42, 0.22)], 'beton', 0x9b9890, 8)
+        # Curbed low concrete/mulch island with small ornamental shrub hedge around pole base
+        S.block(mu, mv, gm + 0.03, 1.35, 2.40, 0.22, 'beton', 0x9b9890, ch=0.04)
+        S.block(mu, mv, gm + 0.16, 1.12, 2.15, 0.06, 'matte', 0x4b3f35)
+        for sy in (-0.65, 0.65):
+            S.block(mu, mv + sy, gm + 0.36, 0.72, 0.65, 0.38, 'hedge', 0x546e36)
+        S.lathe(mu, mv, [(gm - 0.10, 0.22), (gm + 0.42, 0.18)], 'beton', 0x9b9890, 8)
         S.lathe(mu, mv, [(gm + 0.40, 0.085), (gm + mh, 0.055)], 'iron', 0x7c838a, 8)
         S.block(mu, mv, gm + mh - 0.06, 1.55, 0.10, 0.09, 'iron', 0x7c838a)
         for s in (-0.72, 0.72):
             S.block(mu + s, mv, gm + mh - 0.12, 0.46, 0.24, 0.08, 'iron', CF_SLATE)
-            if not S.low:
-                S.flat(mu + s - 0.19, mu + s + 0.19, mv - 0.09, mv + 0.09, gm + mh - 0.165, 'lampes', 0xfff4dd)
-        S.solid(rectangle(mu - 0.28, mu + 0.28, mv - 0.28, mv + 0.28), gm - 0.1, gm + mh, 'Mât parking')
+            S.flat(mu + s - 0.19, mu + s + 0.19, mv - 0.09, mv + 0.09, gm + mh - 0.165, 'lampes', 0xfff4dd)
+        S.solid(rectangle(mu - 0.68, mu + 0.68, mv - 1.20, mv + 1.20), gm - 0.1, gm + mh, 'Îlot mât parking')
 
+    # Pedestrian safety bollards, bike hoops & bins hugging the storefront curb
     if not S.low:
         for bu, bv in [
             (-36.0, -7.8), (-29.5, -5.2), (-23.0, -3.7), (-17.1, -3.5),
@@ -911,6 +1327,19 @@ def build_parking_context(S):
             gb = S.terrain(bu, bv)
             S.lathe(bu, bv, [(gb - 0.10, 0.065), (gb + 0.82, 0.062), (gb + 0.85, 0.045)], 'iron', CF_SLATE, 8)
             S.lathe(bu, bv, [(gb + 0.64, 0.068), (gb + 0.74, 0.068)], 'paint', CF_WHITE, 8)
+        # Galvanized cycle-parking hoops near Carrefour west entrance pier
+        gbk = S.terrain(-37.8, -8.5)
+        for i in range(4):
+            bx = -39.5 + i * 0.85
+            S.beam((bx, -8.4, gbk), (bx, -8.4, gbk + 0.76), 0.048, 'iron', 0x868d94, sides=6)
+            S.beam((bx, -7.8, gbk), (bx, -7.8, gbk + 0.76), 0.048, 'iron', 0x868d94, sides=6)
+            S.beam((bx, -8.4, gbk + 0.76), (bx, -7.8, gbk + 0.76), 0.048, 'iron', 0x868d94, sides=6)
+        # Roadside low landscaped hedge island bordering the Rue Carnot parking edge (Panoramax c1cdc308!)
+        for hu in (-26.0, -12.0, 2.0):
+            gh = S.terrain(hu, 60.5)
+            S.block(hu, 60.5, gh + 0.04, 8.8, 1.85, 0.22, 'beton', 0x9b9890, ch=0.04)
+            S.block(hu, 60.5, gh + 0.56, 8.2, 1.35, 0.86, 'hedge', 0x4f6832)
+            S.solid(rectangle(hu - 4.4, hu + 4.4, 59.5, 61.5), gh - 0.1, gh + 1.1, 'Haie bordure Rue Carnot')
 
 
 def build_scene(low=False):
@@ -920,12 +1349,15 @@ def build_scene(low=False):
         build_station(S)
         build_galerie(S)
         build_mr_bricolage(S)
+        build_carnot32(S)
+        build_pointp(S)
         build_parking_context(S)
     S.finish(
-        'Zone commerciale de la Fourchine / ZI Sud (Rue Carnot) : Carrefour Market (26 Rue Carnot), '
-        'station-service 24h/24 et lavage, galerie commerciale (12–24 Rue Carnot : Le Garden, Krys, '
-        'Amplifon, MG Styl’Dog, Nath’n Hair) et Mr. Bricolage (28 Rue Carnot). Emprises IGN BD TOPO, '
-        'altimétrie LiDAR HD et sol data/wide/grade.npy. Enseignes et détails interprétés.'
+        'Zone commerciale de la Fourchine / ZI Sud (Rue Carnot) : Carrefour Market (26 Rue Carnot, '
+        'rotonde vitrée et Drive), station-service 24/24 (auvent courbe, pompes détaillées, totem rouge, '
+        'portique lavage et parc gaz), galerie commerciale (12–24 : Le Garden, Krys, Amplifon, MG Styl’Dog, '
+        'Nath’n Hair), Mr. Bricolage (28), pavillon 30–32 (Adecco, Graines de Loire, Hair Box) et Point.P (8). '
+        'Emprises IGN BD TOPO, altimétrie LiDAR HD, sol grade.npy et références Panoramax (atchisson, oct. 2026).'
     )
 
 

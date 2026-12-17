@@ -1,23 +1,23 @@
 {
   "asset": "landmark_fourchine_lod",
-  "triangles": 2904,
-  "vertices": 2126,
+  "triangles": 3600,
+  "vertices": 2820,
   "minXYZ": [
-    -76.19808959960938,
+    -126.8730239868164,
     -90.4027328491211,
     -0.7615296840667725
   ],
   "maxXYZ": [
     81.19844818115234,
-    67.35447692871094,
-    8.430000305175781
+    96.69998168945312,
+    8.300000190734863
   ],
   "materials": [
     "Val de Loire | Matte"
   ],
-  "parts": 12,
+  "parts": 18,
   "zeroAreaTriangles": 0,
-  "bytes": 195876,
+  "bytes": 246592,
   "draws": 1,
   "embeddedMaps": 0,
   "position": [
@@ -34,11 +34,17 @@
     329362,
     329364,
     329366,
-    329367
+    329367,
+    329282,
+    329285,
+    329286,
+    329294,
+    21602287,
+    21602285
   ],
-  "solids": 16,
+  "solids": 24,
   "walkPlanes": 3,
-  "ceilings": 6,
-  "modelNotes": "Zone commerciale de la Fourchine / ZI Sud (Rue Carnot) : Carrefour Market (26 Rue Carnot), station-service 24h/24 et lavage, galerie commerciale (12–24 Rue Carnot : Le Garden, Krys, Amplifon, MG Styl’Dog, Nath’n Hair) et Mr. Bricolage (28 Rue Carnot). Emprises IGN BD TOPO, altimétrie LiDAR HD et sol data/wide/grade.npy. Enseignes et détails interprétés.",
-  "source": "IGN BD TOPO, LiDAR HD (0505-6696.laz), BD ORTHO (ortho8.jpg), BAN Rue Carnot et OpenStreetMap. Façades et aménagements interprétés."
+  "ceilings": 8,
+  "modelNotes": "Zone commerciale de la Fourchine / ZI Sud (Rue Carnot) : Carrefour Market (26 Rue Carnot, rotonde vitrée et Drive), station-service 24/24 (auvent courbe, pompes détaillées, totem rouge, portique lavage et parc gaz), galerie commerciale (12–24 : Le Garden, Krys, Amplifon, MG Styl’Dog, Nath’n Hair), Mr. Bricolage (28), pavillon 30–32 (Adecco, Graines de Loire, Hair Box) et Point.P (8). Emprises IGN BD TOPO, altimétrie LiDAR HD, sol grade.npy et références Panoramax (atchisson, oct. 2026).",
+  "source": "IGN BD TOPO, LiDAR HD (0505-6696.laz), BD ORTHO (ortho8.jpg), BAN Rue Carnot, OpenStreetMap et vues de rue Panoramax (atchisson, oct. 2026, CC BY-SA 4.0). Géométrie originale, aucune image photographique intégrée."
 }

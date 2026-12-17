@@ -68,7 +68,11 @@ test('quartier_fourchine.json schema, BD TOPO IDs, ceilings and non-overlap', ()
   assert.ok(site.range >= 250 && site.range <= 450, `range=${site.range}`)
   assert.deepEqual(
     [...site.buildings].sort((a, b) => a - b),
-    [329359, 329361, 329362, 329363, 329364, 329365, 329366, 329367, 20062944],
+    [
+      329282, 329285, 329286, 329294,
+      329359, 329361, 329362, 329363, 329364, 329365, 329366, 329367,
+      20062944, 21602285, 21602287,
+    ],
   )
   for (const id of site.buildings) {
     assert.ok(footprints.has('batiment.' + id), `Missing BD TOPO footprint ${id} in world.json.gz`)
@@ -86,9 +90,9 @@ test('quartier_fourchine.json schema, BD TOPO IDs, ceilings and non-overlap', ()
   }
 
   // Solids valid and clear of all world.json driving lanes & parking aisles
-  assert.ok(site.solids.length >= 10)
+  assert.ok(site.solids.length >= 20)
   const localWays = world.ways.filter(way =>
-    way.p?.some(([x, z]) => x >= 1390 && x <= 1575 && z >= -920 && z <= -730),
+    way.p?.some(([x, z]) => x >= 1340 && x <= 1620 && z >= -960 && z <= -700),
   )
   assert.ok(localWays.length >= 8, 'Expected Rue Carnot and parking aisles in world.json.gz')
   for (const solid of site.solids) {
@@ -117,12 +121,12 @@ test('quartier_fourchine.json schema, BD TOPO IDs, ceilings and non-overlap', ()
   }
 
   // Ceilings: 4 points in XZ with positive signed area and realistic walk/drive clearance
-  assert.ok(Array.isArray(site.ceilings) && site.ceilings.length >= 5)
+  assert.ok(Array.isArray(site.ceilings) && site.ceilings.length >= 8)
   for (const cover of site.ceilings) {
     assert.equal(cover.ring.length, 4, `Ceiling ${cover.name} must have 4 XZ points`)
     const area = signedArea2D(cover.ring)
     assert.ok(area > 1.0, `Ceiling ${cover.name} must have positive XZ signed area, got ${area}`)
-    assert.ok(cover.ceiling >= 43.4 && cover.ceiling <= 46.0, `Ceiling ${cover.name} NGF=${cover.ceiling}`)
+    assert.ok(cover.ceiling >= 43.4 && cover.ceiling <= 47.5, `Ceiling ${cover.name} NGF=${cover.ceiling}`)
   }
   const fuelCanopy = site.ceilings.find(c => /station/i.test(c.name))
   assert.ok(fuelCanopy && fuelCanopy.ceiling >= 45.0, 'Fuel canopy must give >4m drive-under clearance')
