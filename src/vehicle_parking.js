@@ -203,6 +203,7 @@ export function parkedVehicles(prototypes, specs, ground, rows, { distance = 195
   const add = (name, geo, mat, count, shade) => {
     const m = new THREE.InstancedMesh(geo, mat, Math.max(1, count))
     if (gpu) {
+      m.parkedSlots = new Array(count)
       geo.setAttribute('fleetPose', new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3))
       if (mat === shadow) geo.setAttribute('footprint', new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4))
     }
@@ -278,12 +279,23 @@ export function parkedVehicles(prototypes, specs, ground, rows, { distance = 195
   const pads = add('Contact patches', new THREE.PlaneGeometry(1,1).rotateX(-Math.PI * .5), shadow, rows.length)
   let lastX = Infinity, lastZ = Infinity, lastDistance = -1, lastDetail = -1
   const write = (target, row, matrix, color) => {
+    // All attributes of a surveyed car are immutable. Reusing the same
+    // slot keeps both the GPU buffers and its visibility bounds valid.
+    if (gpu) {
+      if (target.count < target.parkedValid && target.parkedSlots[target.count] === row) {
+        target.count++
+        return
+      }
+      target.parkedSlots[target.count] = row
+      target.parkedDirty = true
+    }
     target.setMatrixAt(target.count, matrix)
     if (color) target.setColorAt(target.count, color)
     if (gpu) {
       const { fleetPose, footprint } = target.geometry.attributes
-      fleetPose.setXYZ(target.count, ...row.pose)
-      if (footprint) footprint.setXYZW(target.count, ...row.parts.footprint)
+      const p = row.pose, f = row.parts.footprint
+      fleetPose.setXYZ(target.count, p[0], p[1], p[2])
+      if (footprint) footprint.setXYZW(target.count, f[0], f[1], f[2], f[3])
     }
     target.count++
   }
@@ -296,7 +308,13 @@ export function parkedVehicles(prototypes, specs, ground, rows, { distance = 195
     lastDetail = near
     stats.active = stats.detailed = stats.triangles = stats.calls = 0
     root.visible = limit > 0
-    for (const m of layers) { m.count = 0; m.visible = false }
+    for (const m of layers) {
+      // Only trust the last submitted prefix. A culled mesh may still
+      // have a deferred upload when the visible row count shrinks.
+      if (gpu) m.parkedValid = m.count
+      m.count = 0
+      m.visible = false
+    }
     if (!root.visible) return stats
     const close2 = near * near, max2 = limit * limit
     const xmin = Math.floor((x - limit) / grid), xmax = Math.floor((x + limit) / grid)
@@ -320,14 +338,16 @@ export function parkedVehicles(prototypes, specs, ground, rows, { distance = 195
     for (const m of layers) {
       if (!m.count) continue
       m.visible = true
+      stats.calls++
+      stats.triangles += m.count * m.geometry.index.count / 3
+      if (gpu && !m.parkedDirty) continue
+      if (gpu) m.parkedDirty = false
       const { fleetPose, footprint } = m.geometry.attributes
       for (const buffer of [m.instanceMatrix, m.instanceColor, fleetPose, footprint]) if (buffer) {
         buffer.clearUpdateRanges()
         buffer.addUpdateRange(0, m.count * buffer.itemSize)
         buffer.needsUpdate = true
       }
-      stats.calls++
-      stats.triangles += m.count * m.geometry.index.count / 3
     }
     return stats
   }

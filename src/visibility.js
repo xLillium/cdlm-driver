@@ -159,6 +159,7 @@ export class StreetVisibility {
   cones=Array.from({length:limit},()=>new WallCone())
   frustum=new Frustum()
   current=new Frustum()
+  eye=new Vector3()
   matrix=new Matrix4()
   constructor(stage,walls=null,yieldFrame){
     if(walls){
@@ -203,6 +204,11 @@ export class StreetVisibility {
       for(const tile of tiles)read(geometry.attributes.position,tile.indices,material,tile.obj)
     }
     if(!this.occlusion)return
+    if(stage.backend==='WebGPU')for(const site of stage.landmarks){
+      for(const root of [site.high,site.low])root?.traverse(o=>{
+        if(o.worldBox&&o.layers.isEnabled(0)&&!o.material.positionNode)o.streetSight=this
+      })
+    }
     for(const {high} of stage.landmarks)high.traverse(o=>{
       if(!o.isMesh||!o.layers.isEnabled(0)||!o.visible||!o.geometry.index)return
       read(o.geometry.attributes.position,o.geometry.index.array,o.material,high,o.matrixWorld)
@@ -218,6 +224,7 @@ export class StreetVisibility {
     // updates the camera later, after this list is already complete.
     camera.updateMatrixWorld()
     const eye=camera.position
+    this.eye.copy(eye)
     this.matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     const current=this.current.setFromProjectionMatrix(this.matrix,camera.coordinateSystem,camera.reversedDepth)
     const dx=this.origin.x-eye.x,dz=this.origin.z-eye.z
@@ -280,6 +287,16 @@ export class StreetVisibility {
     active.length=count
     tile.sections=count===tile.chunks.length?null:active
     return tile.sections
+  }
+  // The driver, a mirror, a reflection and both sun cameras can all visit
+  // the same mesh in one frame. Only perspective rays from the tested eye
+  // share these occluders. Film jitter still leaves the four sides concurrent.
+  covers(frustum){
+    if(!this.enabled||!this.count||!this.current||!frustum.planes)return false
+    for(let i=0;i<4;i++){
+      if(Math.abs(frustum.planes[i].distanceToPoint(this.eye))>.001)return false
+    }
+    return true
   }
   hidden(box){
     if(!this.count)return false

@@ -252,8 +252,9 @@ export class Woodland {
   update(focus,stream=false){
     const {x,z}=focus,{quality,hour,dusk,rain}=this.stage
     const lit=this.stage.backend==='WebGPU'
+    const rebuild=(x-this.lastX)**2+(z-this.lastZ)**2>=3.96**2||quality!==this.quality
     if(lit){
-      this.cover?.update(focus,stream)
+      this.cover?.update(focus,stream,rebuild||this.stage.budget?.granted>=0)
       this.topiary.focus.value.set(x,z)
     }else{
       const dimmer=1-.92*hour
@@ -266,7 +267,7 @@ export class Woodland {
     const near=low?24:ultra?56:36,mid=low?92:ultra?174:127,far=low?1080:ultra?2100:1650
     const under=low?17:ultra?38:26,outer=low?93:ultra?194:149
     this.far(focus,mid,far)
-    if((x-this.lastX)**2+(z-this.lastZ)**2<3.96**2&&quality===this.quality)return
+    if(!rebuild)return
     this.lastX=x;this.lastZ=z;this.quality=quality
     for(const obj of this.district)obj.count=0
     this.topiary?.update(focus)

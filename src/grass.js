@@ -572,6 +572,7 @@ function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand,tri,surf}
     |(gridAny(net.roads,x0,z0,x0+size-.001,z0+size-.001)?16:0)
     |(surf.w?64:0)
   tri.tile=0
+  const town=gridAny(managed.town,x0,z0,x0+size,z0+size)
   const cacheCover=!!cover.tiles,cacheBars=!!bars.tiles
   let cu=Infinity,cv=Infinity,cdata=null
   let bu=Infinity,bv=Infinity,bdata=null
@@ -602,10 +603,10 @@ function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand,tri,surf}
       // independent of managed(); defer managed() inside soilAt() past cheap rejections.
       density=vegDensity
       if(rand.next()>.36+.64*density)continue
-      if(!soilAt(net,blocked,managed,x,z,hit,-1,flags,tri,surf))continue
+      if(!soilAt(net,blocked,managed,x,z,hit,town?-1:0,flags,tri,surf))continue
       plot=hit.plot
     }else{
-      const weight=managed(x,z,net.groundAt(x,z))
+      const weight=town?managed(x,z,net.groundAt(x,z)):0
       plot=weight>.08?weight:0
       density=Math.max(vegDensity,plot*.95)
       if(density<.1||rand.next()>.36+.64*density||!soilAt(net,blocked,managed,x,z,hit,plot,flags,tri,surf))continue
@@ -851,8 +852,9 @@ export class GrassRegion {
     queue.sort(scatterOrder)
     this.last.copy(focus)
   }
-  populate(focus,stream,budgetMs=1.35){
-    const stop=performance.now()+budgetMs
+  populate(focus,stream,budgetMs=1.35,deferPrefetch=false){
+    const start=performance.now()
+    const stop=start+budgetMs
     const moved=this.last.distanceToSquared(focus)>3.24
     if(moved)this.region(focus)
     const queue=this.queue
@@ -860,9 +862,10 @@ export class GrassRegion {
     if(queue.length){
       // A single cell is the indivisible unit of work. Frozen views drain
       // the complete visible disk, even if a jump was still streaming.
-      // During live streaming, include region() cost in the budget and avoid
-      // starting an extra cell whose expected scatter time would overshoot stop.
+      // Cells outside the visible disk are queued last. Avoid doing that
+      // speculative work on a district rebuild or another costly pass.
       do{
+        if(stream&&queue.at(-1).d>2&&(deferPrefetch||queue.length<=16&&performance.now()>=start+.95))break
         const t0=performance.now()
         const cell=queue.pop()
         scatter(this,cell)
@@ -897,11 +900,11 @@ export class Grass extends GrassRegion {
       add(flowers(ivory,9,.021,false,true),1050,'Pâquerette')
     ]
   }
-  update(focus,stream=false){
+  update(focus,stream=false,deferPrefetch=false){
     if(!this.net.contact)return
     const {camera}=this.stage
     this.focus.value.set(focus.x,focus.z)
-    const changed=this.populate(focus,stream)
+    const changed=this.populate(focus,stream,1.35,deferPrefetch)
     // Interactive Photo Mode can open during a jump. Restart the exposure
     // on actual additions so a previously locked negative never hides them.
     if(changed&&this.stage.optics.lens.active)this.stage.optics.taa?.reset()

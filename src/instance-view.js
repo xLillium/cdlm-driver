@@ -29,10 +29,13 @@ export class InstanceView {
     }
     box.min.subVectors(middle,extent)
     box.max.addVectors(middle,extent)
+    box.testedAt=-1
     return box
   }
   intersects(frustum){
     const {count,instanceMatrix}=this.mesh
+    const sight=this.stage?.visibility
+    const walls=sight?.covers(frustum)
     if(this.version!==instanceMatrix.version){
       this.version=instanceMatrix.version
       this.valid=0
@@ -44,7 +47,8 @@ export class InstanceView {
         this.bounds(i,instanceMatrix.array)
         this.valid++
       }
-      if(frustum.intersectsBox(this.boxes[i]))return true
+      const box=this.boxes[i]
+      if(frustum.intersectsBox(box)&&(!walls||!sight.hidden(box)))return true
     }
     return false
   }
@@ -56,11 +60,12 @@ function seen(frustum){
 
 export function instanceViews(stage){
   const entries=[]
-  const add=mesh=>{
-    if(!mesh.isInstancedMesh||mesh.frustumCulled)return
+  const add=(mesh,street=false)=>{
+    if(!mesh.isInstancedMesh||mesh.frustumCulled&&!street)return
     // Largest bend of the tree crowns at full wind is below 0.62 m in
     // either axis. Reserve a margin for the leaf flutter in every view.
     mesh.view=new InstanceView(mesh,mesh.material.positionNode?.isNode ? .76 : 0)
+    if(stage.backend==='WebGPU')mesh.view.stage=stage
     mesh.intersectsFrustum=seen
     mesh.frustumCulled=true
     entries.push(mesh)
@@ -68,5 +73,8 @@ export function instanceViews(stage){
   for(const mesh of stage.woodland.parts)add(mesh)
   for(const mesh of stage.plants?.meshes??[])add(mesh)
   stage.parking?.root.traverse(add)
+  // The aggregate spheres for window boxes and flower beds can span
+  // several buildings. Test each static instance before drawing a block.
+  if(stage.backend==='WebGPU')for(const mesh of stage.streetscape?.meshes??[])add(mesh,true)
   return enabled=>{for(const mesh of entries)mesh.frustumCulled=enabled}
 }

@@ -383,7 +383,7 @@ function batches(stage){
       mesh.boundingSphere.radius+=.05
       stage.scene.add(mesh);meshes.push(mesh)
     }
-    return {grates(rows){
+    return {meshes,grates(rows){
       if(!kits.has('Voirie · Avaloir'))kits.set('Voirie · Avaloir',drain())
       const mesh=new T.InstancedMesh(kits.get('Voirie · Avaloir'),materials.hard,rows.length)
       mesh.name='Ville fleurie / Voirie · Avaloir'

@@ -126,8 +126,10 @@ export function sunSplits(stage){
     const {budget}=stage
     // At 314 m the outer map has an 18 m guard band beyond the last
     // shaded receiver. Keep the 46 m contact cascade live every frame.
-    // A three-metre move or 67 ms of moving casters requests a new map.
-    const interval=budget?.live?1/15:flags.stagger&&capture?1/30:1/60
+    // In a wet moonlit scene the distant penumbra is much fainter.
+    // Allow one more 60 Hz tick there. Motion and sun changes still
+    // invalidate this map at the same spatial thresholds.
+    const interval=budget?.live?(stage.hour>.9&&stage.rain>.7?5/60:4/60):flags.stagger&&capture?1/30:1/60
     const due=budget?.cut||!flags.reuse||!Number.isFinite(elapsed)||elapsed<0||elapsed>=interval-1e-6||
       centre.distanceToSquared(point)>(budget?.live?9:.64)||source.distanceToSquared(dir)>4e-7
     refresh=due&&(!budget||budget.claim(VALLEY))

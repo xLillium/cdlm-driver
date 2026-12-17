@@ -80,10 +80,14 @@ export function lawnSurvey(net,edges,bake=true){
     }
     return 1-smooth(inner,outer,Math.sqrt(best))
   }
-  const lawn=(x,z,y,bank=near(rail,x,z,12,18))=>{
+  const lawn=(x,z,y,bank)=>{
     const fall=y-RIVER_LEVEL-x*RIVER_SLOPE
+    if(fall<=4.4||bank>=1)return 0
+    if(bank===undefined)bank=near(rail,x,z,12,18)
     return smooth(4.4,8,fall)*(1-bank)*near(town,x,z,6,12)
   }
+  // Every relevant segment is already padded by its full outer radius.
+  lawn.town=town
   if(bake)for(const {g,pos:p,uv:q} of net.contact.tiles)if(g.m==='ground'){
     for(let i=0;i<g.v;i++){
       const x=p[3*i],z=p[3*i+2],bank=near(rail,x,z,12,18)

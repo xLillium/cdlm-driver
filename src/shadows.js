@@ -42,7 +42,9 @@ export function solarCasters(group){
 }
 
 function intersectsWorldBox(frustum){
-  return frustum.intersectsBox(this.worldBox)
+  if(!frustum.intersectsBox(this.worldBox))return false
+  const sight=this.streetSight
+  return !sight?.covers(frustum)||!sight.hidden(this.worldBox)
 }
 // A sphere around a low terrace or a strip of road extends several storeys
 // into the air. Test static geometry against its actual six world bounds.

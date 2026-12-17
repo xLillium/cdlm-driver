@@ -270,7 +270,11 @@ export class Coachwork {
     // after a recent capture. Never suppress a camera cut or weather jump.
     const share=stage.reflections.split&&stage.mirrorFrame===stage.frame&&
       elapsed<.041&&distance<stride*1.65&&stage.frame!==this.deferred+1
-    const reuse=!budget.cut&&!settle&&elapsed>=0&&elapsed<.41&&changed<.033&&(distance<stride||share)
+    // Let the two parallax-corrected samples finish their travelling
+    // blend before overwriting either face set on a high-refresh display.
+    // Fast motion still refreshes at the same displacement as a mirror cut.
+    const blending=budget.live&&elapsed<.031&&this.fade>0&&this.lead+elapsed/this.fade<1&&distance<stride*1.65
+    const reuse=!budget.cut&&!settle&&elapsed>=0&&elapsed<.41&&changed<.033&&(distance<stride||share||blending)
     if(reuse||!budget.claim(PAINT)){
       if(distance>=stride)this.deferred=stage.frame
       if(this.fade>0){
