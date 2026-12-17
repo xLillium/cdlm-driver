@@ -6,6 +6,7 @@ import {Fn,If,Loop,Break,storage,attribute,positionWorld,positionGeometry,camera
   int,float,vec4,mix,dot,cross,dFdx,dFdy,fwidth,smoothstep,normalWorld,reflect} from 'three/tsl'
 import {laneOffset} from './network.js'
 import {satinLimit} from './commerce-craft.js'
+import {TyreTracks,trackWords} from './tyre-tracks.js'
 
 // The land TIN has arbitrary chords, even through the middle of a bend.
 // Keep a small read-only list per 6 m square instead of interpolating
@@ -13,7 +14,7 @@ import {satinLimit} from './commerce-craft.js'
 // origin XZ, unit direction, length, elevation, grade, lane offset.
 // Offset -1 is a physical edge. Both ends are capped in the shader.
 const cellSize=6
-export function roadField(net,parts,loose=false){
+export function roadField(net,parts,loose=false,reserve=0){
   const [west,north,east,south]=net.extent
   const nx=Math.ceil((east-west)/cellSize),nz=Math.ceil((south-north)/cellSize)
   const starts=new Uint32Array(nx*nz+1)
@@ -82,7 +83,7 @@ export function roadField(net,parts,loose=false){
     }
     if(!pass){
       for(let k=1;k<starts.length;k++)starts[k]+=starts[k-1]
-      data=new Float32Array(Math.max(1,starts[nx*nz])*8)
+      data=new Float32Array(Math.max(1,starts[nx*nz])*8+reserve)
     }
   }
   return {starts,data,nx,nz,west,north}
@@ -95,9 +96,11 @@ export function kerbEdges({index,uv},visit){
   }
 }
 
-function fieldSample({starts,data,nx,nz,west,north}){
+function fieldSample({starts,data,nx,nz,west,north},tracks){
   const cells=storage(new T.StorageBufferAttribute(starts,1),'uint',starts.length).toReadOnly()
-  const lines=storage(new T.StorageBufferAttribute(data,4),'vec4',data.length/4).toReadOnly()
+  const buffer=new T.StorageBufferAttribute(data,4)
+  const lines=storage(buffer,'vec4',data.length/4).toReadOnly()
+  tracks?.bind(buffer,lines)
   return Fn(([drift])=>{
     const p=positionWorld
     const cell=p.xz.sub(vec2(west,north)).div(cellSize).floor().clamp(vec2(0),vec2(nx-1,nz-1))
@@ -223,6 +226,7 @@ function drainage(m,stage,{field,large,detail,grit},deck,up,joint=null){
   // A monotone coverage code survives MSAA resolves and bilinear sampling.
   // The first interval is damp substrate, the second is standing water.
   m.rainFilm=exposure.mul(.30).add(pool.mul(.65)).add(up.mul(.04))
+  if(m.map?.name!=='kerb')stage.tyreTracks.dress(m,wet,grit,up,deck.steel,joint)
 }
 
 // A dry mineral lobe. The first moment shortens in mixed light, naturally
@@ -544,7 +548,8 @@ function castings(stage){
 export async function dressStreets(stage,net,yieldFrame){
   castings(stage)
   const {mats,batches}=stage
-  const sample=fieldSample(roadField(net,batches.map(t=>t.part)))
+  stage.tyreTracks=new TyreTracks(stage)
+  const sample=fieldSample(roadField(net,batches.map(t=>t.part),false,trackWords),stage.tyreTracks)
   const grain=dressing(stage.rasters.road),deck=suspensionDeck(net.deck)
   const surface=streetGrain(grain,sample)
   const replacements=new Map(),charts=new Map()
