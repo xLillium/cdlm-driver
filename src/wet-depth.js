@@ -1,6 +1,6 @@
 import {StorageTexture,FloatType,RGFormat,NearestFilter,Vector2} from 'three/webgpu'
 import {Fn,If,Loop,Break,uniform,step,texture,textureLoad,textureSize,textureStore,
-  ivec2,vec2,vec4,min,max,globalId,int,float,abs,reference,
+  ivec2,vec2,vec4,min,max,globalId,int,float,abs,reference,smoothstep,
   perspectiveDepthToViewZ,logarithmicDepthToViewZ} from 'three/tsl'
 
 // Two levels of conservative eye depth. Each invocation writes one 4×4
@@ -72,10 +72,15 @@ export class WetDepth{
     })
   }
 
-  march(at,z,delta,depthAt,sceneAt,low,high){
+  march(at,z,delta,depthAt,sceneAt,low,high,facing){
     const extent=delta.mul(this.size)
     const speed=abs(extent.x).max(abs(extent.y)).max(1)
     const eps=float(.025).div(speed)
+    // At grazing angles a cell exit can cross the depth of the paving
+    // the ray just left. Allow for that footprint only at the start of
+    // the walk, leaving close detail and subsequent hits unbiased.
+    const start=float(3.75).div(speed).toVar()
+    const bias=z.sub(6).max(0).mul(.019).mul(smoothstep(.10,.28,facing).oneMinus()).toVar()
     const forward=step(0,extent)
     const inv=forward.mul(2).sub(1).div(abs(extent).max(.0001))
     // Interleaved gradient noise is stable across stationary frames.
@@ -105,7 +110,8 @@ export class WetDepth{
         If(depthAt(next).greaterThan(bounds.x).and(bounds.y.greaterThan(z.add(.036))),()=>{refine.assign(1)})
       }).Else(()=>{
         const dist=sceneAt(q)
-        If(depthAt(next).greaterThan(dist).and(dist.greaterThan(z.add(.036))),()=>{
+        const crossing=dist.add(t.lessThan(start).select(bias,0))
+        If(depthAt(next).greaterThan(crossing).and(dist.greaterThan(z.add(.036))),()=>{
           low.assign(t.sub(eps).max(0))
           high.assign(next.sub(eps).max(t))
           Break()
