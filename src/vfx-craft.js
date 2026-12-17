@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {STREET_LAYER} from './survey.js'
+import {depthBracket} from './scene-viewport.js'
 import {Fn,If,Loop,globalId,storageTexture,texture3DLevel,texture,textureSize,
   cameraPosition,cameraViewMatrix,cameraWorldMatrix,cameraNear,cameraFar,
   logarithmicDepthToViewZ,perspectiveDepthToViewZ,positionView,positionWorld,positionGeometry,
@@ -189,11 +190,16 @@ export function resolvePlumes(map,at,z,depthAt){
     const q=at.mul(size).sub(.5)
     const origin=q.floor().add(.5)
     const f=q.fract()
-    const sum=vec4(0).toVar(),weight=float(0).toVar()
+    const taps=[]
     for(const x of [0,1])for(const y of [0,1]){
       const tap=origin.add(vec2(x,y)).div(size)
       const bilinear=(x?f.x:f.x.oneMinus()).mul(y?f.y:f.y.oneMinus())
-      const delta=abs(depthAt(tap).sub(z))
+      taps.push({tap,bilinear,depth:depthAt(tap).toVar()})
+    }
+    const gap=depthBracket(z,taps.map(t=>t.depth))
+    const sum=vec4(0).toVar(),weight=float(0).toVar()
+    for(const {tap,bilinear,depth} of taps){
+      const delta=abs(depth.sub(z)).sub(gap)
       const gate=smoothstep(.04,z.mul(.031).add(.098),delta).oneMinus()
       const w=bilinear.mul(gate)
       sum.addAssign(texture(map,tap).level(0).mul(w))
