@@ -891,10 +891,10 @@ function decalMaterial(stage,detail,type){
     m.colorNode=mix(vec3(.069,.066,.062),resin,pigment.clamp()).mul(wet.mul(-.28).add(1))
     matte(m,stage,loss.mul(.16).add(.73),slope.mul(.49),float(.23))
   }else if(type==='bay'){
-    // Multiply the lit substrate directly. Keep the existing alpha (negative
-    // wet-street return), even on pixels with strong chassis occlusion.
+    // Output the absorbed fraction so zero on auxiliary targets leaves
+    // their lighting intact. Keep the negative wet-street alpha as well.
     m=new T.MeshBasicNodeMaterial({...bias,transparent:true,depthWrite:false,fog:false,
-      blending:T.CustomBlending,blendSrc:T.ZeroFactor,blendDst:T.SrcColorFactor,
+      blending:T.CustomBlending,blendSrc:T.ZeroFactor,blendDst:T.OneMinusSrcColorFactor,
       blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
     const wheel=q.abs().sub(a.xy)
     const tread=fall(.21,1,wheel.div(vec2(.184,.49)).length())
@@ -907,7 +907,7 @@ function decalMaterial(stage,detail,type){
     const feather=fall(.90,1,q.x.abs().div(a.x.div(.866).add(.088)))
     const mark=oil.add(drip).add(body.mul(.13)).add(tread.mul(a.z.mul(.19).add(.23)))
       .mul(feather).mul(noise.add(1)).mul(wet.mul(-.26).add(1)).min(.72)
-    m.colorNode=vec3(.92,.983,1).mul(mark).oneMinus()
+    m.colorNode=vec3(.92,.983,1).mul(mark)
   }else{
     m=new T.MeshStandardNodeMaterial(bias)
     const border=a.zw.sub(q.abs()),rim=border.x.min(border.y)
