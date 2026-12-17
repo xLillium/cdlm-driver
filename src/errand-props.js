@@ -1,5 +1,11 @@
 import {StreetProps} from './street-props.js'
 
+// Keep a few regulars at sheltered tables during a shower. By night
+// the terrace closes once the rain sets in.
+export function terraceOpen(seed,night,rain){
+  return (!night||rain<.45&&seed%3===0)&&(rain<.37||seed%2===0)
+}
+
 function shoppingBag(material){
   const b=new StreetProps()
   const kraft=0xb47c48
@@ -40,6 +46,9 @@ function espresso(material){
 
 export function accessories(rows,guests,scene,material){
   const templates={bag:shoppingBag(material),book:novel(material),coffee:espresso(material)}
+  // The cup is smaller than the far shadow texel. Keep the table and
+  // its seated guest as the casters, with the cup still receiving light.
+  templates.coffee.castShadow=false
   for(const r of [...rows,...guests]){
     if(r.seat&&r.seat.seed%2===0)r.carry='coffee'
     if(!templates[r.carry])continue

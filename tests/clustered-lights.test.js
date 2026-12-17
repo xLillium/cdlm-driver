@@ -208,6 +208,7 @@ test('depth priming reuses only the selected opaque street triangles without any
   stage.water.material=surface().material
   clustered.occluders([...survey.children])
   const group=survey.children.at(-1)
+  assert.equal(clustered.depthGroup,group)
   assert.ok(group.renderOrder<opaque.renderOrder)
   assert.equal(group.children.length,1)
   const [draw]=group.children

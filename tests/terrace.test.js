@@ -4,7 +4,17 @@ import {readFileSync} from 'node:fs'
 import {Group,MeshStandardMaterial,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {walkerFactory} from '../src/vehicle_walker.js'
-import {accessories,holdItem} from '../src/errand-props.js'
+import {accessories,holdItem,terraceOpen} from '../src/errand-props.js'
+
+test('Terraces thin out after dark and close in heavy night rain',()=>{
+  const seats=[1,2,3,4,5,6]
+  const open=(night,rain)=>seats.filter(seed=>terraceOpen(seed,night,rain))
+  assert.deepEqual(open(false,0),seats)
+  assert.deepEqual(open(false,1),[2,4,6])
+  assert.deepEqual(open(true,0),[3,6])
+  assert.deepEqual(open(true,.4),[6])
+  assert.deepEqual(open(true,.8),[])
+})
 
 async function localRig(key){
   const data=readFileSync(new URL('../public/assets/vehicle_'+key+'.glb',import.meta.url))

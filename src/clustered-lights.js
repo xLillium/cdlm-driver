@@ -355,6 +355,7 @@ export class ClusteredLights {
       group.add(depth)
     }
     this.stage.survey.add(group)
+    this.depthGroup=group
   }
   update(){
     const {camera,renderer,optics}=this.stage

@@ -152,6 +152,10 @@ export function siteBindings(stage){
         mesh.runs&&mesh.material!==stage.mats.river)fixed.add(mesh)
   }
   if(capture)for(const mesh of stage.solar?.combined??[])fixed.add(mesh)
+  // Depth siblings are fixed, untextured copies of the street draws.
+  // Their camera uniforms remain live. SiteState checks the shared
+  // index version before reusing a packed street selection.
+  for(const mesh of stage.practicals?.clustered?.depthGroup?.children??[])fixed.add(mesh)
   for(const part of stage.woodland.parts)fixed.add(part)
   for(const part of stage.plants?.meshes??[])fixed.add(part)
   stage.parking?.root.traverse(o=>{if(o.isInstancedMesh)fixed.add(o)})

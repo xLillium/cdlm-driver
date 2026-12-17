@@ -2,7 +2,7 @@ import {residentShadow} from './shadows.js'
 import {Vector3,MeshStandardMaterial} from 'three'
 import {townRoutes,schedule} from './errands.js'
 import {SundayMarket} from './market.js'
-import {accessories,holdItem} from './errand-props.js'
+import {accessories,holdItem,terraceOpen} from './errand-props.js'
 import {STEP} from './driving.js'
 import {angle,bearing,clamp,damp,dist,mix,project,random,track} from './math.js'
 
@@ -274,8 +274,7 @@ export class Residents {
       env.dusk=stage.dusk>.44
       env.market=this.market.active
       for(const row of this.guests){
-        row.active=(!env.night||row.seat.seed%3===0)&&
-          (env.rain<.37||row.seat.seed%2===0)
+        row.active=terraceOpen(row.seat.seed,env.night,env.rain)
       }
       if(traffic)schedule(this.visits,focus,dt,env)
     }
