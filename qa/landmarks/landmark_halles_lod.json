@@ -1,0 +1,37 @@
+{
+  "asset": "landmark_halles_lod",
+  "triangles": 8667,
+  "vertices": 6492,
+  "minXYZ": [
+    -28.232097625732422,
+    -41.93832778930664,
+    -0.5270000100135803
+  ],
+  "maxXYZ": [
+    55.15177917480469,
+    38.07180404663086,
+    10.735950469970703
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 23,
+  "zeroAreaTriangles": 0,
+  "bytes": 604328,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    132.5,
+    40.5,
+    26.1
+  ],
+  "buildings": [
+    327760,
+    327761,
+    327675
+  ],
+  "solids": 32,
+  "walkPlanes": 11,
+  "modelNotes": "Place de l’Europe, halles à arcs surbaissés et bibliothèque. Profils de toiture relevés dans le LiDAR IGN. Détails et élévations interprétés, frise originale. État permanent hors marché et travaux, voir docs/halles.md.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}
