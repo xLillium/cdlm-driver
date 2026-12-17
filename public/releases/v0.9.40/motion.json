@@ -1,0 +1,22 @@
+[
+  {
+    "file": "view1.mp4",
+    "fps": 30,
+    "caption": "Follow the light across the bonnet, the headlamp and the blue stripe on the bumper."
+  },
+  {
+    "file": "view2.mp4",
+    "fps": 30,
+    "caption": "Slide left to see both controls. The right hand selects second, returns to the wheel, then pulls the handbrake."
+  },
+  {
+    "file": "view3.mp4",
+    "fps": 30,
+    "caption": "Watch the lamps brighten as each car brakes. The same inputs take the two cars different distances."
+  },
+  {
+    "file": "view4.mp4",
+    "fps": 30,
+    "caption": "Watch the parallel wipers clear the glass above the Clio’s amber instrument panel."
+  }
+]

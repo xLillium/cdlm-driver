@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://cdlm-driver.vercel.app/?drive"><strong>Play in your browser</strong></a> &nbsp; · &nbsp;
+  <a href="https://cdlm-driver.vercel.app/?car=clio&amp;place=bridge&amp;cockpit"><strong>Drive the Clio</strong></a> &nbsp; · &nbsp;
   <a href="https://cdlm-driver.vercel.app/?tour&amp;evening"><strong>Evening tour</strong></a><br>
   <a href="#controls">Controls</a> &nbsp; · &nbsp;
   <a href="https://cdlm-driver.vercel.app/releases/">Release gallery</a> &nbsp; · &nbsp;
@@ -25,7 +26,7 @@ For the best experience, use desktop Chrome or Edge with hardware acceleration. 
 
 The **RIVE 37 GT** is the default. Choose **Switch to Clio I Chipie** during loading or on the title screen to drive the red 1994 Renault. You can also pause and select **Change car**. The scene reloads with the other car stopped at your location.
 
-In the Clio, press **C** twice for the cockpit. Hold **I** to glance at the five-speed lever, then accelerate or tap **Space**. Watch the right glove leave the wheel, work the control and return to the turning rim. Release **I** to look ahead.
+In the Clio, press **C** twice for the cockpit. Hold **I** to glance at the five-speed lever, then accelerate or tap **Space**. Watch the right glove leave the wheel, work the control and return to the turning rim. Release **I** to look ahead. [See the gear change and handbrake in motion](https://cdlm-driver.vercel.app/releases/?v=v0.9.40&scene=2&motion=1).
 
 Click a photo to start nearby. These are in-game captures from v0.9.38.
 
