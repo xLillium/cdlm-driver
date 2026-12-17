@@ -22,9 +22,9 @@ Tyre smoke no longer breaks into diagonal rows of dots. Spray softens at the out
 
 ### Performance
 
-Two three-minute night drives in rain on an RTX 2080 Ti at native 1920 × 1080 with WebGPU High averaged 82.3 and 79.9 fps. Both measured 15.1 ms at the 95th percentile. All 24 camera, weather and travel transitions stayed under 50 ms.
+The release build averaged 80.0 fps over three minutes of night driving in rain on an RTX 2080 Ti at native 1920 × 1080 with WebGPU High. The longest driving frame took 48.6 ms. All 12 camera, weather and travel transitions stayed under 50 ms.
 
-Occasional pauses remain. The longest driving frames were 75 and 90 ms. In the second run, the 99th percentile reached 29.9 ms, above our 28 ms target. A separate trace caught a browser garbage collection pause as the car passed through Rue Gambetta.
+Frame pacing varied. The 95th percentile reached 20.8 ms on the release build, above our 16.67 ms target. Two earlier runs averaged 82.3 and 79.9 fps with a 95th percentile of 15.1 ms, but recorded individual frames of 75 and 90 ms. The second run also exceeded our 28 ms target at the 99th percentile, reaching 29.9 ms. A separate trace caught a browser garbage collection pause on Rue Gambetta.
 
 ### Trade-offs and next steps
 
