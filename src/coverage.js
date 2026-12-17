@@ -1,5 +1,35 @@
 const {ceil,min,max,floor}=Math
 
+// Keep the worker's rows in one buffer. A zero offset means unoccupied.
+// The previous index needed a separate typed array view per occupied tile.
+export function groundCoverage(packed,[west,north,east,south]){
+  const stride=ceil((east-west)/4)
+  const offsets=new Uint32Array(stride*ceil((south-north)/4))
+  for(let i=0;i<packed.length;i+=33)offsets[packed[i]]=i+1
+  function covered(a,b,c,d,all){
+    for(let j=c>>5;j<=d>>5;j++)for(let i=a>>5;i<=b>>5;i++){
+      const start=offsets[j*stride+i]
+      if(!start){
+        if(all)return false
+        continue
+      }
+      const mask=(-1<<max(0,a-i*32))&(-1>>>max(0,i*32+31-b))
+      for(let k=max(c-j*32,0);k<=min(d-j*32,31);k++){
+        const bits=packed[start+k]&mask
+        if(all?bits!==mask:bits)return !all
+      }
+    }
+    return all
+  }
+  // Only skip a whole grass cell when every possible root is blocked.
+  // Include its far edge to allow for rounding to the GPU's float32 grid.
+  function sealed(x,z,size){
+    if(x<west||z<north||x+size>=east||z+size>=south)return false
+    return covered(floor((x-west)*8),floor((x+size-west)*8),floor((z-north)*8),floor((z+size-north)*8),true)
+  }
+  return {covered,sealed}
+}
+
 // Conservative XZ coverage, including narrow edges between the grass
 // probes. One 32-bit row per 1/8 m in occupied 4 m cells. Build it while
 // the source triangles still exist, then retain only the occupied bits.
@@ -46,7 +76,13 @@ export function coverage(extent){
         (q[c]-west)*8,(q[c+2]-north)*8)
     }
   }
-  function pack(){
+  function pack(quads=[]){
+    // Include parked vehicles before transferring the final row buffer.
+    for(let i=0;i<quads.length;i+=8){
+      const x=quads[i],z=quads[i+1],u=quads[i+4],v=quads[i+5]
+      triangle(x,z,quads[i+2],quads[i+3],u,v)
+      triangle(x,z,u,v,quads[i+6],quads[i+7])
+    }
     const packed=new Uint32Array(keys.length*33)
     for(let i=0;i<keys.length;i++){
       packed[i*33]=keys[i]

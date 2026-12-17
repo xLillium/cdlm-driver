@@ -574,7 +574,7 @@ class Langeais {
     const focus=walk.active?walk.figure.root.position:model.root.position
     if(title)this.sceneTime+=dt
     stage.update(state==='photo'?0:dt,focus,card?this.cardLight:weather,live&&!this.hold,
-      this.promenade.active?cut!==this.promenade.cut:cut)
+      this.promenade.active?cut!==this.promenade.cut:cut,state==='photo'&&dt>0&&!this.hold)
     stage.paintRain?.update(sim,stage,car.speed)
     stage.optics.rainGlass?.update(sim,stage,car,state==='photo')
     stage.mist.update(sim,model,car,this.settings.traffic?traffic.near:null)

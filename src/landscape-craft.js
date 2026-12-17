@@ -10,7 +10,7 @@ export {lawnSurvey}
 import {pasture,riverMargin,rotateField,sward} from './terrain.js'
 import {Grid,TAU,project,random,smooth} from './math.js'
 import {shadeLeaves} from './foliage-shading.js'
-import {coverage} from './coverage.js'
+import {coverage,groundCoverage} from './coverage.js'
 import {footprints} from './grass.js'
 import {copyPositions} from './landmark-streams.js'
 import {trafficSpecs} from './vehicles.js'
@@ -509,27 +509,32 @@ export async function beginCoverage(stage,net,yieldFrame){
       const positions=owned?p:p.slice(),indices=index?.slice()
       worker.postMessage({positions,indices},indices?[positions.buffer,indices.buffer]:[positions.buffer])
     },yieldFrame)
-    worker.postMessage({finish:true})
+    worker.postMessage({finish:true,parking:parkingFootprints(net)})
     return {ready:ready.finally(()=>worker.terminate())}
   }catch{worker?.terminate();return null}
 }
 
-async function exclusion(stage,net,yieldFrame,job){
-  const [west,north,east,south]=net.extent,nx=ceil((east-west)/4)
-  const {cells,triangle,scan}=coverage(net.extent),inside=footprints(net.map)
-  const packed=await job?.ready
-  if(packed){
-    for(let i=0;i<packed.length;i+=33)cells[packed[i]]=packed.subarray(i+1,i+33)
-  }else await surveyCoverage(stage,scan,yieldFrame)
+function parkingFootprints(net){
+  const [west,north]=net.extent,quads=[]
   for(const car of net.map.parked??[]){
     const {length,width}=trafficSpecs[car.id],c=cos(car.yaw),s=sin(car.yaw)
     const w=width*.5+.23,d=length*.5+.19
-    const corner=(u,v)=>[(car.x-west+c*u+s*v)*8,(car.z-north-s*u+c*v)*8]
-    const a=corner(-w,-d),b=corner(w,-d),e=corner(w,d),f=corner(-w,d)
-    triangle(...a,...b,...e)
-    triangle(...a,...e,...f)
+    const corner=(u,v)=>quads.push((car.x-west+c*u+s*v)*8,(car.z-north-s*u+c*v)*8)
+    corner(-w,-d);corner(w,-d);corner(w,d);corner(-w,d)
   }
-  return (x,z,r)=>{
+  return quads
+}
+
+async function exclusion(stage,net,yieldFrame,job){
+  const [west,north,east,south]=net.extent,inside=footprints(net.map)
+  let packed=await job?.ready
+  if(!packed){
+    const mask=coverage(net.extent)
+    await surveyCoverage(stage,mask.scan,yieldFrame)
+    packed=mask.pack(parkingFootprints(net))
+  }
+  const {covered,sealed}=groundCoverage(packed,net.extent)
+  const blocked=(x,z,r)=>{
     if(x-r<=west||z-r<=north||x+r>=east||z+r>=south)return true
     const plots=stage.residential.plots.at(x,z)
     for(let i=0;i<plots.length;i++){
@@ -538,14 +543,10 @@ async function exclusion(stage,net,yieldFrame,job){
     }
     const a=floor((x-west-r)*8),b=floor((x-west+r)*8)
     const c=floor((z-north-r)*8),d=floor((z-north+r)*8)
-    for(let j=c>>5;j<=d>>5;j++)for(let i=a>>5;i<=b>>5;i++){
-      const rows=cells[j*nx+i]
-      if(!rows)continue
-      const mask=(-1<<max(0,a-i*32))&(-1>>>max(0,i*32+31-b))
-      for(let k=max(c-j*32,0);k<=min(d-j*32,31);k++)if(rows[k]&mask)return true
-    }
-    return inside(x,z)
+    return covered(a,b,c,d,false)||inside(x,z)
   }
+  blocked.sealed=sealed
+  return blocked
 }
 
 // Split bedding planes, a chipped shoulder and an off-centre crown.

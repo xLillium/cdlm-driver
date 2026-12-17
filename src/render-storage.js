@@ -1,4 +1,4 @@
-import {REVISION} from 'three'
+import {DynamicDrawUsage,REVISION} from 'three'
 import {renderGroup,screenSize} from 'three/tsl'
 
 // A uniform group has a fixed set of fields. Three r187 empties a Set
@@ -53,10 +53,35 @@ export function shareScreenSize(backend,screen=screenSize){
   }
 }
 
+// r187 captures an attribute in a disposal closure even on frequent
+// unchanged visits. Texture visits create a default options object before
+// checking the version. Read Three's own records without retaining assets.
+// Always let Three handle creation, generation changes and dynamic uploads.
+function reuseUploads(renderer){
+  const attributes=renderer?._attributes,textures=renderer?._textures
+  if(attributes?.data instanceof WeakMap&&typeof attributes.update==='function'){
+    const update=attributes.update
+    attributes.update=function(attribute,type){
+      const version=this.data.get(attribute)?.version
+      if(version!==undefined&&version===attribute.version&&attribute.usage!==DynamicDrawUsage)return
+      return update.call(this,attribute,type)
+    }
+  }
+  if(textures?.data instanceof WeakMap&&typeof textures.updateTexture==='function'){
+    const update=textures.updateTexture
+    textures.updateTexture=function(texture,options){
+      const t=this.data.get(texture)
+      if(t?.initialized===true&&t.version===texture.version)return t.generation
+      return update.call(this,texture,options)
+    }
+  }
+}
+
 // Renderer-local specialisations for Three r187. Leave shader compilation,
 // binding lifetime, uploaded buffers and the choice of filters to Three.
 export function renderStorage(backend){
   if(REVISION!=='187')return
+  if(backend.isWebGPUBackend)reuseUploads(backend.renderer)
   shareScreenSize(backend)
   if((backend.isWebGLBackend||backend.isWebGPUBackend)&&typeof backend.createUniformBuffer==='function'){
     const create=backend.createUniformBuffer

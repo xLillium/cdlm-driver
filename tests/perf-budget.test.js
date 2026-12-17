@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Vector3,DirectionalLight,Matrix4,Group} from 'three'
+import {Vector3,DirectionalLight,Matrix4,Group,DynamicDrawUsage} from 'three'
+import {coverage,groundCoverage} from '../src/coverage.js'
+import {lawnSurvey} from '../src/verges.js'
 import {Grid,track} from '../src/math.js'
 import {RoadNetwork} from '../src/network.js'
 import {SurfaceIndex} from '../src/contact.js'
@@ -13,6 +15,84 @@ import {Mix,levels} from '../src/sound/mix.js'
 import UniformsGroup from 'three/src/renderers/common/UniformsGroup.js'
 import {NumberNodeUniform,Matrix4NodeUniform} from 'three/src/renderers/common/nodes/NodeUniform.js'
 import {renderStorage,UniformRanges} from '../src/render-storage.js'
+
+test('resident WebGPU uploads follow version changes, dynamic data, disposal and texture generation',()=>{
+  const attributes={data:new WeakMap(),updates:0,update(a,type){
+    assert.equal(type,3)
+    this.updates++
+    this.data.set(a,{version:a.version})
+  }}
+  const textures={data:new WeakMap(),updates:0,updateTexture(t,options){
+    assert.equal(options.target,7)
+    const generation=++this.updates
+    this.data.set(t,{initialized:true,generation,version:t.version})
+    return generation
+  }}
+  renderStorage({isWebGPUBackend:true,renderer:{_attributes:attributes,_textures:textures}})
+  const a={version:0},t={version:0},opts={target:7}
+  attributes.update(a,3)
+  attributes.update(a,3)
+  assert.equal(attributes.updates,1)
+  a.version++
+  attributes.update(a,3)
+  attributes.data.delete(a)
+  attributes.update(a,3)
+  a.usage=DynamicDrawUsage
+  attributes.update(a,3)
+  assert.equal(attributes.updates,4)
+  assert.equal(textures.updateTexture(t,opts),1)
+  assert.equal(textures.updateTexture(t),1)
+  t.version++
+  assert.equal(textures.updateTexture(t,opts),2)
+  textures.data.delete(t)
+  assert.equal(textures.updateTexture(t,opts),3)
+})
+
+test('fully occupied ground skips only proven sealed cells, including across survey bit 31',()=>{
+  const rows=new Uint32Array(9*33).fill(0xffffffff)
+  for(let i=0;i<9;i++)rows[i*33]=i
+  const {sealed}=groundCoverage(rows,[-8,-8,4,4])
+  assert.equal(sealed(-6,-6,6),true)
+  assert.equal(sealed(-9,-7,3),false)
+  rows[4*33+1+7]&=~(1<<31)
+  assert.equal(sealed(-6,-6,6),false)
+  assert.equal(sealed(-6,-6,3),true)
+  rows[3*33+1]=0
+  assert.equal(sealed(-6,-6,3),false)
+})
+
+test('packed grass exclusions preserve triangles and parked footprints across cell boundaries',()=>{
+  const box=[0,0,20,20],source=coverage(box),old=coverage(box)
+  const parking=[22,28,40,26,44,55,26,57,79,71,120,93,106,108,66,86]
+  for(const mask of [source,old])mask.triangle(1,62,81,13,16,19)
+  for(let i=0;i<parking.length;i+=8){
+    const [x,z,u,v,a,b,c,d]=parking.slice(i,i+8)
+    old.triangle(x,z,u,v,a,b)
+    old.triangle(x,z,a,b,c,d)
+  }
+  const packed=source.pack(parking)
+  assert.deepEqual(packed,old.pack())
+  const {covered,sealed}=groundCoverage(packed,box)
+  for(let z=0;z<137;z+=3)for(let x=0;x<137;x+=3){
+    let any=false,all=true
+    for(let i=x;i<=x+22;i++)for(let j=z;j<=z+22;j++){
+      if(old.cells[(j>>5)*5+(i>>5)]?.[j&31]&(1<<(i&31)))any=true
+      else all=false
+    }
+    assert.equal(covered(x,x+22,z,z+22,false),any)
+    assert.equal(sealed(x/8,z/8,22/8),all)
+  }
+})
+
+test('adjacent root probes preserve exact pavement and rail margin blends when the traversal reverses',()=>{
+  const net={map:{buildings:[],railway:{axes:[[[40,-80],[40,80]]]}}}
+  const edges=[0,24,64].map(x=>({walk:true,x,z:-12,u:0,v:1,len:24}))
+  const lawn=lawnSurvey(net,edges,false)
+  const points=Array.from({length:400},(_,i)=>[-16+i*.25,Math.sin(i*.17)*16,66])
+  const expected=points.map(p=>lawnSurvey(net,edges,false)(...p))
+  assert.deepEqual(points.map(p=>lawn(...p)),expected)
+  assert.deepEqual(points.reverse().map(p=>lawn(...p)),expected.reverse())
+})
 
 test('WebGPU retains uniform ranges without uploading stale indices when changes shrink',()=>{
   const backend={isWebGPUBackend:true,createUniformBuffer(g){return g.buffer}}

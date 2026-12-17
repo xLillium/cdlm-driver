@@ -5,13 +5,19 @@
 // RAF timestamp, so physics and FrameTimes include the entire interval.
 export function presentationLoop(game){
   if(game.stage.backend!=='WebGPU')return now=>game.loop(now)
-  let pending=0
+  let pending=0,settling=0
   const retire=()=>{pending--}
   return now=>{
-    if(pending>=3&&!game.hold)return
+    // On a cut the rear view, water, shadows and paint may all refresh at
+    // once. Leave the third slot free until that burst has passed. A still
+    // needs just two slots while its exposure converges.
+    const framing=game.state==='photo'&&!game.stage.optics?.taa?.locked
+    if(pending>=(settling||framing?2:3)&&!game.hold)return
     const frame=game.frame
     game.loop(now)
     if(game.frame===frame)return
+    if(game.stage.budget?.cut)settling=3
+    else if(settling)settling--
     pending++
     game.stage.renderer.backend.device.queue.onSubmittedWorkDone().then(retire,retire)
   }

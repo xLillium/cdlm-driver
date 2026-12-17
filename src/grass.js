@@ -380,6 +380,9 @@ class ScatterRandom {
 function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand},cell){
   const {x:x0,z:z0,level}=cell
   const {grid,radius,size}=bands[level],step=size/grid
+  // Each cell has its own seed. An entirely sealed cell cannot contribute
+  // a root and skipping it never changes the next cell's random sequence.
+  if(blocked.sealed?.(x0,z0,size)){cell.ready=true;return}
   rand.seed=Math.imul(x0,73856093)^Math.imul(z0,19349663)^Math.imul(level+1,83492791)
   const turf=scratch[level===2?1:0]
   let min=Infinity,max=-Infinity
@@ -667,6 +670,9 @@ export class Grass extends GrassRegion {
     const {camera}=this.stage
     this.focus.value.set(focus.x,focus.z)
     const changed=this.populate(focus,stream)
+    // Interactive Photo Mode can open during a jump. Restart the exposure
+    // on actual additions so a previously locked negative never hides them.
+    if(changed&&this.stage.optics.lens.active)this.stage.optics.taa?.reset()
     // Speed changes the chase camera FOV continuously. Absorb small
     // changes within the padded selection rather than repacking every frame.
     if(!changed&&camera.position.distanceToSquared(this.eye)<1.44&&
