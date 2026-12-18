@@ -210,6 +210,9 @@ SHOP_FRONTS={
     "Café Restaurant de l'église":(327639,),
     "L'Atelier Gourmand":(328853,328855),
     'Bar du Marché':(328993,),  # The public entrance stays on halles_boyer.
+    'Les Agapes':(327782,),
+    'AXA':(327484,),
+    'Eve conduite':(327657,),
 }
 
 def prepare_shops(data,buildings,roadtree):

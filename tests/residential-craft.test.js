@@ -41,12 +41,12 @@ test('the shipped house survey seats all stacks, legacy shafts and dormers witho
     if(Math.hypot(r.x-280.287,r.z+785.687)<.01)chemin=r
   })
   assert.equal(stats.stack,crowns.length)
-  // The additional Anne, Saint-Jean and Boyer roofs take the place
-  // of 29 generated stacks and nine dormers.
-  assert.equal(stats.stack,2674)
+  // The Brosse, lower Anne and north Saint-Jean roofs replace another
+  // 29 generated stacks and 17 dormers.
+  assert.equal(stats.stack,2645)
   assert.equal(stats.legacy,62)
-  assert.equal(stats.dormer,1083)
-  assert.equal(stats.shaftsExtended,161)
+  assert.equal(stats.dormer,1066)
+  assert.equal(stats.shaftsExtended,158)
   assert.equal(stats.unsupported,0)
   assert.equal(stats.refitted,2)
   assert.ok(aprons>12000)

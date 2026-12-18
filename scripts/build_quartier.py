@@ -21,8 +21,9 @@ LOG=ROOT/'qa/tmp/build'
 SITES={'cinema':['anglade','place_boyer','halles_boyer','boyer_ouest'],
        'mairie':['pellet','kiosque','place_juillet','fringale'],
        'gare':['landmark_gare','parvis'],
-       'thiers':['office','thiers','brosse'],'anne':['anne','anne_flanks'],
-       'saint_jean':['saint_jean'],
+       'thiers':['office','thiers','brosse','brosse_coeur'],
+       'anne':['anne','anne_flanks','anne_sud'],
+       'saint_jean':['saint_jean','saint_jean_nord'],
        'heights':['avenue','autocar','residence','motte'],
        'lac':['lac','parc_lac'],'halles':['halles'],'fourchine':['fourchine']}
 SITES['bourg']=SITES['cinema']+SITES['mairie']+SITES['gare']+SITES['thiers']+SITES['anne']+SITES['saint_jean']

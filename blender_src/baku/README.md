@@ -18,9 +18,12 @@ node scripts/build-baku.mjs anne
 node scripts/build-baku.mjs anne_flanks
 node scripts/build-baku.mjs saint_jean
 node scripts/build-baku.mjs boyer_ouest
+node scripts/build-baku.mjs brosse_coeur
+node scripts/build-baku.mjs anne_sud
+node scripts/build-baku.mjs saint_jean_nord
 ```
 
-Omit the last argument to build all eight. The wrapper prints a fresh directory
+Omit the last argument to build all eleven. The wrapper prints a fresh directory
 under `qa/tmp`, opens an isolated session with a short local socket path and
 shuts it down afterwards. It leaves tracked assets untouched.
 
@@ -55,7 +58,10 @@ shuts it down afterwards. It leaves tracked assets untouched.
   fresh staging directory. These were checked with Baku dev-60 (71cf2aa).
   The full buildings, glass, lettering and ground are assembled in Blender.
 * **Shopping streets.** [Anne and Brosse](../../docs/anne-flanks.md),
-  [Saint-Jean](../../docs/saint-jean.md) and [Boyer](../../docs/boyer-ouest.md)
+  [Saint-Jean](../../docs/saint-jean.md), [Boyer](../../docs/boyer-ouest.md),
+  [Place Pierre de Brosse](../../docs/brosse-coeur.md),
+  [lower rue Anne-de-Bretagne](../../docs/anne-sud.md) and
+  [northern Place Saint-Jean](../../docs/saint-jean-nord.md)
   share `langeais_kit.js`. Each builder checks every elevation for degenerate
   triangles and non-manifold edges. Inspect the staged blend and the metrics
   in `build_<site>.js.json`. The placement offsets in the inspection scene
@@ -87,7 +93,13 @@ shuts it down afterwards. It leaves tracked assets untouched.
    `python scripts/build_quartier.py anne_flanks saint_jean boyer_ouest --refresh --publish`.
    This rebuilds enclosures around the terrace steps and refreshes sky and
    lamp lighting during publication. These sites use no new reflection probes.
-7. Run `npm test`, `npm run verify:fast`, `npm run check:map`, `npm run build`
+7. For the next twenty buildings, copy the reviewed `brosse_coeur.json`,
+   `anne_sud.json` and `saint_jean_nord.json` here. Run
+   `python scripts/build_quartier.py brosse_coeur anne_sud saint_jean_nord --refresh --publish`.
+   Publication bakes both lighting volumes once. Keep the existing 72 reflection
+   probes. Check Les Agapes, AXA and Eve conduite by day and at night, then
+   walk to each entrance from both cars.
+8. Run `npm test`, `npm run verify:fast`, `npm run check:map`, `npm run build`
    and `node qa/delivery.mjs dist/assets`. Inspect the WebGPU market and the
    pool entrance on foot, including the fingers around the bag and book,
    the cup as a guest takes a sip, and both sides of the bicycle.

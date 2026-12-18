@@ -1,0 +1,41 @@
+{
+  "asset": "landmark_saint_jean_nord_lod",
+  "triangles": 1782,
+  "vertices": 1718,
+  "minXYZ": [
+    -41.689998626708984,
+    -54.915000915527344,
+    -1.937000036239624
+  ],
+  "maxXYZ": [
+    49.310001373291016,
+    49.98500061035156,
+    15.115500450134277
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 14,
+  "zeroAreaTriangles": 0,
+  "bytes": 126308,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    16.79,
+    41.72,
+    -138.92
+  ],
+  "buildings": [
+    327693,
+    327694,
+    327695,
+    327734,
+    327657,
+    327650,
+    327640
+  ],
+  "solids": 10,
+  "walkPlanes": 3,
+  "modelNotes": "Place Saint-Jean et rue Charles VIII. Sept emprises IGN, porche, immeubles sur cour et école de conduite. Détails et intérieurs interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

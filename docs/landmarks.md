@@ -29,7 +29,7 @@ The [mesh report](../qa/landmarks/landmark_quality.json) measures 969,425 triang
 
 ## Shopping streets
 
-These four neighbourhoods use the same ENU convention as the sites above. Their street elevations come from [Baku](../blender_src/baku/README.md). Blender fits each elevation to the survey, builds the rear walls and roofs, and exports both detail levels with the matching collision and walking surfaces.
+These seven neighbourhoods use the same ENU convention as the sites above. Their street elevations come from [Baku](../blender_src/baku/README.md). Blender fits each elevation to the survey, builds the rear walls and roofs, and exports both detail levels with the matching collision and walking surfaces.
 
 | Site | Pivot E, N, H | BD TOPO building IDs | Near triangles | Distant triangles |
 | --- | --- | --- | ---: | ---: |
@@ -37,8 +37,13 @@ These four neighbourhoods use the same ENU convention as the sites above. Their 
 | [Anne 6–8 bis and Place Pierre de Brosse](anne-flanks.md) | 22.29, −38.03, 41.76 | 327493, 327489, 327483, 327776, 327780 | 35,971 | 702 |
 | [Rue Charles VIII and Place Saint-Jean](saint-jean.md) | −3.65, 119.43, 42.73 | 327651, 327653, 327654, 327655, 327636, 327637, 327638, 327639 | 56,268 | 799 |
 | [Place Léon Boyer and Rue Racan](boyer-ouest.md) | 193, 273, 46 | 328853, 328854, 328855, 25205356 | 22,099 | 1,167 |
+| [Place Pierre de Brosse, 3 bis to 8](brosse-coeur.md) | 55.76, 31.63, 42.47 | 327718, 327504, 327782, 327784, 327788 | 32,320 | 702 |
+| [Lower rue Anne-de-Bretagne](anne-sud.md) | −6.34, −72.16, 42.27 | 327478, 327479, 327484, 327481, 327482, 327623, 327624, 327627 | 40,101 | 1,135 |
+| [Northern Place Saint-Jean and rue Charles VIII](saint-jean-nord.md) | 16.79, 138.92, 41.72 | 327693, 327694, 327695, 327734, 327657, 327650, 327640 | 63,100 | 1,782 |
 
 Marguerite, Boulangerie de l’Église, L’ami James, Café Restaurant de l’Église, L’Atelier Gourmand and Bar du Marché each have a public drop-off and a walking route. At the Atelier the route climbs the steps at the north end of the terrace. The bar pin leads to the existing hotel frontage on 328993. Its low courtyard wing is 25205356.
+
+Search for **Les Agapes** to walk past the terrace to 3 bis place Pierre de Brosse. At **AXA**, the route crosses behind the parked car to reach 20 rue Anne de Bretagne. **Eve conduite** leads to 11 bis rue Charles VIII, beside L’ami James. Across the square, three walkable treads climb to the door at 7 place Saint-Jean.
 
 ## Plateau neighbourhoods
 

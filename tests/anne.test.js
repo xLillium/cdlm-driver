@@ -34,7 +34,10 @@ test('Anne-de-Bretagne retains the measured walls and a clear carriageway',()=>{
 for(const [asset,ids] of [
   ['anne_flanks',[327493,327489,327483,327776,327780]],
   ['saint_jean',[327651,327653,327654,327655,327636,327637,327638,327639]],
-  ['boyer_ouest',[328853,328854,328855,25205356]]
+  ['boyer_ouest',[328853,328854,328855,25205356]],
+  ['brosse_coeur',[327718,327504,327782,327784,327788]],
+  ['anne_sud',[327478,327479,327484,327481,327482,327623,327624,327627]],
+  ['saint_jean_nord',[327693,327694,327695,327734,327657,327650,327640]]
 ])test(asset+' · survey footprints use only the authored collision walls',()=>{
   const block=net.map.quarters.find(s=>s.asset===asset)
   assert.deepEqual(new Set(block.buildings),new Set(ids))
@@ -74,6 +77,40 @@ test('Atelier steps clear the bank and the former fence up to the terrace',()=>{
   assert.equal(net.height(167.11,-273.76),46.9597)
 })
 
+test('Le Pont Levis awning and Les Agapes parasol leave room above the terrace tables',()=>{
+  const {ceilings}=net.map.quarters.find(s=>s.asset==='brosse_coeur')
+  assert.equal(ceilings.length,2)
+  for(const [x,z,ceiling] of [[25.69,-61.94,44.89],[28.38,-59.83,44.89],[51.38,-13.76,44.38]]){
+    const ground=net.height(x,z)
+    assert.ok(ceiling-ground>2.1)
+    assert.equal(net.headroom(x,z,ground),ceiling-.34)
+  }
+})
+
+test('The three treads at 7 place Saint-Jean rise from the pavement to the front door',()=>{
+  const {floors}=net.map.quarters.find(s=>s.asset==='saint_jean_nord')
+  assert.deepEqual(floors.map(f=>f.plane[2]),[43.171,43.306,43.442])
+  for(const {ring,plane:[,,top]} of floors){
+    const x=(ring[0][0]+ring[2][0])/2,z=(ring[0][1]+ring[2][1])/2
+    assert.ok(net.contact.lookup(x,z).y<top)
+    assert.equal(net.height(x,z),top)
+  }
+})
+
+test('Shop pins keep the public drop-off and every turn of the walk to the door',()=>{
+  const nav=new Exploration(net,new Driver(net,'clio'))
+  for(const [query,id,way,s,walk] of [
+    ['Les Agapes','agapes',542274871,15.5,[[49.17,-15.55],[52.14,-15.95]]],
+    ['AXA','axa',39195357,65.37,[[-2.34,75.31],[-5.41,73.13],[-8.40,74.81]]],
+    ['Eve conduite','eve_conduite',338055455,59.7,[[-12.97,-138.13]]]
+  ]){
+    const target=nav.search(query)[0]
+    assert.equal(target.id,id)
+    assert.deepEqual([target.access.way.id,target.access.s,target.access.dir],[way,s,1])
+    assert.deepEqual(target.onFoot.slice(1).map(p=>[p.x,p.z]),walk)
+  }
+})
+
 test('Bar du Marché keeps its public door at the hotel, separate from the courtyard',()=>{
   const nav=new Exploration(net,new Driver(net,'clio'))
   const bar=nav.search('bar du marche')[0]
@@ -104,7 +141,8 @@ test('The three cellar thresholds stay clear of the château bank',()=>{
 for(const [query,id] of [
   ['Blanche Hermine','hermine'],['Renaissance','renaissance'],['Marguerite','marguerite'],
   ["Boulangerie de l'Eglise",'boulangerie_eglise'],['ami James','ami_james'],
-  ["Cafe Restaurant de l'Eglise",'cafe_eglise'],['Atelier Gourmand','atelier'],['Bar du Marché','bar_marche']
+  ["Cafe Restaurant de l'Eglise",'cafe_eglise'],['Atelier Gourmand','atelier'],['Bar du Marché','bar_marche'],
+  ['Les Agapes','agapes'],['AXA','axa'],['Eve conduite','eve_conduite']
 ])test(query+' · drive, walk from the driver’s seat to the door and return',()=>{
   for(const model of ['clio','rive']){
     const car=new Driver(net,model),nav=new Exploration(net,car)

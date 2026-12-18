@@ -1,0 +1,52 @@
+{
+  "asset": "landmark_anne_sud",
+  "triangles": 40101,
+  "vertices": 26141,
+  "minXYZ": [
+    -23.260000228881836,
+    -17.096927642822266,
+    -1.5379999876022339
+  ],
+  "maxXYZ": [
+    28.56562614440918,
+    28.264999389648438,
+    14.684150695800781
+  ],
+  "materials": [
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Ardoise",
+    "Val de Loire | Iron",
+    "Val de Loire | Matte",
+    "Val de Loire | Mineral",
+    "Val de Loire | Crepi",
+    "Val de Loire | Paint",
+    "Val de Loire | Glass",
+    "Val de Loire | Piece",
+    "Val de Loire | Vitrine",
+    "Val de Loire | Lampes"
+  ],
+  "parts": 17,
+  "zeroAreaTriangles": 0,
+  "bytes": 8979076,
+  "draws": 11,
+  "embeddedMaps": 12,
+  "position": [
+    -6.34,
+    42.27,
+    72.16
+  ],
+  "buildings": [
+    327478,
+    327479,
+    327484,
+    327481,
+    327482,
+    327623,
+    327624,
+    327627
+  ],
+  "solids": 10,
+  "walkPlanes": 0,
+  "modelNotes": "Rue Anne-de-Bretagne, partie basse. Huit emprises IGN, profils LiDAR HD et seuils sur le trottoir. Décors du pignon, combles, cour et agence AXA interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

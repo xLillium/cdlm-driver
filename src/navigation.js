@@ -51,7 +51,10 @@ const PLACES=[
  ['ami_james',"L'ami James · 11 rue Charles VIII",338055455,54.1,1],
  ['cafe_eglise',"Café Restaurant de l'Église · Place Saint-Jean",1173984516,7,-1],
  ['atelier',"L'Atelier Gourmand · Place Léon Boyer",184441416,33.3,1],
- ['bar_marche','Bar du Marché · Place Léon Boyer',1474693713,26.8,1]
+ ['bar_marche','Bar du Marché · Place Léon Boyer',1474693713,26.8,1],
+ ['agapes','Les Agapes · 3 bis place Pierre de Brosse',542274871,15.5,1],
+ ['axa','AXA · 20 rue Anne de Bretagne',39195357,65.37,1],
+ ['eve_conduite','Eve conduite · 11 bis rue Charles VIII',338055455,59.7,1]
 ]
 // Keep driving on the public network. The last few metres continue on
 // foot, through the open arch, across the entrance steps or under cover.
@@ -66,6 +69,9 @@ const APPROACHES={
   // Climb the north steps before turning along the terrace.
   atelier:[[171.36,-276.98],[169.96,-276.78],[167.46,-276.48],[166.87,-276.18],[166.91,-275.54],[167.11,-273.76]],
   bar_marche:[[211.55,-255.08],[214.34,-254.76]],
+  agapes:[[49.17,-15.55],[52.14,-15.95]],
+  axa:[[-2.34,75.31],[-5.41,73.13],[-8.40,74.81]],
+  eve_conduite:[[-12.97,-138.13]],
   halles:[[156.84,53.15],[149.55,44.43],[148.7,39.4],[143.9,32.9],[132.8,25.1]],
   bibliotheque:[[206.77,-.49],[177.52,24.66]],
   pointp:[[1364.51,-820.19]],

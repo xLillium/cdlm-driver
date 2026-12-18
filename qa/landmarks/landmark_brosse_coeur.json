@@ -1,0 +1,49 @@
+{
+  "asset": "landmark_brosse_coeur",
+  "triangles": 32320,
+  "vertices": 21086,
+  "minXYZ": [
+    -35.679203033447266,
+    -39.224998474121094,
+    -4.9629998207092285
+  ],
+  "maxXYZ": [
+    26.84000015258789,
+    42.875,
+    12.043999671936035
+  ],
+  "materials": [
+    "Val de Loire | Crepi",
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Ardoise",
+    "Val de Loire | Iron",
+    "Val de Loire | Paint",
+    "Val de Loire | Mineral",
+    "Val de Loire | Glass",
+    "Val de Loire | Matte",
+    "Val de Loire | Piece",
+    "Val de Loire | Vitrine",
+    "Val de Loire | Lampes"
+  ],
+  "parts": 14,
+  "zeroAreaTriangles": 0,
+  "bytes": 8097676,
+  "draws": 11,
+  "embeddedMaps": 12,
+  "position": [
+    55.76,
+    42.47,
+    -31.63
+  ],
+  "buildings": [
+    327718,
+    327504,
+    327782,
+    327784,
+    327788
+  ],
+  "solids": 13,
+  "walkPlanes": 0,
+  "modelNotes": "Place Pierre de Brosse, 8, 6, 3 bis et 5. Le Pont Levis, logis, Les Agapes, remise et deux pignons. Seuils calés sur le sol de jeu. Intérieurs et cours interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

@@ -114,6 +114,16 @@ test('the town survey follows real glass, poster and luminaire primitives',async
   assert.equal(boyer.length,6)
   assert.equal(boyer.filter(l=>l.p.x<170&&l.n.x>.99&&l.n.z<-.12).length,3)
   assert.equal(boyer.filter(l=>l.p.x>225&&l.n.z<-.98&&l.n.x<-.17).length,3)
+  // Le Pont Levis faces south-west. Les Agapes faces the château.
+  const brosse=match('brosse_coeur','shop')
+  assert.equal(brosse.length,4)
+  assert.equal(brosse.filter(l=>l.p.x<30&&l.n.x<-.62&&l.n.z>.77).length,1)
+  assert.equal(brosse.filter(l=>l.p.x>52&&l.n.x<-.97&&l.n.z>.22).length,3)
+  const axa=match('anne_sud','shop'),eve=match('saint_jean_nord','shop')
+  assert.equal(axa.length,2)
+  assert.ok(axa.every(l=>l.n.x>.80&&l.n.z>.59))
+  assert.equal(eve.length,2)
+  assert.ok(eve.every(l=>l.n.x>.91&&l.n.z<-.40))
   const thiers=match('thiers','shop').map(l=>l.k)
   assert.equal(thiers.filter(k=>k===5400).length,3)
   assert.equal(thiers.filter(k=>k===3500).length,3)
@@ -145,7 +155,7 @@ test('the town survey follows real glass, poster and luminaire primitives',async
   }
   const {clustered}=town
   assert.ok(clustered.counts.wall>1000)
-  assert.deepEqual(['rect','point','spot'].map(k=>clustered.counts[k]),[235,148,47])
+  assert.deepEqual(['rect','point','spot'].map(k=>clustered.counts[k]),[243,149,47])
   assert.ok(clustered.counts.chassis>0)
   assert.equal(clustered.counts.rect+clustered.counts.point+clustered.counts.spot,lights.length)
   const {size,offset,data}=clustered

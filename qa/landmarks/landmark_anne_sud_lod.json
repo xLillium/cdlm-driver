@@ -1,0 +1,42 @@
+{
+  "asset": "landmark_anne_sud_lod",
+  "triangles": 1135,
+  "vertices": 1215,
+  "minXYZ": [
+    -23.260000228881836,
+    -16.934999465942383,
+    -1.5379999876022339
+  ],
+  "maxXYZ": [
+    28.576292037963867,
+    28.264999389648438,
+    14.689434051513672
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 16,
+  "zeroAreaTriangles": 0,
+  "bytes": 80724,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    -6.34,
+    42.27,
+    72.16
+  ],
+  "buildings": [
+    327478,
+    327479,
+    327484,
+    327481,
+    327482,
+    327623,
+    327624,
+    327627
+  ],
+  "solids": 10,
+  "walkPlanes": 0,
+  "modelNotes": "Rue Anne-de-Bretagne, partie basse. Huit emprises IGN, profils LiDAR HD et seuils sur le trottoir. Décors du pignon, combles, cour et agence AXA interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}
