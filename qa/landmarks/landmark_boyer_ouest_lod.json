@@ -1,0 +1,38 @@
+{
+  "asset": "landmark_boyer_ouest_lod",
+  "triangles": 1167,
+  "vertices": 1031,
+  "minXYZ": [
+    -40.400001525878906,
+    -21.395000457763672,
+    -1.8956999778747559
+  ],
+  "maxXYZ": [
+    43.5,
+    19.5049991607666,
+    15.641500473022461
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 9,
+  "zeroAreaTriangles": 0,
+  "bytes": 81036,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    193.0,
+    46.0,
+    -273.0
+  ],
+  "buildings": [
+    328853,
+    328854,
+    328855,
+    25205356
+  ],
+  "solids": 16,
+  "walkPlanes": 7,
+  "modelNotes": "L’Atelier Gourmand, logis de Racan et Fougeray, cour derrière le 18. Pignons et hauteurs sur relevé IGN. Décor, salles et cour interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

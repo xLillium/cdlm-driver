@@ -15,9 +15,12 @@ node scripts/build-baku.mjs bike
 node scripts/build-baku.mjs escale
 node scripts/build-baku.mjs fourchine
 node scripts/build-baku.mjs anne
+node scripts/build-baku.mjs anne_flanks
+node scripts/build-baku.mjs saint_jean
+node scripts/build-baku.mjs boyer_ouest
 ```
 
-Omit the last argument to build all five. The wrapper prints a fresh directory
+Omit the last argument to build all eight. The wrapper prints a fresh directory
 under `qa/tmp`, opens an isolated session with a short local socket path and
 shuts it down afterwards. It leaves tracked assets untouched.
 
@@ -51,6 +54,12 @@ shuts it down afterwards. It leaves tracked assets untouched.
   `maison.png`, `hermine.png`, `lint.json` and `build_anne.js.json` in the
   fresh staging directory. These were checked with Baku dev-60 (71cf2aa).
   The full buildings, glass, lettering and ground are assembled in Blender.
+* **Shopping streets.** [Anne and Brosse](../../docs/anne-flanks.md),
+  [Saint-Jean](../../docs/saint-jean.md) and [Boyer](../../docs/boyer-ouest.md)
+  share `langeais_kit.js`. Each builder checks every elevation for degenerate
+  triangles and non-manifold edges. Inspect the staged blend and the metrics
+  in `build_<site>.js.json`. The placement offsets in the inspection scene
+  leave the exported local coordinates unchanged.
 
 ## Adopt reviewed outputs
 
@@ -73,7 +82,12 @@ shuts it down afterwards. It leaves tracked assets untouched.
 5. For Anne-de-Bretagne, copy the reviewed `anne.json` here. Follow the
    [survey and bake notes](../../docs/anne-de-bretagne.md) to dress the
    castle bank and regenerate the window reflections.
-6. Run `npm test`, `npm run verify:fast`, `npm run check:map`, `npm run build`
+6. For the three neighbouring blocks, copy the reviewed `anne_flanks.json`,
+   `saint_jean.json` and `boyer_ouest.json` here. Run
+   `python scripts/build_quartier.py anne_flanks saint_jean boyer_ouest --refresh --publish`.
+   This rebuilds enclosures around the terrace steps and refreshes sky and
+   lamp lighting during publication. These sites use no new reflection probes.
+7. Run `npm test`, `npm run verify:fast`, `npm run check:map`, `npm run build`
    and `node qa/delivery.mjs dist/assets`. Inspect the WebGPU market and the
    pool entrance on foot, including the fingers around the bag and book,
    the cup as a guest takes a sip, and both sides of the bicycle.

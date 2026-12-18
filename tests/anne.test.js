@@ -5,7 +5,7 @@ import {Vector3} from 'three'
 import {parseGlb} from '../pipeline/landmarks.mjs'
 import {loadMap} from '../qa/map.mjs'
 import {Driver,STEP} from '../src/driving.js'
-import {angle,bearing,dist} from '../src/math.js'
+import {angle,bearing,dist,project} from '../src/math.js'
 import {Exploration} from '../src/navigation.js'
 import {Walk} from '../src/walk.js'
 
@@ -31,6 +31,59 @@ test('Anne-de-Bretagne retains the measured walls and a clear carriageway',()=>{
   }
 })
 
+for(const [asset,ids] of [
+  ['anne_flanks',[327493,327489,327483,327776,327780]],
+  ['saint_jean',[327651,327653,327654,327655,327636,327637,327638,327639]],
+  ['boyer_ouest',[328853,328854,328855,25205356]]
+])test(asset+' · survey footprints use only the authored collision walls',()=>{
+  const block=net.map.quarters.find(s=>s.asset===asset)
+  assert.deepEqual(new Set(block.buildings),new Set(ids))
+  for(const id of ids){
+    const original=net.map.buildings.find(b=>b.id==='batiment.'+id)
+    // Two returns of the courtyard wing clear the existing hotel sills.
+    const points=original.pts.slice(0,-1).map(([x,z])=>{
+      if(id===25205356&&x===227.1&&z===-258.905)return [227.2,-258.9233]
+      if(id===25205356&&x===226.2&&z===-262.905)return [226.46,-262.9527]
+      return [x,z]
+    })
+    const wall=block.solids.find(s=>s.ring.length===points.length&&
+      points.every(([x,z])=>s.ring.some(([u,v])=>Math.hypot(u-x,v-z)<.001)))
+    assert.ok(wall,original.id)
+    for(const [x,z] of wall.ring){
+      const nearby=net.walls.at(x,z)
+      assert.ok(nearby.some(s=>s.feature===wall&&s.x===x&&s.z===z))
+      assert.ok(!nearby.some(s=>s.feature===original))
+    }
+  }
+})
+
+test('Atelier steps clear the bank and the former fence up to the terrace',()=>{
+  const boyer=net.map.quarters.find(s=>s.asset==='boyer_ouest')
+  const steps=boyer.floors.filter(f=>f.name==='Marches')
+  assert.equal(steps.length,4)
+  for(const {ring,plane:[,,top]} of steps){
+    for(const [x,z] of ring)assert.ok(net.contact.lookup(x,z).y<top,'buried tread')
+    const x=(ring[0][0]+ring[2][0])/2,z=(ring[0][1]+ring[2][1])/2
+    assert.equal(net.height(x,z),top)
+    for(const s of net.walls.at(x,z)){
+      if(!s.feature.radius)continue
+      const t=project(s,x,z)
+      assert.ok(Math.hypot(x-s.x-t*s.dx,z-s.z-t*s.dz)>.31+s.feature.radius,'enclosure')
+    }
+  }
+  assert.equal(net.height(167.11,-273.76),46.9597)
+})
+
+test('Bar du Marché keeps its public door at the hotel, separate from the courtyard',()=>{
+  const nav=new Exploration(net,new Driver(net,'clio'))
+  const bar=nav.search('bar du marche')[0]
+  assert.equal(bar.id,'bar_marche')
+  assert.equal(bar.way.id,1474693713)
+  assert.ok(net.map.quarters.find(s=>s.asset==='halles_boyer').buildings.includes(328993))
+  assert.deepEqual([bar.x,bar.z],[214.34,-254.76])
+  assert.equal(nav.search('marche')[0].id,'marche')
+})
+
 test('The three cellar thresholds stay clear of the château bank',()=>{
   const length=Math.hypot(3.1,4.6)
   const c=3.1/length,s=4.6/length
@@ -48,12 +101,18 @@ test('The three cellar thresholds stay clear of the château bank',()=>{
   }
 })
 
-test('Drive to both doors, walk from the driver’s seat and return',()=>{
-  for(const model of ['clio','rive'])for(const [query,id] of [['Blanche Hermine','hermine'],['Renaissance','renaissance']]){
+for(const [query,id] of [
+  ['Blanche Hermine','hermine'],['Renaissance','renaissance'],['Marguerite','marguerite'],
+  ["Boulangerie de l'Eglise",'boulangerie_eglise'],['ami James','ami_james'],
+  ["Cafe Restaurant de l'Eglise",'cafe_eglise'],['Atelier Gourmand','atelier'],['Bar du Marché','bar_marche']
+])test(query+' · drive, walk from the driver’s seat to the door and return',()=>{
+  for(const model of ['clio','rive']){
     const car=new Driver(net,model),nav=new Exploration(net,car)
     const walker=new Walk({scene:{add(){}}},net,{root:{}},car,{reset(){}},()=>{})
     const target=nav.search(query).find(p=>p.id===id)
     assert.ok(target?.access&&!target.way.private)
+    assert.equal(target.onFoot[0],target.access)
+    assert.equal(dist(target,target.onFoot.at(-1)),0)
     for(const [a,b] of [[nav.places[0],target],[target,nav.places[0]]]){
       assert.ok(net.routeTo(a,b)?.length>0,query+' route')
     }

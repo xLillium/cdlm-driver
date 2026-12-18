@@ -102,6 +102,18 @@ test('the town survey follows real glass, poster and luminaire primitives',async
   assert.equal(hermine.length,7)
   assert.ok(hermine.every(l=>l.panes===1&&l.n.x>.82&&l.n.z>.53))
   assert.equal(hermine.filter(l=>l.n.z>.55).length,4)
+  const flanks=match('anne_flanks','shop'),jean=match('saint_jean','shop')
+  assert.equal(flanks.length,7)
+  assert.ok(flanks.every(l=>l.n.x>.78&&l.n.z>.56))
+  assert.equal(jean.length,12)
+  assert.equal(jean.filter(l=>l.n.x>.91&&l.n.z<-.28).length,7)
+  assert.equal(jean.filter(l=>l.n.x<-.55&&l.n.z<-.78).length,5)
+  // These two rooms face away from different streets. Their shared
+  // landmark pivot cannot establish the direction of either window.
+  const boyer=match('boyer_ouest','shop')
+  assert.equal(boyer.length,6)
+  assert.equal(boyer.filter(l=>l.p.x<170&&l.n.x>.99&&l.n.z<-.12).length,3)
+  assert.equal(boyer.filter(l=>l.p.x>225&&l.n.z<-.98&&l.n.x<-.17).length,3)
   const thiers=match('thiers','shop').map(l=>l.k)
   assert.equal(thiers.filter(k=>k===5400).length,3)
   assert.equal(thiers.filter(k=>k===3500).length,3)
@@ -133,7 +145,7 @@ test('the town survey follows real glass, poster and luminaire primitives',async
   }
   const {clustered}=town
   assert.ok(clustered.counts.wall>1000)
-  assert.deepEqual(['rect','point','spot'].map(k=>clustered.counts[k]),[210,147,47])
+  assert.deepEqual(['rect','point','spot'].map(k=>clustered.counts[k]),[235,148,47])
   assert.ok(clustered.counts.chassis>0)
   assert.equal(clustered.counts.rect+clustered.counts.point+clustered.counts.spot,lights.length)
   const {size,offset,data}=clustered

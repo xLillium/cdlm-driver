@@ -18,13 +18,14 @@ WORK=ROOT/'data/wide'
 CACHE=WORK/'quartier-build.json'
 OUT=WORK/'release'
 LOG=ROOT/'qa/tmp/build'
-SITES={'cinema':['anglade','place_boyer','halles_boyer'],
+SITES={'cinema':['anglade','place_boyer','halles_boyer','boyer_ouest'],
        'mairie':['pellet','kiosque','place_juillet','fringale'],
        'gare':['landmark_gare','parvis'],
-       'thiers':['office','thiers','brosse'],'anne':['anne'],
+       'thiers':['office','thiers','brosse'],'anne':['anne','anne_flanks'],
+       'saint_jean':['saint_jean'],
        'heights':['avenue','autocar','residence','motte'],
        'lac':['lac','parc_lac'],'halles':['halles'],'fourchine':['fourchine']}
-SITES['bourg']=SITES['cinema']+SITES['mairie']+SITES['gare']+SITES['thiers']+SITES['anne']
+SITES['bourg']=SITES['cinema']+SITES['mairie']+SITES['gare']+SITES['thiers']+SITES['anne']+SITES['saint_jean']
 SITES['all']=SITES['bourg']+SITES['heights']+SITES['lac']+SITES['halles']+SITES['fourchine']
 
 def sha(obj):

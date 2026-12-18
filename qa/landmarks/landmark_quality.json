@@ -434,6 +434,35 @@
       },
       "maxBoundChangeMetres": 0.26
     },
+    "anne_flanks": {
+      "hero": {
+        "pivotENU": [
+          22.29,
+          -38.03,
+          41.76
+        ],
+        "triangles": 35971,
+        "primitives": 11,
+        "verticesInGLB": 61943,
+        "packedTextures": 12,
+        "bytes": 8455172,
+        "minTriangleSquareMetres": 1.5806e-06
+      },
+      "lod": {
+        "pivotENU": [
+          22.29,
+          -38.03,
+          41.76
+        ],
+        "triangles": 702,
+        "primitives": 1,
+        "verticesInGLB": 1412,
+        "packedTextures": 0,
+        "bytes": 50644,
+        "minTriangleSquareMetres": 0.0018521
+      },
+      "maxBoundChangeMetres": 0.24
+    },
     "autocar": {
       "hero": {
         "pivotENU": [
@@ -520,6 +549,35 @@
         "minTriangleSquareMetres": 7.2527e-05
       },
       "maxBoundChangeMetres": 0.0548
+    },
+    "boyer_ouest": {
+      "hero": {
+        "pivotENU": [
+          193.0,
+          273.0,
+          46.0
+        ],
+        "triangles": 22099,
+        "primitives": 11,
+        "verticesInGLB": 40579,
+        "packedTextures": 12,
+        "bytes": 7517352,
+        "minTriangleSquareMetres": 3.1136e-06
+      },
+      "lod": {
+        "pivotENU": [
+          193.0,
+          273.0,
+          46.0
+        ],
+        "triangles": 1167,
+        "primitives": 1,
+        "verticesInGLB": 2275,
+        "packedTextures": 0,
+        "bytes": 81036,
+        "minTriangleSquareMetres": 0.00051199
+      },
+      "maxBoundChangeMetres": 0.1695
     },
     "brosse": {
       "hero": {
@@ -955,6 +1013,35 @@
         "minTriangleSquareMetres": 8.6571e-05
       },
       "maxBoundChangeMetres": 1.6788
+    },
+    "saint_jean": {
+      "hero": {
+        "pivotENU": [
+          -3.65,
+          119.43,
+          42.73
+        ],
+        "triangles": 56268,
+        "primitives": 11,
+        "verticesInGLB": 99905,
+        "packedTextures": 12,
+        "bytes": 10095436,
+        "minTriangleSquareMetres": 2.6134e-07
+      },
+      "lod": {
+        "pivotENU": [
+          -3.65,
+          119.43,
+          42.73
+        ],
+        "triangles": 799,
+        "primitives": 1,
+        "verticesInGLB": 1569,
+        "packedTextures": 0,
+        "bytes": 56248,
+        "minTriangleSquareMetres": 0.0048019
+      },
+      "maxBoundChangeMetres": 0.239
     },
     "thiers": {
       "hero": {

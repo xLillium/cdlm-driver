@@ -9,7 +9,8 @@ import {fileURLToPath} from 'node:url'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const source=join(root,'blender_src/baku')
 const target=process.argv[2]??'all'
-const choices=['all','market','bike','escale','fourchine','anne']
+const frontages=['anne_flanks','saint_jean','boyer_ouest']
+const choices=['all','market','bike','escale','fourchine','anne',...frontages]
 if(!choices.includes(target))throw Error('Choose '+choices.join(', '))
 const wants=key=>target==='all'||target===key
 const out=join(root,'qa/tmp',target==='anne'?'baku-pois':'')
@@ -90,6 +91,13 @@ try{
     sheet('hermine',['hermine_*','annexe_*','terrasse_*'],[
       [[9,-19,7],[.95,0,3.8],43],[[6.55,-4.45,5],[5,-.35,5.15],54],
       [[12,-6,4.2],[1,0,3.41],29],[[9.1,-3,.29],[7.2,0,.92],35]])
+  }
+  for(const key of frontages)if(wants(key)){
+    const {metrics}=build('build_'+key+'.js')
+    for(const [name,stats] of Object.entries(metrics)){
+      if(stats.non_manifold_edges!==0||stats.degenerate_tris!==0)throw Error('Check '+name)
+      console.log(key,name,stats.triangles,'triangles')
+    }
   }
 }finally{
   run('session.shutdown')

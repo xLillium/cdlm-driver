@@ -1,0 +1,42 @@
+{
+  "asset": "landmark_saint_jean_lod",
+  "triangles": 799,
+  "vertices": 977,
+  "minXYZ": [
+    -20.649999618530273,
+    -24.825000762939453,
+    -1.7610000371932983
+  ],
+  "maxXYZ": [
+    22.350000381469727,
+    22.192495346069336,
+    11.927000045776367
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 17,
+  "zeroAreaTriangles": 0,
+  "bytes": 56248,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    -3.65,
+    42.73,
+    -119.43
+  ],
+  "buildings": [
+    327651,
+    327653,
+    327654,
+    327655,
+    327637,
+    327636,
+    327638,
+    327639
+  ],
+  "solids": 23,
+  "walkPlanes": 0,
+  "modelNotes": "Rue Charles VIII et place Saint-Jean. Huit emprises IGN, boulangerie de l’Église, L’ami James et café-restaurant de l’Église. Menuiseries et intérieurs interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

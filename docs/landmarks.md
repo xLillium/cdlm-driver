@@ -15,10 +15,9 @@ Use the same transform for `public/assets/landmark_<site>.glb` and `public/asset
 | [bridge](../blender_src/landmark_bridge.py) | −35.38530, −736.53870, 46.2101 | D57 structure | 206,896 | 25,524 |
 | [approach](../blender_src/landmark_approach.py) | −201.65865, −417.28144, 46.2436 | Retaining works | 22,164 | 2,732 |
 | [chateau](../blender_src/landmark_chateau.py) | 30.4, 17.1, 42.4 | 327502 | 140,112 | 23,312 |
-| [Anne-de-Bretagne](anne-de-bretagne.md) | 30, −28, 41.6 | 327775, 327501, 327499 | 36,693 | 498 |
 | [jardins](../blender_src/landmark_jardins.py) | 30.4, 17.1, 42.4 | Shared estate | 115,418 | 10,414 |
 | [eglise](../blender_src/landmark_eglise.py) | 13, 167, 43.6 | 327770 | 91,962 | 9,848 |
-| [gare](../blender_src/landmark_gare.py) | 354.5, −62.3, 43.85 | 327716 | 49,380 | 6,364 |
+| [gare](../blender_src/landmark_gare.py) | 354.5, −62.3, 43.85 | 327716 | 50,464 | 6,364 |
 | [mairie](../blender_src/landmark_mairie.py) | 188.2, 0.5, 40.7 | 327767, 327663, 327672, 327673 | 38,538 | 4,154 |
 | [saint_laurent](../blender_src/landmark_saint_laurent.py) | −528, 365, 43.4 | 328329, 328208, 328205, 328206, 328209 | 81,312 | 6,948 |
 | [college](../blender_src/landmarks_college.py) | 165, 719, 86.20 | 328964–328971, 329118, 329119, 20062938 | 73,143 | 5,580 |
@@ -26,11 +25,24 @@ Use the same transform for `public/assets/landmark_<site>.glb` and `public/asset
 | [sports](../blender_src/landmarks_sports.py) | 140, 985, 88 | 328981, 328982, 328629 | 20,170 | 1,144 |
 | [stade](../blender_src/landmarks_stade.py) | 546, 124, 39 | 11231798, 327525 | 83,290 | 4,448 |
 
-The [mesh report](../qa/landmarks/landmark_quality.json) measures 968,341 triangles over the twelve near assets and 104,666 across all distant versions. Each distant asset takes one opaque draw and shares its near pivot. The complete file set is about 162 MB near and 6.0 MB distant, counted before any HTTP compression. These totals describe the twelve models above. The game selects assets by distance. The [packing report](../qa/landmarks/landmark_packed.json) checks 226 editable components in these twelve files, packed image payloads, UVs and vertex colours by reopening each source file in a clean Blender session.
+The [mesh report](../qa/landmarks/landmark_quality.json) measures 969,425 triangles over the twelve near assets and 104,666 across all distant versions. Each distant asset takes one opaque draw and shares its near pivot. The complete file set is about 162 MB near and 6.0 MB distant, counted before any HTTP compression. These totals describe the twelve models above. The game selects assets by distance. The [packing report](../qa/landmarks/landmark_packed.json) checks 226 editable components in these twelve files, packed image payloads, UVs and vertex colours by reopening each source file in a clean Blender session.
+
+## Shopping streets
+
+These four neighbourhoods use the same ENU convention as the sites above. Their street elevations come from [Baku](../blender_src/baku/README.md). Blender fits each elevation to the survey, builds the rear walls and roofs, and exports both detail levels with the matching collision and walking surfaces.
+
+| Site | Pivot E, N, H | BD TOPO building IDs | Near triangles | Distant triangles |
+| --- | --- | --- | ---: | ---: |
+| [Anne-de-Bretagne](anne-de-bretagne.md) | 30, −28, 41.6 | 327775, 327501, 327499 | 36,693 | 498 |
+| [Anne 6–8 bis and Place Pierre de Brosse](anne-flanks.md) | 22.29, −38.03, 41.76 | 327493, 327489, 327483, 327776, 327780 | 35,971 | 702 |
+| [Rue Charles VIII and Place Saint-Jean](saint-jean.md) | −3.65, 119.43, 42.73 | 327651, 327653, 327654, 327655, 327636, 327637, 327638, 327639 | 56,268 | 799 |
+| [Place Léon Boyer and Rue Racan](boyer-ouest.md) | 193, 273, 46 | 328853, 328854, 328855, 25205356 | 22,099 | 1,167 |
+
+Marguerite, Boulangerie de l’Église, L’ami James, Café Restaurant de l’Église, L’Atelier Gourmand and Bar du Marché each have a public drop-off and a walking route. At the Atelier the route climbs the steps at the north end of the terrace. The bar pin leads to the existing hotel frontage on 328993. Its low courtyard wing is 25205356.
 
 ## Plateau neighbourhoods
 
-These assemblies add to the twelve sites above. Their paired GLBs and contact records come from the same generator. The [mesh report](../qa/landmarks/landmark_quality.json) also checks the validity of every exported walk plane, obstruction and planting boundary.
+The paired GLBs and contact records come from the same generator. The [mesh report](../qa/landmarks/landmark_quality.json) also checks the validity of every exported walk plane, obstruction and planting boundary.
 
 | Generator | Near triangles | Distant triangles | Solids | Walk planes |
 | --- | ---: | ---: | ---: | ---: |
@@ -198,6 +210,8 @@ Use the project Python environment with the cached wide survey. The survey step 
 
 ```powershell
 python scripts/bourg_scan.py
+python scripts/build_quartier.py --district anne
+python scripts/build_quartier.py --district saint_jean
 python scripts/build_quartier.py --district cinema
 python scripts/build_quartier.py --district mairie
 python scripts/build_quartier.py --district gare

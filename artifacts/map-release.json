@@ -1,7 +1,7 @@
 {
   "world.json.gz": {
-    "sha256": "3ec1c43a39e4f6e75417c82f08d99eaebbf90a4a3262d5e4a57d93fb5e93f29f",
-    "bytes": 4425074
+    "sha256": "dae870dbf36f0c94d880e217b019c4007a5c02b0b92a1d5dcd16c76b7b49a57a",
+    "bytes": 4428161
   },
   "ground.bin.gz": {
     "sha256": "9b54fabe7ef4a96ec6b74730c133ba4f1d9a8b49481f4032e225d2f681bed963",
@@ -12,8 +12,8 @@
     "bytes": 37139182
   },
   "houses.bin.gz": {
-    "sha256": "8dbd6c78670443b56d57929a35b80f2845117eaf68f8c4faac620d485497d9a1",
-    "bytes": 23355872
+    "sha256": "9ee7ae410b0601fa87103d0dc0a5f9d82e91728147a15ef6bfb07b8ab7b1a946",
+    "bytes": 23117146
   },
   "roadwork.bin.gz": {
     "sha256": "5ccf913d36c7be99d507848a62f5b5232f7f503d349021ddfd8ee2c81a146d6b",
@@ -36,12 +36,12 @@
     "bytes": 66609
   },
   "planting.bin.gz": {
-    "sha256": "8a19a89da73ce8c8394284384078b26f76640d02fefe782840c7fe517cd33686",
-    "bytes": 807971
+    "sha256": "d6392504629877ee5dfbe0e9f6e39bae4f35ca6249a13a248ca2261b6d68f947",
+    "bytes": 807908
   },
   "enclosures.bin.gz": {
-    "sha256": "d7ce8a234305cfa41d49d6074150dee2192b7eb937ff7935a6e0e55fe04f8bd8",
-    "bytes": 6658656
+    "sha256": "e0cea2c45843862e238afe0731f6cee13e0ac06b7ae2db50e516d17a7eaafac3",
+    "bytes": 6659935
   },
   "meadow.bin.gz": {
     "sha256": "7479011bb11ac459377d1bd439bd5b78d9c82d939bd780bf6e82549084ef084b",
@@ -52,18 +52,18 @@
     "bytes": 3673351
   },
   "skyfield.bin.gz": {
-    "sha256": "63f325c6fd98c684b28338f1ecfb1871a04cc83b4fbe392506047e9922b2245f",
-    "bytes": 16162277,
-    "inputs": "6d1a7436306c8b8ec337af73718efba714375aefa2fbbb3e156242a4c07bf199",
+    "sha256": "94c667f63e23018d486c8600f7c467cdeeb956501a1486b47c459370ad232796",
+    "bytes": 16162329,
+    "inputs": "a4cf0a0735cb43bf35074a50bcd0f2aa7c55d0fd85b2c2edf3d7eba63e163910",
     "probes": 10321920
   },
   "lamplight.bin.gz": {
-    "sha256": "7f9af8767c3a568b6546510cce0ece1af162d8b7806fed90069cc63879fec0e4",
-    "bytes": 5602082,
-    "inputs": "6d1a7436306c8b8ec337af73718efba714375aefa2fbbb3e156242a4c07bf199",
+    "sha256": "b6438fd528cd1d08290d297bc956386a1d93d451fffec8c561442f4e644e8e7d",
+    "bytes": 5660642,
+    "inputs": "a4cf0a0735cb43bf35074a50bcd0f2aa7c55d0fd85b2c2edf3d7eba63e163910",
     "land": "3a4b7674826e43b332e630dde1f494335e57cf7cb4f347a5dd4bb42af940434e",
-    "cells": 1744,
-    "lights": 402,
-    "patches": 2668
+    "cells": 1800,
+    "lights": 466,
+    "patches": 2883
   }
 }

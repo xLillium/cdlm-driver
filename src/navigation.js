@@ -45,7 +45,13 @@ const PLACES=[
  ['guinguette','Guinguette Langeais-Loire',345780728,33,1],
  ['cale','Cale du port de Langeais',22745032,168.3,1],
  ['renaissance','Maison Renaissance · 1 rue Anne de Bretagne',39195357,8.5,1],
- ['hermine','Crêperie La Blanche Hermine',39195357,3.8,1]
+ ['hermine','Crêperie La Blanche Hermine',39195357,3.8,1],
+ ['marguerite','Marguerite · 6 rue Anne de Bretagne',39195357,17.62,1],
+ ['boulangerie_eglise',"Boulangerie de l'Église · Rue Charles VIII",338055455,31.7,1],
+ ['ami_james',"L'ami James · 11 rue Charles VIII",338055455,54.1,1],
+ ['cafe_eglise',"Café Restaurant de l'Église · Place Saint-Jean",1173984516,7,-1],
+ ['atelier',"L'Atelier Gourmand · Place Léon Boyer",184441416,33.3,1],
+ ['bar_marche','Bar du Marché · Place Léon Boyer',1474693713,26.8,1]
 ]
 // Keep driving on the public network. The last few metres continue on
 // foot, through the open arch, across the entrance steps or under cover.
@@ -53,6 +59,13 @@ const APPROACHES={
   renaissance:[[30.54,31.23]],
   // Cross behind the car on the one-way approach from the château.
   hermine:[[32.97,24.79],[30.54,23.08],[28.68,24.57],[26.31,26.65]],
+  marguerite:[[23.56,35.21],[21.48,33.92],[20.08,36.4]],
+  boulangerie_eglise:[[-.6,-112.2],[-1.24,-113.98]],
+  ami_james:[[-10.79,-133.01]],
+  cafe_eglise:[[-.255,-138.188]],
+  // Climb the north steps before turning along the terrace.
+  atelier:[[171.36,-276.98],[169.96,-276.78],[167.46,-276.48],[166.87,-276.18],[166.91,-275.54],[167.11,-273.76]],
+  bar_marche:[[211.55,-255.08],[214.34,-254.76]],
   halles:[[156.84,53.15],[149.55,44.43],[148.7,39.4],[143.9,32.9],[132.8,25.1]],
   bibliotheque:[[206.77,-.49],[177.52,24.66]],
   pointp:[[1364.51,-820.19]],

@@ -200,6 +200,18 @@ def openings(w,bas,eaves,floors,style,uv,shop,old,near,dormers,rise,private):
                     for x in np.linspace(l-.11,r+.11,10):w.rect(x-.014,x+.014,y0+.03,y0+.55,.32,iron)
             if dormers and f==floors-1 and j%2==0 and L>4 and rise>1.92:
                 dormer(w,u,eaves,uv,style)
+# Preserve the shop atlas layout when a frontage gets its own lettering.
+# Only suppress a sign once its building is included in this survey.
+SHOP_FRONTS={
+    'La Blanche Hermine':(327501,),
+    'MARGUERITE':(327493,),
+    "Boulangerie de l'Église":(327653,),
+    "L'ami James":(327655,),
+    "Café Restaurant de l'église":(327639,),
+    "L'Atelier Gourmand":(328853,328855),
+    'Bar du Marché':(328993,),  # The public entrance stays on halles_boyer.
+}
+
 def prepare_shops(data,buildings,roadtree):
     candidates=[]
     for x,z,name,kind in data['shops']:
@@ -221,11 +233,10 @@ def prepare_shops(data,buildings,roadtree):
                 bearing=(roadtree.data[nearest]-center)/max(.15,roadDist)
                 if out@bearing<.45 or roadDist>13:continue
                 available[(i,j)]=(LineString((a,c)),roadDist)
+    handled=quartiers.handled()
     shops={}
     for x,z,name,kind in candidates:
-        # Keep the atlas layout stable but don't reassign a replaced sign
-        # to a neighbouring house once its own wall is no longer available.
-        if name=='La Blanche Hermine' and 'batiment.327501' in quartiers.handled():continue
+        if any(f'batiment.{n}' in handled for n in SHOP_FRONTS.get(name,())):continue
         if name not in uv or not available:continue
         pt=Point(x,z)
         def score(k):

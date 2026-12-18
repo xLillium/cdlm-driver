@@ -1,0 +1,49 @@
+{
+  "asset": "landmark_anne_flanks",
+  "triangles": 35971,
+  "vertices": 22699,
+  "minXYZ": [
+    -31.515575408935547,
+    -18.817434310913086,
+    -3.11899995803833
+  ],
+  "maxXYZ": [
+    38.274715423583984,
+    20.526031494140625,
+    12.890999794006348
+  ],
+  "materials": [
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Ardoise",
+    "Val de Loire | Iron",
+    "Val de Loire | Paint",
+    "Val de Loire | Mineral",
+    "Val de Loire | Crepi",
+    "Val de Loire | Glass",
+    "Val de Loire | Lampes",
+    "Val de Loire | Piece",
+    "Val de Loire | Vitrine",
+    "Val de Loire | Matte"
+  ],
+  "parts": 13,
+  "zeroAreaTriangles": 0,
+  "bytes": 8455172,
+  "draws": 11,
+  "embeddedMaps": 12,
+  "position": [
+    22.29,
+    41.76,
+    38.03
+  ],
+  "buildings": [
+    327493,
+    327489,
+    327483,
+    327776,
+    327780
+  ],
+  "solids": 8,
+  "walkPlanes": 0,
+  "modelNotes": "Rue Anne-de-Bretagne, 6, 8 et 8 bis. Place Pierre de Brosse, 15 bis et 15. Parcelles IGN, profils LiDAR HD et seuils au niveau du trottoir. Boutiques, menuiseries et cour arrière interprétées.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}
