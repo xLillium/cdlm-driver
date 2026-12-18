@@ -1,0 +1,52 @@
+{
+  "asset": "landmark_anne_bout",
+  "triangles": 47289,
+  "vertices": 32430,
+  "minXYZ": [
+    -24.8700008392334,
+    -24.024999618530273,
+    -1.4950000047683716
+  ],
+  "maxXYZ": [
+    24.1299991607666,
+    27.075000762939453,
+    14.656999588012695
+  ],
+  "materials": [
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Ardoise",
+    "Val de Loire | Iron",
+    "Val de Loire | Crepi",
+    "Val de Loire | Mineral",
+    "Val de Loire | Paint",
+    "Val de Loire | Glass",
+    "Val de Loire | Matte",
+    "Val de Loire | Piece",
+    "Val de Loire | Vitrine",
+    "Val de Loire | Lampes"
+  ],
+  "parts": 18,
+  "zeroAreaTriangles": 0,
+  "bytes": 9604904,
+  "draws": 11,
+  "embeddedMaps": 12,
+  "position": [
+    -26.73,
+    42.56,
+    102.37
+  ],
+  "buildings": [
+    327485,
+    327486,
+    327488,
+    327622,
+    327620,
+    327619,
+    327621,
+    327814
+  ],
+  "solids": 8,
+  "walkPlanes": 0,
+  "modelNotes": "Rue Anne-de-Bretagne, du 23 au 36. Huit emprises IGN, profils LiDAR HD et seuils sur le trottoir. Maçonnerie, lucarnes, belvédère et intérieur du salon interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

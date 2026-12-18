@@ -1,0 +1,51 @@
+{
+  "asset": "landmark_precept_dunois",
+  "triangles": 50218,
+  "vertices": 33788,
+  "minXYZ": [
+    -13.850000381469727,
+    -43.48088836669922,
+    -2.4570000171661377
+  ],
+  "maxXYZ": [
+    18.09220314025879,
+    25.03499984741211,
+    11.776000022888184
+  ],
+  "materials": [
+    "Val de Loire | Ardoise",
+    "Val de Loire | Iron",
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Paint",
+    "Val de Loire | Mineral",
+    "Val de Loire | Matte",
+    "Val de Loire | Glass",
+    "Val de Loire | Piece",
+    "Val de Loire | Vitrine",
+    "Val de Loire | Lampes",
+    "Val de Loire | Crepi"
+  ],
+  "parts": 17,
+  "zeroAreaTriangles": 0,
+  "bytes": 9384364,
+  "draws": 11,
+  "embeddedMaps": 12,
+  "position": [
+    -30.25,
+    45.24,
+    -162.27
+  ],
+  "buildings": [
+    327565,
+    327564,
+    327656,
+    327558,
+    327556,
+    327557,
+    327559
+  ],
+  "solids": 7,
+  "walkPlanes": 1,
+  "modelNotes": "Rue Jeanne d’Arc, Dunois et Descartes. Sept emprises IGN, deux niveaux de rue, devanture et salles du Precept interprétées. Voir docs/precept-dunois.md.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

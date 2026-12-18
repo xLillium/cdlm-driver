@@ -9,7 +9,8 @@ import {fileURLToPath} from 'node:url'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const source=join(root,'blender_src/baku')
 const target=process.argv[2]??'all'
-const frontages=['anne_flanks','saint_jean','boyer_ouest','brosse_coeur','anne_sud','saint_jean_nord']
+const frontages=['anne_flanks','saint_jean','boyer_ouest','brosse_coeur','anne_sud','saint_jean_nord',
+  'anne_bout','precept_dunois','foulques_nerra']
 const choices=['all','market','bike','escale','fourchine','anne',...frontages]
 if(!choices.includes(target))throw Error('Choose '+choices.join(', '))
 const wants=key=>target==='all'||target===key

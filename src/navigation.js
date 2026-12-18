@@ -54,7 +54,10 @@ const PLACES=[
  ['bar_marche','Bar du Marché · Place Léon Boyer',1474693713,26.8,1],
  ['agapes','Les Agapes · 3 bis place Pierre de Brosse',542274871,15.5,1],
  ['axa','AXA · 20 rue Anne de Bretagne',39195357,65.37,1],
- ['eve_conduite','Eve conduite · 11 bis rue Charles VIII',338055455,59.7,1]
+ ['eve_conduite','Eve conduite · 11 bis rue Charles VIII',338055455,59.7,1],
+ ['salon_gwen','Le Salon by Gwen · 31 rue Anne de Bretagne',39195357,122.29,1],
+ ['precept','Le Precept · Rue Jeanne d’Arc',1151011753,22.47,-1],
+ ['foulques_nerra','Rue Foulques Nerra',348403001,46.6,1]
 ]
 // Keep driving on the public network. The last few metres continue on
 // foot, through the open arch, across the entrance steps or under cover.
@@ -72,6 +75,9 @@ const APPROACHES={
   agapes:[[49.17,-15.55],[52.14,-15.95]],
   axa:[[-2.34,75.31],[-5.41,73.13],[-8.40,74.81]],
   eve_conduite:[[-12.97,-138.13]],
+  salon_gwen:[[-43.34,118.95]],
+  precept:[[-34.68,-152.17]],
+  foulques_nerra:[[-6.73,-33.16],[-5.00,-36.52]],
   halles:[[156.84,53.15],[149.55,44.43],[148.7,39.4],[143.9,32.9],[132.8,25.1]],
   bibliotheque:[[206.77,-.49],[177.52,24.66]],
   pointp:[[1364.51,-820.19]],

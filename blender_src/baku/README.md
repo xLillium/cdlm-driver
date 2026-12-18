@@ -21,9 +21,12 @@ node scripts/build-baku.mjs boyer_ouest
 node scripts/build-baku.mjs brosse_coeur
 node scripts/build-baku.mjs anne_sud
 node scripts/build-baku.mjs saint_jean_nord
+node scripts/build-baku.mjs anne_bout
+node scripts/build-baku.mjs precept_dunois
+node scripts/build-baku.mjs foulques_nerra
 ```
 
-Omit the last argument to build all eleven. The wrapper prints a fresh directory
+Omit the last argument to build all fourteen. The wrapper prints a fresh directory
 under `qa/tmp`, opens an isolated session with a short local socket path and
 shuts it down afterwards. It leaves tracked assets untouched.
 
@@ -60,8 +63,11 @@ shuts it down afterwards. It leaves tracked assets untouched.
 * **Shopping streets.** [Anne and Brosse](../../docs/anne-flanks.md),
   [Saint-Jean](../../docs/saint-jean.md), [Boyer](../../docs/boyer-ouest.md),
   [Place Pierre de Brosse](../../docs/brosse-coeur.md),
-  [lower rue Anne-de-Bretagne](../../docs/anne-sud.md) and
-  [northern Place Saint-Jean](../../docs/saint-jean-nord.md)
+  [lower rue Anne-de-Bretagne](../../docs/anne-sud.md),
+  [northern Place Saint-Jean](../../docs/saint-jean-nord.md),
+  [southern rue Anne-de-Bretagne](../../docs/anne-bout.md),
+  [Jeanne d’Arc and Dunois](../../docs/precept-dunois.md) and
+  [rue Foulques Nerra](../../docs/foulques-nerra.md)
   share `langeais_kit.js`. Each builder checks every elevation for degenerate
   triangles and non-manifold edges. Inspect the staged blend and the metrics
   in `build_<site>.js.json`. The placement offsets in the inspection scene
@@ -99,7 +105,15 @@ shuts it down afterwards. It leaves tracked assets untouched.
    Publication bakes both lighting volumes once. Keep the existing 72 reflection
    probes. Check Les Agapes, AXA and Eve conduite by day and at night, then
    walk to each entrance from both cars.
-8. Run `npm test`, `npm run verify:fast`, `npm run check:map`, `npm run build`
+8. For the next 23 buildings, copy the reviewed `anne_bout.json`,
+   `precept_dunois.json` and `foulques_nerra.json` here. With the project
+   virtual environment active, run
+   `python scripts/build_quartier.py anne_bout precept_dunois foulques_nerra --refresh --publish`.
+   Inspect both sides of rue Anne-de-Bretagne, the Dunois corner and the
+   cellars below the château. Check the three walks from Le Salon by Gwen,
+   Le Precept and Rue Foulques Nerra back to both cars. These blocks use
+   the existing reflection atlas.
+9. Run `npm test`, `npm run verify:fast`, `npm run check:map`, `npm run build`
    and `node qa/delivery.mjs dist/assets`. Inspect the WebGPU market and the
    pool entrance on foot, including the fingers around the bag and book,
    the cup as a guest takes a sip, and both sides of the bicycle.

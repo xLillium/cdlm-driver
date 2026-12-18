@@ -1,0 +1,51 @@
+{
+  "asset": "landmark_foulques_nerra",
+  "triangles": 63437,
+  "vertices": 44672,
+  "minXYZ": [
+    -42.86628341674805,
+    -39.53499984741211,
+    -3.9649999141693115
+  ],
+  "maxXYZ": [
+    40.545780181884766,
+    67.76499938964844,
+    11.204999923706055
+  ],
+  "materials": [
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Ardoise",
+    "Val de Loire | Iron",
+    "Val de Loire | Crepi",
+    "Val de Loire | Paint",
+    "Val de Loire | Matte",
+    "Val de Loire | Glass",
+    "Val de Loire | Mineral",
+    "Val de Loire | Lampes",
+    "Val de Loire | Moellon"
+  ],
+  "parts": 18,
+  "zeroAreaTriangles": 0,
+  "bytes": 12316188,
+  "draws": 10,
+  "embeddedMaps": 15,
+  "position": [
+    -36.76,
+    43.53,
+    -22.24
+  ],
+  "buildings": [
+    327649,
+    327648,
+    327647,
+    327644,
+    21602534,
+    327732,
+    327729,
+    327728
+  ],
+  "solids": 8,
+  "walkPlanes": 0,
+  "modelNotes": "Rue Foulques Nerra. Huit emprises IGN au pied du château. Caves, baie sur jardin, menuiseries et faces masquées interprétées.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue."
+}

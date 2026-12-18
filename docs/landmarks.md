@@ -29,7 +29,7 @@ The [mesh report](../qa/landmarks/landmark_quality.json) measures 969,425 triang
 
 ## Shopping streets
 
-These seven neighbourhoods use the same ENU convention as the sites above. Their street elevations come from [Baku](../blender_src/baku/README.md). Blender fits each elevation to the survey, builds the rear walls and roofs, and exports both detail levels with the matching collision and walking surfaces.
+These ten neighbourhoods use the same ENU convention as the sites above. Their street elevations come from [Baku](../blender_src/baku/README.md). Blender fits each elevation to the survey, builds the rear walls and roofs, and exports both detail levels with the matching collision and walking surfaces.
 
 | Site | Pivot E, N, H | BD TOPO building IDs | Near triangles | Distant triangles |
 | --- | --- | --- | ---: | ---: |
@@ -40,10 +40,15 @@ These seven neighbourhoods use the same ENU convention as the sites above. Their
 | [Place Pierre de Brosse, 3 bis to 8](brosse-coeur.md) | 55.76, 31.63, 42.47 | 327718, 327504, 327782, 327784, 327788 | 32,320 | 702 |
 | [Lower rue Anne-de-Bretagne](anne-sud.md) | −6.34, −72.16, 42.27 | 327478, 327479, 327484, 327481, 327482, 327623, 327624, 327627 | 40,101 | 1,135 |
 | [Northern Place Saint-Jean and rue Charles VIII](saint-jean-nord.md) | 16.79, 138.92, 41.72 | 327693, 327694, 327695, 327734, 327657, 327650, 327640 | 63,100 | 1,782 |
+| [Southern end of rue Anne-de-Bretagne](anne-bout.md) | −26.73, −102.37, 42.56 | 327485, 327486, 327488, 327622, 327620, 327619, 327621, 327814 | 47,289 | 1,190 |
+| [Rue Jeanne d’Arc and rue Dunois](precept-dunois.md) | −30.25, 162.27, 45.24 | 327565, 327564, 327656, 327558, 327556, 327557, 327559 | 50,218 | 1,085 |
+| [Rue Foulques Nerra](foulques-nerra.md) | −36.76, 22.24, 43.53 | 327649, 327648, 327647, 327644, 21602534, 327732, 327729, 327728 | 63,437 | 1,299 |
 
 Marguerite, Boulangerie de l’Église, L’ami James, Café Restaurant de l’Église, L’Atelier Gourmand and Bar du Marché each have a public drop-off and a walking route. At the Atelier the route climbs the steps at the north end of the terrace. The bar pin leads to the existing hotel frontage on 328993. Its low courtyard wing is 25205356.
 
 Search for **Les Agapes** to walk past the terrace to 3 bis place Pierre de Brosse. At **AXA**, the route crosses behind the parked car to reach 20 rue Anne de Bretagne. **Eve conduite** leads to 11 bis rue Charles VIII, beside L’ami James. Across the square, three walkable treads climb to the door at 7 place Saint-Jean.
+
+**Le Salon by Gwen** leads to the salon at 31 rue Anne de Bretagne. **Le Precept** follows the game’s shop record on rue Jeanne d’Arc. The [site notes](precept-dunois.md) explain the restaurant frontage at 14 rue Dunois. On **Rue Foulques Nerra**, walk around the car to the gabled houses facing the château.
 
 ## Plateau neighbourhoods
 

@@ -282,7 +282,9 @@ export class PracticalSurvey {
     }
     const glazedCentre=bays.reduce((sum,f)=>sum.add(f.p),new V()).divideScalar(bays.length||1)
     for(const f of bays){
-      if(name!=='fringale')orient(f,backs,glazedCentre)
+      // Dunois has two separate rooms. Their shared centre is outside
+      // the terrace window, whose exported normal already faces south.
+      if(name!=='fringale'&&name!=='precept_dunois')orient(f,backs,glazedCentre)
       f.k=name==='fringale'?2870:temperature(name,f,this)
       f.panes=1
     }

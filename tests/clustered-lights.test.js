@@ -124,6 +124,16 @@ test('the town survey follows real glass, poster and luminaire primitives',async
   assert.ok(axa.every(l=>l.n.x>.80&&l.n.z>.59))
   assert.equal(eve.length,2)
   assert.ok(eve.every(l=>l.n.x>.91&&l.n.z<-.40))
+  const salon=match('anne_bout','shop'),precept=match('precept_dunois','shop')
+  assert.equal(salon.length,3)
+  assert.ok(salon.every(l=>l.n.x<-.65&&l.n.z<-.75))
+  assert.equal(precept.length,4)
+  assert.equal(precept.filter(l=>l.p.x<-30&&l.n.x>.32&&l.n.z>.94).length,2)
+  // The Dunois dining room has one south-facing pane and one east-facing pane.
+  assert.equal(precept.filter(l=>l.p.x>-30&&l.n.x>.28&&l.n.z>.95).length,1)
+  assert.equal(precept.filter(l=>l.p.x>-30&&l.n.x>.99&&l.n.z<-.13).length,1)
+  assert.equal(match('precept_dunois','point').length,1)
+  assert.equal(match('foulques_nerra','point').length,2)
   const thiers=match('thiers','shop').map(l=>l.k)
   assert.equal(thiers.filter(k=>k===5400).length,3)
   assert.equal(thiers.filter(k=>k===3500).length,3)
@@ -155,7 +165,7 @@ test('the town survey follows real glass, poster and luminaire primitives',async
   }
   const {clustered}=town
   assert.ok(clustered.counts.wall>1000)
-  assert.deepEqual(['rect','point','spot'].map(k=>clustered.counts[k]),[243,149,47])
+  assert.deepEqual(['rect','point','spot'].map(k=>clustered.counts[k]),[250,152,47])
   assert.ok(clustered.counts.chassis>0)
   assert.equal(clustered.counts.rect+clustered.counts.point+clustered.counts.spot,lights.length)
   const {size,offset,data}=clustered

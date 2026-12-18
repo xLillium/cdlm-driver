@@ -213,6 +213,8 @@ SHOP_FRONTS={
     'Les Agapes':(327782,),
     'AXA':(327484,),
     'Eve conduite':(327657,),
+    'Le Salon by Gwen':(327814,),
+    'Le Precept':(327565,),
 }
 
 def prepare_shops(data,buildings,roadtree):

@@ -21,12 +21,13 @@ test('seated house shafts emit from the actual pot lids, with stable village spa
   assert.equal(stacks.filter(s=>s[0].kind==='legacy').length,stats.legacy)
   // Reject former procedural pot lids on the replaced shop roofs
   // as well as the spurious pot over the fuel canopy.
-  assert.equal(stacks.filter(s=>s[0].kind==='stack').length,2264)
+  assert.equal(stacks.filter(s=>s[0].kind==='stack').length,2244)
   for(const [x,z] of [[42.05,-59.07],[38.67,-59.85],[38.33,-59.67],
     [21.933,27.865],[21.467,27.555],[43.576,34.314],[43.114,33.966],
     [36.182,35.028],[36.458,35.252],[7.135,35.650],[-19.040,-113.230],
     [-14.120,-133.600],[164.802,-272.824],[234.556,-256.760],
-    [23.333,-69.700],[45.050,-71.500],[-11.569,74.969],[9.405,-109.534],[27.510,-152.895]])
+    [23.333,-69.700],[45.050,-71.500],[-11.569,74.969],[9.405,-109.534],[27.510,-152.895],
+    [-37.715,79.019],[-30.300,92.870],[-26.818,-168.293],[-22.449,-173.125],[-9.975,-36.772],[-30.749,-82.227]])
     assert.ok(!stacks.flat().some(p=>Math.hypot(p.x-x,p.z-z)<.02))
   assert.ok(!stacks.flat().some(p=>Math.hypot(p.x-1485.59,p.z+885.9)<8))
   assert.ok(stacks.every(s=>s.length===1||s.length===2))
