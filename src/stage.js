@@ -62,6 +62,10 @@ async function rasterize(job=null){
 }
 
 const V=T.Vector3
+// Bends and intervening façades screen these blocks on long approaches.
+// Measure from the nearest edge of the block, keeping the full mesh along
+// its own street. A telephoto shot still uses the authored view distance.
+const enclosedBlocks=new Set(['anne_sud','foulques_nerra','precept_dunois','saint_jean'])
 // All vertices of the surveyed layers are already in the map frame.
 // Landmark transforms are baked into their world matrices on installation.
 // Skip the whole immutable subtree on game, mirror and river renders.
@@ -365,7 +369,8 @@ export class Stage {
       prepareLandmark(obj)
       this.survey.add(obj)
     }
-    this.landmarks.push({name,high,low,distance,box})
+    const enclosed=this.backend==='WebGPU'&&enclosedBlocks.has(name)
+    this.landmarks.push({name,high,low,distance,box,enclosed})
   }
   resize(){
     const w=innerWidth,h=innerHeight
@@ -470,10 +475,12 @@ export class Stage {
     }
     this.shops.update(this)
     this.practicals?.update(this.camera.position)
+    const detail=this.quality==='ultra'?1:this.quality==='performance'?.48:.734
+    const street=this.quality==='high'&&!this.optics.lens.active
     for(const l of this.landmarks){
       const d=l.box.distanceToPoint(focus)
-      const range=this.quality==='ultra'?l.distance:l.distance*(this.quality==='performance'?.48:.734)
-      const show=!l.low||d<range
+      const range=l.distance*detail
+      const show=!l.low||d<(street&&l.enclosed?Math.min(114,range):range)
       if(show!==l.high.visible)this.visibility.sites++
       l.high.visible=show
       if(l.low)l.low.visible=!l.high.visible && d<2000
