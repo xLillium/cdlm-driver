@@ -73,6 +73,31 @@ shuts it down afterwards. It leaves tracked assets untouched.
   in `build_<site>.js.json`. The placement offsets in the inspection scene
   leave the exported local coordinates unchanged.
 
+## Rebuild the characters
+
+The character recipes run separately from the fourteen scenery tasks. Run
+them from the repository root in PowerShell with Blender 5.3.1, Baku dev-60
+and the project's Node dependencies installed. Both accept `-Blender` and
+`-Baku` executable paths. These commands **replace** the corresponding
+editable files in `blender_out/`, GLBs in `public/assets/` and manifests in
+`qa/vehicle/`. Run them after any rebuild of the original people library.
+
+```powershell
+./blender_src/baku/characters/driver/build.ps1 -SkipStudio
+./blender_src/baku/characters/residents/rebuild.ps1 -NoStudio
+```
+
+* The [driver workshop](characters/driver/README.md) sculpts the seated
+  driver and the 19-bone walker. It checks the RIVE and Clio steering
+  sweeps, console reaches, rig and gait in `driver/verify.mjs`.
+* The [resident workshop](characters/residents/rebuild.ps1) prepares six
+  figures, replays the sculpt strokes and bakes the portrait and StreetLOD
+  meshes on each shared skeleton. It reopens the blends and checks the
+  wardrobe channels, eye geometry and seated fingertips in `residents/audit.mjs`.
+
+Omit the switches for studio renders. Scratch files and contact sheets
+stay under `qa/tmp/baku-chars/`.
+
 ## Adopt reviewed outputs
 
 1. For the market, copy `marche.blend` to `blender_out/marche.blend` and
