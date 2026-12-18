@@ -1,4 +1,4 @@
-"""One local reflection probe per Gambetta window, baked from the mapped street.
+"""Outward reflections for Gambetta and Anne-de-Bretagne, baked from the mapped streets.
 
 R is the reflected stone / slate / painted joinery response, G is open sky,
 B is lamp coverage and A is a biased inverse distance for parallax. Store
@@ -110,10 +110,19 @@ def main():
         part=probe(model,eye,a)
         y,x=divmod(i,COLUMNS)
         atlas[y*TILE:(y+1)*TILE,x*TILE:(x+1)*TILE]=part
+    # Five free cells at the end of the atlas cover the opposite fronts
+    # at the castle. No extra texture, sampler or shader variant.
+    anne=json.loads((ROOT/'qa/landmarks/landmark_anne.json').read_bytes())['probes']
+    assert sorted(map(int,anne))==list(range(len(rooms),COLUMNS*ROWS))
+    for index,entry in anne.items():
+        eye=F(entry['eyes']).mean(0)
+        part=probe(model,eye,entry['angle'])
+        y,x=divmod(int(index),COLUMNS)
+        atlas[y*TILE:(y+1)*TILE,x*TILE:(x+1)*TILE]=part
     dest=ROOT/'public/textures/reflets.webp'
     Image.fromarray(atlas).save(dest,lossless=True,method=5,exact=True)
     assert np.array_equal(np.asarray(Image.open(dest)),atlas)
-    print(len(rooms),'street views,',len(model[1]),'triangles,',dest.stat().st_size,
+    print(len(rooms)+len(anne),'street views,',len(model[1]),'triangles,',dest.stat().st_size,
           'bytes,',round(time.monotonic()-start,1),'s')
 
 

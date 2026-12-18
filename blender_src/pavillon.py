@@ -66,7 +66,7 @@ class Quartier(Rue):
         w=c-u*a-v*b
         self.floors.append(dict(name=name,ring=self.ring(ring),plane=[round(float(t),8) for t in (u,v,w)]))
         if symbol:self.floors[-1]['symbol']=symbol
-    def sign_text(self, text, x, y, z, w, h, ink=0xffffff, mat='lampes', align='CENTER', depth=0.0):
+    def sign_text(self, text, x, y, z, w, h, ink=0xffffff, mat='lampes', align='CENTER', depth=0.0, shear=0.):
         """Crisp 3D font-outline signage facing local -Y (zero external texture atlas)."""
         if self.low:
             return
@@ -92,7 +92,7 @@ class Quartier(Rue):
             bpy.data.curves.remove(f)
         A, F = self.glyphs[text]
         x += {'LEFT': 0.5, 'RIGHT': -0.5, 'CENTER': 0.0}[align] * w
-        verts = [(x + w * u, y, z + h * v) for u, v in A]
+        verts = [(x + w * u + shear * h * v, y, z + h * v) for u, v in A]
         valid = []
         for poly in F:
             p0, p1, p2 = verts[poly[0]], verts[poly[1]], verts[poly[2]]
@@ -103,7 +103,7 @@ class Quartier(Rue):
         if valid:
             self.put(verts, valid, mat, ink)
         if depth > 0.002 and valid:
-            back = [(x + w * u, y + depth, z + h * v) for u, v in A]
+            back = [(x + w * u + shear * h * v, y + depth, z + h * v) for u, v in A]
             self.put(back, [tuple(reversed(p)) for p in valid], 'paint', 0x1f2328)
 
     def cover(self,ring,underside):

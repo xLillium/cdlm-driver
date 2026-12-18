@@ -1,0 +1,116 @@
+{
+  "asset": "landmark_anne",
+  "triangles": 36693,
+  "vertices": 24176,
+  "minXYZ": [
+    -21.299999237060547,
+    -16.795000076293945,
+    -1.090000033378601
+  ],
+  "maxXYZ": [
+    16.100000381469727,
+    21.7275333404541,
+    12.15999984741211
+  ],
+  "materials": [
+    "Val de Loire | Tuffeau",
+    "Val de Loire | Ardoise",
+    "Val de Loire | Iron",
+    "Val de Loire | Paint",
+    "Val de Loire | Mineral",
+    "Val de Loire | Glass",
+    "Val de Loire | Matte",
+    "Val de Loire | Veille",
+    "Val de Loire | Logis",
+    "Val de Loire | Lampes",
+    "Val de Loire | Vitrine",
+    "Val de Loire | Piece",
+    "Val de Loire | Crepi"
+  ],
+  "parts": 13,
+  "zeroAreaTriangles": 0,
+  "bytes": 8714048,
+  "draws": 13,
+  "embeddedMaps": 12,
+  "position": [
+    30.0,
+    41.6,
+    28.0
+  ],
+  "buildings": [
+    327775,
+    327501,
+    327499
+  ],
+  "solids": 16,
+  "walkPlanes": 1,
+  "modelNotes": "Rue Anne-de-Bretagne, maison inscrite PA00097798 et crêperie La Blanche Hermine. Parcelles, orientations et faîtages IGN. Ornements, intérieurs et mobilier interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue.",
+  "probes": {
+    "67": {
+      "eyes": [
+        [
+          32.63057,
+          43.279,
+          30.04229
+        ]
+      ],
+      "angle": -2.1179497320136
+    },
+    "68": {
+      "eyes": [
+        [
+          30.29566,
+          43.2,
+          33.87508
+        ]
+      ],
+      "angle": -2.1179497320136
+    },
+    "69": {
+      "eyes": [
+        [
+          32.58739,
+          46.842,
+          30.11317
+        ],
+        [
+          31.16969,
+          46.842,
+          32.44035
+        ]
+      ],
+      "angle": -2.1179497320136
+    },
+    "70": {
+      "eyes": [
+        [
+          24.32344,
+          46.875,
+          27.37595
+        ],
+        [
+          25.58589,
+          46.875,
+          25.50263
+        ]
+      ],
+      "angle": 0.9777937649133709
+    },
+    "71": {
+      "eyes": [
+        [
+          21.09261,
+          47.0295,
+          32.39257
+        ],
+        [
+          22.51155,
+          47.0295,
+          30.14973
+        ]
+      ],
+      "angle": 1.0067126057452396
+    }
+  }
+}

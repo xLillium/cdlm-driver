@@ -405,6 +405,35 @@
       },
       "maxBoundChangeMetres": 0.0567
     },
+    "anne": {
+      "hero": {
+        "pivotENU": [
+          30.0,
+          -28.0,
+          41.6
+        ],
+        "triangles": 36693,
+        "primitives": 13,
+        "verticesInGLB": 68259,
+        "packedTextures": 12,
+        "bytes": 8714048,
+        "minTriangleSquareMetres": 5.0485e-07
+      },
+      "lod": {
+        "pivotENU": [
+          30.0,
+          -28.0,
+          41.6
+        ],
+        "triangles": 498,
+        "primitives": 1,
+        "verticesInGLB": 892,
+        "packedTextures": 0,
+        "bytes": 32764,
+        "minTriangleSquareMetres": 0.0013255
+      },
+      "maxBoundChangeMetres": 0.26
+    },
     "autocar": {
       "hero": {
         "pivotENU": [

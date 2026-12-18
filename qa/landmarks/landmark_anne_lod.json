@@ -1,0 +1,38 @@
+{
+  "asset": "landmark_anne_lod",
+  "triangles": 498,
+  "vertices": 420,
+  "minXYZ": [
+    -21.299999237060547,
+    -16.795000076293945,
+    -1.090000033378601
+  ],
+  "maxXYZ": [
+    16.100000381469727,
+    21.7275333404541,
+    11.899999618530273
+  ],
+  "materials": [
+    "Val de Loire | Matte"
+  ],
+  "parts": 7,
+  "zeroAreaTriangles": 0,
+  "bytes": 32764,
+  "draws": 1,
+  "embeddedMaps": 0,
+  "position": [
+    30.0,
+    41.6,
+    28.0
+  ],
+  "buildings": [
+    327775,
+    327501,
+    327499
+  ],
+  "solids": 15,
+  "walkPlanes": 1,
+  "modelNotes": "Rue Anne-de-Bretagne, maison inscrite PA00097798 et crêperie La Blanche Hermine. Parcelles, orientations et faîtages IGN. Ornements, intérieurs et mobilier interprétés.",
+  "source": "IGN LiDAR HD / BD TOPO, cadastre et BAN. Détails et élévations interprétés à partir des vues de rue.",
+  "probes": {}
+}

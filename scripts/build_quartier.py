@@ -21,10 +21,10 @@ LOG=ROOT/'qa/tmp/build'
 SITES={'cinema':['anglade','place_boyer','halles_boyer'],
        'mairie':['pellet','kiosque','place_juillet','fringale'],
        'gare':['landmark_gare','parvis'],
-       'thiers':['office','thiers','brosse'],
+       'thiers':['office','thiers','brosse'],'anne':['anne'],
        'heights':['avenue','autocar','residence','motte'],
        'lac':['lac','parc_lac'],'halles':['halles'],'fourchine':['fourchine']}
-SITES['bourg']=SITES['cinema']+SITES['mairie']+SITES['gare']+SITES['thiers']
+SITES['bourg']=SITES['cinema']+SITES['mairie']+SITES['gare']+SITES['thiers']+SITES['anne']
 SITES['all']=SITES['bourg']+SITES['heights']+SITES['lac']+SITES['halles']+SITES['fourchine']
 
 def sha(obj):

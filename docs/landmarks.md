@@ -15,6 +15,7 @@ Use the same transform for `public/assets/landmark_<site>.glb` and `public/asset
 | [bridge](../blender_src/landmark_bridge.py) | −35.38530, −736.53870, 46.2101 | D57 structure | 206,896 | 25,524 |
 | [approach](../blender_src/landmark_approach.py) | −201.65865, −417.28144, 46.2436 | Retaining works | 22,164 | 2,732 |
 | [chateau](../blender_src/landmark_chateau.py) | 30.4, 17.1, 42.4 | 327502 | 140,112 | 23,312 |
+| [Anne-de-Bretagne](anne-de-bretagne.md) | 30, −28, 41.6 | 327775, 327501, 327499 | 36,693 | 498 |
 | [jardins](../blender_src/landmark_jardins.py) | 30.4, 17.1, 42.4 | Shared estate | 115,418 | 10,414 |
 | [eglise](../blender_src/landmark_eglise.py) | 13, 167, 43.6 | 327770 | 91,962 | 9,848 |
 | [gare](../blender_src/landmark_gare.py) | 354.5, −62.3, 43.85 | 327716 | 49,380 | 6,364 |

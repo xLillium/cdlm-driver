@@ -2,7 +2,7 @@
 
 The source is the untouched land triangulation. Coordinates are Lambert-93
 relative to the project origin, east and south. Wall names use the existing
-Gambetta survey. The only cut below the surface is at the cellar doorway.
+Gambetta survey. The cellar well and castle bank both need a break in grade.
 Run after surfaces.py or separately against the saved subgrade.bin.gz.
 """
 from pathlib import Path
@@ -13,7 +13,7 @@ import json
 import numpy as np
 import shapely as shp
 from shapely.geometry import LineString,Polygon,box
-from geo import ROOT,WORK,OUT
+from geo import ROOT,WORK,OUT,NX,NZ,X0,Z0,zipdata
 from meshpack import MeshPack
 
 WALLS=json.loads((ROOT/'blender_src/gambetta_site.json').read_bytes())['facades']
@@ -240,10 +240,72 @@ def portico(pack,well):
     add(pack,'paving','fonte',v,i,np.asarray(tex),np.asarray(color),kind='cellar')
     print('Cellar landing',round(base,3),len(v)//4,'tread and return panels')
 
+COURT_ORIGIN=np.array([23.6,28.895])
+COURT_AXES=np.array([[3.1,-4.6],[-4.6,-3.1]])/math.hypot(3.1,4.6)
+
+
+def castle_datum():
+    """Lower the matching 2 m fallback samples used by the damp-course
+    shader and skyfield. Include one interpolation cell below the walls.
+    Keep the water and surface classes unchanged. This cut is idempotent.
+    """
+    filename=OUT/'ground.bin.gz'
+    data=bytearray(gzip.decompress(filename.read_bytes()))
+    grid=np.frombuffer(data,'<i2',NX*NZ//4).reshape(NZ//2,NX//2)
+    iz,ix=np.mgrid[-Z0//2:(40-Z0)//2,-X0//2:(44-X0)//2]
+    points=np.stack([ix*2+X0+.5,iz*2+Z0+.5],-1)
+    x,y=np.moveaxis((points-COURT_ORIGIN)@COURT_AXES,-1,0)
+    near=(x>2.8)&(x<25.5)&(y>1.3)&(y<12.5-.246*x)
+    limit=np.rint(4173-.8*x[near]).astype('<i2')
+    cells=iz[near],ix[near]
+    if np.any(grid[cells]>limit):
+        grid[cells]=np.minimum(grid[cells],limit)
+        zipdata(filename,bytes(data))
+
+
+def castle_bank(pack,h,chunk):
+    """Break the coarse castle slope just behind the cellar wall.
+    Both sides use the same clipping plane. Keep the existing road and
+    kerbs, the tile perimeter and the grass UVs at the join untouched.
+    Frame and wall positions match the Hermine survey in anne.py.
+    """
+    origin,axes=COURT_ORIGIN,COURT_AXES
+    yard=Polygon(origin+np.array([[4.72,1.08],[23.53,1.08],[23.53,4.81],[4.72,9.45]])@axes)
+    p,uv,n,t,idx=arrays(h,chunk)
+    tri=p[idx].astype('f8')
+    inside=shp.intersects(yard,shp.polygons(tri[:,:,::2]))
+    if not inside.any():return False
+    # Insert the same rim vertices on the plateau and on the bank.
+    parts=[surface_parts(tri[inside],yard,subtract) for subtract in (False,True)]
+    pieces=np.concatenate([q for q,_ in parts])
+    face=idx[inside][np.concatenate([i for _,i in parts])]
+    def matrix(xyz):
+        return np.concatenate([xyz[:,:,::2],np.ones((*xyz.shape[:2],1))],axis=2)
+    weights=matrix(pieces)@np.linalg.inv(matrix(p[face]))
+    def interpolate(channel):
+        return (weights@channel[face]).reshape(-1,channel.shape[1])
+    points=pieces.reshape(-1,3)
+    x,y=((points[:,::2]-origin)@axes).T
+    # At the foot of the wall the LiDAR yard is roughly 41.6 NGF.
+    # Feather to the untouched toe and keep the bank high behind the cap.
+    on=shp.contains_xy(yard.buffer(.00001),*points[:,::2].T)
+    blend=on*lower(1.08,3.21,y)
+    points[:,1]+=blend*np.minimum(0,41.73-.008*x-points[:,1])
+    normal=interpolate(n/127)
+    normal+=blend[:,None]*([0,1,0]-normal)
+    ids,inv=np.unique(idx[~inside],return_inverse=True)
+    pack.add('ground',np.r_[p[ids],points],np.r_[inv.reshape(-1),len(ids)+np.arange(len(points))],
+             np.r_[uv[ids],interpolate(uv)],np.r_[t[ids]/255,interpolate(t/255)],
+             np.r_[n[ids]/127,normal],layer=h['l'],distance=h['d'])
+    if 'tile' in h:pack.headers[-1]['tile']=h['tile']
+    return True
+
+
 def pave(pack,course,h,chunk,well):
     """Perform the locality test on the existing batches. Reject the
     distant tiles first to avoid changing their normal and vertex streams."""
     m=h['m']
+    if m=='ground' and h.get('tile')==[0,0,500,500] and castle_bank(pack,h,chunk):return
     if (m not in ('paving','road','cobbles','kerb','ground') or h.get('finish')
         or h['c'][0]-h['r']>151 or h['c'][0]+h['r']<31
         or h['c'][2]-h['r']>-11 or h['c'][2]+h['r']<-62):
@@ -363,5 +425,6 @@ def build():
     for h in pack.headers:
         if 'gambetta' in h:print(h['m'],h['gambetta'],h['v'],h['i']//3)
     pack.save()
+    castle_datum()
 
 if __name__=='__main__':build()

@@ -98,6 +98,10 @@ test('the town survey follows real glass, poster and luminaire primitives',async
   assert.equal(optician.length,3)
   assert.ok(optician.every(l=>l.k===4500))
   assert.equal(match('brosse','point').length,0)
+  const hermine=match('anne','shop')
+  assert.equal(hermine.length,7)
+  assert.ok(hermine.every(l=>l.panes===1&&l.n.x>.82&&l.n.z>.53))
+  assert.equal(hermine.filter(l=>l.n.z>.55).length,4)
   const thiers=match('thiers','shop').map(l=>l.k)
   assert.equal(thiers.filter(k=>k===5400).length,3)
   assert.equal(thiers.filter(k=>k===3500).length,3)
@@ -129,7 +133,7 @@ test('the town survey follows real glass, poster and luminaire primitives',async
   }
   const {clustered}=town
   assert.ok(clustered.counts.wall>1000)
-  assert.deepEqual(['rect','point','spot'].map(k=>clustered.counts[k]),[203,147,47])
+  assert.deepEqual(['rect','point','spot'].map(k=>clustered.counts[k]),[210,147,47])
   assert.ok(clustered.counts.chassis>0)
   assert.equal(clustered.counts.rect+clustered.counts.point+clustered.counts.spot,lights.length)
   const {size,offset,data}=clustered

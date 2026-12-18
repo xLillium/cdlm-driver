@@ -43,11 +43,16 @@ const PLACES=[
  ['galerie','Galerie de la Fourchine',493706693,39,1],
  ['pointp','Point.P Matériaux',493706701,9,1],
  ['guinguette','Guinguette Langeais-Loire',345780728,33,1],
- ['cale','Cale du port de Langeais',22745032,168.3,1]
+ ['cale','Cale du port de Langeais',22745032,168.3,1],
+ ['renaissance','Maison Renaissance · 1 rue Anne de Bretagne',39195357,8.5,1],
+ ['hermine','Crêperie La Blanche Hermine',39195357,3.8,1]
 ]
 // Keep driving on the public network. The last few metres continue on
 // foot, through the open arch, across the entrance steps or under cover.
 const APPROACHES={
+  renaissance:[[30.54,31.23]],
+  // Cross behind the car on the one-way approach from the château.
+  hermine:[[32.97,24.79],[30.54,23.08],[28.68,24.57],[26.31,26.65]],
   halles:[[156.84,53.15],[149.55,44.43],[148.7,39.4],[143.9,32.9],[132.8,25.1]],
   bibliotheque:[[206.77,-.49],[177.52,24.66]],
   pointp:[[1364.51,-820.19]],

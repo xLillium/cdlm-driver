@@ -1,19 +1,19 @@
 {
   "world.json.gz": {
-    "sha256": "0a9615fcb9cef944cdc3329bda3b8e78702a50a81ea112ecf7a58dddd5f34368",
-    "bytes": 4424118
+    "sha256": "3ec1c43a39e4f6e75417c82f08d99eaebbf90a4a3262d5e4a57d93fb5e93f29f",
+    "bytes": 4425074
   },
   "ground.bin.gz": {
-    "sha256": "4d41a4ec91e008930d72a2a2401f8a6cda4f548cfadd30592ad221dbe86f8dd5",
-    "bytes": 9601662
+    "sha256": "9b54fabe7ef4a96ec6b74730c133ba4f1d9a8b49481f4032e225d2f681bed963",
+    "bytes": 9601646
   },
   "land.bin.gz": {
-    "sha256": "f360ac61214279dc0f9e79d215a8304e6333535d8233afc854949a4098628ffa",
-    "bytes": 37141370
+    "sha256": "3a4b7674826e43b332e630dde1f494335e57cf7cb4f347a5dd4bb42af940434e",
+    "bytes": 37139182
   },
   "houses.bin.gz": {
-    "sha256": "34a9c045c34a2e40f5dedd043c036c6a007d0a04a1b2213c7ebe1f9d58693353",
-    "bytes": 23388735
+    "sha256": "8dbd6c78670443b56d57929a35b80f2845117eaf68f8c4faac620d485497d9a1",
+    "bytes": 23355872
   },
   "roadwork.bin.gz": {
     "sha256": "5ccf913d36c7be99d507848a62f5b5232f7f503d349021ddfd8ee2c81a146d6b",
@@ -44,26 +44,26 @@
     "bytes": 6658656
   },
   "meadow.bin.gz": {
-    "sha256": "e141e7291cea4032ee5e33e22825bc403f33c44c84a75016198861a4a52ee4c9",
-    "bytes": 8988868
+    "sha256": "7479011bb11ac459377d1bd439bd5b78d9c82d939bd780bf6e82549084ef084b",
+    "bytes": 8988867
   },
   "coppice.bin.gz": {
     "sha256": "2901e9372e238332e92e4ab3c62f430f3bb77b6169f7ce9c86d093c34bc44fe2",
     "bytes": 3673351
   },
   "skyfield.bin.gz": {
-    "sha256": "3fcf8a80df7421a03f5c0a141f1b9be758af4c2ee26d0ad27464b6578668da47",
-    "bytes": 16162215,
-    "inputs": "a536e7ac9bc959e7cfbc24066b2909ec4e8004c640cb6f1d51866adefc3121f7",
+    "sha256": "63f325c6fd98c684b28338f1ecfb1871a04cc83b4fbe392506047e9922b2245f",
+    "bytes": 16162277,
+    "inputs": "6d1a7436306c8b8ec337af73718efba714375aefa2fbbb3e156242a4c07bf199",
     "probes": 10321920
   },
   "lamplight.bin.gz": {
-    "sha256": "63d2f711758909e1289fa3693fad47c5dd1f523c45d7351708fb406f9413080f",
-    "bytes": 5578134,
-    "inputs": "a536e7ac9bc959e7cfbc24066b2909ec4e8004c640cb6f1d51866adefc3121f7",
-    "land": "f360ac61214279dc0f9e79d215a8304e6333535d8233afc854949a4098628ffa",
-    "cells": 1730,
-    "lights": 380,
-    "patches": 2634
+    "sha256": "7f9af8767c3a568b6546510cce0ece1af162d8b7806fed90069cc63879fec0e4",
+    "bytes": 5602082,
+    "inputs": "6d1a7436306c8b8ec337af73718efba714375aefa2fbbb3e156242a4c07bf199",
+    "land": "3a4b7674826e43b332e630dde1f494335e57cf7cb4f347a5dd4bb42af940434e",
+    "cells": 1744,
+    "lights": 402,
+    "patches": 2668
   }
 }

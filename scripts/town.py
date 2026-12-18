@@ -223,6 +223,9 @@ def prepare_shops(data,buildings,roadtree):
                 available[(i,j)]=(LineString((a,c)),roadDist)
     shops={}
     for x,z,name,kind in candidates:
+        # Keep the atlas layout stable but don't reassign a replaced sign
+        # to a neighbouring house once its own wall is no longer available.
+        if name=='La Blanche Hermine' and 'batiment.327501' in quartiers.handled():continue
         if name not in uv or not available:continue
         pt=Point(x,z)
         def score(k):

@@ -14,9 +14,10 @@ node scripts/build-baku.mjs market
 node scripts/build-baku.mjs bike
 node scripts/build-baku.mjs escale
 node scripts/build-baku.mjs fourchine
+node scripts/build-baku.mjs anne
 ```
 
-Omit the last argument to build all four. The wrapper prints a fresh directory
+Omit the last argument to build all five. The wrapper prints a fresh directory
 under `qa/tmp`, opens an isolated session with a short local socket path and
 shuts it down afterwards. It leaves tracked assets untouched.
 
@@ -45,6 +46,12 @@ shuts it down afterwards. It leaves tracked assets untouched.
   adopting the JSON. The regular Python bake groups the parts into its
   existing materials and keeps the distant landmark inexpensive.
 
+* **Rue Anne-de-Bretagne.** `build_anne.js` makes four local inspection
+  assemblies for the listed house, crêperie and its terrace. Inspect
+  `maison.png`, `hermine.png`, `lint.json` and `build_anne.js.json` in the
+  fresh staging directory. These were checked with Baku dev-60 (71cf2aa).
+  The full buildings, glass, lettering and ground are assembled in Blender.
+
 ## Adopt reviewed outputs
 
 1. For the market, copy `marche.blend` to `blender_out/marche.blend` and
@@ -63,7 +70,10 @@ shuts it down afterwards. It leaves tracked assets untouched.
    `python scripts/build_quartier.py fourchine` and refresh both lighting
    volumes as above. Inspect the nearest pumps at night and the trolleys
    through the side of each shelter.
-5. Run `npm test`, `npm run verify:fast`, `npm run check:map`, `npm run build`
+5. For Anne-de-Bretagne, copy the reviewed `anne.json` here. Follow the
+   [survey and bake notes](../../docs/anne-de-bretagne.md) to dress the
+   castle bank and regenerate the window reflections.
+6. Run `npm test`, `npm run verify:fast`, `npm run check:map`, `npm run build`
    and `node qa/delivery.mjs dist/assets`. Inspect the WebGPU market and the
    pool entrance on foot, including the fingers around the bag and book,
    the cup as a guest takes a sip, and both sides of the bicycle.
