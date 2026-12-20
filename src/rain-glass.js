@@ -7,7 +7,7 @@ const {clamp,lerp}=T.MathUtils
 const tau=2*Math.PI
 const width=1.68,height=2.2
 const sweepWidth=1024,sweepHeight=768
-const spacing=.004,trail=22
+const spacing=.004,trail=22,pointSize=5
 const population=2640,spares=64
 const cell=.018,stride=Math.ceil(width/cell)+2
 const lipSamples=7
@@ -247,14 +247,16 @@ function runoff(lines){
   m.fragmentNode=profile(varying(local),stroke,shape)
   const mesh=new T.Mesh(geo,m)
   mesh.frustumCulled=false
+  const strokes=centers.array,shapes=sizes.array
   let count=0
   return {
     mesh,
     clear(){count=0},
     mark(x,y,dx,dy,r,power,alpha,bend=0){
       if(r<.00028||alpha<=.001)return
-      centers.setXYZW(count,x,y,dx,dy||.000001)
-      sizes.setXYZW(count++,r,power,alpha,bend)
+      const i=4*count++
+      strokes[i]=x;strokes[i+1]=y;strokes[i+2]=dx;strokes[i+3]=dy||.000001
+      shapes[i]=r;shapes[i+1]=power;shapes[i+2]=alpha;shapes[i+3]=bend
     },
     finish(){
       geo.instanceCount=count
@@ -274,8 +276,14 @@ function flow(p,water){
   if(p.r<=.0022){p.vx=p.vy=0;return}
   const {air,pressure}=water
   const mobility=clamp((p.r-.0022)*235,0,1)
-  const drift=Math.sin(p.seed+p.path*111)+.46*Math.sin(p.seed*3+p.path*287)
-  const release=.68+.32*Math.sin(p.seed*7+p.path*150)
+  // The glass texture is sampled along the path at fixed intervals.
+  // Air pressure and the drop's radius still change between samples.
+  if(p.flowPath!==p.path){
+    p.flowPath=p.path
+    p.drift=Math.sin(p.seed+p.path*111)+.46*Math.sin(p.seed*3+p.path*287)
+    p.release=.68+.32*Math.sin(p.seed*7+p.path*150)
+  }
+  const {drift,release}=p
   const force=mobility*(.22+.78*mobility)*release
   if(p.door){
     const belt=(p.door>0?1.32:1.89)-p.y
@@ -294,6 +302,15 @@ function drained(p){
     p.y<0||p.y>1.01||Math.abs(p.x)>.682
 }
 
+// A point on a filament stops moving as soon as the head passes it.
+// Resolve both blade crossings once, from the rounded chart coordinates
+// actually stored in the trail. Phase and speed remain live on every tick.
+function crossingAge(a,b,p,frequency){
+  if(a>.5||!frequency)return Infinity
+  return Math.min(p>=a?p-a:p-a+1,p>=b?p-b:p-b+1,
+    p+a>=1?p+a-1:p+a,p+b>=1?p+b-1:p+b)/frequency
+}
+
 class Water {
   constructor(map,lines,blades){
     this.crossings=map.image.data
@@ -302,9 +319,9 @@ class Water {
     this.lips=lines.map(poses=>new Float32Array(poses[0].length))
     this.bins=new Int32Array(stride*(Math.ceil(height/cell)+2))
     this.drops=Array.from({length:population+spares},(_,i)=>({
-      door:i<population?i%4<2?0:i%4===2?1:-1:0,tail:new Float32Array(3*trail),
+      door:i<population?i%4<2?0:i%4===2?1:-1:0,tail:new Float32Array(pointSize*trail),
       x:0,y:0,r:0,vx:0,vy:0,lastX:0,lastY:0,path:0,seed:0,age:0,life:0,
-      delay:0,head:0,n:0,bend:0
+      delay:0,head:0,n:0,bend:0,flowPath:NaN,drift:NaN,release:NaN
     }))
   }
   random(){
@@ -314,11 +331,16 @@ class Water {
   wipeAge(x,y){
     if(y>=1||y<0||Math.abs(x)>=.7||!this.blades.frequency)return Infinity
     const i=2*(Math.floor((x/1.4+.5)*sweepWidth)+sweepWidth*Math.floor(y*sweepHeight))
-    const a=this.crossings[i],b=this.crossings[i+1]
-    if(a>.5)return Infinity
-    const p=this.blades.phase
-    return Math.min(p>=a?p-a:p-a+1,p>=b?p-b:p-b+1,
-      p+a>=1?p+a-1:p+a,p+b>=1?p+b-1:p+b)/this.blades.frequency
+    return crossingAge(this.crossings[i],this.crossings[i+1],this.blades.phase,this.blades.frequency)
+  }
+  leave(p,j,x,y){
+    const t=p.tail,o=j*pointSize
+    t[o]=x;t[o+1]=y;t[o+2]=.34+.127*Math.cos(p.path*238+p.seed)
+    if(p.door)return
+    x=t[o];y=t[o+1]
+    if(y>=1||y<0||Math.abs(x)>=.7){t[o+3]=1;return}
+    const i=2*(Math.floor((x/1.4+.5)*sweepWidth)+sweepWidth*Math.floor(y*sweepHeight))
+    t[o+3]=this.crossings[i];t[o+4]=this.crossings[i+1]
   }
   spawn(p,seeded){
     p.x=(this.random()-.5)*(p.door?1.57:1.32)
@@ -326,6 +348,7 @@ class Water {
     p.r=.00135+.0024*this.random()**1.8
     if(this.random()<.117)p.r=.0037+this.random()**2*.00285
     p.seed=this.random()*tau
+    p.flowPath=NaN
     p.bend=.115*Math.sin(p.seed)
     p.path=0;p.n=0;p.head=0
     p.age=seeded?1.9*this.random()+.12:0
@@ -346,8 +369,7 @@ class Water {
           const step=spacing/Math.max(.0001,Math.hypot(p.vx,p.vy))
           p.x-=step*p.vx;p.y-=step*p.vy;p.path-=spacing
           if(drained(p))break
-          p.tail[3*j]=p.x;p.tail[3*j+1]=p.y
-          p.tail[3*j+2]=.34+.127*Math.cos(p.path*238+p.seed)
+          this.leave(p,j,p.x,p.y)
           p.n++
           flow(p,this)
         }
@@ -435,8 +457,7 @@ class Water {
         const distance=Math.sqrt(dx*dx+dy*dy),fraction=spacing/distance
         for(let s=spacing;s<=distance;s+=spacing){
           p.head=(p.head+trail-1)%trail
-          p.tail[3*p.head]=p.lastX;p.tail[3*p.head+1]=p.lastY
-          p.tail[3*p.head+2]=.34+.127*Math.cos(p.path*238+p.seed)
+          this.leave(p,p.head,p.lastX,p.lastY)
           p.lastX+=dx*fraction;p.lastY+=dy*fraction
           p.n=Math.min(trail,p.n+1)
           p.path+=spacing
@@ -479,24 +500,26 @@ class Water {
 
   deposit(field){
     field.clear()
+    const {swept,phase,frequency}=this.blades
     for(const p of this.drops){
       if(p.delay>0)continue
       const fade=Math.min(1,p.age*23,(p.life-p.age)*3,this.amount*3)
       const r=p.r*Math.sqrt(Math.max(0,fade))
       if(r<.0004)continue
       let x=p.x,y=p.y
+      const t=p.tail
+      let index=pointSize*p.head
       for(let j=0;j<p.n;j++){
-        const index=3*((p.head+j)%trail)
-        const u=p.tail[index],v=p.tail[index+1]
-        if(!p.door&&this.wipeAge(u,v)<.055){p.n=j;break}
-        const taper=(1-j/trail)*p.tail[index+2]
+        if(!p.door&&crossingAge(t[index+3],t[index+4],phase,frequency)<.055){p.n=j;break}
+        const u=t[index],v=t[index+1],taper=(1-j/trail)*t[index+2]
         field.mark((x+u)*.5,(y+v)*.5,(x-u)*.5,(y-v)*.5,r*taper,.59,fade*.9)
         x=u;y=v
+        index+=pointSize
+        if(index===pointSize*trail)index=0
       }
       const length=r*.17/Math.sqrt(.0009+p.vx*p.vx+p.vy*p.vy)
       field.mark(p.x,p.y,p.vx*length,p.vy*length-r*.074,r,.93,fade,p.bend)
     }
-    const {swept,phase,frequency}=this.blades
     if(frequency&&this.amount>.01)for(let blade=0;blade<this.lines.length;blade++){
       const poses=this.lines[blade],lip=this.lips[blade]
       const f=swept*(poses.length-1),k=Math.min(poses.length-2,Math.floor(f))

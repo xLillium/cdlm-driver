@@ -9,7 +9,7 @@ import {STREET_LAYER,CAPTURE_LAYER} from './survey.js'
 // A switch to a new render target, material, GPU allocation or planting
 // district must prepare the complete draw again.
 export class SiteState {
-  reusable(mesh,target,shadow,disposed,distant){
+  reusable(mesh,target,shadow,disposed,distant,portal){
     const m=mesh.material
     const index=mesh.geometry.index?.version
     const matrices=mesh.instanceMatrix?.version
@@ -17,12 +17,12 @@ export class SiteState {
     const {color,roughness,emissiveIntensity}=m
     const wet=m.userData.wet?.value
     if(this.ready&&this.target===target&&this.shadow===shadow&&this.distant===distant&&this.disposed===disposed&&
-      this.index===index&&this.matrices===matrices&&this.dyes===dyes&&
+      this.index===index&&this.matrices===matrices&&this.dyes===dyes&&this.portal===portal&&
       this.material===m&&this.version===m.version&&this.roughness===roughness&&
       this.emission===emissiveIntensity&&this.wet===wet&&
       this.r===color?.r&&this.g===color?.g&&this.b===color?.b)return true
     this.target=target;this.shadow=shadow;this.distant=distant;this.disposed=disposed
-    this.index=index;this.matrices=matrices;this.dyes=dyes
+    this.index=index;this.matrices=matrices;this.dyes=dyes;this.portal=portal
     this.material=m;this.version=m.version;this.roughness=roughness
     this.emission=emissiveIntensity;this.wet=wet
     this.r=color?.r;this.g=color?.g;this.b=color?.b
@@ -156,10 +156,28 @@ export function siteBindings(stage){
   // Their camera uniforms remain live. SiteState checks the shared
   // index version before reusing a packed street selection.
   for(const mesh of stage.practicals?.clustered?.depthGroup?.children??[])fixed.add(mesh)
-  for(const part of stage.woodland.parts)fixed.add(part)
+  // The coverage and colour draws share instance streams. The banks
+  // refresh the root and clearance in lockstep with the matrices.
+  for(const part of stage.woodland.parts){
+    fixed.add(part)
+    if(part.canopyDepth)fixed.add(part.canopyDepth)
+  }
+  for(const part of stage.landscape?.meshes??[])fixed.add(part)
   for(const part of stage.plants?.meshes??[])fixed.add(part)
+  if(renderer.backend?.isWebGPUBackend){
+    // House trim changes only at cell boundaries, and reports dirty
+    // instance matrices when it moves. The weather lives in renderGroup.
+    for(const part of stage.residential?.meshes??[])fixed.add(part)
+    for(const part of stage.streetscape?.meshes??[])fixed.add(part)
+  }
   stage.parking?.root.traverse(o=>{if(o.isInstancedMesh)fixed.add(o)})
   const states=new WeakMap()
+  // Windows can be part of a static survey, yet reflect two rotating
+  // cloud textures and the live paint probes. Their local bindings change
+  // without a material or mesh version change. Check the actual pass once
+  // so an untextured shadow of the same façade is still eligible for reuse.
+  const clouds=new Set(stage.optics.atmosphere.maps.map(t=>t.texture))
+  const reflectsSky=group=>group.bindings.some(binding=>clouds.has(binding.textureNode?.value))
   if(nodes.nodeFrame?.updateMap instanceof WeakMap&&typeof nodes.updateForRender==='function'){
     updateFixed(nodes,states,new ViewFields(stage.scene.fog,sun.shadow))
   }
@@ -172,9 +190,15 @@ export function siteBindings(stage){
         capture&&(ro.camera===stage.rearEye||ro.camera===stage.water.image.eye||
           ro.camera===stage.splits?.far.shadow.camera))){
       let state=states.get(ro)
-      if(!state)states.set(ro,state=new SiteState())
+      if(state===undefined){
+        state=ro.getBindings().some(reflectsSky)?null:new SiteState()
+        states.set(ro,state)
+      }
+      if(!state)return check.call(this,ro)
       const shadow=sun.shadow.map?.depthTexture
-      state.shared=state.reusable(mesh,renderer.getRenderTarget(),shadow,ro._geometries.attributes.disposeVersion,stage.splits?.far.shadow.map?.depthTexture)
+      // Only the wet street shaders read the nearest shelter's clip volume.
+      const portal=mesh.material.rainFilm?stage.shower.portalVersion:0
+      state.shared=state.reusable(mesh,renderer.getRenderTarget(),shadow,ro._geometries.attributes.disposeVersion,stage.splits?.far.shadow.map?.depthTexture,portal)
       if(state.shared){
         this.getNodeFrameForRender(ro)
         return RenderObjectRefreshType.SHARED

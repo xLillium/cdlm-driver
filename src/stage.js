@@ -1,4 +1,6 @@
 import {FrameBudget,REGION} from './frame-budget.js'
+import {surveyCache} from './survey-cache.js'
+import {launchWorker} from './launch-workers.js'
 import sites from './landmarks.json'
 import {poolWater} from './piscine.js'
 import * as T from 'three/webgpu'
@@ -27,6 +29,7 @@ import {SUN_LAYER,alignSun,prepareLandmark,solarCasters} from './shadows.js'
 import {STREET_LAYER,SurveySurface,SurveyRegion,assembleSurvey} from './survey.js'
 import {assembleArchitecture,assembleDetails} from './architecture.js'
 import {renderStorage} from './render-storage.js'
+import {prefetchPipelines} from './webgpu-warmup.js'
 import {PassingLights} from './passing-lights.js'
 import {streetLights} from './lamplight.js'
 import {lightField,Skylight} from './skylight.js'
@@ -34,9 +37,10 @@ import {StreetVisibility} from './visibility.js'
 import {Coachwork} from './coachwork.js'
 import {windscreenReflection} from './dash-reflection.js'
 import {reflectionOptions} from './vehicle-reflections.js'
-import {reflectionGeometry} from './reflection-geometry.js'
-import {solarSurvey} from './solar-survey.js'
+import {prepareReflections} from './reflection-job.js'
+import {prepareSolar,solarSurvey} from './solar-survey.js'
 import {installRuns} from './ranges.js'
+import {moistureInput} from './valley-raster.js'
 import {WetStreet} from './wet-street.js'
 import {heritageCraft} from './heritage-craft.js'
 import {surveyCommerce,tailorCanvas} from './commerce-craft.js'
@@ -48,7 +52,7 @@ import {Optics} from './optics.js'
 async function rasterize(job=null){
   let worker
   try{
-    worker=new Worker(new URL('./raster-worker.js',import.meta.url),{type:'module'})
+    worker=launchWorker('raster-worker')
     return await new Promise((resolve,reject)=>{
       worker.onerror=e=>{e.preventDefault();reject(e.error||Error(e.message))}
       worker.onmessageerror=reject
@@ -114,6 +118,7 @@ export class Stage {
     this.transport=transportOptions(this.backend,this.renderer)
     this.reflections=reflectionOptions(this.backend)
     renderStorage(this.renderer.backend)
+    if(this.backend==='WebGPU')this.finishPrefetch=prefetchPipelines(this)
     // Keep shader-written log depth on implementations without clip control.
     // Reversed 32-bit floating depth lets the GPU reject hidden fragments
     // before shading, even with the near cockpit glass and distant hills.
@@ -136,6 +141,7 @@ export class Stage {
     this.optics=new Optics(this,volume,this.sunVector)
     this.ambientGain=uniform(.80).setGroup(renderGroup)
     if(this.backend==='WebGPU'){
+      this.fittings=surveyCache(import.meta.url)
       const [{SkyIBL}]=await Promise.all([import('./sky-ibl.js'),this.optics.prepare()])
       this.rasterJob=rasterize()
       // The colour script still meters the bounce and small proxy captures.
@@ -152,10 +158,32 @@ export class Stage {
       this.scene.environmentNode=pmremTexture(sky).mul(this.ambientGain)
     }
   }
-  async palette(net){
+  // The palette, secondary archives and lighting volumes used to wait for
+  // vehicle decoding, network construction and every traffic rig. Only
+  // their installation needs the live renderer and road network.
+  preloadWorld(map,early){
+    const start=(key,job)=>{
+      early[key]=job
+      job.catch(()=>{}) // observed immediately, rethrown at the consumer
+    }
+    for(const file of ['roadwork','valley','railway','autoroute','enclosures']){
+      if(file==='autoroute'&&!map.highwayScene||file==='enclosures'&&!map.enclosures)continue
+      start(file,compressed(file+'.bin'))
+    }
+    start('skyfield',compressed('skyfield.bin',false,'map/'))
+    start('lamplight',compressed('lamplight.bin',false,'map/'))
+    start('paint',compressed('vernis.bin',false,'textures/'))
+    start('materials',materials(!!map.enclosures))
+    start('water',waterResources())
+    start('woodland',Woodland.resources())
+    if(map.enclosures)start('planting',Planting.resources())
+    early.places=this.preloadLandmarks(map)
+  }
+  async palette(net,early={}){
     const [palette,water,field,lamps,paint]=await Promise.all([
-      materials(!!net.map.enclosures),waterResources(),lightField(net),streetLights(this.backend==='WebGPU'?this.optics.night:null),
-      this.player&&compressed('vernis.bin',false,'textures/')
+      early.materials??materials(!!net.map.enclosures),early.water??waterResources(),lightField(net,early.skyfield),
+      streetLights(this.backend==='WebGPU'?this.optics.night:null,early.lamplight),
+      this.player&&(early.paint??compressed('vernis.bin',false,'textures/'))
     ])
     this.mats=palette
     this.water=new Loire(this,net,water)
@@ -204,7 +232,11 @@ export class Stage {
         deadline=performance.now()+120
       }
     }
-    const palette=this.palette(net)
+    const palette=this.palette(net,early)
+    // Let the raster worker read the three views of the terrain buffer
+    // while the GLBs arrive. Only the two water levels are needed from
+    // the manifest. Keep the network's live buffer on the main thread.
+    const moisture=this.optics.ValleyMist&&rasterize({terrain:moistureInput(net)})
     const sky=this.skyIBL&&this.renderer.compileComputeAsync(this.skyIBL.passes)
     const heights=this.skyIBL&&palette.then(mats=>{
       const maps=['paving','calade','oldPaving','kerb'].map(key=>{
@@ -238,14 +270,15 @@ export class Stage {
         import('./town-craft.js'),import('./residential-craft.js'),import('./landscape-craft.js'),
         import('./chimney-smoke.js')
       ]):null,
-      this.plants&&load('enclosures'),this.plants?.init(),
+      this.plants&&load('enclosures'),this.plants?.init(early.planting),
       net.map.highwayScene&&load('autoroute'),
       ...places.map(async({site,model})=>{
         await this.landmark(site,await model)
         progress?.(18+Math.round(++assembled/places.length*5),'Setting the château and bridge in place')
       }),
-      load('land'),load('roadwork'),load('houses'),load('valley'),load('railway'),this.woodland.init(),contacts,sky,heights
+      load('land'),load('roadwork'),load('houses'),load('valley'),load('railway'),this.woodland.init(early.woodland),contacts,sky,heights,moisture
     ])
+    if(moisture)this.optics.moisture=(await moisture).moisture
     // Both the ground material and the tree batches now exist. Register
     // the grass before the river, mirrors and site bindings take their lists.
     let commerce
@@ -289,7 +322,7 @@ export class Stage {
       this.rasters=this.rasterJob=null
     }
     await pause(35,'Mapping reflections')
-    const proxies=this.resident&&this.player?await reflectionGeometry(this,slice(36,'Mapping reflections')):null
+    const reflections=this.resident&&this.player?prepareReflections(this):null
     await pause(38,'Joining streets and façades')
     this.surfaces=assembleSurvey(this.survey,this.batches)
     await pause(41,'Fitting windows and stonework')
@@ -304,8 +337,11 @@ export class Stage {
     this.details=assembleDetails(this.survey,this.landmarks,this.inspectDetails==='details',commerce)
     this.practicals?.dress(this)
     heritage?.bake()
+    this.fittings?.close()
+    this.fittings=null
     releaseLandmarkCache()
     await pause(45,'Tracing sightlines')
+    const solar=this.backend==='WebGPU'&&this.resident&&this.sunSurvey!=='off'?prepareSolar(this):null
     this.visibility=new StreetVisibility(this,null,slice(46,'Tracing sightlines'))
     await this.visibility.ready
     // Mirror, river and street select different triangles but can all
@@ -318,10 +354,10 @@ export class Stage {
     this.resident=this.resident&&installRuns(this.renderer.backend,resident)
     if(this.resident)this.practicals?.clustered.occluders(resident)
     await pause(48,'Casting shadows')
-    if(this.resident&&this.sunSurvey!=='off')this.solar=await solarSurvey(this,this.sunSurvey==='inspect',slice(48,'Casting shadows'))
+    if(this.resident&&this.sunSurvey!=='off')this.solar=await solarSurvey(this,this.sunSurvey==='inspect',slice(48,'Casting shadows'),await solar)
     await pause(49,'Locating the shadow casters')
     this.region=new SurveyRegion(this.surfaces,this.solar?.combined)
-    if(this.resident&&proxies)this.coach=new Coachwork(this,proxies)
+    if(this.resident&&reflections)this.coach=new Coachwork(this,await reflections(slice(49,'Mapping reflections')))
     if(this.coach&&this.reflections.dash)this.screenReflection=windscreenReflection(this)
     await pause(50,'Polishing the bodywork')
     if(this.backend==='WebGPU')this.player?.installRiveCraft?.(this)
@@ -494,6 +530,10 @@ export class Stage {
       // graph, including forced reflection captures for timestamp queries.
       this.budget.begin(false)
     }
+    // The rear view is the last operation after posing every actor. Its
+    // renderer has already walked the entire scene, even hidden objects.
+    // Never carry this across a tick or a replay of a completed frame.
+    const posed=this.inFrame&&this.mirrorFrame===this.frame
     this.inFrame=false
     this.coach?.update()
     this.water.update()
@@ -501,7 +541,21 @@ export class Stage {
       this.mirrorFrame===this.frame||this.water.image.frame===this.frame||this.coach?.captureFrame===this.frame)
     this.visibility?.update(this.camera)
     this.practicals?.clustered.update()
-    this.optics.render()
+    // Both solar cameras are nested in the colour pass. All three see
+    // exactly the same poses. Resolve the world matrices once after the
+    // auxiliary cameras have restored the scene, including the player rig.
+    const scene=this.scene
+    if(this.backend!=='WebGPU'||!scene.matrixWorldAutoUpdate)return this.optics.render()
+    if(!posed)scene.updateMatrixWorld()
+    scene.matrixWorldAutoUpdate=false
+    const shadow=this.sun.shadow,refresh=shadow.autoUpdate
+    try{
+      if(this.splits?.contact.reuse(this))shadow.autoUpdate=false
+      this.optics.render()
+    }finally{
+      shadow.autoUpdate=refresh
+      scene.matrixWorldAutoUpdate=true
+    }
   }
   get stats(){
     const i=this.renderer.info

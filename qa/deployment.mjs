@@ -8,7 +8,7 @@ const root=env.QA_ROOT||'dist'
 const edition=env.QA_TAG||'v'+JSON.parse(readFileSync('package.json','utf8')).version
 const keys=env.QA_STILLS?.split(' ').filter(Boolean)??[]
 const hash=b=>createHash('sha256').update(b).digest('hex')
-const files=readdirSync(join(root,'assets')).filter(n=>/^(index-|processor-|contact-worker-).*\.(js|css)$/.test(n)).map(n=>'assets/'+n)
+const files=readdirSync(join(root,'assets')).filter(n=>/^(index-|processor-).*\.(js|css)$/.test(n)).map(n=>'assets/'+n)
 const browser=await chromium.launch({channel:'chromium',headless:true,args:[
   '--enable-gpu','--enable-unsafe-webgpu','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
 const page=await browser.newPage({viewport:{width:1920,height:1080}})
@@ -20,7 +20,9 @@ if(compatibility){
  await page.addInitScript(()=>Object.defineProperty(navigator,'gpu',{value:undefined}))
 }
 const errors=[],warnings=[],bad=[],seen=[],events=[],workers=[]
-page.on('worker',worker=>workers.push(new URL(worker.url()).pathname.slice(1)))
+page.on('worker',worker=>{
+  worker.evaluate(()=>self.name).then(name=>workers.push(name||worker.url()),()=>{})
+})
 page.on('pageerror',err=>errors.push(err.message))
 page.on('console',m=>{if(m.type()==='error')errors.push(m.text()); if(m.type()==='warning')warnings.push(m.text())})
 page.on('response',p=>{
@@ -71,12 +73,16 @@ try{
  await page.evaluate(()=>window.__THREE_GAME_TEST_HOOKS__.setState('at1466nightclean'))
  await page.screenshot({path:out+'/gambetta.jpg',quality:92})
  await page.keyboard.press('Escape')
- for(const f of ['textures/logis.webp','textures/reflets.webp','assets/Rive37.glb','map/world.json.gz','map/lamplight.bin.gz','map/skyfield.bin.gz','textures/vernis.bin.gz','arrival/quai.webp']){
+ const grids=['lamplight','skyfield','ground'].map(name=>'map/'+name+'.bin.grid.gz')
+ for(const name of ['land','houses','roadwork'])grids.push('map/'+name+'.bin.tiles.gz')
+ if(start.backend==='WebGPU')grids.push('map/fittings.bin.gz')
+ const manifest=start.backend==='WebGPU'?'map/world.trees.gz':'map/world.json.gz'
+ for(const f of ['textures/logis.webp','textures/reflets.webp','assets/Rive37.glb.gz',manifest,...grids,'textures/vernis.bin.gz','arrival/quai.webp']){
   assert.ok(seen.includes(f),f+' not served')
  }
+ for(const name of ['contact-worker','survey-worker','raster-worker'])assert.ok(workers.includes(name),name+' not started')
  for(const f of files){
   if(f.startsWith('assets/index-'))assert.ok(seen.includes(f),f+' not served')
-  if(f.startsWith('assets/contact-worker-'))assert.ok(workers.includes(f),f+' not started')
   const response=await page.request.get(url+f)
   assert.equal(response.status(),200)
   assert.equal(hash(await response.body()),hash(readFileSync(join(root,f))),f)

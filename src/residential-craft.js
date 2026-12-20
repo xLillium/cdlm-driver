@@ -248,8 +248,8 @@ const kits={
 // One instance stream per section, shared between the driver and the sun.
 // The map is immutable. Repack only when crossing a 16 m cell boundary,
 // with a capacity computed from the actual densest neighbourhood.
-function catalogue(stage,material){
-  const groups=new Map(),cell=16
+function catalogue(stage,material,groups=new Map()){
+  const cell=16
   const key=(x,z)=>floor(x/cell)+65536*floor(z/cell)
   const matrix=new T.Matrix4()
   function put(name,p,x,y,z){
@@ -270,7 +270,7 @@ function catalogue(stage,material){
         if(x*x+z*z<=radius*radius)offsets.push(x+65536*z)
       let capacity=0
       for(const [id,row] of group){
-        group.set(id,new Float32Array(row))
+        if(!(row instanceof Float32Array))group.set(id,new Float32Array(row))
         for(const q of offsets){
           const n=(counts.get(id+q)??0)+row.length/16
           counts.set(id+q,n);capacity=max(capacity,n)
@@ -286,7 +286,7 @@ function catalogue(stage,material){
       streams.push({mesh,group,offsets})
     }
     let previous
-    return {update(eye){
+    return {meshes:streams.map(({mesh})=>mesh),update(eye){
       const id=key(eye.x,eye.z)
       if(id===previous)return
       previous=id
@@ -305,7 +305,7 @@ function catalogue(stage,material){
       }
     }}
   }
-  return {put,install}
+  return {put,install,groups}
 }
 
 const point=(p,i)=>new V().fromArray(p,i)
@@ -913,10 +913,10 @@ export function plotClearance(stage,net,cache=new WeakMap()){
 // The inset sill is a separate Wall.block, 165 mm from the render and
 // 142 mm beyond the door card. Recover it from the triangles so an
 // untrimmed entrance can also have a landing flush against the wall.
-export function frontGardens(stage,net,s,put,gates,yieldFrame){
-  return surveySteps(gardenSteps(stage,net,s,put,gates),yieldFrame)
+export function frontGardens(stage,net,s,put,gates,yieldFrame,shrubs){
+  return surveySteps(gardenSteps(stage,net,s,put,gates,shrubs),yieldFrame)
 }
-function* gardenSteps(stage,net,s,put,gates){
+function* gardenSteps(stage,net,s,put,gates,shrubs){
   let count=0
   const fit=plotClearance(stage,net,s.cache),thresholds=new Grid(3),doors=new Grid(4)
   const stats={stoops:0,treads:0,postboxes:0,shrubs:0}
@@ -1017,7 +1017,9 @@ function* gardenSteps(stage,net,s,put,gates){
     const c=box.getCenter(new V()),span=box.getSize(new V()).multiplyScalar(.5)
     if(!fit.clear(c,new V(1,0,0),new V(0,0,1),span.x,span.z,box.min.y,box.max.y,.41))return
     fit.reserve()
-    stage.plants.add(shape,m,new T.Color(.76,.87,.64).multiplyScalar(.88+.21*rng()))
+    const color=new T.Color(.76,.87,.64).multiplyScalar(.88+.21*rng())
+    stage.plants.add(shape,m,color)
+    shrubs?.push([shape,m.elements,color.toArray()])
     stats.shrubs++
   }
   for(const w of gardens)for(const sign of [-1,1])if(rng()<.43)
@@ -1035,11 +1037,7 @@ function* gardenSteps(stage,net,s,put,gates){
   return {stats,plots:fit.reserved}
 }
 
-export async function dressResidential(stage,net,seams,yieldFrame){
-  const sheet=trimSheet(stage.rasters.trim),s=survey(stage,net)
-  const {put,install}=catalogue(stage,finish(stage,sheet,'taille'))
-  await yieldFrame()
-  mouldings(s)
+async function fittings(stage,net,seams,yieldFrame,s,put,shrubs){
   for(const {pos:p,dormers} of s.parts('houses / detail'))for(const id of dormers??[]){
     const w=wall(point(p,id*3+9),point(p,id*3+6))
     put('lucarne',move(w.at(w.length*.5),w.n,-.59),w.u,up,w.n)
@@ -1055,7 +1053,23 @@ export async function dressResidential(stage,net,seams,yieldFrame){
   await yieldFrame()
   const gates=boundaries(s,put)
   await yieldFrame()
-  const plots=await frontGardens(stage,net,s,put,gates,yieldFrame)
+  return frontGardens(stage,net,s,put,gates,yieldFrame,shrubs)
+}
+
+export async function dressResidential(stage,net,seams,yieldFrame){
+  const sheet=trimSheet(stage.rasters.trim),s=survey(stage,net)
+  const saved=stage.fittings?.get('houses')
+  const {put,install,groups}=catalogue(stage,finish(stage,sheet,'taille'),saved?.groups)
+  await yieldFrame()
+  // These two passes edit the source UVs and indices even on a cache hit.
+  mouldings(s)
+  const shrubs=[]
+  let plots
+  if(saved){
+    for(const [shape,matrix,color] of saved.shrubs)
+      stage.plants.add(shape,new T.Matrix4().fromArray(matrix),new T.Color().fromArray(color))
+    plots={stats:saved.stats,plots:Object.assign(new Grid(),saved.plots)}
+  }else plots=await fittings(stage,net,seams,yieldFrame,s,put,shrubs)
   await yieldFrame()
   for(const key of ['fretwork','gutter','capping']){
     const source=stage.mats[key]
@@ -1064,5 +1078,7 @@ export async function dressResidential(stage,net,seams,yieldFrame){
     stage.mats[key]=m
     for(const {obj} of stage.batches)if(obj.material===source)obj.material=m
   }
-  return {...install(),...plots}
+  const streams=install()
+  if(!saved)stage.fittings?.put('houses',{groups,shrubs,...plots})
+  return {...streams,...plots}
 }

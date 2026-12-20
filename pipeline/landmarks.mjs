@@ -4,7 +4,16 @@
 import {createHash} from 'node:crypto'
 import {readFileSync,readdirSync,statSync,writeFileSync,mkdirSync} from 'node:fs'
 import {join,resolve} from 'node:path'
+import {gzipSync,gunzipSync} from 'node:zlib'
 import {MeshoptEncoder} from 'meshoptimizer'
+import {surveyFiles} from '../src/survey-codec.js'
+import {packWorld} from './world.mjs'
+import {packSurvey} from './survey.mjs'
+import {fieldFiles} from '../src/field-codec.js'
+import {packField} from './fields.mjs'
+import {fittingRevision} from './fittings.mjs'
+
+export {packSurvey}
 
 const magic=0x46546c67,JSON_CHUNK=0x4e4f534a,BIN_CHUNK=0x004e4942
 const compression='EXT_meshopt_compression'
@@ -35,7 +44,7 @@ function container(doc,parts,length){
   return out
 }
 
-export function packLandmark(bytes,images){
+export function packLandmark(bytes,images,wire=false){
   const {doc,bin}=parseGlb(bytes)
   const extract=v=>bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength)
   if(doc.buffers.length!==1||doc.extensionsRequired?.length)throw Error('Expected an uncompressed landmark export')
@@ -49,6 +58,12 @@ export function packLandmark(bytes,images){
     if(!images.has(img.uri))images.set(img.uri,Buffer.from(data))
   }
   const parts=[],views=[]
+  // The standalone models favour a compact binary. Inside a gzip stream
+  // repeated normals, UVs and paint compress better in their original
+  // form. Keep meshopt for the long position and index sequences. glTF
+  // permits both encodings in the same model.
+  const positions=new Set()
+  if(wire)for(const mesh of doc.meshes)for(const p of mesh.primitives)positions.add(doc.accessors[p.attributes.POSITION])
   let length=0,raw=0
   for(const a of doc.accessors){
     const src=doc.bufferViews[a.bufferView]
@@ -57,6 +72,13 @@ export function packLandmark(bytes,images){
     // INDICES also preserves the first vertex of each triangle. The more
     // compact triangle codec may cyclically rotate the three indices.
     const mode=src.target===34963?'INDICES':'ATTRIBUTES'
+    if(wire&&mode==='ATTRIBUTES'&&!positions.has(a)){
+      parts.push(extract(src))
+      a.bufferView=views.length
+      views.push({...src,buffer:0,byteOffset:length})
+      length+=align(src.byteLength)
+      continue
+    }
     const coded=MeshoptEncoder.encodeGltfBuffer(extract(src),a.count,stride,mode)
     a.bufferView=views.length
     views.push({...src,buffer:1,byteOffset:raw,extensions:{
@@ -92,7 +114,8 @@ export function landmarkDelivery(){
           revisions[path]=createHash('sha256').update(readFileSync(join(root,path))).digest('hex').slice(0,16)
         }
       }
-      return {define:{__STREET_ASSETS__:JSON.stringify(revisions)}}
+      return {define:{__STREET_ASSETS__:JSON.stringify(revisions),
+        __FITTING_REVISION__:JSON.stringify(fittingRevision(config.root??'.'))}}
     },
     configResolved(config){source=join(config.publicDir,'assets')},
     async configureServer(server){
@@ -146,6 +169,45 @@ export function landmarkDelivery(){
       }
       const mb=n=>(n/1e6).toFixed(1)+' MB'
       this.info(count+' landmark GLBs and '+images.size+' shared maps. '+mb(original)+' to '+mb(delivered))
+      // Meshopt deliberately leaves repeated runs for a general compressor.
+      // Most static hosts do not negotiate compression for model/gltf-binary.
+      // Keep the standalone GLBs for tooling and emit portable wire archives.
+      let raw=0,wire=0
+      for(const file of readdirSync(source).filter(s=>s.endsWith('.glb'))){
+        const bytes=model.test(file)?packLandmark(readFileSync(join(source,file)),images,true):readFileSync(join(dest,file))
+        const archive=gzipSync(bytes,{level:6})
+        writeFileSync(join(dest,file+'.gz'),archive)
+        raw+=bytes.length
+        wire+=archive.length
+      }
+      this.info('GLB transfers (all vehicles and sites): '+mb(raw)+' to '+mb(wire))
+      // Use a new URL for the planar survey codec so a cached mesh-only
+      // archive cannot be mistaken for the new layout.
+      raw=wire=0
+      for(const name of surveyFiles){
+        const path=join(resolve(dir,'map'),name+'.bin')
+        const original=readFileSync(path+'.gz')
+        const archive=gzipSync(packSurvey(gunzipSync(original)),{level:6})
+        writeFileSync(path+'.tiles.gz',archive)
+        raw+=original.length
+        wire+=archive.length
+      }
+      this.info('Survey transfers: '+mb(raw)+' to '+mb(wire))
+      const map=resolve(dir,'map')
+      const world=gunzipSync(readFileSync(join(map,'world.json.gz')))
+      const {extent,trees}=JSON.parse(world)
+      writeFileSync(join(map,'world.trees.gz'),gzipSync(packWorld(world,trees),{level:6}))
+      raw=wire=0
+      for(const name of fieldFiles){
+        const path=join(map,name+'.bin')
+        const original=readFileSync(path+'.gz')
+        const width=name==='ground'?(extent[2]-extent[0])/2:0
+        const archive=gzipSync(packField(gunzipSync(original),width),{level:6})
+        writeFileSync(path+'.grid.gz',archive)
+        raw+=original.length
+        wire+=archive.length
+      }
+      this.info('Terrain and light transfers: '+mb(raw)+' to '+mb(wire))
     }
   }
 }

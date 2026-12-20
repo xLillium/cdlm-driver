@@ -79,6 +79,31 @@ function penumbra(light){
   })
 }
 
+// On fast panels let the nearest map cover one additional short tick
+// under load. Keep the matrix and depth together. A sunny car has a
+// sharp contact edge, so use a tighter displacement limit in daylight.
+export class ContactShadow {
+  origin=new Vector3()
+  light=new Vector3()
+  time=-Infinity
+  reuse(stage){
+    const {budget,sun,sunVector,focus,time,frame}=stage
+    const elapsed=time-this.time
+    const reach=stage.hour>.9?.18:.048
+    if(budget.live&&stage.fastDrive&&stage.optics.sceneScale<1&&
+       !stage.splits.far.shadow.autoUpdate&&sun.shadow.autoUpdate&&!sun.shadow.needsUpdate&&
+       frame===this.frame+1&&this.map&&this.map===sun.shadow.map?.depthTexture&&
+       elapsed>0&&elapsed<.012&&this.origin.distanceToSquared(focus)<reach*reach&&
+       this.light.distanceToSquared(sunVector)<1e-8)return true
+    this.origin.copy(focus)
+    this.light.copy(sunVector)
+    this.map=sun.shadow.map?.depthTexture
+    this.frame=frame
+    this.time=time
+    return false
+  }
+}
+
 // A second depth camera, not a second diffuse light. Snap each cascade to
 // its own light-space texels. Render the overlap only on receivers in the
 // transition region. Both use the same caster lists and moving sun vector.
@@ -118,14 +143,14 @@ export function sunSplits(stage){
     if(!builder.material.alphaTest&&!builder.material.alphaToCoverage)stage.canopy?.shade(result,r2)
     return result
   })()
-  return {far,focus,update(dir,point,capture=false){
+  return {far,focus,contact:new ContactShadow(),update(dir,point,capture=false){
     focus.value.copy(point)
-    // Only the distant map may be reused. Keep its matrix and depth together.
+    // Keep the distant matrix and depth together.
     // Invalidate on a cut, weather scrub or an animation reset even at rest.
     const elapsed=stage.time-last
     const {budget}=stage
     // At 314 m the outer map has an 18 m guard band beyond the last
-    // shaded receiver. Keep the 46 m contact cascade live every frame.
+    // shaded receiver. The 46 m contact cascade has its own motion limits.
     // In a wet moonlit scene the distant penumbra is much fainter.
     // Allow one more 60 Hz tick there. Motion and sun changes still
     // invalidate this map at the same spatial thresholds.

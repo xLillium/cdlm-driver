@@ -10,7 +10,7 @@ import {STREET_LAYER,CAPTURE_LAYER} from '../src/survey.js'
 import {Practicals} from '../src/night-craft.js'
 import {ClusteredLights,active,clusterIndex,lightCandidates} from '../src/clustered-lights.js'
 import {formFactor,ggxFit} from '../src/ltc-lights.js'
-import {appendShadows,blockers,blocked,sector} from '../src/practical-shadows.js'
+import {appendShadows,blockerGrid,blockers,blocked,sector} from '../src/practical-shadows.js'
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url))
 
@@ -51,6 +51,13 @@ test('the town survey follows real glass, poster and luminaire primitives',async
   const town=new Practicals(stage,world)
   for(const q of sites)town.survey(site(q))
   const {lights,walls,screens}=town.sources
+  const faces=[...screens,...walls],index=blockerGrid(lights,faces)
+  for(const light of lights){
+    const full=[],local=[]
+    appendShadows(full,light,faces)
+    appendShadows(local,light,index.at(light.p.x,light.p.z))
+    assert.deepEqual(local,full,light.site+' shadow sectors')
+  }
   const match=(name,role)=>lights.filter(l=>l.site===name&&(l.role??l.kind)===role)
   const glass=match('fringale','conservatory')
   assert.equal(glass.length,2)

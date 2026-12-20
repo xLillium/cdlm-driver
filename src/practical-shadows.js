@@ -1,3 +1,5 @@
+import {Grid} from './math.js'
+
 // Stationary emitters and occluders. Index only the faces subtended by
 // each angular interval. This is a conservative broad phase, not a sampled
 // depth map: the fragment still intersects the finite faces in metres.
@@ -49,11 +51,27 @@ function nearest({kind,p,n,w,h,radius,crossfall=0,grade=0}){
   return Math.max(0,Math.hypot(x,y,z)-.003)**2
 }
 
+const reach=b=>(b.radius??b.w*.5)+(b.kind==='roof'||b.kind==='chassis'?b.h*.5:0)
+
+// A lamp only tests the faces whose conservative footprint overlaps its
+// cell. Insert each face once per covered cell, in source order. The
+// existing exact test below still decides membership for each sector.
+export function blockerGrid(lights,faces){
+  let maxRange=0
+  for(const light of lights)maxRange=Math.max(maxRange,light.range)
+  const grid=new Grid(48)
+  for(const b of faces){
+    const r=reach(b)+maxRange+.001
+    grid.rect(b.p.x,b.p.z,b.p.x,b.p.z,b,r)
+  }
+  return grid
+}
+
 export function blockers(light,walls,used){
   const bins=Array.from({length:sectors},()=>[])
   const {p,range,n}=light
   for(const b of walls){
-    const broad=range+(b.radius??b.w*.5)+(['roof','chassis'].includes(b.kind)?b.h*.5:0)
+    const broad=range+reach(b)
     if(Math.abs(b.p.x-p.x)>broad||Math.abs(b.p.z-p.z)>broad)continue
     const q=b.p.clone().sub(p)
     if(b.kind==='wall'||b.kind==='shutter'){

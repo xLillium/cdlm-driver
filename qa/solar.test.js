@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {solarSurvey,weldDepth} from '../src/solar-survey.js'
+import {prepareSolar,solarSurvey,weldDepth} from '../src/solar-survey.js'
 import {depthMesh,boundSurveyMesh,SUN_LAYER} from '../src/shadows.js'
 import {SurveySurface} from '../src/survey.js'
 
@@ -91,4 +91,45 @@ test('cross-street shadow group follows independent LOD, frustum and cast flags'
   batch.enable(true)
   assert.equal(a.mesh.parent,null)
   assert.equal(whole.visible,true)
+})
+
+test('parallel caster preparation and a worker failure retain identical depth streams',async t=>{
+  const Worker=globalThis.Worker
+  t.after(()=>{if(Worker)globalThis.Worker=Worker;else delete globalThis.Worker})
+  const world=()=>{
+    const survey=new T.Group()
+    const landmarks=[]
+    for(let i=0;i<6;i++){
+      const high=new T.Group()
+      const mesh=depthMesh(new T.BoxGeometry(1,2,3).translate(8*i,55,0),'Wall')
+      high.position.z=i%2?34:-25
+      high.add(mesh);survey.add(high)
+      high.updateMatrixWorld(true)
+      boundSurveyMesh(mesh)
+      landmarks.push({high})
+    }
+    return {survey,landmarks,surfaces:[]}
+  }
+  const reference=solarSurvey(world()).combined
+  assert.equal(reference.length,2)
+  let closed=0
+  for(const fail of [false,true]){
+    globalThis.Worker=class {
+      postMessage(data,transfer){
+        const batch=structuredClone(data,{transfer})
+        if(fail)this.onerror({preventDefault(){}})
+        else this.onmessage({data:batch.map(weldDepth)})
+      }
+      terminate(){closed++}
+    }
+    const stage=world(),prepared=await prepareSolar(stage)
+    assert.equal(!!prepared.batches,!fail)
+    const result=await solarSurvey(stage,false,async()=>{},prepared)
+    for(const [i,{geometry:g}] of result.combined.entries()){
+      const target=reference[i].geometry
+      assert.deepEqual(g.index.array,target.index.array)
+      assert.deepEqual(g.attributes.position.array,target.attributes.position.array)
+    }
+  }
+  assert.equal(closed,2)
 })

@@ -162,7 +162,7 @@ export class Interface {
     el('weatherSetting').textContent=weather.rain>.01?'Rain':weather.overcast>.1?'Clouding over':'Clear'
     el('lightSetting').textContent=Number.isFinite(weather.utc)?summerTime(weather.utc):weather.night?'Night':weather.dusk?'Golden hour':'Day'
     const auto=settings.quality==='high'
-    el('qualitySetting').textContent=auto?'High · Auto 60':settings.quality==='native'?'High · Native':
+    el('qualitySetting').textContent=auto?'High · Auto 120':settings.quality==='native'?'High · Native':
       stage.quality[0].toUpperCase()+stage.quality.slice(1)
     const scale=auto&&stage.optics.fx?this.game.resolution.scale:1
     const width=Math.floor(stage.canvas.width*scale),height=Math.floor(stage.canvas.height*scale)

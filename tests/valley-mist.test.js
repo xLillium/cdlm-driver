@@ -4,6 +4,23 @@ import {compileFunction} from 'node:vm'
 import {smooth,clamp} from '../src/math.js'
 import {RIVER_LEVEL,RIVER_SLOPE} from '../src/river-plane.js'
 import {mistStrength,mistBed,mistGate,stratification,airlight} from '../src/valley-mist.js'
+import {moistureInput,moistureField} from '../src/valley-raster.js'
+import {surfaceRasters} from '../src/surface-rasters.js'
+
+test('a terrain raster job shares one input buffer and preserves the surveyed stream levels',()=>{
+  const buffer=new ArrayBuffer(12)
+  const ground=new Int16Array(buffer,0,3),water=new Uint8Array(buffer,6,3),surface=new Uint8Array(buffer,9,3)
+  water.set([3,0,4])
+  surface[1]=2
+  const terrain=moistureInput({width:3,depth:1,ox:0,ground,water,surface,map:{
+    waters:[{name:'La Roumer',h:RIVER_LEVEL+1}],channelLevel:RIVER_LEVEL+2+4*RIVER_SLOPE
+  }})
+  const copy=structuredClone(terrain)
+  assert.equal(copy.ground.buffer,copy.surface.buffer)
+  assert.equal(copy.ground.buffer,copy.water.buffer)
+  assert.deepEqual([...moistureField(terrain)],[27,64,54,64])
+  assert.deepEqual(surfaceRasters({terrain:copy}).moisture,moistureField(terrain))
+})
 
 // Execute the scalar WGSL arithmetic with its own constants and gates.
 function scalar(shader,...names){

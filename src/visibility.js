@@ -315,25 +315,26 @@ export function partition(tile,position){
   const {indices,box,c}=tile,{min,max}=box
   if(indices.length<3*420||Math.max(max.x-min.x,max.z-min.z)<22)return
   const p=position.array,groups=[]
-  let start=0,x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity,z0=Infinity,z1=-Infinity
-  function split(end){
+  // Keep the six extrema local to the inner loop. A closure over them
+  // boxes the accumulator values on every triangle in large land tiles.
+  let start=0
+  while(start<indices.length){
+    let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity,z0=Infinity,z1=-Infinity
+    let i=start
+    for(;i<indices.length;i+=3){
+      const a=indices[i]*3,b=indices[i+1]*3,d=indices[i+2]*3
+      if(i-start>=3*156&&(
+        p[a]<x1-20||p[a]>x0+20||p[a+2]<z1-20||p[a+2]>z0+20||i-start>=3*2592))break
+      x0=Math.min(x0,p[a],p[b],p[d])
+      x1=Math.max(x1,p[a],p[b],p[d])
+      y0=Math.min(y0,p[a+1],p[b+1],p[d+1])
+      y1=Math.max(y1,p[a+1],p[b+1],p[d+1])
+      z0=Math.min(z0,p[a+2],p[b+2],p[d+2])
+      z1=Math.max(z1,p[a+2],p[b+2],p[d+2])
+    }
     const bounds=new Box3(new Vector3(x0,y0,z0),new Vector3(x1,y1,z1))
-    groups.push({box:bounds,indices:indices.subarray(start,end),c})
-    start=end
-    x0=y0=z0=Infinity
-    x1=y1=z1=-Infinity
+    groups.push({box:bounds,indices:indices.subarray(start,i),c})
+    start=i
   }
-  for(let i=0;i<indices.length;i+=3){
-    const a=indices[i]*3,b=indices[i+1]*3,d=indices[i+2]*3
-    if(i-start>=3*156&&(
-      p[a]<x1-20||p[a]>x0+20||p[a+2]<z1-20||p[a+2]>z0+20||i-start>=3*2592))split(i)
-    x0=Math.min(x0,p[a],p[b],p[d])
-    x1=Math.max(x1,p[a],p[b],p[d])
-    y0=Math.min(y0,p[a+1],p[b+1],p[d+1])
-    y1=Math.max(y1,p[a+1],p[b+1],p[d+1])
-    z0=Math.min(z0,p[a+2],p[b+2],p[d+2])
-    z1=Math.max(z1,p[a+2],p[b+2],p[d+2])
-  }
-  split(indices.length)
   if(groups.length>1)tile.chunks=groups
 }

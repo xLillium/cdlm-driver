@@ -92,43 +92,64 @@ export class ReflectionGeometry {
       this.elements+=3
     }
   }
-  finish(){
-    const geo=new T.BufferGeometry()
-    const pos=new T.BufferAttribute(this.vertices.slice(0,3*this.size),3)
-    const dye=new T.BufferAttribute(this.colors.slice(0,4*this.size),4,true)
-    geo.setAttribute('position',pos)
-    geo.setAttribute('pigment',dye)
+  pack(){
+    const pos=this.vertices.slice(0,3*this.size)
+    const dye=this.colors.slice(0,4*this.size)
     const all=new Uint32Array(this.elements)
-    geo.setIndex(new T.BufferAttribute(all,1))
-    geo.boundingSphere=new T.Sphere(new T.Vector3(),1)
-    const point=new T.Vector3(),tiles=[]
-    let cursor=0
+    const bounds=new Float64Array(8*this.cells.size)
+    let cursor=0,k=0
     for(const id of [...this.cells.keys()].sort((a,b)=>a-b)){
-      const list=this.cells.get(id),box=new T.Box3()
-      const indices=all.subarray(cursor,cursor+list.length)
-      indices.set(list);cursor+=list.length
-      for(const i of indices)box.expandByPoint(point.fromBufferAttribute(pos,i))
-      tiles.push({indices,box,c:box.getCenter(new T.Vector3()),local:id>localOffset*.5})
+      const list=this.cells.get(id)
+      all.set(list,cursor)
+      cursor+=list.length
+      let x=Infinity,y=Infinity,z=Infinity,u=-Infinity,v=-Infinity,w=-Infinity
+      for(const i of list){
+        const a=pos[i*3],b=pos[i*3+1],c=pos[i*3+2]
+        x=Math.min(x,a);y=Math.min(y,b);z=Math.min(z,c)
+        u=Math.max(u,a);v=Math.max(v,b);w=Math.max(w,c)
+      }
+      bounds.set([x,y,z,u,v,w,cursor,+(id>localOffset*.5)],k)
+      k+=8
     }
-    return {geometry:geo,tiles}
+    return {pos,dye,all,bounds}
   }
+  finish(){return unpackReflections(this.pack())}
 }
 
-export async function reflectionGeometry(stage,yieldFrame){
-  const field=new ReflectionGeometry(),detail=stage.reflections.detail
+export function unpackReflections({pos,dye,all,bounds}){
+  const geometry=new T.BufferGeometry(),tiles=[]
+  geometry.setAttribute('position',new T.BufferAttribute(pos,3))
+  geometry.setAttribute('pigment',new T.BufferAttribute(dye,4,true))
+  geometry.setIndex(new T.BufferAttribute(all,1))
+  geometry.boundingSphere=new T.Sphere(new T.Vector3(),1)
+  let cursor=0
+  for(let i=0;i<bounds.length;i+=8){
+    const box=new T.Box3()
+    box.min.fromArray(bounds,i)
+    box.max.fromArray(bounds,i+3)
+    const end=bounds[i+6],indices=all.subarray(cursor,end)
+    tiles.push({indices,box,c:box.getCenter(new T.Vector3()),local:!!bounds[i+7]})
+    cursor=end
+  }
+  return {geometry,tiles}
+}
+
+// Retain the original typed views while the main survey is assembled.
+// The source order, per-material thresholds and transforms are the same
+// for the worker and the local fallback.
+export function reflectionSources(stage){
+  const rows=[],detail=stage.reflections.detail
   for(const row of stage.batches){
-    await yieldFrame()
     const {g,pos,index,color}=row.part
     const label=g.finish??g.m
     if(!tint[label]||row.obj.name.startsWith('valley /'))continue
     const wall=row.obj.name.startsWith('houses /')
     const paving=label==='sidewalk'||label==='paving'||label==='kerb'||label==='cobbles'||label==='calade'||label==='ruban'||label==='fonte'
-    field.source(label,new T.BufferAttribute(pos,3),index,new T.BufferAttribute(color,4,true),
-      row.obj.material.color||new T.Color(),null,paving?.022:wall?.065:.18,
-      detail?(paving||label==='road'?.0008:.014):undefined)
+    rows.push([label,new T.BufferAttribute(pos,3),index,new T.BufferAttribute(color,4,true),
+      row.obj.material.color?.clone()||new T.Color(),null,paving?.022:wall?.065:.18,
+      detail?(paving||label==='road'?.0008:.014):undefined])
   }
   for(const {high} of stage.landmarks){
-    await yieldFrame()
     high.traverse(o=>{
       if(!o.isMesh||!o.layers.isEnabled(0)||!o.geometry.index)return
       const label=o.material.name.split(' | ').at(-1)
@@ -137,11 +158,19 @@ export async function reflectionGeometry(stage,yieldFrame){
       const min=label==='Lampes'?.001:label==='Iron'||label==='Paint'?.051:(label==='Glass'||label==='Logis')?.034:.13
       const a=o.geometry.attributes
       const threshold=label==='Iron'||label==='Paint'?.0035:.012
-      field.source(label,a.position,o.geometry.index.array,a.color,o.material.color,o.matrixWorld,min,
-        detail?Math.min(min,threshold):undefined)
+      rows.push([label,a.position,o.geometry.index.array,a.color,o.material.color.clone(),o.matrixWorld.clone(),min,
+        detail?Math.min(min,threshold):undefined])
     })
   }
-  await yieldFrame()
+  return rows
+}
+
+export async function localReflections(rows,yieldFrame){
+  const field=new ReflectionGeometry()
+  for(const args of rows){
+    field.source(...args)
+    await yieldFrame()
+  }
   return field.finish()
 }
 

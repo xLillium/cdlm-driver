@@ -4,16 +4,83 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {meadowMaterial} from './terrain.js'
 import {archiveBytes} from './archive.js'
 import {geometryParts,SurfaceIndex} from './contact.js'
+import {surveyFiles} from './survey-codec.js'
+import {fieldFiles} from './field-codec.js'
+import {unpackWorld} from './world-codec.js'
+import {launchWorker} from './launch-workers.js'
 
-import {url} from './asset-url.js'
+import {loadGlb,url} from './asset-url.js'
 
 const decoder=new TextDecoder()
+// A single background decoder for the launch wave. Fetch on the page
+// so the inspector can account for every transfer. Release the worker
+// (and its WASM heap) once the last concurrent request has settled.
+const pending=new Map()
+let worker,active=0,serial=0
+async function decodeSurvey(path,field){
+  active++
+  try{
+    // Request the decoder before the material and landmark downloads
+    // occupy the available connections. The first ground tile gates
+    // construction of the entire driving network.
+    if(!worker){
+      const current=launchWorker('survey-worker')
+      worker=current
+      current.onmessage=({data:{id,archive,error}})=>{
+        const job=pending.get(id)
+        pending.delete(id)
+        if(error)job.reject(Error(error))
+        else job.resolve(archive)
+      }
+      current.onerror=current.onmessageerror=e=>{
+        e.preventDefault()
+        if(current!==worker)return
+        for(const job of pending.values())job.reject(Error('Survey worker unavailable'))
+        pending.clear()
+        current.terminate()
+        worker=null
+      }
+    }
+    const target=worker
+    const res=await fetch(path,{cache:'force-cache'})
+    if(!res.ok)throw Error(path+' returned '+res.status)
+    const packed=await archiveBytes(res)
+    if(target!==worker)throw Error('Survey worker unavailable')
+    return await new Promise((resolve,reject)=>{
+      const id=++serial
+      target.postMessage({id,packed,field},[packed])
+      pending.set(id,{resolve,reject})
+    })
+  }finally{
+    if(!--active){worker?.terminate();worker=null}
+  }
+}
 export async function compressed(file,json=false,folder){
   const wide=import.meta.env.DEV&&new URLSearchParams(location.search).has('wide')
-  const res=await fetch(url((folder??(wide?'data/wide/release/':'map/'))+file+'.gz'))
+  const path=url((folder??(wide?'data/wide/release/':'map/'))+file+'.gz')
+  if(import.meta.env.PROD&&typeof Worker==='function'&&(!folder||folder==='map/')){
+    const field=fieldFiles.some(name=>file===name+'.bin')
+    if(field||surveyFiles.some(name=>file===name+'.bin')){
+      try{return await decodeSurvey(path.replace('.bin.gz?',field?'.bin.grid.gz?':'.bin.tiles.gz?'),field)}
+      catch{ /* Original archive also works on hosts that block workers. */ }
+    }
+  }
+  const res=await fetch(path,import.meta.env.PROD?{cache:'force-cache'}:undefined)
   if(!res.ok)throw new Error(file+' returned '+res.status)
   const value=await archiveBytes(res)
   return json?JSON.parse(decoder.decode(value)):value
+}
+// The manifest gates the landmark requests, so start it alongside device
+// selection. The original JSON stays available on older deployments.
+export async function worldMap(stage){
+  if(import.meta.env.PROD&&stage.renderer.backend.isWebGPUBackend){
+    const path=url('map/world.json.gz').replace('.json.gz?','.trees.gz?')
+    try{
+      const response=await fetch(path,{cache:'force-cache'})
+      if(response.ok)return unpackWorld(await archiveBytes(response))
+    }catch{ /* The original manifest below contains the same survey. */ }
+  }
+  return compressed('world.json',true)
 }
 // Each Blender archive still works on a plain file server. Vite also serves
 // a compressed version whose immutable map URLs are shared by all buildings.
@@ -72,7 +139,7 @@ export function releaseLandmarkCache(){
   landmarkMaterials.clear()
 }
 export async function loadModel(name){
-  const {scene}=await models.loadAsync(url('assets/'+name+'.glb'))
+  const {scene}=await loadGlb(models,name)
   scene.traverse(m=>{
     if(!m.isMesh)return
     m.castShadow=true;m.receiveShadow=true
@@ -185,18 +252,27 @@ export async function materials(gardens=false){
     gables,capping,gutter,sheet}
 }
 export async function landSurvey(mapJob,prepareVerge){
-  const [archive,map]=await Promise.all([compressed('land.bin'),mapJob])
-  const extent=map.extent??[-1500,-1500,1500,1500]
   let worker
+  // Let the browser fetch the contact code alongside the large land
+  // archive. Late worker requests can otherwise queue behind every map.
   try{
+    worker=launchWorker('contact-worker')
+    worker.onerror=e=>{e.preventDefault();worker?.terminate();worker=null}
+  }catch{ /* The local index is available when workers are blocked. */ }
+  let archive,extent
+  try{
+    const data=await Promise.all([compressed('land.bin'),mapJob])
+    archive=data[0]
+    const map=data[1]
+    extent=map.extent??[-1500,-1500,1500,1500]
     // Only the lawn outlines and railway axes are needed here. Avoid
     // cloning the live navigation graph or any of its methods.
-    const fields=await prepareVerge?{
+    const fields=await prepareVerge&&worker?{
       buildings:map.buildings.map(({h,pts})=>({h,pts})),
       quarters:map.quarters?.filter(q=>['residence','motte'].includes(q.asset)).map(({asset,solids})=>({asset,solids})),
       railway:{axes:map.railway.axes}
     }:null
-    worker=new Worker(new URL('./contact-worker.js',import.meta.url),{type:'module'})
+    if(!worker)throw Error('Contact worker unavailable')
     const result=await new Promise((resolve,reject)=>{
       worker.onerror=e=>{e.preventDefault();reject(e.error||Error(e.message))}
       worker.onmessageerror=reject
@@ -206,7 +282,8 @@ export async function landSurvey(mapJob,prepareVerge){
     if(result.error)throw Error(result.error)
     result.contact=Object.assign(Object.create(SurfaceIndex.prototype),result.contact)
     return result
-  }catch{
+  }catch(error){
+    if(!archive)throw error
     // Worker scripts can be blocked on embedded or restricted browsers.
     const groups=geometryParts(archive.byteLength?archive:await compressed('land.bin'))
     return {groups,contact:new SurfaceIndex(groups,extent)}

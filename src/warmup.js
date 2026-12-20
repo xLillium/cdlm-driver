@@ -211,6 +211,10 @@ export async function prepareDrive(stage,model,observation,progress){
     for(const o of hidden)o.visible=false
     for(const o of automatic)o.autoUpdate=true
     for(const o of culled)o.frustumCulled=true
+    if(stage.finishPrefetch){
+      await stage.finishPrefetch()
+      stage.finishPrefetch=null
+    }
   }
 }
 

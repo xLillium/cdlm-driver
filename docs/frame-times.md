@@ -1,6 +1,8 @@
 # Frame timing on the Langeais route
 
-The target is 60 frames per second at 1920 × 1080 on an RTX 2080 Ti. The budget is 1000/60 ms for **each** frame. A good average can hide a hitch. The tests count every animation-frame interval over budget, including camera cuts, rain and traffic. They also report the longest interval, the number over 33.33 ms and the time spent submitting the frame. Browser callbacks are a proxy for presentation. They cannot establish that the monitor presented a new image on every refresh.
+See [WebGPU launch and 120 Hz results](webgpu-driving.md) for the current production measurements. The [earlier launch comparison](launch-pacing.md) used the original 60 Hz budget.
+
+The WebGPU driving target is 120 frames per second at 1920 × 1080. That leaves 8.33 ms per frame. Use a display capable of at least 120 Hz. The tests count every animation-frame interval over budget, including camera cuts, rain and traffic. They also report the longest interval, counts above 16.67, 33.33 and 50 ms, and the time spent submitting the frame. Browser callbacks are a proxy for presentation. They cannot establish that the monitor presented a new image on every refresh.
 
 ## Reproduce the drive
 
@@ -29,7 +31,7 @@ For a short local comparison, clear `QA_TOUR`, set `QA_FROM=1130`, `QA_TO=1260`,
 
 ### Check the adaptive scene size
 
-High starts at the full canvas resolution. Its Auto 60 setting adjusts the number of scene pixels. The speedometer, minimap, tone mapping and final canvas keep their own resolutions. These commands run a short repeatable drive past the station in the rain.
+High starts at the full canvas resolution. Auto 120 adjusts the number of scene pixels. The speedometer, minimap, tone mapping and final canvas keep their own resolutions. These commands run a short repeatable drive past the station in the rain.
 
 ```powershell
 $env:QA_URL = 'http://127.0.0.1:4188/'
@@ -50,11 +52,13 @@ node qa/drivetime.mjs
 
 For WebGPU remove `webgl&` and give each capture a fresh directory. Set `QA_W` and `QA_H` to 3840 × 2160 or 5120 × 2880 for higher load. Check the actual backend and output in `drive.json`. Both variants use High materials, draw distances and effects. The graphics preference is in `start.graphics`. The `sceneScale` column records the linear scale submitted at the **end** of each interval. Multiply each canvas dimension by that scale and round down to recover the scene size. A change can affect later intervals while earlier frames are still in flight.
 
-Auto 60 watches for several slow callbacks in the same 350 ms window. It allows for rounding on a 60 Hz display. The strict 16.67 ms measurement still counts every miss. At 1080p the available scene heights are 1080, 945 and 810 px. High can also use 62.5% on screens with a short axis of at least 1440 px. No automatic step takes the short axis below 720 px. Recovery waits for smooth frames, with extra time after a failed attempt. The game keeps the original multisample buffers allocated. This saves shading work under load without reducing the memory needed to start.
+On a high-refresh WebGPU display, High adapts after repeated misses in a 350 ms window. The controller tolerates timer rounding while the timing report counts every interval above 1000/120 ms. At 1080p the available scene heights are 1080, 945, 810 and 720 px. High can also use 62.5% on screens with a short axis of at least 1440 px. No automatic step takes the short axis below 720 px. Slower displays retain their original pacing thresholds. Recovery waits for smooth frames, with extra time after a failed attempt. The original multisample buffers stay allocated, so changing scene size saves shading work while keeping the same memory footprint.
 
 For a separate image test set `QA_PARAM` to `quality=high` or `webgl&quality=high`, set a fresh `QA_OUT` and run `node qa/resolution.mjs`. It holds the camera still and deliberately exercises the controller's transitions. Check the native, loaded and restored images, the pause menu and `report.json`. This functional test doesn't measure the speed of a drive.
 
-### Rebuild the Auto 60 comparison
+### Historical Auto 60 comparison
+
+Use the code and timing harness from the corresponding release to reproduce the archived 60 Hz results. Current drives use a different frame budget.
 
 The published report runs offline. Extract the release archive and open `stills/display.html`. The two sets of timing CSVs are in `timings/`. Each pair in `checks.json` identifies the CSVs, which build ran first and all scene size changes.
 
@@ -95,6 +99,14 @@ node qa/startup-report.mjs @dirs
 - **Late intervals** count all 119 gaps across the first 120 driving callbacks, including the first transition. The report sums the misses and shows the single worst interval. Timing columns use the median across sessions.
 
 For separate diagnostics, set `QA_VISITS=1`. Set `QA_CONTACT=1` to compare every terrain lookup cell with a fresh main-thread build. Add `QA_NO_WORKER=1` to exercise the restricted-browser fallback. Use `QA_CAPTURE=1` for a loading-screen photograph or `QA_PROFILE=1` for a Chromium CPU trace. The report rejects captures and profiles. Run `node qa/arrival-layout.mjs` to check the cover at 23 sizes and a real failed-download retry. Run `node qa/arrival.mjs` to reshoot the three cover images from the game.
+
+For a separate bandwidth test, `QA_MBIT=100` asks Chromium to cap downloads at 100 Mbit/s with no extra latency. Keep these results separate from unrestricted preview timings.
+
+On a production WebGPU preview, run two visits with `QA_FITTINGS=1` in a separate session. The first visit must write both decoration surveys and the second must reuse them. The check compares plaza positions, planting transforms and house fittings sampled in five districts. `QA_CONTACT=1` also compares the subcell masks. Use `node qa/delivery.mjs dist/assets` after building to decode all the shipped geometry streams and check their bytes against the original surveys and Blender exports.
+
+### Measuring a rain change
+
+Run the station section with `QA_FROM=1066`, `QA_TO=1249`, `QA_WEATHER=night` and `QA_EVENTS=3/weather,9/weather`. Each event uses the normal game action. The `transitions` array in `drive.json` includes only events reached during the drive. The row at the action contains the CPU cost of that callback. The first affected animation interval ends at the following callback. `next` gives that interval and `worst500` includes every interval starting before 500 ms have elapsed since the action. All three costs are in milliseconds. `stats.over50` counts intervals strictly longer than 50 ms across the entire sample.
 
 ### Compare the rendered town
 

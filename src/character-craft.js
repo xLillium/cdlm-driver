@@ -7,19 +7,15 @@ import {
   positionWorld, reflect, screenCoordinate, smoothstep, texture, uv, vec2, vec3, vec4, wgslFn,
 } from 'three/tsl'
 import { reflectedStreet } from './artisan.js'
-import { random, smooth } from './math.js'
+import { smooth } from './math.js'
+import { TRIM, WOOL, DENIM, SKIN, HIDE, NOMEX, ENAMEL, HAIR } from './character-rasters.js'
 
-// The first eight values also index the mipmapped surface library. The
-// artist's two face bands share the hand microstructure, retaining the
-// authored complexion, freckles and beard map. Zero is reserved for trim.
-const TRIM = 0, WOOL = 1, DENIM = 2, SKIN = 3, HIDE = 4, NOMEX = 5, ENAMEL = 6, HAIR = 7
 const EYE = 8, STRIPE = 9, BRASS = 10, VISOR = 11, CABIN = 12
 const helmet = { Lacquer: ENAMEL, PaintedStripe: STRIPE, Brass: BRASS, Visor: VISOR, VertexVisor: VISOR }
 const complexions = [0xc48a6b, 0xdca583, 0x975e44, 0xde9c75, 0x844b37, 0xaa7056]
 const grooms = [0x39271f, 0x9e9687, 0x66544a, 0x623622, 0x211c1a, 0x2e211d]
 const shoes = [0x895337, 0x50322d, 0x3d3533, 0x764629, 0xbda28e, 0x592f2c]
 const bags = new Set([0x514139, 0x995f35, 0x121a1f])
-const { clamp } = T.MathUtils
 
 // All twelve eyes use the same five disconnected, nested islands. Lashes
 // and animated lids overlap the eye in XYZ and even reuse its rim colour.
@@ -128,73 +124,8 @@ function label(geometry, variant, material, parts) {
   if (suit) geometry.setAttribute('position', suit)
 }
 
-// Periodic layers, with independent mip chains. RG hold signed fibre slopes,
-// B the dye modulation, A pore/flake variance or droplet coverage. One
-// filtered read resolves the weave even on an oblique, moving sleeve.
-function samples() {
-  const size = 256, area = size * size
-  const pixels = new Uint8Array(8 * area * 4)
-  const height = new Float32Array(area)
-  const rng = random(3737)
-  const hair = Float32Array.from({ length: size }, () => rng() - .5)
-  const at = (x, y) => (x & 255) + (y & 255) * size
-  const tau = 2 * Math.PI
-  for (let layer = 0; layer < 8; layer++) {
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      const i = at(x, y), j = 4 * (area * layer + i)
-      const noise = rng() - .5
-      const twill = Math.sin((x * 2 + y) * tau / 16)
-      const warp = Math.cos(x * tau / 4) * Math.sin(y * tau / 4)
-      let h = 0, dye = 0, variance = noise + .5
-      if (layer === WOOL) {
-        const rib = Math.cos(x * tau / 16 + .6 * Math.sin(y * tau / 8))
-        h = rib * .57 + twill * .24 + warp * .21 + noise * .32
-        dye = h * .55
-      } else if (layer === DENIM) {
-        h = twill * .66 + warp * .21 + noise * .26
-        dye = h * .68 + Math.cos(x * tau / 8) * .19
-      } else if (layer === NOMEX) {
-        const chevron = Math.abs((x % 32) - 16)
-        h = Math.sin((chevron + y) * tau / 8) * .61 + warp * .27 + noise * .18
-        dye = h * .69 + Math.cos(x * tau / 32) * .2
-      } else if (layer === HIDE) {
-        const u = x * tau / 8, v = y * tau / 8
-        h = Math.sin(u + Math.cos(v * .375)) * Math.cos(v + Math.sin(u * .625)) * .64 + noise * .43
-        dye = h * .31
-      } else if (layer === SKIN) {
-        h = noise * .35 - (rng() < .087 ? .51 : 0)
-      } else if (layer === HAIR) {
-        const drift = Math.round(2 * Math.sin(y * tau / 128) + 1.6 * Math.sin(y * tau / 64))
-        h = hair[(x + drift) & 255] + .58 * hair[((x + drift) & 255) >> 2] + noise * .24
-        dye = h
-      } else if (layer === ENAMEL) {
-        dye = noise
-        variance = 0
-      }
-      height[i] = h
-      pixels[j + 2] = clamp(128 + 126 * dye, 0, 255)
-      pixels[j + 3] = variance * 255
-    }
-    if (layer === ENAMEL) {
-      // Spherical cap heights and a soft meniscus. Only water can tilt
-      // the outer lacquer, the dry flakes live below it.
-      for (let k = 0; k < 410; k++) {
-        const cx = rng() * size, cy = rng() * size, r = .95 + rng() ** 3 * 3.2
-        for (let y = Math.floor(cy-r); y <= cy+r; y++) for (let x = Math.floor(cx-r); x <= cx+r; x++) {
-          const t = 1 - ((x-cx)**2 + (y-cy)**2) / (r*r)
-          if (t <= 0) continue
-          const i = at(x,y)
-          height[i] = Math.max(height[i], .94 * Math.sqrt(t))
-          pixels[4 * (area * layer + i) + 3] = 255 * smooth(0, .36, t)
-        }
-      }
-    }
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      const j = 4 * (area * layer + at(x, y))
-      pixels[j] = clamp(128 + 94 * (height[at(x-1,y)] - height[at(x+1,y)]), 0, 255)
-      pixels[j+1] = clamp(128 + 94 * (height[at(x,y-1)] - height[at(x,y+1)]), 0, 255)
-    }
-  }
+function samples(pixels) {
+  const size = 256
   const map = new T.DataArrayTexture(pixels, size, size, 8)
   map.name = 'Langeais · fibres, pores et vernis'
   map.wrapS = map.wrapT = T.RepeatWrapping
@@ -204,25 +135,8 @@ function samples() {
   return map
 }
 
-// Pre-integrate the cosine against a two-scale diffusion profile on a
-// curved surface. Red travels farther than green and blue. The vertical
-// axis spans broad planes through thin, highly curved ears and fingers.
-function diffusionTable() {
-  const w = 128, h = 16, data = new Uint8Array(w*h*4)
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const theta = Math.acos(2 * x / (w-1) - 1)
-    for (let c = 0; c < 3; c++) {
-      const width = [.39, .24, .18][c] * (.68 + .86 * y / (h-1))
-      let sum = 0, weight = 0
-      for (let j = -32; j <= 32; j++) {
-        const angle = j * .055, t = angle * angle / (width * width)
-        const k = .74 * Math.exp(-t * 2.4) + .26 * Math.exp(-t * .33)
-        sum += k * Math.max(0, Math.cos(theta + angle))
-        weight += k
-      }
-      data[4 * (x + y*w) + c] = Math.round(sum / weight * 255)
-    }
-  }
+function diffusionTable(data) {
+  const w = 128, h = 16
   const lut = new T.DataTexture(data, w, h)
   lut.name = 'Langeais · diffusion cutanée'
   lut.magFilter = lut.minFilter = T.LinearFilter
@@ -678,8 +592,8 @@ function capsuleShadows(stage, net) {
   }
 }
 
-export function characterCraft(stage, net) {
-  const map = samples(), lut = diffusionTable(), library = new Map()
+export function characterCraft(stage, net, [weave, diffusion]) {
+  const map = samples(weave), lut = diffusionTable(diffusion), library = new Map()
   // Only for large portraits. Resolve overlapping sleeves, hair and facial
   // geometry before shading. Bias away from the eye for interpolator error.
   const depth = new T.MeshBasicNodeMaterial({ colorWrite: false, side: T.DoubleSide, polygonOffset: true,

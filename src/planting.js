@@ -213,8 +213,11 @@ export function shadeLandmarkPlanting(stage){
 // row is centre xyz, Lambert bearing and grade, x/y/z scale, form and tone.
 export class Planting extends District {
   constructor(stage){super(stage,267,54)}
-  async init(){
-    const [library,bin]=await Promise.all([loadModel('palissage'),compressed('planting.bin')])
+  static resources(){
+    return Promise.all([loadModel('palissage'),compressed('planting.bin')])
+  }
+  async init(resources=Planting.resources()){
+    const [library,bin]=await resources
     const material=library.getObjectByName('TroeneFoliage').material
     const lit=this.stage.backend==='WebGPU'
     const leaves=new T.MeshStandardNodeMaterial({

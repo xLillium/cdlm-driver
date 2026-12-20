@@ -1018,8 +1018,14 @@ export function gratePose(q){
 export async function dressPlazas(stage,net,street,yieldFrame){
   const detail=aggregate(limestone(street.tile,stage.rasters.rock),street.grain)
   const {bank,plaza}=paving(stage,net,street,detail)
-  const rows=proposals(stage,net)
-  await surveyPlaza(stage,net,rows,yieldFrame)
+  let rows=stage.fittings?.get('plazas')
+  if(!rows){
+    rows=proposals(stage,net)
+    await surveyPlaza(stage,net,rows,yieldFrame)
+    // The clipping pass is complete. Recreate poses, materials and
+    // geometry from the accepted footprints on every visit.
+    stage.fittings?.put('plazas',rows.filter(q=>!q.blocked))
+  }
   const groups=new Map(),materials=new Map(),debris=fragments(stage),meshes=[]
   for(const q of rows){
     if(q.blocked)continue

@@ -535,8 +535,44 @@ function finishPanels(parts,streams,survey){
     markCivic(survey.civic,mesh,key,data,start,streams)
     start=end
   }
-  streams.sitePanel=new T.BufferAttribute(data,4,true)
-  return attribute('sitePanel','vec4')
+  return data
+}
+
+// Each family owns a contiguous range in the shop sign table. Check
+// assembly order as well as vertex counts. A changed grouping (including
+// a missing atlas) invalidates all subsequent sign offsets.
+function panelSurvey(cache,survey){
+  let saved=cache?.get('panels')
+  const rows=[]
+  function apply(parts,streams){
+    const key=JSON.stringify(parts.map(({mesh,root})=>[
+      root.name,mesh.name,mesh.material.name,mesh.geometry.attributes.position.count,mesh.geometry.index.count
+    ]))
+    const base=survey.rectangles.length,prior=saved?.[rows.length]
+    const paint=streams.siteFinish.array
+    let tags
+    if(prior?.key===key&&prior.base===base&&prior.tags.length===4*streams.position.count&&
+       prior.paint.length===paint.length){
+      // Separate the live vertex buffer from the full download.
+      tags=prior.tags.slice()
+      paint.set(prior.paint)
+      for(const row of prior.labels)survey.rectangles.push(new T.Vector4().fromArray(row))
+      Object.assign(survey.civic.apertures,prior.apertures)
+    }else{
+      saved=null
+      tags=finishPanels(parts,streams,survey)
+    }
+    rows.push({key,base,tags,paint,apertures:{...survey.civic.apertures},
+      labels:survey.rectangles.slice(base).map(v=>v.toArray())})
+    streams.sitePanel=new T.BufferAttribute(tags,4,true)
+    return attribute('sitePanel','vec4')
+  }
+  function finish(){
+    if(!saved)cache?.put('panels',rows)
+    rows.length=0
+    saved=null
+  }
+  return {apply,finish}
 }
 
 function hardware(stage,m,panel,survey,civic=false){
@@ -624,6 +660,7 @@ function standard(source){
 
 export function heritageCraft(stage,net,survey){
   const above=groundLevel(net),fields=new Map(),dressed=new Map()
+  const facade=panelSurvey(stage.fittings,survey)
   masts(stage,above)
   function dress(source,kind,parts,streams){
     if(dressed.has(source))return dressed.get(source)
@@ -632,7 +669,7 @@ export function heritageCraft(stage,net,survey){
     let m
     if(kind==='finishes'){
       const civic=survey.civic.names.has(parts[0].mesh)
-      m=hardware(stage,source,finishPanels(parts,streams,survey),survey,civic)
+      m=hardware(stage,source,facade.apply(parts,streams),survey,civic)
     }
     else if(finishes.includes(key)&&!source.map)m=hardware(stage,standard(source),vec4(finishes.indexOf(key)/255,0,0,0))
     else if(key==='Plomb')m=leaded(stage,standard(source))
@@ -654,6 +691,7 @@ export function heritageCraft(stage,net,survey){
   // All originals are resident. Submit the one-off integration in one
   // command buffer, then release the staging ORM pages and bindings.
   function bake(){
+    facade.finish()
     if(!fields.size)return
     stage.renderer.compute(Array.from(fields.values(),f=>f.kernel))
     for(const [response,{kernel}] of fields){

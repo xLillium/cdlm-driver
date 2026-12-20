@@ -1,7 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {ReflectionGeometry,ReflectionMesh,captureDistance} from '../src/reflection-geometry.js'
+import {ReflectionGeometry,ReflectionMesh,captureDistance,unpackReflections} from '../src/reflection-geometry.js'
+import {prepareReflections} from '../src/reflection-job.js'
+
+test('a late local reflection build can still read the survey after geometry assembly',async()=>{
+  const pos=Float32Array.of(0,0,0, 1,0,0, 0,1,0)
+  const index=Uint32Array.of(0,1,2),color=new Uint8Array(12).fill(255)
+  const row={part:{g:{m:'road'},pos,index,color},obj:{name:'land / road',material:{color:new T.Color()}}}
+  const stage={backend:'WebGPU',batches:[row],landmarks:[],reflections:{detail:true}}
+  const finish=prepareReflections(stage)
+  row.part=null
+  row.obj.material.color.setRGB(0,0,0)
+  const {geometry,tiles}=await finish(async()=>{})
+  assert.deepEqual(geometry.getAttribute('position').array,pos)
+  assert.ok(geometry.getAttribute('pigment').getX(0)>.2)
+  assert.deepEqual(geometry.index.array,index)
+  assert.equal(tiles.length,1)
+  assert.deepEqual(tiles[0].box.max,new T.Vector3(1,1,0))
+})
 
 function streets(){
   const capture=new ReflectionGeometry()
@@ -66,7 +83,11 @@ test('small faces stay in a separate close-range bin and cannot leak into distan
   const p=new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0,.1,0,0,0,.1,0],3)
   const index=new Uint32Array([0,1,2,0,3,4])
   capture.source('Iron',p,index,null,new T.Color(),null,.051,.0035)
-  const data=capture.finish()
+  const packed=capture.pack()
+  const buffer=packed.all.buffer
+  const data=unpackReflections(structuredClone(packed,{transfer:Object.values(packed).map(a=>a.buffer)}))
+  assert.equal(buffer.byteLength,0)
+  for(const tile of data.tiles)assert.equal(tile.indices.buffer,data.geometry.index.array.buffer)
   assert.equal(data.tiles.length,2)
   assert.equal(data.tiles.filter(t=>t.local).length,1)
   const mesh=new ReflectionMesh(data,new T.MeshBasicMaterial())

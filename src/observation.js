@@ -104,7 +104,10 @@ export class Observation {
     if(!stage.budget.claim(MIRROR))return
     this.mirrorClock=0
     const rear=this.mirrorCam,renderer=stage.renderer
-    model.root.updateMatrixWorld(true)
+    // Only the rig's origin is needed to place the rear camera. The
+    // render below will walk the whole scene, including the hidden rig.
+    if(stage.backend==='WebGPU')model.root.updateWorldMatrix(true,false)
+    else model.root.updateMatrixWorld(true)
     rear.position.set(0,1.15,.82).applyMatrix4(model.root.matrixWorld)
     rear.rotation.set(-car.roadPitch-.012,Math.PI+car.yaw,-car.roadRoll,'YXZ')
     const old=renderer.getRenderTarget()

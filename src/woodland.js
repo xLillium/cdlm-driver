@@ -130,11 +130,14 @@ export class Woodland {
     this.stage.scene.add(m);this.parts.push(m)
     return m
   }
-  async init(){
+  static resources(){
+    return Promise.all([loadModel('woodland'),tex('bocage',true,false),
+      tex('bark-n',false),compressed('coppice.bin')])
+  }
+  async init(resources=Woodland.resources()){
     const stage=this.stage,lit=stage.backend==='WebGPU'
-    const [library,crown,blade,barkN,grasses,shrubs]=await Promise.all([
-      loadModel('woodland'),tex('bocage',true,false),
-      !lit&&tex('graminees',true,false),tex('bark-n',false),!lit&&compressed('meadow.bin'),compressed('coppice.bin')
+    const [[library,crown,barkN,shrubs],blade,grasses]=await Promise.all([
+      resources,!lit&&tex('graminees',true,false),!lit&&compressed('meadow.bin')
     ])
     const alpha=map=>{
       map.colorSpace=T.SRGBColorSpace

@@ -25,8 +25,8 @@ function linear(image,name){
 // Terrain-relative probes fit both the river plain and the steep ascent.
 // Slice spacing increases with height to keep the pavement and first storey
 // detailed. The terrain is the same centimetre grid read by RoadNetwork.
-export async function lightField(net){
-  const bytes=await compressed('skyfield.bin',false,'map/')
+export async function lightField(net,archive=compressed('skyfield.bin',false,'map/')){
+  const bytes=await archive
   const [signature,w,h,d]=new Uint32Array(bytes,0,4)
   const [x,z,spacing,first,base,ratio]=new Float32Array(bytes,16,6)
   if(signature!==0x3152504c||bytes.byteLength!==40+w*h*d*4)throw Error('Unsupported skylight volume')

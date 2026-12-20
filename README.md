@@ -141,7 +141,7 @@ npm run preview
 <summary>Graphics, performance and camera comfort</summary>
 
 - Three.js uses WebGPU when available, with a [WebGL2 fallback](https://cdlm-driver.vercel.app/?webgl).
-- **Esc → Graphics** shows the current preset. **High · Auto 60** varies the scene resolution to target 60 fps while keeping the interface sharp. Frame rate depends on hardware, traffic, weather and the view.
+- In **Esc → Graphics**, **High · Auto 120** targets 120 fps on high-refresh WebGPU displays. It adjusts the scene resolution under load and keeps the interface at full size. Frame rate depends on hardware, traffic, weather and the view.
 - Choose [High · Native](https://cdlm-driver.vercel.app/?place=falloux&night&rain&cockpit&quality=native) for fixed resolution or [Performance](https://cdlm-driver.vercel.app/?drive&quality=performance) for lighter rendering. Photo Mode uses the full output size of the selected preset.
 - Under **Driving camera**, **Dynamic** follows braking and cornering. **Steady** fixes the field of view and disables peripheral motion blur. Reduced motion starts in Steady.
 
@@ -160,7 +160,7 @@ npm run preview
 | Cinematic tour | [Camera positions](src/promenade.js) · [Driving controller](src/pilot.js) · [Route checks](qa/tour-route.mjs) |
 | Photography | [Virtual lens](src/photo-lens.js) · [Framing checks](qa/photo-layout.mjs) · [Controls and export](qa/viewfinder.mjs) |
 | Light and reflections | [Lighting the valley](docs/lighting.md) · [Light transport](docs/transport.md) · [Coachwork reflections](docs/reflections.md) |
-| Performance | [Frame times](docs/frame-times.md) · [Night drive](https://cdlm-driver.vercel.app/releases/v0.4.1/drive.html) · [Matched WebGPU checks](docs/iteration.md) |
+| Performance | [WebGPU launch and 120 Hz results](docs/webgpu-driving.md) · [Frame times](docs/frame-times.md) · [Night drive](https://cdlm-driver.vercel.app/releases/v0.4.1/drive.html) · [Matched WebGPU checks](docs/iteration.md) |
 
 </details>
 

@@ -46,7 +46,7 @@ await page.route('**/*', async route => {
   if (file === 'favicon.ico') return route.fulfill({ status: 204 })
   if (contact && /^map\/(ground\.bin|land\.bin|world\.json)\.gz$/.test(file))
     return route.fulfill({ contentType: 'application/octet-stream', body: await readFile(path.join(project,'public',file)) })
-  if (!/^(src\/(vehicle\w*|shadows|camera|math|driving|network|contact|priority)\.js|node_modules\/three\/.+\.js|assets\/(vehicle_\w+|Rive37)\.glb)$/.test(file))
+  if (!/^(src\/(vehicle\w*|asset-url|archive|shadows|camera|math|driving|network|contact|priority)\.js|node_modules\/three\/.+\.js|assets\/(vehicle_\w+|Rive37)\.glb)$/.test(file))
     return route.fulfill({ status: 404 })
   const asset = file.endsWith('.glb')
   const body = await readFile(path.join(project, asset ? 'public' : '', file))

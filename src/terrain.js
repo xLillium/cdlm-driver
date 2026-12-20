@@ -1,6 +1,6 @@
 import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
 import * as T from 'three/webgpu'
-import {Fn,attribute,dot,materialRoughness,positionWorld,texture,vec2,vec3,mix,smoothstep,uniform} from 'three/tsl'
+import {Fn,attribute,dot,materialRoughness,positionWorld,renderGroup,texture,vec2,vec3,mix,smoothstep,uniform} from 'three/tsl'
 
 // Keep the quartz grain, UV origin and saturated albedo continuous through
 // the waterline. The underwater ray displaces the same bed, in metres.
@@ -113,7 +113,9 @@ export async function meadowMaterial(tex){
   ])
   cover.anisotropy=2
   normalMap.repeat.set(5.8/4.6,5.8/4.6)
-  const wet=uniform(0)
+  // The paths, gravel and distant slopes also sample this field. Their
+  // object bindings can remain resident while rain advances each frame.
+  const wet=uniform(0).setGroup(renderGroup)
   const soil=new T.MeshStandardNodeMaterial({
     name:'Touraine · prairies, talus et cours',roughness:.963,
     normalMap,normalScale:new T.Vector2(.69,.69)

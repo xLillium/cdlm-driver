@@ -59,6 +59,33 @@ test('large views fall back to the original resident runs without a partial uplo
   assert.equal(index.updateRanges.length,0)
 })
 
+test('moving an occluder can reuse both ends of a large selection without another upload',()=>{
+  const index=new BufferAttribute(Uint32Array.from({length:180000},(_,i)=>i),1)
+  const prefix=index.array.slice()
+  const cache=new StreetBatch(index,60)
+  const draw=ids=>{
+    const runs={count:ids.length,starts:Int32Array.from(ids,i=>i*12000),counts:Int32Array.from(ids,()=>2400)}
+    cache.pack(runs)
+    const out=[]
+    for(let i=0;i<runs.count;i++){
+      const start=runs.starts[i]/4
+      out.push(...index.array.subarray(start,start+runs.counts[i]))
+    }
+    assert.deepEqual(out,ids.flatMap(i=>Array.from(prefix.subarray(i*3000,i*3000+2400))))
+    assert.deepEqual(index.array.subarray(0,prefix.length),prefix)
+    return runs.count
+  }
+  const all=Array.from({length:40},(_,i)=>i)
+  assert.equal(draw(all),1)
+  index.clearUpdateRanges()
+  assert.equal(draw(all.filter(i=>i!==7)),2)
+  assert.equal(draw([0,1,2,43,...all.slice(4)]),3)
+  assert.equal(draw(all.slice(5)),1)
+  assert.equal(draw(all),1)
+  assert.equal(index.version,1)
+  assert.deepEqual(index.updateRanges,[])
+})
+
 test('vehicle priming shares the camera-relative transform and follows hidden and pivoted parts',()=>{
   const player=new Group(),survey=new Group(),wheel=new Group(),context={}
   player.add(wheel)

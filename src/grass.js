@@ -542,6 +542,7 @@ function reserve(pool,count){
   const bin=32-Math.clz32(count-1),size=1<<bin
   const block=pool[bin].pop()??{bin,data:new Float32Array(size*stride),slots:new Uint32Array(size)}
   block.layout=-1
+  block.region=-1
   block.count=count
   return block
 }
@@ -691,7 +692,12 @@ function patch(stage,mat,geometry,count,name){
   for(const key of ['collar','growth']){
     geometry.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(count*4),4))
   }
-  const mesh=new T.InstancedMesh(geometry,mat,count)
+  // The full disk reserves over 200,000 transforms. submit() writes the
+  // diagonal and every varying entry before exposing a slot. The rest
+  // stay zero. Only the loader's one-instance draw needs a placeholder.
+  const mesh=new T.InstancedMesh(geometry,mat,0)
+  mesh.instanceMatrix=new T.InstancedBufferAttribute(new Float32Array(count*16),16)
+  mesh.setMatrixAt(0,new T.Matrix4())
   mesh.name=name
   mesh.count=0
   mesh.visible=false
@@ -710,21 +716,44 @@ function patch(stage,mat,geometry,count,name){
 // Keep surviving roots in their GPU slots. A camera turn usually exchanges
 // just a few cells. Repacking the whole disk on each turn stalls the WebGPU
 // transfer queue, especially when two LOD boundaries cross on adjacent frames.
-function submit(mesh,focus){
+const hiddenRoot=0xffffffff,newRoot=0xfffffffe
+// The GPU collapses the entire tuft when its root is outside the fade
+// interval. Cull only roots that stay collapsed through the next region
+// update (1.8 m of travel plus roundoff). Keep the surviving GPU slots.
+export function selectRoots(block,origin,region){
+  if(block.region===region)return block.selected
+  const {slots,data}=block
+  let selected=0
+  for(let i=0,o=0;i<block.count;i++,o+=stride){
+    const dx=data[o]-origin.x,dz=data[o+2]-origin.z
+    const start=data[o+6]-1.82,end=data[o+7]+1.82
+    const d=dx*dx+dz*dz
+    if(d>end*end||start>0&&d<start*start)slots[i]=hiddenRoot
+    else{
+      if(slots[i]===hiddenRoot)slots[i]=newRoot
+      selected++
+    }
+  }
+  block.region=region
+  return block.selected=selected
+}
+
+function submit(mesh,focus,origin,region){
   const blocks=mesh.pending
   mesh.boundingSphere.center.copy(focus)
   const previous=mesh.blocks
-  if(previous.length===blocks.length){
+  if(previous.length===blocks.length&&mesh.region===region){
     let i=0
     while(i<blocks.length&&blocks[i]===previous[i]&&blocks[i].layout===mesh.layout)i++
     if(i===blocks.length)return
   }
   mesh.blocks=blocks;mesh.pending=previous
+  mesh.region=region
   const {collar,growth}=mesh.geometry.attributes
   const {instanceMatrix:matrices,occupied,layout}=mesh
   let count=0
   for(let i=0;i<blocks.length;i++){
-    const n=blocks[i].count
+    const n=selectRoots(blocks[i],origin,region)
     if(count+n>matrices.count){blocks.length=i;break}
     count+=n
   }
@@ -742,7 +771,7 @@ function submit(mesh,focus){
   for(const block of blocks){
     const {slots,data}=block
     for(let i=0;i<block.count;i++){
-      if(block.layout===layout&&slots[i]<count)continue
+      if(slots[i]===hiddenRoot||block.layout===layout&&slots[i]<count)continue
       while(occupied[free])free++
       slots[i]=free
       const o=i*stride,m=free*16,a=matrices.array
@@ -838,7 +867,10 @@ export class GrassRegion {
     // ring stay pinned even during a teleport to a disjoint region.
     if(cache.size>1200)for(const key of cache.keys()){
       const cell=cache.get(key)
-      if(cell.stamp===stamp)continue
+      // The title camera returns to the bridge after warming the drive.
+      // Retain the previous visible disk for one move so pressing Enter
+      // can reuse its roots. Recycle that disk's prefetch ring as usual.
+      if(cell.stamp===stamp||cell.stamp===stamp-1&&cell.d<=2&&cell.ready)continue
       cache.delete(key)
       for(const block of cell.blocks)if(block){
         const bin=this.pool[block.bin]
@@ -934,7 +966,7 @@ export class Grass extends GrassRegion {
     }
     for(const mesh of this.parts){
       mesh.pending.length=mesh.selected
-      submit(mesh,focus)
+      submit(mesh,focus,this.last,this.regionId)
     }
   }
 }

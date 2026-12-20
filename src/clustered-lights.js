@@ -3,7 +3,7 @@ import {Fn,If,Loop,storage,uniform,uniformArray,renderGroup,wgslFn,instanceIndex
   cameraPosition,cameraWorldMatrix,cameraProjectionMatrix,normalWorld,roughness,diffuseContribution,specularColorBlended,
   clearcoat,clearcoatNormalView,clearcoatRoughness,vec2,vec3,vec4,uint,float,dot,smoothstep,fwidth} from 'three/tsl'
 import {spectrum} from './practical-survey.js'
-import {appendShadows,sectors,chassisHalfHeight} from './practical-shadows.js'
+import {appendShadows,blockerGrid,sectors,chassisHalfHeight} from './practical-shadows.js'
 import {ltcFrame,rectangle,punctual} from './ltc-lights.js'
 import {posterFooting} from './poster-spill.js'
 import {lanternGobo} from './light-gobos.js'
@@ -273,13 +273,13 @@ function pack({lights,walls,screens}){
   // Stable across network completion order and across frozen photographs.
   lights.sort((a,b)=>Number(b.kind==='rect')-Number(a.kind==='rect')||
     a.site.localeCompare(b.site)||a.p.x-b.p.x||a.p.z-b.p.z||a.p.y-b.p.y)
-  const used=new Set(),faces=[...screens,...walls]
+  const used=new Set(),faces=blockerGrid(lights,[...screens,...walls])
   const data=Array(lights.length*16).fill(0)
   for(const [i,l] of lights.entries()){
     const {p,range,peak,kind}=l
     if(!(range>0&&range<64))throw new RangeError('Practical range exceeds the cluster entry format')
     const axis=l.n??l.axis
-    const base=appendShadows(data,l,faces,used)
+    const base=appendShadows(data,l,faces.at(p.x,p.z),used)
     const ceiling=l.ceiling??1e4
     const rgb=(l.tint??spectrum(l.k)).map(x=>x*peak)
     const record=[p.x,p.y,p.z,range,axis?.x??0,axis?.y??-1,axis?.z??0,

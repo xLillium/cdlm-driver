@@ -155,6 +155,7 @@ export class Shower {
   fade=uniform(1)
   level=uniform(-3000)
   edges=Array.from({length:4},()=>uniform(new T.Vector3()))
+  portalVersion=0
   constructor(stage,net){
     this.stage=stage
     this.roofs=[...new Set([...net.ceilings.buckets.values()].flat())].map(catchment)
@@ -202,6 +203,12 @@ export class Shower {
       let side=-Infinity
       for(const p of r.planes)side=Math.max(side,p.x*eye.x+p.z*eye.z+p.y)
       if(side<best){best=side;roof=r}
+    }
+    // The roof records are immutable. Its identity covers all five
+    // clearance uniforms, even for adjacent portals at the same height.
+    if(this.portal!==roof){
+      this.portal=roof
+      this.portalVersion++
     }
     this.level.value=roof?.ceiling??-3000
     if(mesh.visible&&roof&&eye.y<roof.ceiling)this.shelter=Math.min(1,Math.max(0,.82-best*.37))

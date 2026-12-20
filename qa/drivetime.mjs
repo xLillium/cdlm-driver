@@ -21,7 +21,7 @@ const browser=await chromium.launch({channel:'chromium',headless:true,args:[
   ...(eager?['--collect-dawn-info-eagerly']:[]),
   '--enable-gpu','--enable-unsafe-webgpu','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
 const page=await browser.newPage({viewport:{width,height}})
-const evidence={width,height,eager,browser:browser.version(),params:env.QA_PARAM||'',budget:1000/60,errors:[],warnings:[]}
+const evidence={width,height,eager,browser:browser.version(),params:env.QA_PARAM||'',budget:1000/120,errors:[],warnings:[]}
 const closeCard=env.QA_TELEMETRY==='1'&&gpuSamples()
 const {errors,warnings}=evidence
 page.on('pageerror',err=>errors.push(err.stack))
@@ -55,7 +55,7 @@ try{
         requestAnimationFrame(sample)
       })
       return {duration:g.playTime,s:g.promenade.s,collisions:g.car.collisions,finished:!g.promenade.active,
-        frames:intervals.length,late:intervals.filter(ms=>ms>1000/60).length,worst:Math.max(...intervals)}
+        frames:intervals.length,late:intervals.filter(ms=>ms>1000/120).length,worst:Math.max(...intervals)}
     })
     console.log('Prior drive',evidence.prior)
     assert.ok(evidence.prior.finished&&evidence.prior.s>1575&&evidence.prior.collisions===0)
@@ -114,7 +114,7 @@ try{
     if(modes.includes('mist'))stage.mist.update=()=>{}
     if(modes.includes('droplets'))stage.mist.spray.update=()=>{}
     const metrics=opts.measure?driveTrace.instrumentDrive(game):null
-    const records=[]
+    const records=[],transitions=[]
     let cmd,progress=0,previous,initial,off=0,peak=0,lastBegin,lastEnd
     const poll=controls.poll,loop=game.loop
     const start=game.diagnostics()
@@ -167,7 +167,11 @@ try{
             const begin=performance.now()
             initial??=t
             const elapsed=(t-initial)*.001
-            while(actions.length&&elapsed>=+actions[0][0])game.action(actions.shift()[1])
+            while(actions.length&&elapsed>=+actions[0][0]){
+              const [,action]=actions.shift()
+              transitions.push({action,seconds:round(elapsed),row:previous==null?-1:records.length})
+              game.action(action)
+            }
             loop.call(game,t)
             const end=performance.now(),duration=end-begin
             const i=renderer.info.render
@@ -177,7 +181,7 @@ try{
               Math.round(renderer.info.memory.total/1048576),round(begin-t),round(begin-lastBegin),round(begin-lastEnd),ride?.cut??-1,game.cam.mode,
               stage.optics.fx&&stage.quality!=='performance'?stage.optics.viewport?.scale??1:1,
               +(stage.mirrorFrame===stage.frame),+(stage.water.image.frame===stage.frame),+(stage.splits?.far.shadow.autoUpdate??false),+(stage.coach?.captureFrame===stage.frame)])
-            if(opts.traceWindow&&previous!=null&&t-previous>1000/60)performance.mark('drive:'+game.frame)
+            if(opts.traceWindow&&previous!=null&&t-previous>1000/120)performance.mark('drive:'+game.frame)
             lastBegin=begin;lastEnd=end
             metrics?.record()
             previous=t
@@ -199,7 +203,7 @@ try{
     }
     const canvas=renderer.domElement
     const timings=metrics&&{labels:metrics.labels,rows:metrics.rows.slice(1),top:metrics.top}
-    return {start,end:game.diagnostics(),firstMs:performance.timeOrigin+initial,records,resources,timings,endpoint,progress,off,peak,
+    return {start,end:game.diagnostics(),firstMs:performance.timeOrigin+initial,records,transitions,resources,timings,endpoint,progress,off,peak,
       finished:progress>=endpoint&&(!ride||ride.over&&!ride.active),output:[canvas.width,canvas.height]}
   },config)
   if(closeTrace)await closeTrace()
@@ -211,12 +215,26 @@ try{
     const ms=rows.map(r=>r[0]).sort(sorted),cpu=rows.map(r=>r[1]).sort(sorted)
     const elapsed=ms.reduce((a,b)=>a+b,0)
     return {frames:ms.length,seconds:round(elapsed/1000),avgFps:round(1000*ms.length/elapsed),
-      late:ms.filter(v=>v>1000/60).length,overTwo:ms.filter(v=>v>1000/30).length,
+      late:ms.filter(v=>v>evidence.budget).length,overTwo:ms.filter(v=>v>2*evidence.budget).length,
+      over33:ms.filter(v=>v>1000/30).length,over50:ms.filter(v=>v>50).length,
       median:quant(ms,.5),p95:quant(ms,.95),p99:quant(ms,.99),worst:ms.at(-1),
       cpu50:quant(cpu,.5),cpu95:quant(cpu,.95),cpuMax:cpu.at(-1)}
   }
   assert.ok(records.length,'No driving frames')
   const stats=summary(records)
+  // The interval ending at the action predates the change. Track the
+  // triggering callback and the following half second of presentations.
+  for(const event of result.transitions){
+    const i=event.row
+    event.cpu=records[i]?.[1]
+    event.next=records[i+1]?.[0]
+    let ms=0,worst=0
+    for(let n=i+1;n<records.length&&ms<500;n++){
+      ms+=records[n][0]
+      worst=Math.max(worst,records[n][0])
+    }
+    event.worst500=worst
+  }
   if(closeHeap){
     evidence.sampling=true
     await closeHeap(stats.frames)

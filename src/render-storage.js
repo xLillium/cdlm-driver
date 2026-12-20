@@ -77,11 +77,150 @@ function reuseUploads(renderer){
   }
 }
 
+// A binding's group is fixed at shader construction. Three tracks the
+// last published version by (group, binding). Store it on a renderer-local
+// row for that binding so each sampler visit needs only one weak lookup.
+// Object groups are deliberately per-draw and must never be skipped.
+export function versionedGroups(nodes){
+  if(typeof nodes?.updateGroup!=='function')return
+  const seen=new WeakMap()
+  nodes.updateGroup=function(binding){
+    const group=binding.groupNode
+    if(group.updateType==='object')return true
+    const row=seen.get(binding)
+    if(row?.group===group){
+      if(row.version===group.version)return false
+      row.version=group.version
+    }else seen.set(binding,{group,version:group.version})
+    return true
+  }
+}
+
+// Three r187 uploads complete volumes a slice at a time. Our sky and
+// street light fields are contiguous and already oriented for WebGPU.
+// Send the original view in one operation, including its byte offset.
+// Keep texture allocation, mip generation and partial updates with Three.
+export function volumeUploads(backend){
+  const upload=backend.updateTexture
+  if(!upload||!backend.device?.queue?.writeTexture)return
+  backend.updateTexture=function(texture,options){
+    if(texture.isData3DTexture&&!texture.flipY&&!texture.isRenderTargetTexture&&
+       !texture.layerUpdates?.size&&!texture.mipmaps.length&&options?.image?.depth>1){
+      const target=this.get(texture)
+      const format=target.textureDescriptorGPU?.format
+      const stride=format==='rgba8unorm'?4:format==='rg8unorm'?2:format==='r8unorm'?1:0
+      const {width,height,depth,data}=options.image
+      if(stride&&data instanceof Uint8Array&&data.length===width*height*depth*stride){
+        this.device.queue.writeTexture({texture:target.texture},data,
+          {bytesPerRow:width*stride,rowsPerImage:height},[width,height,depth])
+        target.version=texture.version
+        return
+      }
+    }
+    return upload.call(this,texture,options)
+  }
+}
+
+// Several unrelated uniforms (camera, wetness, wind, sun) change together.
+// One short transfer is cheaper than a queue command per changed island.
+// This only applies to CPU-owned uniform blocks with a complete CPU mirror.
+export function combineWrites(backend){
+  const update=backend.updateBinding
+  if(!update||!backend.device?.queue)return
+  backend.updateBinding=function(binding){
+    if(binding.isUniformsGroup&&binding.updateRanges.length>1){
+      const {buffer,updateRanges:r}=binding
+      const first=r[0].start,last=r[r.length-1],end=last.start+last.count
+      if(buffer instanceof Float32Array&&end-first<=512){
+        this.device.queue.writeBuffer(this.get(binding).buffer,first*4,buffer,first,end-first)
+        return
+      }
+    }
+    return update.call(this,binding)
+  }
+}
+
+// On r187, re-checking immutable maps on a moving mesh builds the full
+// bind group cache key even when nothing is re-bound. In the common case
+// only uniform values change. A version bump, a texture swap (including
+// rotating sky captures), a storage dependency or video needs Three's
+// complete binding and mip generation path.
+export function stableMaps(bindings){
+  if(typeof bindings?._update!=='function')return
+  const normal=bindings._update,plans=new WeakMap()
+  function prepare(group){
+    const uniforms=[],maps=[]
+    for(const entry of group.bindings){
+      if(entry.isUniformBuffer)uniforms.push(entry)
+      else if(entry.isSampler&&entry.textureNode&&entry.groupNode.updateType==='object')maps.push(entry)
+      else return null
+    }
+    return {maps,uniforms}
+  }
+  bindings._update=function(group,all){
+    let plan=plans.get(group)
+    if(plan===undefined){
+      plans.set(group,prepare(group))
+      return normal.call(this,group,all)
+    }
+    if(!plan)return normal.call(this,group,all)
+    const {maps,uniforms}=plan
+    for(let i=0;i<maps.length;i++){
+      const b=maps[i],t=b.texture
+      if(!t||b.textureNode.value!==t||b.version!==t.version||t.isStorageTexture||t.isVideoTexture)
+        return normal.call(this,group,all)
+    }
+    for(let i=0;i<uniforms.length;i++){
+      const b=uniforms[i]
+      if(!this.nodes.updateGroup(b))continue
+      if(b.update())this.backend.updateBinding(b)
+      if(b.updateRanges.length)b.clearUpdateRanges()
+    }
+  }
+}
+
+// Resolve each field type once per compiled uniform block. Three's own
+// typed setters still perform all comparisons and maintain dirty ranges.
+function uploadFields(){
+  const {uniforms,fieldSetters}=this
+  let changed=false
+  for(let i=0;i<uniforms.length;i++){
+    if(fieldSetters[i].call(this,uniforms[i]))changed=true
+  }
+  return changed
+}
+function fieldSetter(field){
+  if(field.isNumberUniform)return this.updateNumber
+  if(field.isVector2Uniform)return this.updateVector2
+  if(field.isVector3Uniform)return this.updateVector3
+  if(field.isVector4Uniform)return this.updateVector4
+  if(field.isColorUniform)return this.updateColor
+  if(field.isMatrix3Uniform)return this.updateMatrix3
+  if(field.isMatrix4Uniform)return this.updateMatrix4
+  return this.updateByType
+}
+
+// Match r187 painterSortStable, returning small integers for depth so
+// the sort doesn't box thousands of fractional differences each frame.
+export function depthOrder(a,b){
+  if(a.groupOrder!==b.groupOrder)return a.groupOrder-b.groupOrder
+  if(a.renderOrder!==b.renderOrder)return a.renderOrder-b.renderOrder
+  if(a.z!==b.z)return a.z<b.z?-1:a.z>b.z?1:0
+  return a.id-b.id
+}
+
 // Renderer-local specialisations for Three r187. Leave shader compilation,
 // binding lifetime, uploaded buffers and the choice of filters to Three.
 export function renderStorage(backend){
   if(REVISION!=='187')return
-  if(backend.isWebGPUBackend)reuseUploads(backend.renderer)
+  if(backend.isWebGPUBackend){
+    if(backend.renderer?._opaqueSort===null)backend.renderer.setOpaqueSort(depthOrder)
+    reuseUploads(backend.renderer)
+    versionedGroups(backend.renderer?._nodes)
+    volumeUploads(backend)
+    combineWrites(backend)
+    stableMaps(backend.renderer?._bindings)
+  }
   shareScreenSize(backend)
   if((backend.isWebGLBackend||backend.isWebGPUBackend)&&typeof backend.createUniformBuffer==='function'){
     const create=backend.createUniformBuffer
@@ -90,6 +229,10 @@ export function renderStorage(backend){
       if(group.isUniformsGroup&&group._addedIndices instanceof Set&&
         Array.isArray(group._updateRanges)&&!group._addedIndices.size&&!group._updateRanges.length){
         group._addedIndices=group._updateRanges=new UniformRanges(group.uniforms.length)
+        if(this.isWebGPUBackend&&group.updateByType&&group.isNodeUniformsGroup){
+          group.fieldSetters=group.uniforms.map(fieldSetter,group)
+          group.update=uploadFields
+        }
         // Matrix comparisons use the original doubles, independently of
         // the GPU's float32 copy. Keep the CPU mirror unboxed. Leave mixed
         // groups containing booleans alone (true !== 1 in Three's cache).

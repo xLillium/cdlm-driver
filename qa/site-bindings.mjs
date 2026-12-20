@@ -30,7 +30,10 @@ await inspect('site-bindings',async({page,log})=>{
         }
         if(test&&!identical&&!(key==='updateBinding'&&v.groupNode?.shared)){
           view.divergent++
-          if(errors.length<8)errors.push([view.name,test.object.name,key,v.name])
+          // Show distinct failing draws, even if a single façade misses
+          // the same moving uniform on every frame of the first view.
+          if(errors.length<24&&!errors.some(r=>r[1]===test.object.name&&r[2]===key&&r[3]===v.name))
+            errors.push([view.name,test.object.name,key,v.name])
         }
         return previous[i].call(this,v,...args)
       }

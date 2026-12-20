@@ -5,9 +5,14 @@ import {Grid,clamp} from './math.js'
 // Both the renderer and the collision grid address the same six numbers.
 export class TreeSurvey {
   constructor(rows){
-    this.length=rows.length
-    this.data=new Float64Array(rows.length*6)
-    for(let i=0;i<rows.length;i++)this.data.set(rows[i],i*6)
+    if(rows instanceof Float64Array){
+      this.data=rows
+      this.length=rows.length/6
+    }else{
+      this.length=rows.length
+      this.data=new Float64Array(rows.length*6)
+      for(let i=0;i<rows.length;i++)this.data.set(rows[i],i*6)
+    }
     this.trunks=new Trunks(this.data)
   }
   // Matches Array.at for the original rows. Render passes each own their

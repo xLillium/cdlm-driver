@@ -8,7 +8,19 @@ import {captureExclusions,primeDraw} from '../src/warmup.js'
 import {copyPositions,copyNormals} from '../src/landmark-streams.js'
 import {surveySteps} from '../src/survey-steps.js'
 import {vergeSurvey,lawnSurvey} from '../src/verges.js'
-import {sharedUniforms} from '../src/site-bindings.js'
+import {sharedUniforms,SiteState} from '../src/site-bindings.js'
+
+test('a change of rain shelter invalidates even a previously hidden wet surface',()=>{
+  const state=new SiteState(),mesh={geometry:{},material:{userData:{}}}
+  const reuse=portal=>state.reusable(mesh,null,null,0,null,portal)
+  assert.equal(reuse(0),false)
+  assert.equal(reuse(0),true)
+  assert.equal(reuse(1),false)
+  assert.equal(reuse(1),true)
+  // Two more portals passed while this mesh was outside the frustum.
+  assert.equal(reuse(3),false)
+  assert.equal(reuse(3),true)
+})
 
 test('compiled site bindings keep shared uniform buffers in draw order',()=>{
   const first={isNodeUniformsGroup:true,groupNode:{shared:true}}

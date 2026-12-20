@@ -63,6 +63,29 @@ test('Clio water follows the passenger blade across the centre line and leaves t
   }
 })
 
+test('runnel cuts match live blade queries at the stored float coordinates throughout a sweep',async()=>{
+  const {glass,rain:{water}}=await windscreen()
+  glass.update({rain:1},0)
+  const p=water.drops[0]
+  Object.assign(p,{delay:0,age:1,life:5,r:.004,head:0,door:0})
+  water.amount=1
+  const field={clear(){},mark(){},finish(){}}
+  let cleared=0,kept=0
+  for(const poses of water.lines)for(const {x,y} of [poses[9][3],poses[0][0],{x:.71,y:.5}]){
+    water.leave(p,0,x,y)
+    for(let i=0;i<64;i++){
+      glass.pose(i/64)
+      p.n=1
+      water.deposit(field)
+      const swept=water.wipeAge(p.tail[0],p.tail[1])<.055
+      assert.equal(p.n,swept?0:1)
+      if(swept)cleared++
+      else kept++
+    }
+  }
+  assert.ok(cleared&&kept)
+})
+
 test('Clio runoff reverses on all three panes and reuses the upload range',async()=>{
   const {native,glass,rain}=await windscreen()
   const {water}=rain

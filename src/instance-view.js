@@ -1,4 +1,5 @@
 import {Box3,Vector3} from 'three'
+import {instanceSpans} from './instance-spans.js'
 
 // Trees, hedges and parked cars use individual instance matrices in Lambert
 // space and an identity parent. Their visible prefix changes at district
@@ -76,5 +77,6 @@ export function instanceViews(stage){
   // The aggregate spheres for window boxes and flower beds can span
   // several buildings. Test each static instance before drawing a block.
   if(stage.backend==='WebGPU')for(const mesh of stage.streetscape?.meshes??[])add(mesh,true)
+  if(import.meta.env?.PROD&&stage.backend==='WebGPU')instanceSpans(stage)
   return enabled=>{for(const mesh of entries)mesh.frustumCulled=enabled}
 }

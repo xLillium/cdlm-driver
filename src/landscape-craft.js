@@ -374,8 +374,10 @@ function ballast(stage,mat,rock){
 // toes bear on the existing foot and the bolt seats on the concrete.
 function fastening(){
   const pieces=[]
-  function add(geo,tint){
-    const g=geo.index?geo.toNonIndexed():geo
+  function add(g,tint){
+    // Keep the shared rings of the clip and bolt. Give the extruded pad
+    // an identity index so the merged geometry preserves every seam.
+    if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i))
     const color=new T.Color(tint),v=new Float32Array(g.attributes.position.count*3)
     for(let i=0;i<v.length;i+=3)color.toArray(v,i)
     g.setAttribute('color',new T.BufferAttribute(v,3))
@@ -734,7 +736,7 @@ function nursery(stage,rock,grain){
       }
     }
   }
-  return {flint,marl,reeds,thorns,clips,plant,update,car,elevation}
+  return {flint,marl,reeds,thorns,clips,plant,update,car,elevation,meshes:parts.map(p=>p.mesh)}
 }
 
 // Follow the *outside* normal of the contacted edge. Each stone or
@@ -860,5 +862,5 @@ export async function dressLandscape(stage,net,street,yieldFrame,coverageJob){
   await yieldFrame()
   sowBanks(net,edges.filter(e=>!e.walk),blocked,stock)
   pathTufts(net,edges,lawn,blocked,stock)
-  return {blocked,lawn,update:stock.update,car:stock.car,elevation:stock.elevation}
+  return {blocked,lawn,update:stock.update,car:stock.car,elevation:stock.elevation,meshes:stock.meshes}
 }

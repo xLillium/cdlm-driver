@@ -20,12 +20,12 @@ const installed=process.env.QA_ASSETS?.split(' ').filter(Boolean)||
   ['assets/landmark_gambetta.glb','map/lamplight.bin.gz','textures/logis.webp','textures/reflets.webp']
 const errors=[]
 const hash=d=>createHash('sha256').update(d).digest('hex')
+const source=url=>new URL(url).pathname.slice(1).replace(/\.glb\.gz$/,'.glb').replace(/\.bin\.(mesh|tiles|grid)\.gz$/,'.bin.gz').replace(/world\.trees\.gz$/,'world.json.gz')
 const all=[]
 page.on('pageerror',e=>errors.push(e.message))
 page.on('console',m=>{if(['warning','error'].includes(m.type()))errors.push(m.text())})
 page.on('response',p=>{
-  const key=new URL(p.url())
-  if(installed.includes(key.pathname.slice(1)))all.push(p)
+  if(installed.includes(source(p.url())))all.push(p)
 })
 const read=async(paths)=>page.evaluate(async paths=>{
   const result={}
@@ -49,12 +49,12 @@ const visit=async()=>{
   assert.equal(state.backend,'WebGPU')
   assert.equal(state.screen,'play')
   return installed.map(f=>{
-    const response=all.find(p=>new URL(p.url()).pathname==='/'+f)
+    const response=all.find(p=>source(p.url())===f)
     assert.ok(response,f)
     assert.equal(response.status(),200)
     const key=new URL(response.url())
     assert.equal(key.origin,new URL(url).origin)
-    return f+key.search
+    return key.pathname.slice(1)+key.search
   })
 }
 try{
@@ -95,7 +95,7 @@ try{
       const cached=(await read([resource]))[resource]
       assert.equal(cached.transfer,0,resource)
       const digest=cached.hash
-      assert.equal(digest,hash(readFileSync(join('dist',f))),f)
+      assert.equal(digest,hash(readFileSync(join('dist',new URL(resource,url).pathname.slice(1)))),f)
       console.log(f,revision,digest.slice(0,12),digest!==previous[f]?.hash?'changed':'same')
       result[f]={revision,digest,transfer:cached.transfer}
     }

@@ -30,8 +30,8 @@ function lanternProfile(direction){
 
 // A page per occupied 12 m cube. The one-probe border around every page
 // keeps interpolation continuous across address changes. Page zero is dark.
-export async function streetLights(night=null){
-  const data=await compressed('lamplight.bin',false,'map/')
+export async function streetLights(night=null,archive=compressed('lamplight.bin',false,'map/')){
+  const data=await archive
   const [signature,w,h,d,x,y,z,side]=new Uint32Array(data,0,8)
   const [ox,oy,oz,pitch,limit]=new Float32Array(data,32,5)
   const addressBytes=4*w*h*d

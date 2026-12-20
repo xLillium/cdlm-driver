@@ -265,13 +265,26 @@ class Pavement {
       if(g.l!=='house'&&g.m!=='gardenWall'&&g.m!=='rubble')continue
       // Fitted roofs divide a single elevation at every change of pitch.
       // Cancel the two bevels where the surface continues uninterrupted.
-      const joins=new Map()
+      // Hash to a local slot, then compare all three original coordinates
+      // exactly. Decimal string keys cost three float conversions per
+      // corner and keep the resulting strings alive until the tile ends.
+      const joins=new Uint32Array(1<<(33-Math.clz32(g.v)))
+      const mask=joins.length-1
       function join(i,v,side){
-        const key=p[i]+','+p[i+2]+','+p[i+1]
-        const last=joins.get(key),k=2*(start+v)+side
-        if(last&&side!==last.side&&normal[v*4]*normal[last.v*4]+normal[v*4+2]*normal[last.v*4+2]>.99*127*127){
-          corners[k]=corners[last.k]=1
-        }else joins.set(key,{v,k,side})
+        const x=p[i],y=p[i+1],z=p[i+2]
+        let slot=(Math.imul(x*1024,73856093)^Math.imul(y*1024,19349663)^Math.imul(z*1024,83492791))&mask
+        while(joins[slot]){
+          const value=joins[slot]-1,last=value>>>1,j=3*last
+          if(x===p[j]&&y===p[j+1]&&z===p[j+2]){
+            if(side!==(value&1)&&normal[v*4]*normal[last*4]+normal[v*4+2]*normal[last*4+2]>.99*127*127){
+              corners[2*(start+v)+side]=corners[2*start+value]=1
+              return
+            }
+            break
+          }
+          slot=(slot+1)&mask
+        }
+        joins[slot]=v*2+side+1
       }
       for(let j=0;j<f.length;){
         // MeshPack emits both windings of a quad fan, isolated triangles

@@ -15,7 +15,7 @@ import {TreeSurvey} from './tree-survey.js'
 import {DEFAULT_CAR,Driver,STEP} from './driving.js'
 import {CameraRig} from './camera.js'
 import {Promenade} from './promenade.js'
-import {compressed,landSurvey,loadModel} from './assets.js'
+import {compressed,landSurvey,loadModel,worldMap} from './assets.js'
 import {loadVehicles,playerSpecs,trafficSpecs} from './vehicles.js'
 import {parkOnMap} from './stationnement.js'
 import {loadWalker} from './vehicle_walker.js'
@@ -114,7 +114,7 @@ class Langeais {
     this.playTime=0;this.sceneTime=0;this.lightSwitch=null;this.frame=0
     this.drivePose={}
     this.last=0;this.acc=0;this.hold=false;this.stateTime=0
-    this.pacing=new FrameTimes()
+    this.pacing=new FrameTimes(120)
     this.resolution=new DrivingResolution()
     this.notify=s=>this.ui?.notify(s)
     this.controls=new Controls((k,source)=>this.action(k,source))
@@ -123,12 +123,25 @@ class Langeais {
   async buildWorld(mapJob,early){
     progress(5,'Tracing the river and streets')
     const {stage}=this
+    // Measure during downloads, before the first burst of geometry work.
+    // Heavy assembly can miss every other tick even on a 120 Hz display.
+    if(this.settings.quality==='high'){
+      const deadline=performance.now()+10000
+      const sample=now=>{
+        if(stage.backend&&stage.backend!=='WebGPU')return
+        if(stage.backend==='WebGPU')this.resolution.refresh(now)
+        if(!this.resolution.fast&&now<deadline)requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
+    }
     const [map,ground,_,factory,walker]=await Promise.all([
       mapJob,compressed('ground.bin'),early.device,loadVehicles({explore:true,player}),loadWalker()
     ])
     progress(12,'Surveying the valley')
     await tick()
     if(stage.backend==='WebGPU')map.trees=new TreeSurvey(map.trees)
+    // Device selection can change while the manifest is in flight.
+    else if(map.trees instanceof Float64Array)map.trees=Array.from(new TreeSurvey(map.trees))
     const net=this.net=new RoadNetwork(map,ground)
     await tick()
     const car=this.car=new Driver(net,player)
@@ -144,6 +157,7 @@ class Langeais {
     this.civilians=new TrafficModels(stage,factory)
     this.model=factory(player)
     this.model.batchFinishes()
+    if(stage.backend==='WebGPU')await tick()
     this.model.glass?.prepare(!!stage.optics.RainGlass)
     if(stage.optics.RainGlass&&this.model.glass)stage.optics.rainGlass=new stage.optics.RainGlass(this.model)
     stage.player=this.model.root
@@ -153,12 +167,13 @@ class Langeais {
     this.residents=new Residents(stage,net,walker)
     progress(18,'Setting the château and bridge in place')
     const downloadRoad=map.highwayScene?compressed('autoroute.json',true):null
-    const [,,express,characters,goods]=await Promise.all([stage.world(net,early,progress),this.rail.init(stage.scene),
+    const [,,express,characters,goods,portraits]=await Promise.all([stage.world(net,early,progress),this.rail.init(stage.scene),
       downloadRoad,stage.backend==='WebGPU'&&import('./character-craft.js'),
-      stage.backend==='WebGPU'&&Promise.all([loadModel('market'),loadModel('escale')])])
+      stage.backend==='WebGPU'&&Promise.all([loadModel('market'),loadModel('escale')]),
+      stage.rasterJob?.then(r=>r.portraits)])
     await tick()
     if(characters){
-      const craft=characters.characterCraft(stage,net)
+      const craft=characters.characterCraft(stage,net,portraits)
       walker.installCraft(craft)
       craft.cockpit(this.model.cabin?.inside)
       this.residents.contacts=craft.contacts
@@ -181,8 +196,8 @@ class Langeais {
     // the car and traffic. Subscribe to failures immediately and hand the
     // same buffers to world assembly as soon as the palette is available.
     const early={device:this.stage.init(),houses:compressed('houses.bin')}
-    const map=compressed('world.json',true).then(map=>{
-      if(!options.has('webgl'))early.places=this.stage.preloadLandmarks(map)
+    const map=worldMap(this.stage).then(map=>{
+      this.stage.preloadWorld(map,early)
       return map
     })
     early.land=landSurvey(map,early.device.then(()=>this.stage.backend==='WebGPU'))
@@ -222,6 +237,7 @@ class Langeais {
     if(this.residents.env)this.walk.neighbours=this.residents.live
     this.residents.prepare()
     this.civilians.prepare()
+    if(stage.backend==='WebGPU')await tick()
     await Promise.all([prepareDrive(stage,this.model,this.observation,progress),this.sound?.ready])
     if(!(options.has('qa')&&options.has('refresh')))stage.siteBindings=siteBindings(stage)
     if(stage.backend==='WebGPU')this.civilians.finishPreparation()
@@ -277,14 +293,19 @@ class Langeais {
     // Some drivers defer compilation to the next few presentations. Stop
     // as soon as the chase settles, with a bound on slower devices.
     let last=await tick(),stable=0
+    const chase=[]
     const limit=last+300
-    const settled=stage.backend==='WebGL2'?12:4
+    const settled=stage.backend==='WebGL2'?12:this.resolution.fast?8:4
     for(let i=0;i<20&&last<limit&&stable<settled;i++){
       this.render(0,input)
       this.ui.draw(0,'play')
       const now=await tick()
+      chase.push(now-last)
       stable=now-last<=1000/60?stable+1:0
       last=now
+    }
+    if(stage.backend==='WebGPU'&&this.settings.quality==='high'){
+      this.resolution.prime(chase,stage.canvas.width,stage.canvas.height)
     }
     traffic.near=near
     progress(99,'Preparing the '+vehicleName)
@@ -622,7 +643,9 @@ class Langeais {
   }
   render(dt,input,preview=false){
     const driving=this.started&&(this.state==='play'||this.state==='pause')
-    this.stage.optics.sceneScale=driving&&this.settings.quality==='high'?this.resolution.scale:1
+    const adaptive=driving&&this.settings.quality==='high'
+    this.stage.fastDrive=adaptive&&this.resolution.fast
+    this.stage.optics.sceneScale=adaptive?this.resolution.scale:1
     this.arrange(dt,input,preview)
     this.stage.draw();this.frame++
     this.sound?.update(this,dt)

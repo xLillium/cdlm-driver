@@ -14,6 +14,35 @@ export class StreetBatch {
     this.starts=new Int32Array(capacity)
     this.counts=new Int32Array(capacity)
     this.length=0
+    this.end=this.offset
+  }
+  // Keep the previous packed slice when only the middle of a large
+  // selection changed. The unchanged head and tail each take one draw,
+  // with the intervening runs read directly from the resident prefix.
+  // Do not change the cache here. A later view can reuse either end.
+  resident(runs,first,write){
+    const {starts,counts,count}=runs
+    let last=count,old=this.length,tail=this.end
+    while(last>first&&old>first&&starts[last-1]===this.starts[old-1]&&counts[last-1]===this.counts[old-1]){
+      tail-=counts[--last]
+      old--
+    }
+    if(last-first>24)return false
+    let n=0
+    if(first){
+      starts[n]=this.offset*4
+      counts[n++]=write-this.offset
+    }
+    for(let i=first;i<last;i++){
+      starts[n]=starts[i]
+      counts[n++]=counts[i]
+    }
+    if(tail<this.end){
+      starts[n]=tail*4
+      counts[n++]=this.end-tail
+    }
+    runs.count=n
+    return true
   }
   pack(runs){
     const {index,offset}=this
@@ -27,6 +56,7 @@ export class StreetBatch {
     }
     let end=write
     for(let i=first;i<count;i++)end+=counts[i]
+    if(end-write>8192&&this.resident(runs,first,write))return
     if(end>index.count)return
     if(end>write){
       index.addUpdateRange(write,end-write)
@@ -40,6 +70,7 @@ export class StreetBatch {
       index.needsUpdate=true
     }
     this.length=count
+    this.end=end
     runs.starts[0]=offset*4
     runs.counts[0]=end-offset
     runs.count=1

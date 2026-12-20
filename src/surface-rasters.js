@@ -1,6 +1,8 @@
 // Pure, seeded CPU rasters. Run the same arithmetic on the worker and
 // the fallback path. The main thread owns texture state and mip generation.
 import {clamp,mix as lerp,random,smooth} from './math.js'
+import {portraitRasters} from './character-rasters.js'
+import {moistureField} from './valley-raster.js'
 const {min,max,abs,hypot,floor,cos,sin}=Math
 const zinc=0,clay=1,stone=2
 
@@ -421,7 +423,8 @@ function heightRaster(map){
 }
 
 export function surfaceRasters(job){
+  if(job?.terrain)return {moisture:moistureField(job.terrain)}
   if(job?.strokes)return contactRaster(job.strokes)
   if(job?.maps)return Object.fromEntries(job.maps.map(map=>[map.name,heightRaster(map)]))
-  return {bark:periderm(),road:dressing(),rock:limestone(),trim:trimSheet(),joinery:joineryMap()}
+  return {bark:periderm(),road:dressing(),rock:limestone(),trim:trimSheet(),joinery:joineryMap(),portraits:portraitRasters()}
 }

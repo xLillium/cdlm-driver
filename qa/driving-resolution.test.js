@@ -77,3 +77,59 @@ test('partial pressure before a menu or hidden tab cannot complete a window',()=
   assert.equal(show(10,26),1)
   assert.equal(show(6,26),.75)
 })
+
+test('raw high-refresh callbacks select a 120 Hz budget despite slow game submissions',()=>{
+  const {show,scale}=display()
+  for(let i=0;i<80;i++)scale.refresh(i*1000/144)
+  assert.equal(show(100,8.3,8.4),1)
+  assert.equal(show(180,13.9),2/3)
+  assert.equal(show(2000,6.94),1)
+  scale.reset()
+  assert.equal(show(200,20.8),2/3)
+  assert.equal(scale.scale*1080,720)
+})
+
+test('a steady lower refresh rate or sparse jitter does not force the faster target',()=>{
+  const {show,scale}=display()
+  for(let i=0;i<180;i++)scale.refresh(i*1000/60)
+  scale.refresh(3001)
+  scale.refresh(3008)
+  for(let i=1;i<=30;i++){
+    scale.refresh(3008+300*i)
+    scale.refresh(3015+300*i)
+  }
+  assert.equal(scale.fast,false)
+  assert.equal(show(300,16.7,16.6),1)
+})
+
+test('fast callbacks can straddle misses on a busy display',()=>{
+  for(const hz of [120,144,240,360,480]){
+    const {scale}=display()
+    for(const i of [0,1,2,4,5,7,9,10,11])scale.refresh(i*1000/hz)
+    assert.equal(scale.fast,true)
+  }
+})
+
+test('only a persistently late chase on a fast panel changes the initial scale',()=>{
+  const {scale}=display()
+  const misses=[15,15,7.5,15]
+  scale.prime(misses,1920,1080)
+  assert.equal(scale.scale,1)
+  for(let i=0;i<8;i++)scale.refresh(i*1000/144)
+  for(const frame of [[15,15,15],[7,7,21,28],[7,7,7,250]]){
+    scale.prime(frame,1920,1080)
+    assert.equal(scale.scale,1)
+  }
+  for(const [h,expected] of [[720,1],[900,.875],[960,.75],[1080,.75],[2160,.75]]){
+    scale.reset()
+    scale.prime(misses,1920,h)
+    scale.resume()
+    assert.equal(scale.scale,expected)
+    assert.ok(scale.scale*h>=720)
+  }
+  for(const [late,expected] of [[1,1],[2,.875],[3,.75]]){
+    scale.reset()
+    scale.prime(Array.from({length:8},(_,i)=>i<late?15:7.5),1920,1080)
+    assert.equal(scale.scale,expected)
+  }
+})
