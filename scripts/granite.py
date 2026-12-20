@@ -4,14 +4,12 @@ The colours are estimates against the Panoramax ground sequence. All cells,
 joints, chips, tar, oxidation and ironwork are constructed in metric space.
 Convention: the origin of each chart is its lower left UV corner.
 """
-from pathlib import Path
 import math
 import cv2
 import numpy as np
-from PIL import Image
+from materials import (blur, cavity, dye, fissures, normal, sandwich, save,
+                       settle, tint, write_map)
 
-ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/'public/textures'
 F=np.float32
 def sat(x):return np.clip(x,0.,1.)
 def fall(x,width):return np.exp(-np.square(x/width))
@@ -29,20 +27,11 @@ def grid(w,h,length,width,seed):
         return cv2.remap(v,x*a,y*b,cv2.INTER_CUBIC,borderMode=cv2.BORDER_WRAP)
     return x*length,y*width,noise,rng
 
-def save(key,albedo,mm,rough,ppm):
-    # mm of relief into a physical tangent-space slope. Downsample the
-    # scalar roughness channel, retaining high-frequency joints in normals.
-    x=(np.roll(mm,1,1)-np.roll(mm,-1,1))*(ppm*.0005)
-    y=(np.roll(mm,1,0)-np.roll(mm,-1,0))*(ppm*.0005)
-    unit=np.sqrt(x*x+y*y+1)
-    n=127.5+127.5*np.stack([x/unit,y/unit,1/unit],axis=2)
-    r=cv2.resize(rough,None,fx=.5,fy=.5,interpolation=cv2.INTER_AREA)
-    for code,img,q in [('',albedo,91),('-n',n,88),('-r',np.repeat(rgb(r),3,axis=-1),84)]:
-        path=OUT/(key+code+'.webp')
-        assert np.isfinite(img).all()
-        im=Image.fromarray(np.uint8(np.clip(img[::-1]+.5,0,255)))
-        im.save(path,quality=q,method=4)
-        print(path.name,im.size,path.stat().st_size,np.round(img.mean(axis=(0,1)),2),flush=True)
+def road_maps(key,albedo,mm,rough,ppm):
+    # Metric grid Y points up. Mirror before differentiating in bitmap
+    # space so both tangent slopes and all the packed channels agree.
+    save(key,albedo[::-1],mm[::-1],ppm*.0005,rough[::-1])
+
 
 def calade():
     # 24 courses, each 132 mm high, 144 mm nominal along the road.
@@ -50,7 +39,7 @@ def calade():
     # along-course offset is inherited by neighbouring blocks at a joint.
     n=1536;side=3.168
     x,y,f,rng=grid(n,n,side,side,371301)
-    y0=y+f(.33)*.0019+f(.04)*.00088
+    y0=y+.051+f(.33)*.0019+f(.04)*.00088
     row=np.floor(y0/.132).astype(np.int32)%24
     phase=rng.uniform(-.135,.135,24).astype('f4')[row]
     dx=x/.144+.5*(row%2)+phase+f(.21)*.017+f(.026)*.007
@@ -88,13 +77,18 @@ def calade():
     rose=sat(speck()*.79+.21)
     slate=sat((speck()-1.3)*1.6)
     color=colour([207,181,146])+rgb(tone*10.4)+rgb(rose)*colour([1,-7,7])
-    color+=rgb(slate)*colour([-30,-18,-4])
+    cream=sat((speck()-.55)*1.3)
+    color+=tint([-42,-22,2],slate)+tint([11,17,22],cream)
+    thread=sat(1-abs(veins+.19*grain)*6)*sat(.55+f(.25)*.41)
+    color+=tint([12,14,16],thread)+tint([5,3,-1],f(.17))
     color+=rgb(veins*3.6+f(.43)*3.76+grain*5.08+lip*8.6-pits*8.11-4*flake)
     quartz=sat(grain+grit-2.)
     sand=colour([100,83,70])+rgb(f(.065)*9.1+grain*7.7)
     color=mix(sand,color,rgb(face))+rgb(grit*6.2+quartz*15.3)
-    rough=232-41*face-speck()*9+grit*6.4+veins*6.9+10*pits
-    save('calade',color,mm,rough,n/side)
+    color=settle(color,mm,f(.16)+.34*veins,grit,2.4,.78)
+    polish=sat((d-7)/19)*sat(.89+.16*f(.32)-.32*pits)
+    rough=233-33*face-24*polish-speck()*6+grit*5+veins*6+10*pits
+    road_maps('calade',color,mm,rough,n/side)
 
 def ruban():
     # Straight course under the tyres, a small dressing of pink setts on
@@ -112,27 +106,20 @@ def ruban():
     tar=sat((-bit-1.07)*1.45)
     border=1.504+.008*f(.231)+.0023*base+.003*grain
     inside=border-abs(y)
-    dusty=fall(inside-.031,.106)*sat(.55+f(.41)*.32+grain*.14)
     # Shallow, torn edge patches and short, broken bitumen seals.
     patch=sat((-inside+.102+.15*f(1.33)+.037*mist+.01*base)*71.)
     blotch=sat((f(.79)+.5*f(.267)+.2*base-1.17)*.9)
-    cracks=np.zeros((h,w),dtype='f4')
-    for s,off,drift,steps in [(1.3,-1.64,.8,53),(5.9,1.55,-2.14,36),
-                               (11.4,-1.62,1.33,26),(8.,1.62,-.52,49)]:
-        p=np.array([s,off+1.92])*w/length
-        a=drift
-        for i in range(steps):
-            a=.68*a+.32*drift+rng.normal(0,.41)
-            q=p+np.array([math.cos(a),math.sin(a)])*rng.uniform(1,8)
-            cv2.line(cracks,tuple(np.rint(p).astype(int)),tuple(np.rint(q).astype(int)),
-                     float(rng.uniform(.36,1)),2 if i<9 else 1)
-            p=q
-    cracks=cv2.GaussianBlur(cracks,(3,3),.52)
+    paths=[(s*w/length,(off+width*.5)*h/width,drift,steps,2)
+           for s,off,drift,steps in [(1.3,-1.64,.8,53),(5.9,1.55,-2.14,36),
+                                    (11.4,-1.62,1.33,26),(8.,1.62,-.52,49),
+                                    (13.7,.25,2.78,38),(3.75,-.53,.24,19)]]
+    cracks=fissures((h,w),paths,rng)
     albedo=colour([85.2,83.,83.4])+rgb(bit*13.4+stone*11-tar*6+mist*2.35+base*2)
-    albedo+=rgb(3.9*rut-3.6*binder-5.5*patch-6*blotch-34*cracks+4*f(1.5))
-    albedo+=rgb(dusty)*colour([43,27,13])
+    albedo+=rgb(3.9*rut-3.6*binder-5.5*patch-6*blotch+4*f(1.5))
+    albedo+=tint([9,3,-6],f(.024)*stone)+tint([3,1,-2],f(.23))
+    albedo=sandwich(albedo,cracks,base,((-37,-35,-33),(-13,-12,-12),(6,4,2)))
     relief=bit*.63+base*.29+mist*.3-2.7*cracks-1.6*patch-.6*tar
-    rough=213+10*grain-36*rut-15*binder-16*patch-31*cracks+22*dusty
+    rough=213+8*grain-36*rut-15*binder-16*patch-61*cracks
     # Two distinct runs in the references. The stone setting is part of
     # the drivable cross-section, with the original contact and camber.
     side=(y>0).astype('i4')
@@ -141,26 +128,56 @@ def ruban():
                                            (.768,1.618,.252,[198,175,154],2.2)]:
         u=(x+.0018*base+.0009*grain+side*.211)/size
         ix=np.int32(np.floor(u))%round(length/size)
-        v=(gutter-origin-.001*grain-.0017*f(.12))/breadth
-        random=rng.standard_normal((2,round(length/size)),dtype='f4')[side,ix]
+        entry=inside if size<.2 else origin-gutter+.001*grain+.0017*f(.12)
+        v=-entry/breadth
+        def block():
+            return rng.standard_normal((2,round(length/size)),dtype='f4')[side,ix]
+        random=block()
+        warmth=block()
         a=(.5-abs(u%1-.5))*size
         b=(.5-abs(v-.5))*breadth
-        d=np.minimum(a,b)-.0018*np.maximum(0,(grain+base*.4-.71))
-        edge=sat((d-.0003)*213.)
+        chip=sat((f(.019)+grain*.37+.34*base-.86)*1.37)
+        d=np.minimum(a,b)-.0083*chip-.0018*np.maximum(0,(grain+base*.4-.71))
+        edge=sat((d-.0006)*149.)
         mixin=sat((v+.042)*14.)*sat((1.04-v)*15.)
-        if size<.2:mixin*=sat((.007-inside)*152.)
+        scuff=sat(-block()-.74)*fall(v-.28+.15*(u%1-.49),.084)*sat(.7+.24*base)
         dirt=sat(f(.26)*.46+mist*.31+.2)
         rgb1=colour(srgb)+rgb(base*5.4+grain*10+random*8.75+mist*3.4)
-        rgb1-=rgb(dirt*(14+drop)+69*(1-edge))
+        rgb1+=tint([7,2,-6],warmth)+tint([-44,-39,-31],scuff)
+        rgb1-=rgb(dirt*(14+drop)+69*(1-edge)+11*chip)
         albedo=mix(albedo,rgb1,rgb(mixin))
-        rough=mix(rough,197+grain*14+random*11-dirt*18+(1-edge)*31,mixin)
-        relief=mix(relief,2.38+random*.63+base*.32+grain*.38-4.9*(1-edge)-drop*fall(v-.51,.28),mixin)
-    save('ruban',albedo,relief,rough,w/length)
+        rough=mix(rough,197+grain*9+random*9-19*scuff-dirt*13+(1-edge)*32,mixin)
+        relief=mix(relief,2.38+random*.63+base*.32+grain*.38-4.9*(1-edge)
+                   -drop*fall(v-.51,.28)-.72*chip,mixin)
+
+    # A discontinuous wash of fines running into the low side of the
+    # watercourse. Leave the stone crowns and raised aggregate exposed.
+    collar=sat(1-abs(inside-.021+.021*mist)/(.128+.035*sat(f(.19))))
+    basin=sat((blur(relief,8)-relief+.24)/1.52)
+    wash=collar*sat(.62+.48*f(.22)+.23*base+.18*grain)
+    dust=wash*basin
+    albedo=settle(albedo,base*.18+relief,mist,grain,1.28,collar*.72)
+    albedo=dye(albedo,[200,177,142],dust*.58)
+    # Tiny curled leaf fragments catch in the same gutter, parallel to it.
+    leaves=np.zeros((h,w),'f4')
+    for _ in range(292):
+        cx=int(rng.integers(w))
+        cy=round(h*.5+rng.choice([-1,1])*rng.normal(1.476,.05)*h/width)
+        angle=float(rng.normal(0,32))
+        axes=(int(rng.integers(2,7)),int(rng.integers(1,3)))
+        for xx in (cx-w,cx,cx+w):
+            cv2.ellipse(leaves,(xx,cy),axes,angle,0,360,1.,-1)
+    leaves*=sat(.38+.46*mist+.47*basin+.15*grain)*collar
+    albedo=dye(albedo,colour([148,107,58])+tint([21,18,8],base),leaves)
+    relief+=.64*dust+.93*leaves
+    rough+=17*dust+13*leaves
+    road_maps('ruban',albedo,relief,rough,w/length)
 
 def fonte():
     """Nine non-repeating relief charts. Castings and stone share the
-    material and UV transform. The response texture packs two channels,
-    roughness in G and effective metal coverage in B. 16 px gutters."""
+    material and UV transform. Here alone the packed response is AO,
+    roughness, metal coverage. Charts 0-4 are iron and 5-8 stone.
+    Each chart has a 416 px sampling area and 16 px guards per side."""
     n=448
     atlas=np.empty((3,3*n,3*n,3),dtype='u1')
     for k in range(9):
@@ -187,11 +204,6 @@ def fonte():
             boltCount=4 if k==0 else 8
             bolts=(angle*boltCount/math.tau+.5)%1-.5
             metal=sat((.5-d)*218.)
-            rust=sat(.24*tarnish+.18*f(.049)+.13*grain+.16+rim(.445,d,.037)*.28)
-            grain0=grain*6.4+grit*6.7+6*tarnish+3.1*f(.032)
-            body=colour([80,75,72])+rgb(grain0)
-            body+=rgb(rust)*colour([39,6,-14])
-            shade=-12+16*sat(.89-d)
             if square:
                 rim1=rim(.456,d,.012)+rim(.405,d,.006)
                 slot=hole(a-.282,v,.05,.024)
@@ -220,16 +232,34 @@ def fonte():
                 # Slotted cover with a heavy cast spine and cross ribs.
                 relief=np.zeros_like(u)
                 depth=band(a,.035,.371)*sat((.031-np.abs((v*10+.5)%1-.5)/10.)*211)
+                depth*=sat((.368-b)*211)
                 slot=hole(a-.446,v,.013,.047)
             screw=sat((.022-heads)*271.)
-            shade+=rim1*30+relief*(22.-7*rust)-slot*65-53*depth+16*screw-27*rim(.015,heads,.004)
             joint=rim(.427,d,.007)+rim(.487,d,.008)
-            shade-=44*joint
-            mm=scale*.52+rim1*1.91+relief*1.52-slot*5.7-joint*2.85-4.1*depth+1.4*screw
-            color=body+rgb(shade-18*pits)
-            color+=rgb(fall(d-.5,.015))*colour([17,-4,-16])
-            rough=176+grit*11+rust*57-relief*49-rim1*52-screw*26+38*joint
-            metallic=np.clip(metal*(1.-rust*.77-.87*depth-.86*slot),0.,1.)
+            keyway=rim(.015,heads,.004)
+            void=sat(slot+depth)
+            top=sat(rim1+relief+screw)*(1-void)*(1-keyway)
+            mm=scale*.52+rim1*1.91+relief*1.52-slot*5.7-joint*2.85-4.1*depth+1.4*screw-.56*keyway
+            # Wheel contact burnishes the exposed crests. Oxides nucleate
+            # below them, along bolt shoulders and the casting's outer ring.
+            wear=top*sat(.89+.13*f(.065)+.078*grain-.27*pits)
+            pocket=sat((blur(mm,5)-mm)*.76+.74*joint+.71*keyway+.4*pits)
+            pocket*=(1-top)*(1-void)*metal
+            rust=pocket*sat(.38+.41*tarnish+.35*f(.037)+.17*grain+.21*joint)
+            scale_color=tint([4,5,6],tarnish)+rgb(5*grain+5*grit-13*pits)
+            body=colour([73,74,75])+scale_color
+            body+=tint([68,70,72],wear)+tint([14,14,15],top)
+            body-=rgb(28*joint+28*keyway)
+            body=dye(body,[15,16,17],void*.94)
+            oxidized=sandwich(body,rust,grain,((64,21,-4),(44,13,-8),(15,8,0)))
+            body=dye(body,oxidized,(1-top)*(1-void))
+            silt=pocket*sat(-.29*tarnish+.37*grain+.31*grit-.23)
+            body=dye(body,[159,137,102],.64*silt)
+            surround=colour([86,83,78])+rgb(grit*9.4+grain*7+6*tarnish)
+            color=dye(surround,body,metal)
+            rough=mix(211+grain*6,168+grit*6+grain*5-81*wear+58*rust
+                      +39*silt+24*joint+59*void,metal)
+            metallic=metal*(1-void)*sat(.72+.27*wear-.65*rust-.55*silt-.23*joint-.13*pits)
         else:
             tool=f(.056)
             fade=fall(a-.495,.019)
@@ -240,7 +270,7 @@ def fonte():
             vein=f(.034)*6.21+grain*6.32+tool*3.01+5.61*grit+tarnish*5.6
             mm=scale*.67+.23*tool+.28*tarnish-.64*dead-.76*chafe
             seam=np.maximum(fade,t)
-            color=base+rgb(vein-23*dead-20*seam+13*chafe)
+            color=base+rgb(vein-23*dead-20*seam+13*chafe)+tint([5,1,-4],f(.097))
             metallic=np.zeros_like(u)
             rough=204+grit*8+grain*12-36*chafe+dead*25
             if k==5:
@@ -262,21 +292,26 @@ def fonte():
                 cut=rim(.236,b,.008)
                 mm-=2.28*cut
                 color-=rgb(46*cut+11*dead+35*fall(v+.471,.16))
-        dx=(np.roll(mm,1,1)-np.roll(mm,-1,1))*.37
-        dy=(np.roll(mm,1,0)-np.roll(mm,-1,0))*.37
-        unit=np.sqrt(dx*dx+dy*dy+1)
-        normal=127.5+127.5*np.stack([dx/unit,dy/unit,1/unit],axis=2)
-        orm=np.stack([rough,rough,metallic*255],axis=2)
+            color=settle(color,mm,tarnish,grain,.82,.59)
+        slopes=normal(mm[::-1],.37)[::-1]
+        ao=cavity(mm,.37)
+        if k<5:
+            # The openings continue below the shallow normal-map relief.
+            ao*=1-.68*void
+        orm=np.stack([ao,rough,metallic*255],axis=2)
         j,i=divmod(k,3)
-        for out,a in zip(atlas,[color,normal,orm]):
+        for out,a in zip(atlas,[color,slopes,orm]):
             # Guard mips at both the corners and all four edges.
-            q=np.pad(a[14:-14,14:-14],((14,14),(14,14),(0,0)),mode='edge')
+            q=np.pad(a[16:-16,16:-16],((16,16),(16,16),(0,0)),mode='edge')
             out[j*n:j*n+n,i*n:i*n+n]=np.clip(q+.5,0,255).astype('u1')
-    for data,suffix in zip(atlas,['','-n','-r']):
-        fname=OUT/('fonte'+suffix+'.webp')
-        if suffix=='-r':data=cv2.resize(data,None,fx=.5,fy=.5,interpolation=cv2.INTER_AREA)
-        Image.fromarray(data[::-1]).save(fname,quality=90,method=4)
-        print(fname.name,data.shape,fname.stat().st_size,flush=True)
+    write_map('fonte',atlas[0,::-1],90)
+    write_map('fonte-n',atlas[1,::-1],88)
+    # Lossless RGB keeps metal off stone even at subpixel rib boundaries.
+    # Quantize to six bits before compression to discard casting noise.
+    response=np.rint(atlas[2,::-1].astype('f4')*(63/255))*(255/63)
+    write_map('fonte-r',response,85,lossless=True)
+    print('fonte',flush=True)
+
 
 if __name__=='__main__':
     calade()
