@@ -1,6 +1,10 @@
 # CPU frame time on the WebGPU drive
 
-The active game keeps the runtime from `51e6226`. The local branch `perf/webgpu-cpu-trial` preserves the experiment for further profiling. The trial fell short of the 8.33 ms target and ran slower in the complete drive. Both builds use High · Auto 120 with the same resolution floor, draw distances, traffic, weather, lighting and 120 Hz physics.
+The active game adds the traffic changes below to `51e6226`. The street index and wiper experiments remain on the local branch `perf/webgpu-cpu-trial`. All builds use High · Auto 120 with the same resolution floor, draw distances, traffic, weather, lighting and 120 Hz physics.
+
+The traffic-only production build passed 386 selected tests. One 185-second rainy tour at 1080p averaged 107.05 fps. CPU callbacks took 6.9 ms at the median and 11.4 ms at the 95th percentile. A 52.4 ms callback near 1,169 m preceded a 55.5 ms frame interval. Other activity on this PC can affect these measurements. One drive cannot establish an overall speedup or a sustained 120 fps.
+
+To try this build, use `/?drive&quality=high` for free driving or `/?tour&quality=high&night&rain` for the wet night route. Press **J** to take control. For quick checks after a traffic edit, run `node --test tests/traffic-path.test.js`.
 
 ## Changes on the trial branch
 
@@ -21,11 +25,11 @@ Six paired runs after one warm-up, 22,200 simulation steps each, alternating bui
 
 Most ticks contain no handoff. These results measure the traffic subsystem in Node.js. The browser also has to update the rest of the world and submit the scene.
 
-## Driving measurements
+## Driving measurements for the combined trial
 
 Windows, RTX 2080 Ti, Ryzen 7 3800X, headless Chromium 160.0.8195.19, 1920 × 1080 output. Each rainy night tour ran for 185 seconds with traffic and audio. The tests used real animation callbacks and retained every interval, including camera changes. They measure game submissions and elapsed browser time. They cannot verify physical display scanout.
 
-There were three baseline tours and three final tours. A rebuild of the starting commit ran between the first and second revised tours. The three baseline averages were 106.13, 102.17 and 101.12 fps. The trial averages were 101.58, 97.69 and 102.35 fps. The table pools intervals by build and normalizes gap counts to one drive.
+The table compares the starting commit with the combined trial on the local branch. It excludes the separate traffic-only run. A rebuild of the starting commit ran between the first and second revised tours. The three baseline averages were 106.13, 102.17 and 101.12 fps. The trial averages were 101.58, 97.69 and 102.35 fps. The table pools intervals by build and normalizes gap counts to one drive.
 
 | Measure | Starting build | Revised build |
 | --- | ---: | ---: |

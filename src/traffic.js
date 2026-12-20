@@ -102,15 +102,34 @@ export class Traffic {
     this.observers=[null,...this.cars]
     this.frame=0
   }
+  // Keep the next random draw in sequence even if a different car
+  // arrives first, a map jump needs a respawn, or the lane is blocked.
+  roll(){
+    const plan=this.plan
+    if(!plan)return this.rng()
+    this.plan=null
+    return plan.roll
+  }
+  prepareRoute(inbound){
+    if(!this.plan){
+      const roll=this.rng()
+      const end=this.nodes[Math.floor(roll*this.nodes.length)]
+      const links=this.net.find(inbound.end,end,inbound)
+      this.plan={roll,inbound,links,points:null}
+    }else if(this.plan.inbound===inbound&&!this.plan.points&&this.plan.links?.length){
+      this.plan.points=this.net.pathSamples(this.plan.links,true)
+    }
+  }
   continueRoute(car,player){
     const route=car.route
     const inbound=route.last
     if(!inbound)return this.spawn(car,player)
     for(let i=0;i<8;i++){
-      const destination=this.nodes[Math.floor(this.rng()*this.nodes.length)]
-      const links=this.net.find(inbound.end,destination,inbound)
+      const plan=this.plan?.inbound===inbound?this.plan:null
+      const destination=this.nodes[Math.floor(this.roll()*this.nodes.length)]
+      const links=plan?plan.links:this.net.find(inbound.end,destination,inbound)
       if(!links?.length)continue
-      const continuation=joinLane(route,car.s,this.net.pathSamples(links,true))
+      const continuation=joinLane(route,car.s,plan?.points??this.net.pathSamples(links,true))
       if(!continuation)continue
       continuation.last=links.at(-1)
       continuation.controls=crossings(continuation)
@@ -124,7 +143,7 @@ export class Traffic {
   }
   spawn(row,player){
     for(let i=0;i<32;i++){
-      const route=this.routes[Math.floor(this.rng()*this.routes.length)]
+      const route=this.routes[Math.floor(this.roll()*this.routes.length)]
       const s=this.rng()*Math.min(130,route.length*.32)
       const p=route.at(s,0,this.position)
       if(dist(p,player)<250)continue
@@ -161,6 +180,10 @@ export class Traffic {
     this.crosswalk.step(player,this.cars,enabled)
     if(!enabled){this.near.length=0;return}
     const tick=this.frame++%8===0
+    // Search and smooth on separate light ticks before the handoff.
+    // Leave the exact splice, signal distances and controls to arrival.
+    const prepare=this.frame%8===5
+    let soon=null,eta=.65
     let count=0
     if(tick)this.observers[0]=player
     for(let i=0;i<this.cars.length;i++){
@@ -172,9 +195,13 @@ export class Traffic {
         if(tick&&dist(player,car)<225)this.near[count++]=car
         continue
       }
+      if(prepare&&path.last&&car.speed>0&&path.length-car.s-4<eta*car.speed){
+        soon=path.last
+        eta=(path.length-car.s-4)/car.speed
+      }
       if(tick){
         const distance=dist(player,car)
-        const now=path.at(car.s,0,this.position),ahead=path.at(car.s+Math.max(9,car.speed*1.26),0,this.ahead)
+        const now=path.at(car.s,0,this.position,car.i),ahead=path.at(car.s+Math.max(9,car.speed*1.26),0,this.ahead)
         const near=path.at(car.s+4.8,0,this.steering)
         const turn=Math.abs(angle(ahead.yaw-now.yaw))
         const vmax=clamp(now.way.limit/3.6,6,21)*car.caution*(1-.18*wet)
@@ -211,11 +238,12 @@ export class Traffic {
       car.speed=clamp(car.speed+car.accel*STEP,0,23)
       car.waiting=car.speed<.5?car.waiting+STEP:0
       car.s+=car.speed*STEP
-      const p=path.at(car.s,0,this.position)
-      car.x=p.x;car.z=p.z;car.y=p.y
+      const p=path.at(car.s,0,this.position,car.i)
+      car.x=p.x;car.z=p.z;car.y=p.y;car.i=p.i
       car.yaw+=angle(p.yaw-car.yaw)*(1-Math.exp(-STEP*14))
-      car.pitch=Math.atan2(path.heightAt(car.s+1.6)-path.heightAt(car.s-1.6),3.2)
+      car.pitch=Math.atan2(path.heightAt(car.s+1.6,p.i)-path.heightAt(car.s-1.6,p.i),3.2)
     }
+    if(soon)this.prepareRoute(soon)
     if(tick)this.near.length=count
   }
 }

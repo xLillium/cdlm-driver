@@ -48,24 +48,42 @@ export function track(samples,own=false){
   for (const sample of samples){
     const p=own?sample:{...sample}
     if(pts.length){
-      const q=pts[pts.length-1],s=lineSegment(q.x,q.z,p.x,p.z,q)
-      if(s.len<.01)continue
-      s.start=length;s.i=edges.length
-      edges.push(s)
-      length+=s.len
+      // Build the complete record in one allocation. A single traffic
+      // handoff can create thousands of these in the same fixed step.
+      const q=pts[pts.length-1],x=q.x,z=q.z,dx=p.x-x,dz=p.z-z
+      const len=Math.hypot(dx,dz)
+      if(len<.01)continue
+      edges.push({x,z,dx,dz,len,inv:1/(len*len),feature:q,start:length,i:edges.length})
+      length+=len
     }
     p.s=length;pts.push(p)
   }
-  const edgeAt=d=>{
+  const edgeAt=(d,hint)=>{
     let lo=0,hi=edges.length-1
+    // At traffic speeds a 120 Hz step usually stays on one edge and
+    // the two axles are on that edge or its neighbours. Test the hint
+    // against this track, including exact joins which belong to the
+    // previous edge. A turn, respawn or long move uses the normal search.
+    if(Number.isInteger(hint)&&hint>=0&&hint<=hi){
+      const e=edges[hint]
+      if(d<=e.start&&hint>0){
+        if(d>edges[hint-1].start||hint===1)return hint-1
+        hi=hint-2
+      }else if(d<=e.start+e.len)return hint
+      else if(hint<hi){
+        const next=edges[hint+1]
+        if(d<=next.start+next.len)return hint+1
+        lo=hint+2
+      }
+    }
     while(lo<hi){const m=(lo+hi)>>1; if(edges[m].start+edges[m].len<d)lo=m+1;else hi=m}
     return lo
   }
   // Most callers keep their own pose. Fixed-step traffic can instead
   // fill a temporary point and sample suspension height without a yaw.
-  const at=(d,offset=0,out=null)=>{
+  const at=(d,offset=0,out=null,hint=-1)=>{
     d=clamp(d,0,length)
-    const lo=edgeAt(d)
+    const lo=edgeAt(d,hint)
     const e=edges[lo],p=pts[lo],q=pts[lo+1],f=clamp((d-e.start)/e.len,0,1)
     const x=p.x+e.dx*f-e.dz*offset/e.len,z=p.z+e.dz*f+e.dx*offset/e.len
     const y=mix(p.y,q.y,f),yaw=bearing(e.dx,e.dz)
@@ -73,9 +91,9 @@ export function track(samples,own=false){
     out.x=x;out.z=z;out.y=y;out.yaw=yaw;out.way=p.way;out.s=d;out.i=lo
     return out
   }
-  function heightAt(d){
+  function heightAt(d,hint=-1){
     d=clamp(d,0,length)
-    const lo=edgeAt(d),e=edges[lo]
+    const lo=edgeAt(d,hint),e=edges[lo]
     return mix(pts[lo].y,pts[lo+1].y,clamp((d-e.start)/e.len,0,1))
   }
   function nearest(x,z,from=0,to=length,out=null){

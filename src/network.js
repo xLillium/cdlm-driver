@@ -318,24 +318,30 @@ export class RoadNetwork {
   find(start,end,incoming=null,options={}) {
     if(!start||!end)return null
     if(start===end)return []
-    const costs=new Map(),prev=new Map(),open=new MinHeap()
+    // Directed link IDs are dense and immutable. Traffic and navigation
+    // run synchronous searches on the same survey. Keep one scratch area
+    // and return a new path so later searches cannot alter a live trip.
+    const open=this.search??=new RouteSearch(this.links.length)
+    const {costs,prev}=open
+    open.reset()
     const consider=(q,p,base)=>{
       if(p&&!this.allowed(p,q))return
       if(options.avoid===q.way.id)return
       const w=q.way
       const penalty=w.kind==='service'?2.35:w.kind==='residential'?1.09:1
       const cost=base+q.len*penalty+(p&&p.way!==w&&p.way.name!==w.name?2:0)
-      if(costs.has(q)&&costs.get(q)<=cost)return
-      costs.set(q,cost);prev.set(q,p===incoming?null:p)
+      if(costs[q.id]<=cost)return
+      costs[q.id]=cost
+      prev[q.id]=p===incoming?-1:p.id
       open.push(q,cost+dist(q.end,end),cost)
     }
     for(const e of start.out)consider(e,incoming,0)
-    while(open.items.length){
+    while(open.size){
       const {item:e,cost}=open.pop()
-      if(cost!==costs.get(e))continue
+      if(cost!==costs[e.id])continue
       if(e.end===end&&(!options.next||this.allowed(e,options.next))){
         const path=[]
-        for(let q=e;q;q=prev.get(q))path.push(q)
+        for(let i=e.id;i!==-1;i=prev[i])path.push(this.links[i])
         return path.reverse()
       }
       for(const q of e.end.out)consider(q,e,cost)
@@ -437,17 +443,30 @@ export class RoadNetwork {
 }
 const EDGE={byEdge:true}
 export const laneOffset=w=>w.one||w.ring||w.width<4.2?0:Math.min(1.7,w.width*.236)
-class MinHeap {
+class RouteSearch {
   items=[]
+  constructor(count){
+    this.costs=new Float64Array(count)
+    this.prev=new Int32Array(count)
+  }
+  reset(){
+    this.costs.fill(Infinity)
+    this.size=0
+  }
   push(item,score,cost){
-    const a=this.items;let i=a.length
+    const a=this.items
+    let i=this.size++
+    const entry=a[i]??{}
+    entry.item=item;entry.score=score;entry.cost=cost
     while(i>0){const parent=(i-1)>>1;if(a[parent].score<=score)break;a[i]=a[parent];i=parent}
-    a[i]={item,score,cost}
+    a[i]=entry
   }
   pop(){
-    const a=this.items,ret=a[0],last=a.pop()
-    if(a.length){let i=0
-      while(i*2+1<a.length){let j=i*2+1;if(j+1<a.length&&a[j+1].score<a[j].score)j++
+    const a=this.items,ret=a[0],n=--this.size,last=a[n]
+    // The caller consumes item and cost before the next push reuses it.
+    a[n]=ret
+    if(n){let i=0
+      while(i*2+1<n){let j=i*2+1;if(j+1<n&&a[j+1].score<a[j].score)j++
         if(last.score<=a[j].score)break
         a[i]=a[j];i=j
       }

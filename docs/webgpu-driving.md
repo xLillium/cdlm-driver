@@ -1,6 +1,6 @@
 # WebGPU launch and 120 Hz driving
 
-The [CPU follow-up](webgpu-cpu.md) records the later driving trials and why the game kept the runtime from this pass.
+The [CPU follow-up](webgpu-cpu.md) covers the traffic changes and the later driving trials.
 
 High · Auto 120 targets an 8.33 ms frame interval on a high-refresh display. It keeps the canvas and interface at the selected output size. High · Native fixes the scene at native resolution. Photo mode uses the full output of the selected preset.
 
