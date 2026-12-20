@@ -36,8 +36,16 @@ function samples() {
         dye = h * .69 + Math.cos(x * tau / 32) * .2
       } else if (layer === HIDE) {
         const u = x * tau / 8, v = y * tau / 8
-        h = Math.sin(u + Math.cos(v * .375)) * Math.cos(v + Math.sin(u * .625)) * .64 + noise * .43
-        dye = h * .31
+        // A tight pebble grain interrupted by longer, branching valleys.
+        // Integer harmonics keep both ends of the 13 cm tile continuous.
+        const bend = .81*Math.sin(u/8) + .36*Math.sin((u+v)/4)
+        const furrow = Math.abs(Math.sin(v/8 + bend + .21*Math.sin(v/2)))
+        const crease = (1-smooth(.015,.194,furrow))*(.67+.33*Math.cos((u-v)/16))
+        const ridge = 1-smooth(.01,.13,Math.abs(furrow-.213))
+        const grain = Math.sin(u + Math.cos(v * .375)) * Math.cos(v + Math.sin(u * .625))
+        h = grain*.56 + noise*.39 - .69*crease + .138*ridge
+        dye = h*.337 - .239*crease + .051*ridge
+        variance = clamp(.43 + .74*noise + .39*crease - .11*ridge,0,1)
       } else if (layer === SKIN) {
         h = noise * .35 - (rng() < .087 ? .51 : 0)
       } else if (layer === HAIR) {
@@ -47,6 +55,13 @@ function samples() {
       } else if (layer === ENAMEL) {
         dye = noise
         variance = 0
+      }
+      if (layer === WOOL || layer === DENIM || layer === NOMEX) {
+        // Broad changes in nap survive the mip where the twill disappears.
+        const nap = Math.sin(y*tau/64 + 1.37*Math.cos(x*tau/128) + .44*Math.sin((x+y)*tau/32))
+        h += .17*nap
+        dye += .072*nap
+        variance = .5 + .55*noise + .215*nap
       }
       height[i] = h
       pixels[j + 2] = clamp(128 + 126 * dye, 0, 255)

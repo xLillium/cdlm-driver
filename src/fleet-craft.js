@@ -324,7 +324,11 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
   const well = arch.mul(.35).add(low.mul(.64)).add(grille.mul(.31))
   const visibility = racks ? float(1) : well.clamp(0,.84).oneMinus()
   const passenger = van.oneMinus()
-  const clear = paint.mul(seed.mul(.062).add(.914).sub(van.mul(.19)))
+  // The stable registration seed survives pool reuse and both parked LODs.
+  // Faded shoulders and a recent wash are independent of one another.
+  const age = smoothstep(.29,.92,seed)
+  const patina = age.mul(smoothstep(.51,1.31,p.y).mul(.47).add(.53)).mul(wet.mul(-.69).add(1))
+  const clear = paint.mul(seed.mul(.062).add(.914).sub(van.mul(.19)).sub(patina.mul(.085)))
   const enamel = mix(clear,1,wet.mul(.75)).mul(paint)
   const coat = enamel.add(glass).add(lens).add(box.mul(.55)).add(alloy.mul(.18)).add(plate.mul(.24))
   const exposure = wet.mul(.7).add(rain.mul(.3)).mul(smoothstep(4,17,range).oneMinus())
@@ -341,8 +345,13 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
   const spread = fwidth(top).length().mul(.33).min(.18)
   const floor = facing.mul(-.065).add(.112).max(.056)
   const aa = floor.add(spread)
-  const paintRough = seed.mul(.042).add(.207).add(van.mul(.112)).sub(wet.mul(.056))
-  const coatRough = seed.mul(.03).add(.072).add(van.mul(.057)).sub(wet.mul(.034))
+  const paintRough = seed.mul(.042).add(.207).add(van.mul(.112)).add(patina.mul(.038)).sub(wet.mul(.056))
+  const coatRough = seed.mul(.03).add(.072).add(van.mul(.057)).add(patina.mul(.032)).sub(wet.mul(.034))
+  // In both body frames the nose is -Z. Oxide clings to the lug wells
+  // even after rain rinses most of the fine powder off the turned faces.
+  const brake = racks || panels ? float(0) : alloy.mul(wheel).mul(smoothstep(.52,.67,p.x.abs()))
+    .mul(p.z.lessThan(0).select(.215,.096)).mul(seed.mul(.58).add(.72))
+    .mul(wet.mul(-.68).add(1).add(recess.mul(.37)))
   let color = panels ? vec3(1) : moving ? paintColor : attribute('color','vec3')
   let metal = paint.mul(passenger.mul(.32).add(.125))
   let rough = paintRough
@@ -366,7 +375,7 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
     const swept = smoothstep(.066,.081,radial).mul(smoothstep(.43,.5,r).oneMinus())
     const steel = vec3(.155,.153,.149).mul(swept.mul(.79).add(.21)).mul(rings.mul(.13).add(1))
     color = mix(color, steel, disc)
-    color = color.mul(recess.mul(-.93).add(1))
+    color = color.mul(recess.mul(-.93).add(1)).mul(vec3(.86,.95,1).mul(brake).oneMinus())
     color = mix(color, rubber, tyre)
     color = mix(color, vec3(.026,.046,.054).mul(cabin(body, van)), glass)
     color = mix(color, vec3(.58,.68,.73).mul(reflector), head)
@@ -386,7 +395,7 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
     rough = mix(.615, paintRough, paint)
     rough = mix(rough, wet.mul(-.48).add(.91), tyre)
     rough = mix(rough, wet.mul(-.011).add(.06), glass)
-    rough = mix(rough, spin.add(.239), alloy)
+    rough = mix(rough, spin.add(.239).add(brake.mul(.41)), alloy)
     rough = mix(rough, .54, recess)
     rough = mix(rough, swept.mul(-.17).add(.55), disc)
     rough = mix(rough, .34, bar)
@@ -397,8 +406,16 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
     clearRough = mix(.205, coatRough, paint)
     clearRough = mix(clearRough, wet.mul(-.012).add(.063), glass.add(lens))
   }
-  // Diffuse limestone only below the sill. Wet roads wash it back off.
-  const dust = smoothstep(.11,.28,p.y).oneMinus().mul(arch).mul(wet.oneMinus()).mul(paint)
+  // A low chalk line broadens into the wheel spray behind each axle.
+  // Restrict unpainted deposits to trim at the bumper ends.
+  const washed = seed.mul(7.43).fract()
+  const wake = arch.mul(smoothstep(-.19,.21,p.z.sub(p.z.sign().mul(part.y))))
+  const band = p.y.sub(wake.mul(.16)).add(p.z.mul(8).add(seed.mul(17)).sin().mul(.021))
+  const bumper = is(POLYMER).mul(smoothstep(.22,.44,p.z.abs().sub(part.y)))
+  const dust = racks ? float(0) : smoothstep(.13,.41,band).oneMinus().mul(paint.add(bumper))
+    .mul(washed.mul(.65).add(.28)).mul(wet.oneMinus())
+  rough = rough.add(dust.mul(.096))
+  clearRough = clearRough.add(dust.mul(.057))
   color = color.mul(wet.mul(paint).mul(-.112).add(1)).mul(dust.mul(-.12).add(1))
   const gloss = enamel.add(glass).add(lens.mul(.59)).add(alloy.mul(.62)).add(bar.mul(.27)).add(box.mul(.43))
   const fill = Fn(() => wrap(stage, body, n, facing, visibility, gloss, glass, wet))()
@@ -406,7 +423,7 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
   // The ground-facing half of a turned rim still sees a broad, cool return
   // from the street. Break up flat spoke faces with the hub's radial slope.
   const turned = mix(.085, hub.y.div(radial.max(.012)).mul(.095).add(.205), wheel)
-  const metalFill = turned.mul(alloy).mul(recess.mul(-.95).add(1)).add(disc.mul(.034))
+  const metalFill = turned.mul(alloy).mul(recess.mul(-.95).add(1)).mul(brake.oneMinus()).add(disc.mul(.034))
   const silver = stage.skylight.sky.mul(metalFill).mul(visibility)
   // The night camera opens up for the masonry. Compensate only the
   // exposed roof and glazing in the sky return, leaving the incident

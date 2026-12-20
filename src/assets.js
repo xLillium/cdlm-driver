@@ -140,12 +140,17 @@ export function releaseLandmarkCache(){
 }
 export async function loadModel(name){
   const {scene}=await loadGlb(models,name)
+  const landmark=name.startsWith('landmark_')
   scene.traverse(m=>{
     if(!m.isMesh)return
-    m.castShadow=true;m.receiveShadow=true
+    // Exclude the display layers before either the welded hull or the
+    // individual SUN_LAYER pass. Type has its own contact ink. Rameaux
+    // and Mailles still need their alpha-tested depth silhouettes.
+    m.castShadow=!(landmark&&/^Val de Loire \| (Type|Vitrine|Lampes|Piece)$/.test(m.material.name))
+    m.receiveShadow=true
     // The editable GLBs embed the same local materials. Reuse one GPU copy
     // for matching Blender maps across the château, town and bridge.
-    if(name.startsWith('landmark_')){
+    if(landmark){
       for(const field of ['map','normalMap','metalnessMap','roughnessMap','aoMap']){
         const t=m.material[field]
         if(!t?.name)continue
@@ -192,24 +197,39 @@ export function tex(name,color=true,wrap=true){
 }
 export async function materials(gardens=false){
   const standard=opts=>new T.MeshStandardMaterial({vertexColors:true,...opts})
+  // Older material archives lack these layers. Fall back to the original
+  // scalar roughness and never advertise missing height or cavity data.
+  const optionalARH=name=>tex(name+'-r',false).catch(()=>null)
   async function pbr(n,strength,rough,extra={}){
     const [map,normalMap,roughnessMap]=await Promise.all([tex(n),tex(n+'-n',false),extra.roughnessMap??null])
-    return standard({map,normalMap,normalScale:new T.Vector2(strength,strength),roughness:rough,...extra,roughnessMap})
+    const material=standard({map,normalMap,normalScale:new T.Vector2(strength,strength),roughness:rough,...extra,roughnessMap})
+    // Linear AO / roughness / height. Fonte uses blue for metalness.
+    if(roughnessMap&&n!=='fonte')material.userData.arhPacked=true
+    return material
   }
   // Start all required layers together. Decoding the 6.3 km land mask
   // should not hold up the slate, cobble and façade requests.
+  // WebGPU fragment bindings including 9 for lighting with both cascades:
+  // road and meadow 16/16, kerb 15, pavers 14, valley (soil) 11.
+  // Custom roughness nodes bypass the map until they explicitly sample it.
+  // Current -> with ARH: stone/rubble and paths 14 -> 15, render 13 -> 14,
+  // concrete/ballast 11 -> 12. Reuse that same sample for red and blue.
   const [ground,valley,road,paving,path,render,stone,slate,cutStone,sidewalk,stripe,kerb,
     facade,concrete,ballast,rubble,meshFence,panorama,calade,ruban,fonte]=await Promise.all([
-    meadowMaterial(tex),pbr('soil',.91,.96),
+    meadowMaterial(tex),pbr('soil',.91,.96,{roughnessMap:optionalARH('soil')}),
     pbr('asphalt',.73,.95,{roughnessMap:tex('asphalt-r',false)}),
-    pbr('pavers',.68,.8),pbr('grit',.97,.91),pbr('render',.63,.88),
-    pbr('tuffeau',.53,.81),pbr('slate',.82,.91,{roughnessMap:tex('slate-r',false)}),
+    pbr('pavers',.68,.8,{roughnessMap:optionalARH('pavers')}),
+    pbr('grit',.97,.91,{roughnessMap:optionalARH('grit')}),
+    pbr('render',.63,.88,{roughnessMap:optionalARH('render')}),
+    pbr('tuffeau',.53,.81,{roughnessMap:optionalARH('tuffeau')}),
+    pbr('slate',.82,.91,{roughnessMap:tex('slate-r',false)}),
     pbr('setts',.99,.89,{roughnessMap:tex('setts-r',false)}),
     pbr('walkway',.66,.94,{roughnessMap:tex('walkway-r',false)}),
     pbr('marking',.85,.88,{roughnessMap:tex('marking-r',false),polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),
-    pbr('kerb',.85,.87,{side:T.DoubleSide}),tex('facades'),
-    pbr('concrete',.77,.91,{side:T.DoubleSide}),pbr('ballast',1.18,.92),
-    gardens?pbr('moellon',.974,.915,{side:T.DoubleSide}):undefined,
+    pbr('kerb',.85,.87,{roughnessMap:optionalARH('kerb'),side:T.DoubleSide}),tex('facades'),
+    pbr('concrete',.77,.91,{roughnessMap:tex('concrete-r',false),side:T.DoubleSide}),
+    pbr('ballast',1.18,.92,{roughnessMap:tex('ballast-r',false)}),
+    gardens?pbr('moellon',.974,.915,{roughnessMap:optionalARH('moellon'),side:T.DoubleSide}):undefined,
     gardens?pbr('mailles',.714,.398,{side:T.DoubleSide,alphaTest:.315,alphaToCoverage:true,metalness:.46}):undefined,
     tex('vallee',true,false),
     pbr('calade',1.22,.91,{roughnessMap:tex('calade-r',false)}),

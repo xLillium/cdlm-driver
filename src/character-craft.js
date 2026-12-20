@@ -4,10 +4,12 @@ import {
   dFdx, dFdy, diffuseColor,
   dot, float, fwidth, mix, modelPosition, negateOnBackSide, normalView, normalViewGeometry,
   normalWorld, normalWorldGeometry, output, positionGeometry, positionView, positionViewDirection,
-  positionWorld, reflect, screenCoordinate, smoothstep, texture, uv, vec2, vec3, vec4, wgslFn,
+  positionWorld, reflect, screenCoordinate, smoothstep, texture, uniform, uv, vec2, vec3, vec4, wgslFn,
 } from 'three/tsl'
 import { reflectedStreet } from './artisan.js'
 import { smooth } from './math.js'
+import { cafe } from './escale.js'
+import { doorSpecs } from './vehicle_doors.js'
 import { TRIM, WOOL, DENIM, SKIN, HIDE, NOMEX, ENAMEL, HAIR } from './character-rasters.js'
 
 const EYE = 8, STRIPE = 9, BRASS = 10, VISOR = 11, CABIN = 12
@@ -52,7 +54,8 @@ function streetBand(group, rgb, variant) {
   return WOOL
 }
 
-// RGBA8: finish, optical/detail mask, ambient transfer, lid/root gradient.
+// RGBA8: finish, optical or wear mask, ambient transfer, lid/root gradient
+// (ground dirt for cloth, trim and hide). All wear follows the bind pose.
 // Encode before wardrobe substitution. clothes() shares this immutable
 // stream across all residents using the same rig.
 function label(geometry, variant, material, parts) {
@@ -65,8 +68,10 @@ function label(geometry, variant, material, parts) {
   const eye = local && chart ? corneas(geometry) : null
   let i = 0
   for (const part of parts ?? [{ geometry, material }]) {
-    const end = i + part.geometry.attributes.position.count
+    const start = i, end = start + part.geometry.attributes.position.count
     const name = part.material.name
+    const textile = name === 'VertexTextile', link = part.name ?? ''
+    const grip = link.startsWith('Grip'), upper = link.startsWith('Upper'), fore = link.startsWith('Fore')
     for (; i < end; i++) {
       const x = Math.abs(p.getX(i)), y = p.getY(i), z = p.getZ(i)
       // Only colour-coded trim and the uncharted proxy need sRGB decoding.
@@ -78,9 +83,12 @@ function label(geometry, variant, material, parts) {
       if (name === 'VertexShell') {
         // The walker also batches brass buckles and cuff studs here.
         kind = tint.r < .02 ? STRIPE : tint.b < .15 ? BRASS : ENAMEL
-      } else if (name === 'VertexTextile') {
-        kind = rgb === 0x11181c || part.name.startsWith('Grip') && rgb === 0x25383c ? HIDE :
-          rgb === 0x18272c || rgb === 0x207980 ? NOMEX : TRIM
+      } else if (textile) {
+        // The combined cabin has baked AO in RGB. Read the source band
+        // before that tint so the shaded side of a glove stays leather.
+        const band = part.geometry.attributes._dye?.getY(i-start)
+        kind = band === HIDE || rgb === 0x11181c || grip && rgb === 0x25383c ? HIDE :
+          band === WOOL || rgb === 0x18272c || rgb === 0x207980 ? NOMEX : TRIM
       } else if (name === 'VertexCloth') {
         if (street) {
           kind = streetBand(dye.getX(i), rgb, variant)
@@ -115,6 +123,30 @@ function label(geometry, variant, material, parts) {
         } else if (kind === DENIM) {
           detail = Math.max((1 - smooth(.017, .096, Math.abs(y - .49))) * smooth(.01, .08, -z),
             1 - smooth(.106, .153, y))
+        }
+      }
+      if (kind === HIDE || kind === WOOL || kind === DENIM || kind === NOMEX || kind === TRIM) {
+        // The seated suit's soles are 256 mm below its hip origin. Each
+        // steering link has an unrelated local zero, including the grips.
+        const foot = textile ? link === 'Suit' && z < -.39 : name === 'VertexCloth'
+        const height = textile ? y + .256 : y
+        if (foot && height < .256) {
+          gradient = .64*(1-smooth(.012,.097,height)) + .36*(1-smooth(.042,.256,height))
+        }
+        if (textile) {
+          if (grip) detail = smooth(.003,.038,Math.abs(y))*(1-smooth(.037,.068,z))
+          else if (upper) detail = Math.max(1-smooth(.01,.085,y),smooth(.159,.235,y))
+          else if (fore) detail = Math.max(1-smooth(.012,.082,y),smooth(.13,.21,y))
+          else if (link === 'Suit') detail = Math.max(smooth(.306,.422,y),
+            foot ? 1-smooth(.015,.078,Math.abs(z+.59)) : 0)
+        } else if (name === 'VertexCloth') {
+          const shoulder = smooth(1.335,1.462,y)*(1-smooth(1.497,1.531,y))
+          const sleeve = smooth(.148,.211,x)
+          const elbow = 1-smooth(.02,.106,Math.abs(y-1.11))
+          const cuff = 1-smooth(.018,.082,Math.abs(y-(local ? .865 : .883)))
+          const knuckle = kind === HIDE ? 1-smooth(.021,.078,Math.abs(y-.759)) : 0
+          const toe = (1-smooth(.072,.138,y))*smooth(.079,.163,-z)
+          detail = Math.max(detail,shoulder,sleeve*Math.max(elbow,cuff,knuckle),toe)
         }
       }
       tags.setXYZW(i, (kind ?? CABIN) / 255, detail, ao, gradient)
@@ -217,21 +249,24 @@ fn tailoring(id: i32, tag: vec4f, rgb: vec3f, chart: vec3f, sample: vec4f,
   if (id == 1 || id == 2 || id == 5) {
     let race = id == 5;
     let jeans = id == 2;
-    let wear = select(0.,tag.y,jeans);
+    let wear = tag.y;
     let thread = grain * select(.32,.44,jeans);
     let tint = select(vec3f(1.),vec3f(.94,1.,1.09),jeans);
-    base *= (1. + thread*tint + wear*vec3f(.17,.145,.12)) * (1.-wet*.245);
-    rough = select(.85,.76,race) - .105*wet + .047*glint;
+    let fold = max(0.,-glint)*wear;
+    let faded = select(vec3f(.086,.082,.071),vec3f(.17,.145,.12),jeans);
+    base *= (1. + thread*tint + wear*faded - .156*fold) * (1.-wet*.245);
+    rough = select(.85,.76,race) - .105*wet + .064*glint - .049*wear + .094*fold;
     spec = .32 + .16*wet;
-    relief = select(.26,.205,race);
+    relief = select(.26,.205,race)*(1.+.21*fold-.12*wear);
     velvet = select(select(.36,.245,jeans),.33,race) * (.2+.8*edge) * (1.-.55*wet);
     occlusion = 1. + min(0.,grain)*.13;
   } else if (id == 4) {
     let crease = max(0.,-grain);
-    relief = .38;
-    rough = .46 - .109*wet - .056*edge + .115*glint + .18*crease;
-    spec = .78;
-    base *= (1. + grain*.29) * (1.-wet*.14);
+    let rub = tag.y*(1.-smoothstep(.032,.19,crease));
+    relief = .413-.099*rub;
+    rough = .465 - .109*wet - .056*edge + .136*glint + .285*crease - .097*rub;
+    spec = .78+.073*rub;
+    base *= (1. + grain*.42 + .089*rub) * (1.-wet*.14);
     occlusion = 1.-crease*.35;
   } else if (id == 3) {
     let melanin = 1.-smoothstep(.085,.51,rgb.r);
@@ -277,6 +312,13 @@ fn tailoring(id: i32, tag: vec4f, rgb: vec3f, chart: vec3f, sample: vec4f,
     coat = .68;
     polish = .129 - .015*wet;
   }
+  if (id <= 5 && id != 3 && tag.w > 0.) {
+    let dirt = tag.w*saturate(.64+.92*glint-.79*grain);
+    let loam = mix(vec3f(.083,.066,.048),vec3f(.034,.023,.014),wet);
+    base = mix(base,loam,.34*dirt);
+    rough = mix(rough,.824-.237*wet,.54*dirt);
+    spec *= 1.-.19*dirt;
+  }
   return mat4x4f(vec4f(base,clamp(rough + aa*.18,.128,.97)),
     vec4f(slope*relief,metal,spec), vec4f(velvet,occlusion,coat,max(.112,polish)+aa*.23),
     vec4f(vec3f(0.),0.));
@@ -320,7 +362,48 @@ function coverage(street) {
   return street ? noise.lessThan(blend) : noise.greaterThanEqual(blend)
 }
 
-function finish(stage, map, lut, material, family, atlas) {
+// Opal globes and the centre of each run of festoons over the river
+// tables, in the same frame as the bulbs in baku/guinguette.js.
+const fixtures = [
+  [-4.05,-.613,2.28],[-.38,-.613,2.28],[1.99,-.613,2.28],[4.52,-.613,2.28],
+  [-2.04,-8.51,2.63],[-2.04,-12.49,2.63],[-4.12,-10.5,2.63],[.04,-10.5,2.63],
+].map(([u,v,h])=>{
+  const [x,z]=cafe(u,v)
+  return {x,y:39.94+h,z}
+})
+
+// Fit one broad source to the player's stance. Blend the positions of
+// neighbouring bulbs to avoid a snap as the player walks between tables.
+// The driver's courtesy light moves with the roof. Fade its reach when
+// the passenger door is left ajar and the driver walks away.
+export function playerLamp(out,stage,car,root) {
+  const night=stage.hour+.24*stage.dusk
+  out.set(0,0,0,0)
+  if(!night)return
+  const {x,y,z}=root.visible?root.position:car
+  const open=Math.max(car.doorOpen||0,car.passengerDoorOpen||0)
+  const range2=open? (car.x-x)**2+(car.z-z)**2 : Infinity
+  if(range2<9){
+    const height=doorSpecs[car.id].top-.065
+    const offset=-.12*(car.doorOpen||0)+.12*(car.passengerDoorOpen||0)
+    const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
+    const power=night*.71*smooth(.01,.46,open)*(1-smooth(3,9,range2))
+    out.set(car.x+offset*c-.08*s,car.y+height,car.z-offset*s-.08*c,power)
+    return
+  }
+  if(!root.visible||x< -17||x>9||z<324||z>353||Math.abs(y-39.94)>1.5)return
+  let sx=0,sy=0,sz=0,weight=0
+  for(const lamp of fixtures){
+    const d2=(x-lamp.x)**2+(z-lamp.z)**2
+    if(d2>=16)continue
+    const w=(1-d2/16)**2/(1+d2)
+    weight+=w
+    sx+=w*lamp.x;sy+=w*lamp.y;sz+=w*lamp.z
+  }
+  if(weight)out.set(sx/weight,sy/weight,sz/weight,night*.99*smooth(0,.14,weight))
+}
+
+function finish(stage, map, lut, material, family, atlas, lamp) {
   const cabin = family === 'inside'
   const street = family === 'street'
   const portrait = family === 'portrait'
@@ -371,12 +454,14 @@ function finish(stage, map, lut, material, family, atlas) {
   const choose = (value, previous) => cabin ? active.select(value, previous) : value
   const oldOutput = material.outputNode
   material.vertexColors = false
-  let dye = pigment.rgb.mul(tag.z)
+  let dye = pigment.rgb.mul(tag.z), rough = pigment.a
   if (family === 'VertexCloth') {
-    dye = dye.add(topstitch(p,id).mul(vec3(.103,.133,.119)))
+    const stitches = topstitch(p,id)
+    dye = dye.add(stitches.mul(vec3(.103,.133,.119)))
+    rough = mix(rough,float(.861),stitches)
   }
   material.colorNode = choose(dye, material.colorNode)
-  material.roughnessNode = choose(pigment.a, material.roughnessNode)
+  material.roughnessNode = choose(rough, material.roughnessNode)
   material.metalnessNode = choose(micro.z, material.metalnessNode)
   material.normalNode = choose(perturbed, material.normalNode)
   material.aoNode = choose(surface.y, material.aoNode)
@@ -403,6 +488,31 @@ function finish(stage, map, lut, material, family, atlas) {
   const up = normalWorldGeometry.y.mul(.42).add(.58)
   let fill = pigment.rgb.mul(ambient).mul(cloth.mul(.49).add(is(HIDE).mul(.21)))
     .mul(up.mul(.46).add(.54)).mul(vec3(1.42,1.12,.91))
+  if (lamp) {
+    // One finite-source diffuse return, a soft glancing lobe on the
+    // fabric and a tighter reflection on the visor and helmet lacquer.
+    const practical = Fn(() => {
+      const light = vec3(0).toVar()
+      If(lamp.w.greaterThan(0), () => {
+        const q = lamp.xyz.sub(positionWorld)
+        const d2 = dot(q,q)
+        const l = q.div(d2.max(.001).sqrt())
+        const cosine = dot(normalWorld,l).saturate()
+        const energy = lamp.w.div(d2.mul(.79).add(1))
+        const diffuse = pigment.rgb.mul(cosine.mul(.72).add(.28))
+        // Use the same fibre tint as the material's broad sheen. This
+        // keeps the very dark suit legible beneath the ivory helmet.
+        const textile = cloth.add(is(HIDE).mul(.56))
+        const nap = pigment.rgb.max(.001).sqrt().mul(textile).mul(cosine.mul(.14).add(.11))
+        const edge = rim.mul(cloth.mul(.025).add(.009)).mul(cosine.add(.23))
+        const shine = dot(ray,l).saturate().pow(24).mul(shell.mul(.12).add(visor.mul(.38)).add(.013))
+        const direct = diffuse.add(edge).add(shine).mul(vec3(1,.665,.382))
+        light.assign(direct.add(nap.mul(vec3(.84,.80,.72))).mul(energy))
+      })
+      return light
+    })()
+    fill = fill.add(practical)
+  }
   if (local) {
     if (street) material.maskNode = coverage(true)
     const curl = tag.y.mul(hair)
@@ -592,8 +702,10 @@ function capsuleShadows(stage, net) {
   }
 }
 
-export function characterCraft(stage, net, [weave, diffusion]) {
+export function characterCraft(stage, net, [weave, diffusion], car) {
   const map = samples(weave), lut = diffusionTable(diffusion), library = new Map()
+  const lamp = uniform(new T.Vector4(0,0,0,0)).setGroup(renderGroup)
+  const shadow = capsuleShadows(stage,net)
   // Only for large portraits. Resolve overlapping sleeves, hair and facial
   // geometry before shading. Bias away from the eye for interpolator error.
   const depth = new T.MeshBasicNodeMaterial({ colorWrite: false, side: T.DoubleSide, polygonOffset: true,
@@ -623,7 +735,7 @@ export function characterCraft(stage, net, [weave, diffusion]) {
       if (!library.has(family)) {
         const m = new T.MeshPhysicalNodeMaterial({ side: material.side })
         m.name = 'Langeais · ' + family
-        finish(stage, map, lut, m, family, material.map)
+        finish(stage, map, lut, m, family, material.map, variant < 0 ? lamp : null)
         library.set(family, m)
         if (family === 'portrait') {
           const transition = new T.MeshPhysicalNodeMaterial({ side: material.side })
@@ -640,8 +752,11 @@ export function characterCraft(stage, net, [weave, diffusion]) {
       if (!inside) return
       const { geometry, material } = inside.mesh
       label(geometry, -1, null, inside.parts)
-      finish(stage, map, lut, material, 'inside')
+      finish(stage, map, lut, material, 'inside', null, lamp)
     },
-    contacts: capsuleShadows(stage,net),
+    contacts(player, patrons, live) {
+      if(car)playerLamp(lamp.value,stage,car,player.root)
+      shadow(player,patrons,live)
+    },
   }
 }

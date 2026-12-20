@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {MeshStandardNodeMaterial} from 'three/webgpu'
-import {diffuseColor,float,mix,positionLocal,texture,uv,vec3} from 'three/tsl'
+import {attribute,diffuseColor,float,fwidth,mix,normalGeometry,positionLocal,positionWorld,texture,uv,vec3,wgslFn} from 'three/tsl'
+import {canvasWeave,propFinish,propNoise} from './street-props.js'
 import {lineSegment} from './math.js'
 import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
 import {covers,piers,posts,barrels,terraceY,pontoon,caravan} from './escale-layout.js'
@@ -14,6 +15,14 @@ function bank(x,z,yaw){
 }
 export const cafe=bank(-6.66,333.35,angle)
 const port=bank(-275.65,476.5,quay)
+
+// A zero cover is a real, vacant folding chair. Keep those anchors in
+// the same local frame and at the same floor height as the six guests.
+export const riverChairs=covers.flatMap(([u,v,h,left,right])=>[-1,1].map(side=>{
+  const [x,z]=cafe(u+side*.548,v)
+  return {x,y:deck+h,z,yaw:angle+side*Math.PI/2,seed:side<0?left:right,
+    riverView:angle+Math.PI,pontoon:h===terraceY}
+}))
 
 // Between two service aisles at the Camping municipal du Lac. The
 // temporary pitches use the same local axes as their collision bounds.
@@ -61,15 +70,8 @@ export function riverside(net,guests){
   for(const x of [-5.79,5.79])wall([x-.084,x+.084,-2.26,2.26])
   for(const x of piers)wall([x-.084,x+.084,-2.365,-2.195],2.7)
   for(const x of [-5.38,5.38])wall([x-.23,x+.23,-2.26,-1.78],.5)
-  for(const [x,y,h,left,right] of covers){
-    wall([x-.813,x+.813,y-.426,y+.426],h+.84)
-    for(const s of [-1,1]){
-      const seed=s<0?left:right
-      if(!seed)continue
-      const [u,v]=cafe(x+s*.548,y)
-      guests.push({seat:{x:u,y:deck+h,z:v,yaw:angle+s*Math.PI/2,seed},actor:null})
-    }
-  }
+  for(const [x,y,h] of covers)wall([x-.813,x+.813,y-.426,y+.426],h+.84)
+  for(const seat of riverChairs)if(seat.seed)guests.push({seat:{...seat},actor:null})
   for(const [x,y,h] of barrels)wall([x-.36,x+.36,y-.36,y+.36],h+.99)
   for(const [x,y] of posts)wall([x-.072,x+.072,y-.072,y+.072],3.08)
   wall([-4.13,.05,-12.52,-12.46],.49)
@@ -133,13 +135,155 @@ function lettering(){
   return m
 }
 
-// The fronts and long edges use metric UVs from the modeller. Green is
-// the middle of the existing oak tile's range in linear colour space.
-// A reserved coordinate leaves iron and canvas untouched.
+// The oak tile carries the broad saw marks. Metric fibres follow the grain
+// of the top and side charts. The fractional board number shifts the dye.
+const sawnOak=wgslFn(`
+fn sawnOak(st: vec2f, board: f32, oak: f32, px: f32, wet: f32) -> mat3x3f {
+  let tone = fract(board*.618034);
+  let curl = propNoise(st*vec2f(2.4,12.)+vec2f(tone));
+  let phase = st.y*372.+7.*curl+1.6*sin(st.x*8.+board);
+  let ring = sin(.295*phase+curl)*(1.-smoothstep(.01,.047,px));
+  let fibre = (.064*sin(phase)+.036*sin(2.6*phase+curl))*(1.-smoothstep(.002,.013,px));
+  let hue = mix(vec3f(1.065,1.018,.932),vec3f(.901,.98,1.132),tone);
+  let dye = hue*oak*(1.+.069*ring+fibre-.157*wet);
+  return mat3x3f(dye,vec3f(0.),vec3f(.694+.059*ring+.07*(curl-.5)-.103*wet,
+    0.,.162*ring+1.37*fibre+.32*(oak-1.)));
+}`,[propNoise])
+
+// Each iron band shares its runoff field with the oak directly below it.
+// Sample around the unit circle so the stains don't wander with the bulge.
+const cooperage=wgslFn(`
+fn cooperage(q: vec3f, wood: bool, oak: f32, px: f32, wet: f32) -> mat3x3f {
+  let dir = normalize(q.xz);
+  let a = atan2(dir.y,dir.x);
+  let stave = a*3.183099;
+  let y = q.y;
+  let hoop = select(select(.0725,.2705,y>.137),select(.6985,.8965,y>.771),y>.397);
+  let run = hoop-y;
+  let source = propNoise(dir*21.+vec2f(hoop*8.));
+  let dots = propNoise(vec2f(54.*a,122.*y));
+  let fine = 1.-smoothstep(.004,.023,px);
+  let streak = smoothstep(.59,.82,source)*(1.-smoothstep(.018,.07+.095*source,run));
+  if (!wood) {
+    let rim = smoothstep(.014,.024,abs(run));
+    let fleck = smoothstep(.61,.88,dots+.09*rim)*fine;
+    let rust = saturate(.62*fleck+.47*streak);
+    let wave = sin(9.*a+hoop*27.)*sin(57.*y+4.*dir.x);
+    let pigment = mix(vec3f(.159,.066,.021),vec3f(.052,.018,.009),fleck);
+    return mat3x3f(vec3f(1.+.33*rim-.82*rust),pigment*rust,
+      vec3f(.47-.092*rim+.263*rust-.062*wet,.78-.64*rust,.59*wave-.094*fleck));
+  }
+  let oakLayer = sawnOak(vec2f(y,.326*a),floor(stave),oak,px,wet);
+  let seam = (1.-smoothstep(.006,.056,abs(stave-round(stave))))*(1.-smoothstep(.005,.028,px));
+  let drip = streak*smoothstep(.011,.026,run)*(.61+.39*dots);
+  let base = 1.-smoothstep(.001,.117,y);
+  let hue = oakLayer[0]*(1.-.33*seam-.25*base-.53*drip);
+  return mat3x3f(hue,vec3f(.073,.017,.004)*drip,oakLayer[2]+vec3f(.12*drip,0.,-.64*seam));
+}`,[propNoise,sawnOak])
+
+const terraceFinish=wgslFn(`
+fn terraceFinish(p: vec3f, ny: f32, chart: vec2f, oak: f32, px: f32, wet: f32,
+                 keg: vec3f, table: vec3f) -> mat3x3f {
+  let wood = chart.x > -24.;
+  let r = length(keg.xz);
+  if (r>.183 && r<.376 && keg.y>.004 && keg.y<.957) {
+    return cooperage(keg,wood,oak,px,wet);
+  }
+  if (!wood) { return mat3x3f(vec3f(1.),vec3f(0.),vec3f(.72,0.,0.)); }
+  let top = ny>.87;
+  let cafe = top && abs(table.y-.74)<.003 && abs(table.x)<.35 && abs(table.z)<.43;
+  let bar = top && abs(p.y-1.107)<.002 && p.z<.11 && p.z>-.92;
+  let river = p.z>7.;
+  let height = select(p.y,p.y+.44,river);
+  let deck = top && abs(height)<.002;
+  // 27 deck boards, 23 pontoon boards, eight boards across each café
+  // table. The counter is one broad top with six edge-glued strips.
+  var board = 0.;
+  var gap = 0.;
+  if (deck || cafe || bar) {
+    var across = select((p.z+2.5)*5.4,(p.z-8.35)*5.348837,river);
+    if (cafe) { across = (table.z+.424)/.106; }
+    if (bar) { across = (p.z+.911)*5.905512; }
+    board = floor(across);
+    let edge = abs(across-round(across));
+    gap = (1.-smoothstep(.013,.072,edge))*(1.-smoothstep(.006,.035,px));
+  }
+  let st = select(chart,chart.yx,abs(ny)>.61);
+  let layer = sawnOak(st,board,oak,px,wet);
+  var dye = layer[0]*(1.-.19*gap);
+  var deposit = vec3f(0.);
+  var surface = layer[2]+vec3f(.086*gap,0.,-.83*gap);
+  let patina = propNoise(p.xz*7.7);
+  if (bar || cafe) {
+    let q = select(table.xz,vec2f(p.x-.83*round(p.x/.83),p.z-.105),bar);
+    let seed = propNoise(vec2f(p.x-q.x,p.z-q.y)*4.7);
+    let centre = vec2f(.17-.34*seed,select(.164*sin(12.*seed),-.161-.22*seed,bar));
+    let delta = q-centre;
+    let radius = .031+.009*seed;
+    let fade = 1.-smoothstep(.003,.019,px);
+    let arc = propNoise(p.xz*79.);
+    let ring = (1.-smoothstep(.001,.0035+px*.41,abs(length(delta)-radius)))
+      * (.23+.77*arc)*fade*select(.87,smoothstep(.14,.41,seed),bar);
+    let reach = select(.347-abs(q.x),-q.y,bar);
+    let rub = (1.-smoothstep(.02,.208,reach))*(.48+.52*patina);
+    dye *= (vec3f(1.)-vec3f(.204,.288,.34)*ring)*(1.+.054*rub);
+    surface.x += .093*ring-.174*rub-.057;
+  } else if (height<.23) {
+    let pier = vec2f(abs(abs(p.x)-3.865)-1.935,abs(p.z)-2.28);
+    let post = abs(p.xz-vec2f(-2.04,10.5))-vec2f(2.08,1.99);
+    let foot = (1.-smoothstep(.071,.274,length(select(pier,post,river))))
+      * (1.-smoothstep(.018,.22,abs(height)));
+    let moss = max(.81*gap,foot)*(.4+.6*patina);
+    dye *= vec3f(1.)-vec3f(.52,.38,.53)*moss;
+    deposit = vec3f(.009,.018,.005)*moss;
+    surface.x += .086*moss;
+  }
+  return mat3x3f(dye,deposit,surface);
+}`,[sawnOak,cooperage,propNoise])
+
+// Historic staining stays fixed to the hull through the rocking cycle.
+// Only the freshly wetted fringe tracks the sloping live river plane.
+const riverFinish=wgslFn(`
+fn riverFinish(p: vec3f, ny: f32, chart: vec2f, oak: f32, px: f32, wet: f32, level: f32) -> mat3x3f {
+  let wood = chart.x > -24.;
+  let st = select(chart,chart.yx,abs(ny)>.61);
+  var layer = mat3x3f(vec3f(1.),vec3f(0.),vec3f(.63,0.,0.));
+  if (wood) { layer = sawnOak(st,1.,oak,px,wet); }
+  let cloud = propNoise(p.xz*4.4);
+  let grain = propNoise(vec2f(p.x+.71*p.z,p.y)*66.);
+  let water = p.y+.073*(cloud-.5)+.028*(grain-.5);
+  let algae = (1.-smoothstep(.016,.132,water))*(.52+.48*grain);
+  let silt = (1.-smoothstep(.003,.035,abs(water-.076)))*(.23+.77*cloud);
+  let damp = 1.-smoothstep(.003,.063,level);
+  let top = smoothstep(.61,.96,ny)*smoothstep(.26,.39,p.y)*(1.-smoothstep(.82,1.27,p.y));
+  let silver = select(0.,top*(.43+.57*cloud),wood);
+  let scrape = smoothstep(.61,.87,propNoise(vec2f(p.x*7.,p.y*131.+p.z*17.)))
+    * smoothstep(.27,.44,p.y)*(1.-smoothstep(.72,1.33,p.y))*(1.-smoothstep(.006,.034,px));
+  let dye = layer[0]*(1.-.46*algae-.23*damp-.2*silver-.13*scrape);
+  let trace = vec3f(.044,.058,.018)*algae + vec3f(.107,.075,.039)*silt
+    + vec3f(.068,.086,.093)*silver + vec3f(.113,.084,.048)*scrape;
+  return mat3x3f(dye,trace,layer[2]+vec3f(.096*algae+.075*silver-.211*damp,0.,.18*algae-.23*scrape));
+}`,[sawnOak,propNoise])
+
+// The existing oak tile and pendant pools also work on the WebGL2 backend.
 function timber(stage,terrace){
   const m=new MeshStandardNodeMaterial({vertexColors:true,roughness:.72})
-  if(stage.oak){
-    const sample=texture(stage.oak,uv()).g.mul(5.96).clamp(.41,1.61)
+  const sample=stage.oak?texture(stage.oak,uv()).g.mul(5.96).clamp(.41,1.61):float(1)
+  if(stage.backend==='WebGPU'){
+    const p=positionLocal
+    const args=[p,normalGeometry.y,uv(),mix(float(1),sample,.48),fwidth(p).length(),stage.optics.wetness]
+    if(terrace){
+      const relative=([x,z,y])=>p.sub(vec3(x,y,-z))
+      const pontoon=p.z.greaterThan(7)
+      const keg=pontoon.select(relative(barrels[2]),p.x.greaterThan(2).select(relative(barrels[1]),relative(barrels[0])))
+      const table=pontoon.select(p.z.greaterThan(10.5).select(relative(covers[3]),relative(covers[2])),
+        p.x.greaterThan(-3.65).select(relative(covers[1]),relative(covers[0])))
+      propFinish(m,terraceFinish(...args,keg,table))
+    }else{
+      const level=positionWorld.y.sub(positionWorld.x.mul(RIVER_SLOPE)).sub(RIVER_LEVEL)
+      propFinish(m,riverFinish(...args,level))
+    }
+  }else if(stage.oak){
     m.colorNode=vec3(mix(float(1),sample,uv().x.greaterThan(-24).toFloat().mul(.48)))
   }
   if(terrace){
@@ -157,6 +301,16 @@ function timber(stage,terrace){
   }
   return m
 }
+
+const flysheet=wgslFn(`
+fn flysheet(p: vec3f, rgb: vec3f, px: f32, wet: f32) -> mat3x3f {
+  // Dyed canvas and ecru linings. Leave the grey poles and ferrules alone.
+  let peak = max(rgb.r,max(rgb.g,rgb.b));
+  if (peak-min(rgb.r,min(rgb.g,rgb.b))<max(.037,.21*peak)) {
+    return mat3x3f(vec3f(1.),vec3f(0.),vec3f(.61,0.,0.));
+  }
+  return canvasWeave(vec2f(p.x+.45*p.z,p.y-.67*p.z),p.y-.038,px,wet);
+}`,[canvasWeave])
 
 export class LoireStop{
   constructor(net,stage,material,parts){
@@ -186,9 +340,11 @@ export class LoireStop{
     for(const o of [add('Festons',this.bulbs),signs]){
       o.position.copy(kiosk.position);o.rotation.y=angle
     }
+    const campCloth=stage.backend==='WebGPU'?propFinish(new MeshStandardNodeMaterial({name:'Bivouac · toile'}),
+      flysheet(positionLocal,attribute('color','vec3'),fwidth(positionLocal).length(),stage.optics.wetness)):material
     // Fit the wheels to the camber and the drawbar to its jockey wheel.
     function seat(name,frame,yaw){
-      const o=add(name),[x,z]=frame(0,0)
+      const o=add(name,name==='Caravane'?material:campCloth),[x,z]=frame(0,0)
       const sample=(u,v)=>net.height(...frame(u,v))
       const l=sample(0,.855),r=sample(0,-.855),y=(l+r)/2
       const slope=name==='Caravane'?(sample(2.45,-.15)-y)/2.45:(sample(.8,0)-sample(-.8,0))/1.6

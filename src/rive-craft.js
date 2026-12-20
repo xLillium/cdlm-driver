@@ -198,17 +198,34 @@ fn riveHide(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, id: i32, frame:
   if (an.y > max(an.x,an.z)) { st = p.xz; }
   let wheel = vec2f(p.z, dot(p.xy,vec2f(-.347,.938)));
   let radius = length(wheel);
+  var palm = 0.;
   if (rim) {
     // Integer repeats around the handwheel close the seam at +/- pi.
-    st = vec2f(atan2(wheel.y,wheel.x)*.15852,radius-.159);
+    let theta = atan2(wheel.y,wheel.x);
+    st = vec2f(theta*.15852,radius-.159);
+    // Measure both grips from the crown in the rotating rim's own frame.
+    let angle = abs(theta-1.570796);
+    palm = smoothstep(.34,.59,angle)*(1.-smoothstep(.86,1.12,angle));
   }
   let brow = dash && p.z < -.148 && p.z > -.478 && p.y > .758 && abs(p.x) < .55;
   let dark = rgb.r < .06;
   let suede = (id == 16 && !brow && dark && frame != 2) || frame == 5;
-  let nap = textureSampleLevel(grain,smp,st*vec2f(17.,21.),max(0.,log2(pixel*4900.)));
+  // Stretch the hide over the outboard rolls without moving the punch
+  // grid. Native +Z is the driver's entry side, including the squab.
+  var hideUV = st;
+  var wear = 0.;
+  if (frame == 0 && id == 17 && p.y < .96) {
+    let roll = smoothstep(.468,.522,abs(p.z))*(1.-smoothstep(.54,.57,abs(p.z)));
+    let entry = roll*(1.-smoothstep(.51,.81,p.y))*select(.42,1.,p.z>0.);
+    wear = entry*smoothstep(-.13,.09,p.x);
+    hideUV.y += .0028*entry*sin(36.*st.y+13.*st.x);
+  }
+  let nap = textureSampleLevel(grain,smp,hideUV*vec2f(17.,21.),max(0.,log2(pixel*4900.)));
   let relief = (nap.b-.62)*.42 + (nap.a-.5)*.24;
   var slope = (nap.rg-vec2f(.502))*select(.26,.13,suede);
   var rough = select(.475,.824,suede) - relief*.31;
+  rough -= .08*palm + .047*wear;
+  slope *= 1.-.19*palm-.12*wear;
   var base = rgb*select(1.13,1.35,dark);
   var ao = 1.;
   var thread = 0.;
@@ -234,7 +251,8 @@ fn riveHide(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, id: i32, frame:
     let seam = abs(across-width+max(0.,shoulder-.112)*.14);
     let crease = 1.-smoothstep(.001,.012,seam);
     let edge = 1.-smoothstep(.003,.032,abs(across-.18));
-    ao *= 1.-.36*crease-.17*edge;
+    ao *= 1.-.4*crease-.19*edge;
+    rough += .06*max(crease,edge);
     thread = (1.-smoothstep(.0006,.0025,abs(seam-.005))) * (.54+.4*cos(p.y*860.));
     thread *= 1.-smoothstep(.001,.004,pixel);
     if (p.y < .98 && n.x > .65) {
@@ -253,14 +271,15 @@ fn riveHide(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, id: i32, frame:
     let stitch = 1.-smoothstep(.00053-aa,.00073+aa,d);
     let pitch = abs(fract(u/.006-.12)-.5);
     thread = stitch*(1.-smoothstep(.228,.4,pitch))*(1.-smoothstep(.0016,.0032,pixel));
-    ao *= 1.-.4*welt;
+    ao *= 1.-.44*welt;
+    rough += .06*welt;
     slope.y += sign(path)*welt*.18;
   }
   let contrast = vec3f(.55,.226,.069);
   base = mix(base,contrast,thread*.79)*(1.+relief)*ao;
   let edge = pow(1.-mu,3.);
   let sky = .24+.76*saturate(.52+.48*n.y);
-  let fibre = select(.027,.039,suede)*edge + .004;
+  let fibre = (select(.027,.039,suede)+.008*palm)*edge + .004;
   let bounce = (base*select(.49,.72,dark) + vec3f(.9,.96,1.)*fibre*ao)*sky;
   // The headrest and the parcel shelf mask different parts of the sky.
   // Attenuate indirect light and the local window fill in the upholstery,
@@ -284,7 +303,7 @@ fn riveHide(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, id: i32, frame:
     open = (1.-.44*lip)*(1.-.38*seatShade)*(1.-.32*surround);
   }
   return mat4x4f(vec4f(base,rough),vec4f(slope,0.,0.),
-    vec4f(bounce*(1.+relief)*open,select(.055,0.,suede)),vec4f(0.,0.,.42,ao*open));
+    vec4f(bounce*(1.+relief)*open,select(.055,0.,suede)+.026*palm),vec4f(0.,0.,.42-.06*palm,ao*open));
 }`)
 
 // 2 over, 2 under. Alternating tows catch the sky in orthogonal
@@ -359,7 +378,13 @@ fn riveFittings(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, f: vec4f,
   }
   if (body && id == 8 && (p.y < .22 || (p.y < .48 && side > .84))) {
     let vertical = select(p.xy,p.zy,abs(n.x)>abs(n.z));
-    return riveTwill(select(vertical,p.xz,abs(n.y)>.52),pixel,mu);
+    var twill = riveTwill(select(vertical,p.xz,abs(n.y)>.52),pixel,mu);
+    // Warm road film below the sill, densest just aft of the front tyre.
+    let wake = 1.-smoothstep(.02,.85,abs(p.x+.89));
+    let film = (1.-smoothstep(.115,.24,p.y))*(.62+.38*wake);
+    twill[0] += vec4f(.0028,.0021,.0013,.042)*film;
+    twill[3].z += .038*film;
+    return twill;
   }
   var base = rgb;
   var metal = f.x;
@@ -398,14 +423,16 @@ fn riveFittings(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, f: vec4f,
     metal = max(.79,metal);
     if (gold) { rough += .026; brush = .49; }
     let rim = saturate(1.-(1.-tag.z)*(.22/.036));
-    let soot = tag.w*(1.-smoothstep(.69,.975,rim));
+    // Keep the rolled outer edge bright. Carbon builds inside the first
+    // 36 mm of the bore, leaving a narrow amber/violet transition.
+    let soot = tag.w*(1.-smoothstep(.18,.99,rim));
     if (rim > 0. || soot > 0.) {
-      let heat = smoothstep(.12,1.,rim);
-      let oxide = riveFilm(mu,mix(42.,79.,heat),2.16);
+      let heat = smoothstep(.06,.94,rim);
+      let oxide = riveFilm(mu,mix(42.,85.,heat),2.16);
       let stain = mix(vec3f(1.,.73,.37),vec3f(.54,.51,.86),smoothstep(.52,.97,heat));
-      base *= mix(vec3f(1.),stain*(.84+.23*oxide),heat*.62);
-      base *= 1.-.955*soot;
-      rough += .43*soot;
+      base *= mix(vec3f(1.),stain*(.84+.25*oxide),heat*(.62+.13*tag.w));
+      base *= 1.-.967*soot;
+      rough += .48*soot;
       metal *= 1.-.91*soot;
       ao *= 1.-.84*soot;
       coat *= 1.-soot;
@@ -423,6 +450,17 @@ fn riveFittings(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, f: vec4f,
     // Broad reflection from the window opening on shadowed bezels and
     // lettering. Keep the angular lobe in the physical lighting model.
     let hardware = frame >= 2 || (abs(p.x+.15)<.08 && p.y>.68);
+    // The three console bezels and the armrest rockers are in cabin
+    // axes. The lever and dial surrounds use the native coachwork axes.
+    let switches = frame == 3 && ((abs(p.x+.088)<.04 && p.y>.7 && abs(p.z+.16)<.045) ||
+      (abs(p.x)>.53 && p.y<.665));
+    let dials = body && hardware && side<.21 && p.y<.85;
+    let lever = body && abs(p.x-.05)<.035 && side<.036 && p.y>.51 && p.y<.73;
+    if (switches || dials || lever) {
+      let wipe = select(p.z,p.x,switches) + .29*p.y;
+      let streak = sin(wipe*382.)*(1.-smoothstep(.001,.006,pixel));
+      rough -= .029+.012*streak+.015*grainDepth;
+    }
     let badge = body && bright && p.x>2.12 && side<.33 && abs(p.y-.56)<.05;
     let stripe = smoothstep(-.38,.83,n.y);
     fill = base*(.018+.056*stripe)*ao;

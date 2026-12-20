@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
-import {attribute,float,fwidth,normalViewGeometry,positionGeometry,positionWorld,vec3,vec4} from 'three/tsl'
+import {attribute,fwidth,normalGeometry,positionGeometry,positionWorld,texture,uv,vec3,vec4,wgslFn} from 'three/tsl'
+import {propFinish,propNoise} from './street-props.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {random,project} from './math.js'
 import {shadeLeaves} from './foliage-shading.js'
@@ -232,7 +233,7 @@ function clearance(net,index){
 }
 
 // Bake each kit once, keeping the iron, timber, enamel and fired clay in
-// one draw. The two finish channels are constant across each triangle.
+// one draw. The finish channels are constant across each component.
 class Finish extends T.PhysicalLightingModel {
   finish(builder){
     super.finish(builder)
@@ -240,21 +241,77 @@ class Finish extends T.PhysicalLightingModel {
     light.mulAssign(light.r.max(light.g).max(light.b).sub(.82).max(0).mul(.96).add(1).reciprocal())
   }
 }
+// XY store the original metalness and roughness. ZW locate the ends of
+// each casting, or identify the plank or the soil level on a clay vessel.
+const furnitureFinish=wgslFn(`
+fn furnitureFinish(f: vec4f, p: vec3f, world: vec3f, ny: f32, px: f32, wet: f32) -> mat3x3f {
+  let fine = 1.-smoothstep(.002,.016,px);
+  let grit = (propNoise(vec2f(world.x+.71*world.z,world.y-.57*world.z)*183.)-.5)*fine;
+  let cloud = propNoise(vec2f(world.x-.63*world.z,world.y+.44*world.z)*8.3);
+  let up = smoothstep(.44,.95,ny);
+  var dye = vec3f(1.+.133*grit);
+  var deposit = vec3f(0.);
+  var rough = f.y+.065*grit;
+  var metal = f.x;
+  var relief = .12*grit;
+  if (f.x>.03 && f.x<.04 && f.z>0.) {
+    let rim = f.z-p.y;
+    let line = propNoise(p.xz*vec2f(61.,72.)+vec2f(.7*cloud,.55*cloud));
+    let run = smoothstep(.57,.84,line)*(1.-smoothstep(.02,.34,rim))*(1.-up);
+    let lime = (1.-smoothstep(.003,.029,abs(rim+.011*(cloud-.5)+.008*grit)))*(.33+.67*line);
+    let low = 1.-smoothstep(.013,min(.22,.69*f.z),p.y+.069*(cloud-.5)+.043*grit);
+    let dirt = low*(.53+.47*line);
+    let scuff = smoothstep(.67,.89,propNoise(vec2f((p.x+p.z)*16.,p.y*293.+p.x*24.)))*fine;
+    dye *= 1.-.33*dirt-.13*run-.17*lime;
+    deposit = mix(vec3f(.073,.077,.075),vec3f(.15,.093,.047),cloud)*dirt
+      + vec3f(.21,.194,.154)*(lime+.21*run+.105*scuff);
+    rough += .086*dirt+.068*lime-.087*run-.095*scuff;
+    relief += .15*lime-.082*scuff+.19*cloud;
+  } else if (f.x>.3) {
+    let side = 1.-abs(ny);
+    let wave = sin(17.*p.x+11.*p.z+6.*p.y)*sin(23.*p.y-7.*p.z+cloud);
+    let rub = up*(.53+.47*cloud)*(1.-smoothstep(.025,.088,f.w-p.y));
+    let below = f.w-p.y;
+    let joint = 1.-smoothstep(.003,.032,min(p.y-f.z,below));
+    let foot = 1.-smoothstep(.016,.145,abs(p.y));
+    let fleck = propNoise(vec2f(p.x-.77*p.z,p.y+.54*p.z)*79.);
+    let vein = propNoise(p.xz*43.+vec2f(.22*cloud));
+    let tail = smoothstep(.67,.88,vein)*(1.-smoothstep(.006,.17,below))*side;
+    let pit = smoothstep(.59,.87,fleck+.17*grit)*max(.78*joint,foot)*(.31+.69*fine);
+    let rust = saturate(pit+tail*.52);
+    dye *= (1.+.34*rub)*(1.-.83*rust);
+    deposit = vec3f(.034,.036,.035)*rub + mix(vec3f(.176,.071,.022),vec3f(.049,.019,.009),pit)*rust;
+    rough += .27*rust-.149*rub+.034*wave;
+    metal *= 1.-.91*rust;
+    relief += .83*wave*side-.16*pit;
+  } else if (f.x>.01 && f.x<.03) {
+    let arm = f.z>7.;
+    let along = select(p.x,p.z,arm);
+    let across = select(p.y+p.z,p.x+p.y,arm);
+    let seed = fract(f.z*.61803);
+    let warp = sin(along*6.7+seed*17.)+cloud*1.6;
+    let phase = across*391.+warp;
+    let fibre = (.072*sin(phase)+.033*sin(2.71*phase+warp))*fine;
+    let grain = sin(phase*.239+warp)*(1.-smoothstep(.012,.06,px));
+    let bolt = abs(abs(p.x)-.694);
+    let support = (1.-smoothstep(.008,.066,bolt))*(1.-up*.58)*select(1.,.2,arm);
+    let damp = max(support,1.-smoothstep(.01,.136,p.y))*(.56+.44*cloud);
+    let rub = up*(.65+.35*cloud)*(1.-.77*support)*select(0.,1.,f.z>0.);
+    let silver = smoothstep(.52,.97,seed)*(.46+.54*cloud);
+    dye = mix(vec3f(1.075,1.012,.922),vec3f(.88,.96,1.1),seed)
+      * (1.+fibre+.084*grain-.34*damp+.058*rub);
+    deposit = vec3f(.019,.024,.027)*silver;
+    rough += .07*grain-.159*rub+.057*damp;
+    relief = (1.31*fibre+.175*grain)*(1.-.51*rub);
+  }
+  return mat3x3f((1.-.17*wet)*dye,deposit*(1.-.35*wet),vec3f(rough-.095*wet,metal,relief));
+}`,[propNoise])
+
 function finishes(stage){
   const wet=stage.optics.wetness
-  const hard=new T.MeshStandardNodeMaterial({vertexColors:true,name:'Fonte et terre cuite'})
-  const f=attribute('finish','vec2'),aa=fwidth(normalViewGeometry).length().mul(.36).min(.2)
-  const p=positionWorld
-  const grain=p.x.mul(92).add(p.z.mul(65)).add(p.y.mul(173)).sin()
-    .mul(p.z.mul(47).sub(p.x.mul(57)).sin()).mul(fwidth(p).length().mul(-20).add(1).clamp())
-  const local=positionGeometry
-  const fibre=local.y.add(local.z).mul(540).add(local.x.mul(8).sin().mul(1.7))
-  const wood=fibre.sin().mul(.058).add(fibre.mul(.29).sin().mul(.084))
-    .mul(fwidth(fibre).add(1).reciprocal())
-  const patina=f.x.lessThan(.03).and(f.x.greaterThan(.01)).select(wood,grain.mul(.064))
-  hard.colorNode=vec4(vec3(patina.add(1).mul(wet.mul(-.17).add(1))),1)
-  hard.roughnessNode=f.y.add(grain.mul(.029)).sub(wet.mul(.095)).add(aa).clamp(.47,.98)
-  hard.metalnessNode=f.x
+  const hard=new T.MeshStandardNodeMaterial({name:'Fonte et terre cuite'})
+  propFinish(hard,furnitureFinish(attribute('finish','vec4'),positionGeometry,positionWorld,
+    normalGeometry.y,fwidth(positionWorld).length(),wet))
   hard.setupLightingModel=()=>new Finish()
   const leaves=new T.MeshStandardNodeMaterial({name:'Corolles et feuillage',vertexColors:true,side:T.DoubleSide})
   // Dense overlapping petals intercept only a fraction of a lantern's
@@ -267,7 +324,11 @@ function finishes(stage){
   leaves.colorNode=vec4(vec3(absorption),1)
   leaves.positionNode=stage.wind.sway(0,.009,.22,0,attribute('leafShell','float'))
   shadeLeaves(stage,leaves)
-  const shade=new T.MeshBasicMaterial({name:'Ombres de contact',transparent:true,vertexColors:true,depthWrite:false})
+  // Contact rings attenuate the signed wet return, never add their own
+  // opacity to the receiver's negative reflection mask.
+  const shade=new T.MeshBasicNodeMaterial({name:'Ombres de contact',transparent:true,vertexColors:true,depthWrite:false,
+    blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
+    blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneMinusSrcAlphaFactor})
   return {hard,leaves,shade}
 }
 
@@ -284,10 +345,13 @@ class Kit {
   part(g,tint,finish=metal){
     const {position,normal}=g.attributes,c=new T.Color(tint)
     const start=this.p.length/3,v=new V(),n=new V()
+    if(finish===metal)g.computeBoundingBox()
+    const lo=finish===metal?g.boundingBox.min.y:finish[2]??0
+    const hi=finish===metal?g.boundingBox.max.y:0
     for(let i=0;i<position.count;i++){
       v.fromBufferAttribute(position,i);n.fromBufferAttribute(normal,i)
       this.vertex(v,n,c,.88+.12*n.y)
-      this.finish.push(...finish)
+      this.finish.push(finish[0],finish[1],lo,hi)
     }
     if(g.index)for(const i of g.index.array)this.idx.push(start+i)
     else for(let i=0;i<position.count;i++)this.idx.push(start+i)
@@ -314,7 +378,7 @@ class Kit {
     const g=new T.BufferGeometry()
     const attr=(name,data,size)=>g.setAttribute(name,new T.Float32BufferAttribute(data,size))
     attr('position',this.p,3);attr('normal',this.n,3);attr('color',this.colors,3)
-    if(this.finish.length)attr('finish',this.finish,2)
+    if(this.finish.length)attr('finish',this.finish,4)
     else attr('leafShell',this.shell,1)
     g.setIndex(this.idx)
     return g
@@ -373,7 +437,7 @@ function batches(stage){
       const mesh=new T.InstancedMesh(geometry,materials[type],rows.length)
       mesh.name='Ville fleurie / '+name
       mesh.receiveShadow=type!=='shade'
-      mesh.castShadow=mesh.receiveShadow&&!name.startsWith('Voirie')&&name!=='Paillis'
+      mesh.castShadow=mesh.receiveShadow&&!name.startsWith('Voirie')&&name!=='Paillis'&&name!=='Émail'
       mesh.matrixAutoUpdate=false
       for(let i=0;i<rows.length;i++){
         mesh.setMatrixAt(i,rows[i][0])
@@ -536,8 +600,8 @@ function bench(){
   const k=new Kit(),boards=[0x9c5e33,0xb37844,0x985e37,0xaa693a]
   for(let i=0;i<4;i++){
     const z=.209-i*.126
-    k.box(0,.448,z,1.81,.045,.112,boards[i],oak,.009)
-    if(i<3)k.box(0,.575+i*.131,-.236-i*.029,1.81,.117,.042,boards[3-i],oak,.008,-.218)
+    k.box(0,.448,z,1.81,.045,.112,boards[i],[...oak,i+1],.009)
+    if(i<3)k.box(0,.575+i*.131,-.236-i*.029,1.81,.117,.042,boards[3-i],[...oak,i+5],.008,-.218)
     for(const x of [-.694,.694]){
       k.turn([[.47,.007],[.474,.008],[.476,0]],edge,metal,8,x,z)
       if(i<3)k.rod([x,.575+i*.131,-.22-i*.029],[x,.575+i*.131,-.21-i*.029],.009,edge)
@@ -555,7 +619,7 @@ function bench(){
     k.bend([[x,.397,-.174],[x,.48,-.226],[x,.62,-.272],[x,.89,-.332]],.029)
     k.bend([[x,.423,.157],[x,.603,.175],[x,.665,.103],[x,.662,-.111],[x,.617,-.264]],.022)
     k.bend([[x,.422,-.114],[x,.517,.002],[x,.562,-.064],[x,.519,-.109],[x,.495,-.068]],.013)
-    k.box(x,.679,.004,.067,.031,.257,boards[0],oak,.014)
+    k.box(x,.679,.004,.067,.031,.257,boards[0],[...oak,x<0?8:9],.014)
   }
   k.rod([-.694,.242,0],[.694,.242,0],.021)
   return k.geometry()
@@ -577,8 +641,8 @@ function bin(){
 function pot(){
   const k=new Kit()
   k.turn([[-.004,.151],[.014,.159],[.043,.161],[.052,.152],[.094,.157],[.365,.218],[.391,.225],
-    [.4,.242],[.453,.243],[.462,.229],[.46,.209],[.398,.202]],0xe3c1a6,ceramic,26)
-  k.turn([[.302,.204],[.31,.217],[.323,.216],[.333,.21]],0xcca181,ceramic,26)
+    [.4,.242],[.453,.243],[.462,.229],[.46,.209],[.398,.202]],0xe3c1a6,[...ceramic,.452],26)
+  k.turn([[.302,.204],[.31,.217],[.323,.216],[.333,.21]],0xcca181,[...ceramic,.452],26)
   k.turn([[.446,.209],[.452,0]],soil,earth)
   return k.geometry()
 }
@@ -650,7 +714,7 @@ function mulch(points,grass){
     const rise=min(.034,depth*.53)+.008*rng()
     const y=depth>-.08?grass(x,z):points[0].base.elements[13]
     k.vertex(new V(x,y+max(-.016,rise),z),up,dye,(.68+.54*rng())*(depth<.034 ? .73:1))
-    k.finish.push(...earth)
+    k.finish.push(...earth,0,0)
     if(i&&j){
       const a=i*cols+j,b=a-cols
       if(max(depths[a],depths[b],depths[a-1],depths[b-1])>0)
@@ -760,8 +824,8 @@ function suspensions(batch,garden,stage,rng,wall){
 
 function trough(rail){
   const k=new Kit()
-  k.box(0,.092,0,.916,.176,.198,0xbe7049,ceramic,.024)
-  k.box(0,.175,0,.965,.043,.232,0xd18a60,ceramic,.012)
+  k.box(0,.092,0,.916,.176,.198,0xbe7049,[...ceramic,.198],.024)
+  k.box(0,.175,0,.965,.043,.232,0xd18a60,[...ceramic,.198],.012)
   k.box(0,.198,0,.921,.012,.193,soil,earth,.006)
   for(const x of [-.319,.319]){
     k.box(x,.01,0,.036,.022,.251)
@@ -962,6 +1026,30 @@ function facadeSurvey(stage,probe){
     return pose(x,y,z,f.a)
   }
 }
+// Distances in the enamel face plane. Keep the bleed tied to the four
+// actual screw centres and out of the lettering on the original atlas.
+const streetEnamel=wgslFn(`
+fn streetEnamel(p: vec2f, px: f32, wet: f32) -> mat3x3f {
+  let d = vec2f(.33,.165)-abs(p);
+  let edge = min(d.x,d.y);
+  let corner = 1.-smoothstep(.007,.061,length(d));
+  let grit = propNoise(p*322.);
+  let scar = propNoise(p*74.)+.27*grit;
+  let chip = smoothstep(.71,.95,scar+.19*corner)
+    * (1.-smoothstep(.0007,.0038+.006*corner+px*.26,edge));
+  let screw = vec2f(abs(p.x)-.293,p.y-.128*sign(p.y));
+  let run = -screw.y;
+  let streak = abs(screw.x+.002*(grit-.5)+.028*run);
+  let trail = smoothstep(.002,.009,run)*(1.-smoothstep(.009,.058,run))
+    * (1.-smoothstep(.0006,.005,streak));
+  let rust = (.37+.6*grit)*max(.78*trail,1.-smoothstep(.005,.011,length(screw)));
+  let curve = dot(p*vec2f(2.6,4.7),p*vec2f(2.6,4.7));
+  let tint = vec3f(1.-chip)*(1.-.72*rust);
+  let iron = vec3f(.021,.023,.025)*chip+vec3f(.164,.052,.016)*rust;
+  return mat3x3f(tint,iron,vec3f(.421+.107*curve+.21*rust+.041*grit-.092*wet,
+    .115+.62*chip,-2.36*curve-.37*chip-.065*grit));
+}`,[propNoise])
+
 function plaques(wall,batch,stage){
   const anchors=[]
   for(const [i,u,h] of [[3,3.55,2.52],[7,4.244,2.47],[4,.67,2.45],[2,5.51,2.13]]){
@@ -980,12 +1068,12 @@ function plaques(wall,batch,stage){
   ctx.font='bold 96px Arial';ctx.fillText('THIERS',256,195)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
-  const mat=new T.MeshStandardNodeMaterial({map,roughness:.55,metalness:.24})
-  mat.roughnessNode=float(.58).sub(stage.optics.wetness.mul(.09)).add(fwidth(normalViewGeometry).length().mul(.36)).min(.95)
+  const mat=new T.MeshStandardNodeMaterial({name:'Émail · Rue Thiers'})
+  propFinish(mat,streetEnamel(positionGeometry.xy,fwidth(positionGeometry).length(),stage.optics.wetness),texture(map,uv()).rgb)
   mat.setupLightingModel=()=>new Finish()
   const face=new T.PlaneGeometry(.66,.33).translate(0,0,.017)
   const mesh=new T.InstancedMesh(face,mat,anchors.length)
-  mesh.name='Ville fleurie / Rue Thiers';mesh.receiveShadow=true
+  mesh.name='Ville fleurie / Rue Thiers';mesh.receiveShadow=true;mesh.castShadow=false
   function frame(){
     const k=new Kit()
     k.box(0,0,.008,.681,.348,.016,0x1c2a43,metal,.008)

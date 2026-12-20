@@ -1,6 +1,8 @@
 import * as T from 'three'
+import {MeshStandardNodeMaterial} from 'three/webgpu'
+import {attribute,fwidth,positionGeometry,wgslFn} from 'three/tsl'
 import {lineSegment,random} from './math.js'
-import {StreetProps} from './street-props.js'
+import {StreetProps,canvasWeave,propFinish,propNoise} from './street-props.js'
 
 // Longitudinal axis through the five pairs of surveyed piers of Les Halles.
 // Positive v points southwest. Tables, walkers and contacts share this frame.
@@ -38,7 +40,7 @@ function canopy(b,tone){
 // The Baku file is an exploded catalogue. Only its local, metre-scale
 // geometries are used here. Instance them into the same opaque batch as
 // the stalls so a leaf or a dial tick never costs a separate draw.
-const cloth=.847
+const cloth=.847,clothCentre=.826
 const baker=i=>i===1||i===7
 const slateHeight=i=>cloth+(baker(i)?.064:.15)
 // Small slates are part of the Sunday set dressing. Each entry is
@@ -171,7 +173,7 @@ function counter(b,index,rng,goods){
     b.block(0x383632,x,.021,sign*.367,.078,.115,.076)
   }
   b.block(0x725335,0,.794,0,3.12,.071,.98)
-  b.block(tone,0,.826,0,3.19,.042,1.032)
+  b.block(tone,0,clothCentre,0,3.19,.042,1.032)
   // The checked cloth uses a two-colour weave. Read the original mask
   // on every pass so dyeing one skirt cannot affect the following stall.
   const skirt=goods.Toile,paint=skirt.attributes.color
@@ -255,14 +257,66 @@ export function marketLayout(net){
   return {anchors,walls}
 }
 
+// The undyed stock (including fruit, dial lettering and the price clips)
+// bypasses the cloth, crate and enamel work in the same opaque draw.
+const marketFinish=wgslFn(`
+fn marketFinish(local: vec4f, rgb: vec3f, px: f32, wet: f32) -> mat3x3f {
+  let p = local.xyz;
+  var dye = vec3f(1.);
+  var deposit = vec3f(0.);
+  var surface = vec3f(.76,0.,0.);
+  if (local.w>.5 && local.w<2.5) {
+    let roof = local.w<1.5;
+    let hanging = select(p.y<.804 || p.z>.516,p.y<2.33,roof);
+    let st = select(p.xz,p.xy,hanging);
+    let hem = select(p.y-.385,p.y-2.084,roof);
+    return canvasWeave(st,hem,px,wet);
+  } else if (local.w>2.5 && local.w<3.5 && rgb.r>rgb.b*1.9) {
+    let x = p.x-.608*round(p.x/.608);
+    let y = p.y-.847;
+    let side = abs(x)>.269 && abs(p.z)<.396;
+    let along = select(p.x,p.z,side);
+    let across = select(y,p.z,y<.032 && abs(x)<.267 && abs(p.z)<.393);
+    let knot = propNoise(vec2f(along*6.,across*25.));
+    let fibre = sin(428.*across+5.1*knot+2.*sin(along*8.))*(1.-smoothstep(.004,.019,px));
+    let stain = (1.-smoothstep(.011,.081,y))*(.36+.64*knot);
+    let end = smoothstep(.207,.279,abs(x))*smoothstep(.321,.41,abs(p.z));
+    dye = vec3f(1.+.077*fibre-.196*stain-.126*end)+vec3f(-.097,-.031,.065)*knot;
+    deposit = vec3f(.024,.022,.017)*knot;
+    surface = vec3f(.73+.089*knot+.054*stain,0.,.128*fibre+.21*knot);
+  } else if (local.w>3.5 && rgb.r>5.*rgb.g && rgb.r<.32 && p.y<1.214) {
+    let height = p.y-.847;
+    let dirt = propNoise(p.xy*54.);
+    let rim = max(1.-smoothstep(.025,.083,height),smoothstep(.287,.355,height));
+    let chip = smoothstep(.68,.92,propNoise((p.xy+p.zz*.41)*237.))*rim;
+    dye = vec3f(1.-.78*chip-.081*dirt);
+    deposit = vec3f(.056,.041,.028)*chip;
+    surface = vec3f(.324+.084*dirt+.17*chip-.038*wet,.116+.46*chip,.21*dirt-.19*chip);
+  }
+  return mat3x3f(dye,deposit,surface);
+}`,[canvasWeave,propNoise])
+
+function stallMaterial(stage){
+  const m=new MeshStandardNodeMaterial({name:'Marché · lin, cagettes et balance'})
+  return propFinish(m,marketFinish(attribute('stall','vec4').mul(4),attribute('color','vec3'),
+    fwidth(positionGeometry).length(),stage.optics.wetness))
+}
+
 export class SundayMarket{
   active=false
   constructor(net,stage,material,parts){
     this.net=net
     const {anchors,walls}=marketLayout(net)
     this.walls=walls
-    const b=new StreetProps(),rng=random(37130)
     const goods={...parts,weave:parts.Toile.attributes.color,Toile:parts.Toile.clone()}
+    const gpu=stage.backend==='WebGPU'
+    function surface(shape,color,y){
+      if(y>2 && color!==steel)return 1
+      if(shape===goods.Toile || y===clothCentre)return 2
+      if(shape===goods.Cagette || shape===goods.Plateau)return 3
+      if(shape===goods.Balance)return 4
+    }
+    const b=new StreetProps(gpu?surface:null),rng=random(37130)
     for(const [i,{x,y,z,dir}] of anchors.entries()){
       b.at(x,y,z,-angle+(dir<0?Math.PI:0))
       if(i>=4)canopy(b,counters[i][2])
@@ -270,7 +324,7 @@ export class SundayMarket{
     }
     const group=this.group=new T.Group()
     group.name='Place de l’Europe · Marché du dimanche'
-    group.add(b.mesh('Étalages',material),signs(anchors))
+    group.add(b.mesh('Étalages',gpu?stallMaterial(stage):material),signs(anchors))
     group.visible=false
     stage.scene.add(group)
   }
