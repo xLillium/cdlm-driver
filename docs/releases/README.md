@@ -25,6 +25,7 @@ The **version** opens the original release. **Drive** takes you to the location 
 
 | Version | What to look or listen for | Drive | Compare |
 |:---|:---|:---|:---|
+| [**0.9.47**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.47) | Get on the road sooner with smaller map downloads and try High · Auto 120 on a high-refresh WebGPU display. | [Rainy night tour](https://cdlm-driver.vercel.app/?tour&quality=high&night&rain) | [Notes](v0.9.47) |
 | [**0.9.40**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.40) | Drive the 1994 Renault Clio I Chipie. Watch the right hand change gear and pull the handbrake, then try the wipers on a rainy crossing. | [Clio cockpit](https://cdlm-driver.vercel.app/?car=clio&place=bridge&cockpit) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.40/compare.html) · [Notes](v0.9.40) |
 | [**0.9.39**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.39) | Skids leave rubber on the bridge. Wet tracks fill back in, traffic signals before turns and the two-tone horn echoes under the railway. | [Bridge](https://cdlm-driver.vercel.app/?place=bridge) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.39/compare.html) · [Notes](v0.9.39) |
 | [**0.9.30**](https://github.com/xLillium/cdlm-driver/releases/tag/v0.9.30) | Blue-green cedars, clipped hedges and a glass-covered Rémi timetable give the bus stop its setting. | [Bus stop](https://cdlm-driver.vercel.app/?place=bus) | [Views](https://cdlm-driver.vercel.app/releases/v0.9.30/compare.html) · [Notes](v0.9.30) |

@@ -22,6 +22,8 @@ The whole map is open from the start. The [cinematic tour](https://cdlm-driver.v
 
 For the best experience, use desktop Chrome or Edge with hardware acceleration. The first drive downloads a few hundred megabytes.
 
+**[New in v0.9.47](docs/releases/v0.9.47)** · Smaller downloads and earlier shader preparation help you get on the road sooner. Try [High · Auto 120 on a rainy night](https://cdlm-driver.vercel.app/?tour&quality=high&night&rain) or [High · Native](https://cdlm-driver.vercel.app/?drive&quality=native) for a fixed scene resolution.
+
 ## Pick a drive
 
 The **RIVE 37 GT** is the default. Choose **Switch to Clio I Chipie** during loading or on the title screen to drive the red 1994 Renault. You can also pause and select **Change car**. The scene reloads with the other car stopped at your location.
