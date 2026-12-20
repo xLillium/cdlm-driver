@@ -5,6 +5,7 @@ import {Fn,If,Loop,attribute,cameraPosition,cameraViewMatrix,cross,dFdx,dFdy,dot
   positionLocal,positionWorld,renderGroup,smoothstep,storage,storageTexture,texture,textureLoad,
   uniform,uv,vec2,vec3,vec4} from 'three/tsl'
 import {lawnSurvey,vergeSurvey} from './verges.js'
+import {heightNormal} from './road-craft.js'
 import {pathTufts} from './footpath.js'
 export {lawnSurvey}
 import {pasture,riverMargin,rotateField,sward} from './terrain.js'
@@ -131,15 +132,27 @@ function alluvium(stage,street,rock,edge){
   const dry=wet.mul(-.35).add(1)
   const rind=grit.b.mul(.34).add(.79).sub(flint.mul(.28))
   const chips=chip.mul(1.02).add(dust.mul(.33)).add(centre(grit.a).mul(.42))
-  const lane=edge.x.add(scatter.mul(.55))
-  const rut=fade(.025,.158,lane.sub(.215).abs()).mul(fade(.31,.77,edge.x))
-  const pressed=rut.mul(.26).add(fade(.01,.28,lane).mul(.16))
-  const contact=fade(.008,.142,lane).mul(.72)
+  // Use only shared mineral samples on the two sides of the break.
+  // The wheel line wanders slowly. Individual chips interrupt the edge
+  // at a much smaller scale without dragging the entire rut with them.
+  const {large,detail:grain,wash:streak,roadPocket}=street.surface
+  const wander=centre(large.g).mul(.43).add(centre(grain.r).mul(.28))
+  const ragged=wander.mul(.7).add(centre(fines.r).mul(.35)).add(centre(grit.a).mul(.164))
+    .add(chip.mul(.26)).add(dust.mul(.109)).clamp(-.209,.228)
+  const lane=edge.x.add(wander).add(centre(fines.g).mul(.091))
+  const rut=fade(.032,.169,lane.sub(.258).abs()).mul(fade(.38,.82,edge.x))
+  const retention=rut.mul(wet.mul(.38).add(.45)).mul(gap.mul(.29).add(.71))
+  const pressed=rut.mul(.214).add(fade(.01,.28,lane).mul(.096))
   const calcite=vec3(.332,.266,.179).mul(dry).mul(rind.add(chips).sub(pressed).max(.13))
-  const gravel=mix(calcite,vec3(.064,.061,.052).mul(dry),contact)
+  const mud=vec3(.101,.073,.047).mul(dry).mul(chips.mul(.59).add(.87).max(.29))
+  const gravel=mix(calcite,mud,retention)
+  const crust=vec3(.077,.073,.066).mul(dry).mul(centre(grit.b).mul(.62).add(chips.mul(.55)).add(1).max(.29))
+  const crumble=signed=>smoothstep(-.046,.061,signed.add(ragged))
+  const lip=fade(.084,.329,edge.x)
+  const soilLip=mix(crust,gravel,crumble(edge.x))
   const gravelSlope=horizontal(slope.mul(1.27).add(rotateField(centre(grit.rg),.753,-.658).mul(.78)))
     .mul(pressed.oneMinus())
-  const limeRough=wet.mul(-.34).add(.92).sub(pressed.mul(.39))
+  const limeRough=wet.mul(-.34).add(.92).sub(pressed.mul(.31)).sub(retention.mul(.28)).max(.28)
   const lake=smoothstep(.018,.42,bank).mul(fade(.13,.96,grass))
   const apron=fade(.17,1.18,lane.add(breakup.mul(.43))).mul(grass.mul(.72).oneMinus()).mul(fade(1,1.35,edge.x))
   // Signed metres into the sward. At the shared edge both meshes have
@@ -149,7 +162,7 @@ function alluvium(stage,street,rock,edge){
   const upland=smoothstep(50,65,p.y)
   const loose=d=>mix(fade(-.28,.19,d.add(scatter.mul(1.47)).add(breakup.mul(.58))),
     fade(-.17,.012,d.add(scatter.mul(.86)).add(breakup.mul(.34))),upland).max(apron)
-  const verge=loose(edge.y).mul(plaza.oneMinus()).max(lake).mul(river.shore.oneMinus())
+  const verge=loose(edge.y).max(lip).mul(plaza.oneMinus()).max(lake).mul(river.shore.oneMinus())
 
   // Keep the full fitted ballast shoulders along the twin railway axes.
   // Away from them only steep exposed cuts carry fractured limestone.
@@ -168,7 +181,7 @@ function alluvium(stage,street,rock,edge){
   const wind=stage.wind.speed
   const sheen=dot(p.xz,vec2(.73,-.34)).add(flow.mul(4)).sub(wind.mul(2.51)).sin().mul(.022).add(.974)
   const body=river.color(loam,turf.detail.mul(mix(1,sheen,grass)),shade)
-  soil.colorNode=mix(body,gravel.mul(shade),verge)
+  soil.colorNode=mix(body,mix(gravel,soilLip,lip).mul(shade),verge)
   const root=fade(.012,.148,edge.z.add(breakup.mul(.052))).mul(lawn)
   soil.aoNode=bare.mul(fissure).mul(-.35).sub(gap.mul(verge).mul(.21)).sub(root.mul(.48)).add(1)
   const rough=materialRoughness.add(centre(fine.g).mul(.09)).sub(hollow.mul(.059)).sub(grass.mul(.044))
@@ -177,8 +190,19 @@ function alluvium(stage,street,rock,edge){
 
   // Continue the dust feather across the joint. Edges shared with kerbs,
   // crossings and paved squares are absent from this distance field.
-  const feather=fade(-.024,.111,edge.x.add(centre(fines.g).mul(.13)).add(chip.mul(.15)))
-  mats.road.colorNode=mix(mats.road.colorNode,calcite,feather.mul(.29))
+  const road=mats.road
+  const spill=crumble(edge.x.negate())
+  const asphaltLip=mix(crust,gravel,spill)
+  // Tyres skim the chalk shoulder and rejoin in short dusty arcs. The
+  // finest powder stays in the aggregate pockets after the first rain.
+  const pickup=smoothstep(.492,.697,grain.g.add(streak.x.mul(.51)))
+  const reach=centre(large.r).mul(1.09).add(streak.y.mul(.42)).add(.412).clamp(.19,.89)
+  const arc=fade(.043,.165,edge.x.sub(reach).add(centre(fines.g).mul(.116)).abs())
+  const transfer=arc.mul(pickup).mul(wet.mul(-.91).add(1)).mul(roadPocket.mul(.71).add(.29))
+    .mul(fade(.73,1.15,edge.x))
+  const powder=vec3(.252,.197,.133).mul(transfer).mul(chips.mul(.43).add(.94))
+  road.colorNode=mix(road.colorNode,asphaltLip,lip.mul(.87)).add(powder)
+  road.roughnessNode=mix(road.roughnessNode,limeRough,spill).add(transfer.mul(.144)).min(.99)
 
   // Keep the existing lamp and rain-film integration. The loose-route
   // field contains distinct wheel and walking lines, in metres.
@@ -199,15 +223,22 @@ function alluvium(stage,street,rock,edge){
   const path=fade(.76,.999,walk).mul(upland)
   const aggregate=gravelSlope.add(crushed.mul(path.mul(.91)))
   for(const m of [mats.path,mats.gravel]){
+    const arh=m.roughnessMap&&m.userData?.arhPacked?texture(m.roughnessMap,uv()):null
+    const pocket=arh?smoothstep(.18,.68,arh.b).oneMinus():float(0)
+    const gritRough=arh?arh.g.sub(.82).mul(.46):float(0)
+    const gritAo=arh?arh.r.mul(.38).add(.62):float(1)
     const gravelBed=mix(m.colorNode.mul(.71),calcite,.64).mul(swept.mul(-.28).add(1))
+      .mul(pocket.mul(-.14).add(1))
     const compact=gravelBed.mul(mix(vec3(1),vec3(.94,.89,.82).mul(pebble.add(1).max(.38)),path))
     const trace=mix(compact,returnToSoil,middle.mul(path.mul(-.2).add(.35)))
-    const shoulder=mix(gravel,trace,interior.mul(smoothstep(.3,.85,lane)))
+    const shoulder=mix(mix(gravel,soilLip,lip),trace,interior.mul(smoothstep(.3,.85,lane)))
     const relief=mix(horizontal(fibres.mul(1.69)),aggregate.mul(swept.mul(-.47).add(1)),mineral)
-    m.colorNode=mix(mix(returnToSoil,shoulder,mineral).mul(shade),m.colorNode,plaza)
+    const stoneMask=mineral.max(plaza)
+    m.colorNode=mix(mix(returnToSoil,shoulder,mineral).mul(shade),m.colorNode.mul(pocket.mul(-.09).add(1)),plaza)
     m.normalNode=mix(tilt(relief),m.normalNode,plaza).normalize()
-    m.roughnessNode=mix(limeRough.sub(swept.mul(.119)),m.roughnessNode,plaza)
-    m.aoNode=m.aoNode.mul(gap.mul(-.23).mul(plaza.oneMinus()).add(1))
+    m.roughnessNode=mix(limeRough.sub(swept.mul(.119)).max(.27),m.roughnessNode,plaza)
+      .add(gritRough.mul(stoneMask)).clamp(.27,.99)
+    m.aoNode=m.aoNode.mul(gap.mul(-.23).mul(plaza.oneMinus()).add(1)).mul(mix(float(1),gritAo,stoneMask))
   }
   const valley=replace(stage,'valley','Touraine · coteaux')
   const far=pasture(street.grain,p.xz)
@@ -250,7 +281,7 @@ function surveyConcrete(part,net,railway){
   }
 }
 
-function concrete(stage,grain){
+function concrete(stage,grain,surface){
   const mat=stage.mats.concrete,wet=stage.optics.wetness
   mat.vertexColors=false
   mat.name='SNCF · béton banché'
@@ -264,7 +295,22 @@ function concrete(stage,grain){
   // Stable tangent shared by adjacent panels, with a fallback on caps.
   const tangent=vec2(n.z,n.x.negate()).div(n.xz.length().max(.001))
   const s=dot(p.xz,tangent),st=vec2(s,p.y)
-  const fine=triplanar(stage.mats.render.normalMap,p.div(1.84))
+  // Meter the pores in the panel frame. On the horizontal coping use
+  // plan coordinates so the relief survives the change of tangent.
+  const upright=side.greaterThan(.5),chart=upright.select(st,p.xz).div(1.84)
+  const dx=dFdx(chart),dy=dFdy(chart),eye=cameraPosition.sub(p)
+  const view=upright.select(vec2(dot(eye.xz,tangent),eye.y),eye.xz)
+  const ray=view.div(dot(eye,n).abs().max(.18)).clamp(-3,3).mul(.006/1.84)
+  let arh
+  if(mat.roughnessMap){
+    const slice=t=>texture(mat.roughnessMap,chart.sub(ray.mul(t))).grad(dx,dy)
+    // Refine once at the predicted intersection, keeping the undisplaced
+    // gradients at the lip of each pinhole and along the shutter boards.
+    const depth=texture(mat.roughnessMap,chart).b.oneMinus()
+    const next=slice(depth).b.oneMinus()
+    arh=slice(mix(depth,next,.67)).toVar()
+  }else arh=vec3(1,mat.roughness,.6).toVar()
+  const pit=fade(.344,.55,arh.b)
   const pin=texture(grain,st.div(.61)),grainLine=texture(grain,st.mul(vec2(.26,3.8)))
   const pores=smoothstep(.73,.92,pin.g.add(centre(pin.a).mul(.36)))
   const panel=vec2(2.46,1.14),cell=st.div(panel)
@@ -286,18 +332,20 @@ function concrete(stage,grain){
   const drip=rain.mul(fade(.027,streak.g.mul(1.13).add(.16),down)).mul(side)
     .mul(tunnel.oneMinus()).mul(bead.oneMinus())
   const damp=fade(.055,.69,above.add(centre(streak.g).mul(.31)).add(centre(pin.r).mul(.12)))
-  const stain=damp.mul(.87).max(drip.mul(.68))
+  const stain=damp.mul(.87).max(drip.mul(.68)).mul(pit.mul(.22).add(.91)).clamp()
   const grey=vec3(.391,.379,.352).mul(tint.r.mul(.49).add(.66))
   const algae=mix(vec3(.146,.145,.096),vec3(.071,.083,.045),smoothstep(.41,.78,streak.g))
   const patina=mix(grey,algae,stain)
   const grainValue=centre(grainLine.r).mul(.27).add(panelTint).mul(side).add(centre(pin.a).mul(.173))
-  const tone=grainValue.add(1).sub(seamAO).sub(pores.mul(.22)).add(bead.mul(.17))
-  mat.colorNode=patina.mul(tone.max(.22)).mul(recess.mul(-.59).add(1)).mul(wet.mul(-.22).add(1))
-  mat.aoNode=recess.mul(-.8).sub(stain.mul(.18)).sub(seamAO.mul(.28)).add(1).max(.16)
+  const tone=grainValue.add(1).sub(seamAO).sub(pores.mul(.22)).add(bead.mul(.17)).sub(pit.mul(.17))
+  mat.colorNode=patina.mul(surface.tint).mul(tone.max(.22)).mul(recess.mul(-.59).add(1)).mul(wet.mul(-.22).add(1))
+  mat.aoNode=recess.mul(-.8).sub(stain.mul(.18)).sub(seamAO.mul(.28)).add(1)
+    .mul(arh.r).mul(pit.mul(-.19).add(1)).max(.16)
   const bevel=fade(.002,.028,seam.y.abs()).mul(seam.y.sign()).mul(fade(.023,.081,px.y))
-  const slope=fine.slope.mul(1.26).add(vec3(0,bead.mul(.68).add(bevel.mul(side).mul(.33)),0))
-  mat.normalNode=tilt(slope)
-  mat.roughnessNode=float(.867).sub(bead.mul(.31)).sub(stain.mul(.12)).sub(wet.mul(.277))
+  const slope=vec3(0,bead.mul(.68).add(bevel.mul(side).mul(.33)),0)
+  mat.normalNode=(mat.roughnessMap?heightNormal(arh.b.mul(.0039)):normalViewGeometry).add(viewSlope(slope)).normalize()
+  mat.roughnessNode=arh.g.add(surface.wash.y.mul(.109)).sub(bead.mul(.31))
+    .sub(stain.mul(.12)).sub(wet.mul(.277)).clamp(.24,1)
   mat.rainFilm=wet.mul(.18).mul(recess.oneMinus())
 }
 
@@ -322,7 +370,7 @@ function gauge(part,axes){
   }
 }
 
-function ballast(stage,mat,rock){
+function ballast(stage,mat){
   const st=uv(),wet=stage.optics.wetness
   mat.vertexColors=false
   const width=attribute('color','vec4').r.mul(255/64)
@@ -331,42 +379,49 @@ function ballast(stage,mat,rock){
   const gap=centre(st.y.mul(2.5).sub(2).div(.616).add(.5).fract()).abs().mul(.616)
   const pitch=fade(.107,.197,gap).mul(fade(1.22,1.38,track)).mul(fade(.12,.4,fwidth(st.y).mul(2.5)))
   const dx=dFdx(st),dy=dFdy(st)
-  const sample=q=>texture(rock,q).depth(0).grad(dx,dy)
   const eye=cameraPosition.sub(p)
   const across=attribute('color','vec4').gba.sub(128/255).normalize()
   const along=cross(n,across).normalize()
   const tangent=q=>vec2(dot(q,across),dot(q,along))
   const footprint=dx.length().max(dy.length())
-  const relief=fade(.008,.028,footprint).mul(.031/2.5)
+  const relief=fade(.008,.028,footprint).mul(.042/2.5)
   const ray=tangent(eye).div(dot(n,eye).max(.18)).clamp(-3,3).mul(relief).toVar()
-  // Five layers over a 31 mm bed. Refine the intersection between the
-  // last two samples instead of stepping the highlights by whole layers.
-  const hit=Fn(()=>{
-    const z=float(0).toVar(),lod=footprint.mul(784).max(1).log2().toVar()
-    const height=t=>texture(rock,st.sub(ray.mul(t))).depth(0).level(lod).b
-    If(relief.greaterThan(.0001),()=>{
-      const last=height(0).oneMinus().toVar()
-      Loop(5,({i})=>{
-        const t=float(i).add(1).mul(.2)
-        const d=height(t).oneMinus().sub(t).toVar()
-        const weight=last.div(last.sub(d).max(.001)).clamp()
-        z.addAssign(last.greaterThan(0).select(d.greaterThan(0).select(.2,weight.mul(.2)),0))
-        last.assign(last.min(d))
+  // The same five layers now trace the actual 42 mm porphyry bed. All
+  // channels, including the sun blocker, follow the displaced chips.
+  const sun=stage.optics.sunDir
+  let hit=st,arh,shadow
+  if(mat.roughnessMap){
+    const sample=q=>texture(mat.roughnessMap,q).grad(dx,dy)
+    hit=Fn(()=>{
+      const z=float(0).toVar(),lod=footprint.mul(mat.roughnessMap.image?.width??768).max(1).log2().toVar()
+      const height=t=>texture(mat.roughnessMap,st.sub(ray.mul(t))).level(lod).b
+      If(relief.greaterThan(.0001),()=>{
+        const last=height(0).oneMinus().toVar()
+        Loop(5,({i})=>{
+          const t=float(i).add(1).mul(.2)
+          const d=height(t).oneMinus().sub(t).toVar()
+          const weight=last.div(last.sub(d).max(.001)).clamp()
+          z.addAssign(last.greaterThan(0).select(d.greaterThan(0).select(.2,weight.mul(.2)),0))
+          last.assign(last.min(d))
+        })
       })
-    })
-    return st.sub(ray.mul(z.clamp()))
-  })()
-  const stone=sample(hit),sun=stage.optics.sunDir
-  const cast=tangent(sun).mul(relief).mul(1.33)
-  const shadow=sample(hit.add(cast)).b.sub(stone.b).sub(dot(n,sun).max(0).mul(.29)).clamp()
-  const tone=stone.a.mul(.71).add(.64).mul(stone.b.mul(.45).add(.74))
-  const granite=mix(vec3(.111,.117,.12),vec3(.234,.177,.154),stone.a)
+      return st.sub(ray.mul(z.clamp()))
+    })()
+    arh=sample(hit).toVar()
+    const cast=tangent(sun).mul(relief).mul(1.33)
+    shadow=sample(hit.add(cast)).b.sub(arh.b).sub(dot(n,sun).max(0).mul(.29)).clamp()
+  }else{
+    arh=vec3(1,mat.roughness,.55).toVar()
+    shadow=float(0)
+  }
+  const low=fade(.123,.387,arh.b)
   const chips=texture(mat.map,hit).grad(dx,dy).rgb
-  mat.colorNode=granite.mul(tone).add(chips.mul(.19)).mul(oil.mul(-.24).sub(pitch.mul(.31))
+  const granite=mix(chips.mul(vec3(1.12,1.15,1.19)),vec3(.073,.057,.043),low.mul(.38))
+  mat.colorNode=granite.mul(arh.r).mul(oil.mul(-.24).sub(pitch.mul(.31))
     .sub(shadow.mul(.54)).add(1).max(.27)).mul(wet.mul(-.34).add(1))
-  mat.aoNode=stone.b.mul(.34).add(.66).sub(pitch.mul(.26))
-  mat.normalNode=tilt(across.mul(centre(stone.r)).add(along.mul(centre(stone.g))).mul(1.76))
-  mat.roughnessNode=float(.92).sub(oil.mul(.105)).sub(wet.mul(.26))
+  mat.aoNode=arh.r.mul(low.mul(-.32).add(1)).sub(pitch.mul(.26)).max(.16)
+  mat.normalNode=mat.roughnessMap?heightNormal(arh.b.mul(.019)):normalViewGeometry
+  mat.roughnessNode=arh.g.add(.081).sub(oil.mul(.105)).sub(wet.mul(.26)).clamp(.27,1)
 }
 
 // One paired elastic clip assembly per rail seat. Coordinates are in the
@@ -412,7 +467,8 @@ function fitClips({pos},stock){
   }
 }
 
-function railway(stage,net,grain,rock,stock){
+function railway(stage,net,street,rock,stock){
+  const {grain}=street
   const {mats}=stage,wet=stage.optics.wetness
   const sleepers=new T.MeshStandardNodeMaterial({name:'SNCF · traverses',vertexColors:true,side:T.DoubleSide})
   const crossing=new T.MeshStandardNodeMaterial({name:'SNCF · platelage',vertexColors:true,side:T.DoubleSide})
@@ -430,8 +486,8 @@ function railway(stage,net,grain,rock,stock){
     }
     else surveyConcrete(part,net,rail)
   }
-  concrete(stage,grain)
-  ballast(stage,bed,rock)
+  concrete(stage,grain,street.surface)
+  ballast(stage,bed)
   const top=replace(stage,'railhead','SNCF · champignon')
   const zinc=replace(stage,'galvanised','SNCF · galvanisation')
   const grainField=texture(grain,p.xz.add(p.y.mul(vec2(.71,-.53))).div(2.28))
@@ -858,7 +914,7 @@ export async function dressLandscape(stage,net,street,yieldFrame,coverageJob){
   const lawn=lawnSurvey(net,edges,false)
   alluvium(stage,street,rock,marginField(field))
   const blocked=await exclusion(stage,net,yieldFrame,coverageJob),stock=nursery(stage,rock,street.grain)
-  railway(stage,net,street.grain,rock,stock)
+  railway(stage,net,street,rock,stock)
   await yieldFrame()
   sowBanks(net,edges.filter(e=>!e.walk),blocked,stock)
   pathTufts(net,edges,lawn,blocked,stock)

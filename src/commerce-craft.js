@@ -401,6 +401,18 @@ function tableContacts(tables){
 // A is validity, a cap profile or a one-based atlas rectangle.
 const SIGN=6,WOOD=7,SHUTTER=8,CHAIR=9,TABLE=10,STEEL=11,CANVAS=12,FOLDED=13,TYPE=14,ZINC=15
 const OCHRE=16,SCRIPT=17
+
+// The opaque finish batch reads colour.rgb explicitly. Its spare alpha
+// can carry local grade without changing any cached tag or paint byte.
+// Interpolate the existing 2 m terrain grid, with no contact raycasts.
+export function shopGrade(net,{position,color},tags){
+  for(let i=0;i<position.count;i++){
+    const tag=tags[4*i]
+    if(tag!==SIGN&&tag!==WOOD&&tag!==STEEL&&tag!==CANVAS)continue
+    const floor=net.groundAt(position.getX(i),position.getZ(i))
+    color.setW(i,T.MathUtils.clamp((position.getY(i)-floor+.5)/6,0,1))
+  }
+}
 const frontage=new Set(['fringale','gambetta','brosse','terrasses','thiers','parvis','office','gare','kiosque',
   'halles_boyer','boyer','juillet','pellet','chateau','avenue'])
 const vector=(p,i)=>new T.Vector3().fromBufferAttribute(p,i)
@@ -425,6 +437,12 @@ export function surveyCommerce(stage){
   const tables=[],parts=new WeakMap(),rectangles=[]
   let atlas
   for(const {high,name} of stage.landmarks){
+    if(name==='brosse_coeur'){
+      high.traverse(mesh=>{
+        if(mesh.isMesh&&mesh.material.name.endsWith(' | Matte'))parts.set(mesh,{name})
+      })
+      continue
+    }
     if(!frontage.has(name))continue
     let type=[]
     const caps=new Map()
@@ -492,15 +510,55 @@ function faceRole(name,key,colour,vertical,width,height,count,bottom){
   }
 }
 
+// The square mast survey gives the local orientation of the eight ribs.
+// The Brosse octagon starts half a gore later. Use the actual outer ring
+// for scale and keep the skirt, furniture and folded canvas independent.
+function parasolFrames(map,matte){
+  const site=matte?map.quarters?.find(q=>q.asset==='brosse_coeur'):map.terraces
+  const frames=[]
+  for(const {name,ring,top} of site?.solids??[]){
+    if(!name?.endsWith('parasol'))continue
+    const [[a,b],[c,d],[e,f]]=ring
+    const angle=Math.atan2(d-b,c-a)+(matte?Math.PI/8:0)
+    frames.push({x:(a+e)/2,z:(b+f)/2,y:top-(matte?.5:0),u:Math.cos(angle),v:Math.sin(angle),
+      radius:0,vertices:[]})
+  }
+  return frames
+}
+
 // Reuse the two PBR scalars on projected boards: the shader supplies
 // their enamel roughness/metalness independently of the original Paint.
 export function markCommerce(survey,mesh,key,data,start,finish){
   const site=survey?.parts.get(mesh)
   if(!site||!['Paint','Iron','Tissu','Matte'].includes(key))return
-  if(key==='Matte'&&!['thiers','parvis','chateau'].includes(site.name))return
+  if(key==='Matte'&&!['thiers','parvis','chateau','brosse_coeur'].includes(site.name))return
   if(key==='Iron'&&!['thiers','terrasses','fringale','kiosque'].includes(site.name))return
+  const matte=site.name==='brosse_coeur'
+  const canopy=matte||site.name==='terrasses'&&key==='Tissu'
+  const frames=canopy?parasolFrames(survey.civic.net.map,matte):null
+  const point=canopy&&new T.Vector3()
   panels(mesh,(ids,p,n,c)=>{
     const first=ids[0],nx=n.getX(first),nz=n.getZ(first)
+    if(frames&&ids.length===4&&Math.abs(n.getY(first))>.68){
+      point.fromBufferAttribute(p,first).applyMatrix4(mesh.matrixWorld)
+      // Neighbouring tips almost touch in the row at Café du Château.
+      let frame,nearest=1.73**2
+      for(const mast of frames){
+        if(point.y<mast.y-.055||point.y>mast.y+.65)continue
+        const d=(point.x-mast.x)**2+(point.z-mast.z)**2
+        if(d<nearest){nearest=d;frame=mast}
+      }
+      if(frame){
+        for(const i of ids){
+          point.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld)
+          const x=point.x-frame.x,z=point.z-frame.z
+          frame.radius=Math.max(frame.radius,Math.hypot(x,z))
+          frame.vertices.push([4*(start+i),x*frame.u+z*frame.v,z*frame.u-x*frame.v])
+        }
+        return
+      }
+    }
+    if(matte)return
     const vertical=Math.abs(n.getY(first))<.035
     const u=i=>vertical?p.getX(i)*nz-p.getZ(i)*nx:p.getX(i)
     const v=i=>vertical||key==='Tissu'?p.getY(i):p.getZ(i)
@@ -547,6 +605,14 @@ export function markCommerce(survey,mesh,key,data,start,finish){
       }else data[k+3]=0
     }
   })
+  // Interpolate a Cartesian disk, never a wrapped angle across a rib.
+  // The two half-alpha codes preserve the original Matte/Tissu exposure.
+  for(const {radius,vertices} of frames??[])for(const [k,x,z] of vertices){
+    data[k]=CANVAS
+    data[k+1]=Math.round(127.5*(1+x/radius))
+    data[k+2]=Math.round(127.5*(1+z/radius))
+    data[k+3]=matte?127:128
+  }
 }
 
 // One divergent material evaluation per pixel, with all derivative inputs
@@ -554,7 +620,7 @@ export function markCommerce(survey,mesh,key,data,start,finish){
 // reflected sky/coat, and cavity/cloth/rolling anisotropy.
 const shop=wgslFn(`
 fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
-            dye:vec3f,grain:vec3f,wet:f32,contact:f32,detail:f32,day:f32)->mat4x4f {
+            dye:vec3f,grain:vec3f,wet:f32,contact:f32,detail:f32,day:f32,above:f32)->mat4x4f {
   let tag=i32(round(panel.x*255.));
   let id=select(select(tag,${SIGN},tag==${OCHRE}),${TYPE},tag==${SCRIPT});
   if(id<${SIGN} || id>${SCRIPT}){return mat4x4f();}
@@ -600,6 +666,15 @@ fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
       metal=.047;
       ao*=1.-.24*foot*foot;
       coat=.23;
+      // Hand polish at latch height, limited to narrow upright stiles.
+      let stile=smoothstep(.15,.83,width.x/max(.0001,width.y));
+      let hand=(1.-smoothstep(.028,.202,abs(above-1.047+.036*brush)))*stile*valid;
+      rough-=.082*hand;
+      coat+=.094*hand;
+    }
+    if(tag==${SIGN}){
+      let bow=sin(vec2f(5.31*s+1.18*p.y,8.13*p.y-.93*s));
+      tilt+=(u*bow.x+v*bow.y)*(.017*valid*(1.-edge));
     }
     if(letter){
       rgb*=1.22;
@@ -660,9 +735,11 @@ fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
     rolling=1.;
   }else if(id==${CANVAS} || id==${FOLDED}){
     let folded=id==${FOLDED};
-    let twill=vec2f(p.x+.74*p.z,p.y+.83*p.z)*vec2f(1370.,1520.);
-    let yarn=sin(twill)*(1.-smoothstep(.0008,.0029,pixel));
-    tilt=grain*.72+(u*yarn.x+v*yarn.y)*.083;
+    let canopy=!folded && abs(panel.w-.5)<.01;
+    let twill=vec2f(p.x+.74*p.z,p.y+.83*p.z)*vec2f(1290.,1440.);
+    let yarn=sin(twill)*(1.-smoothstep(.0008,.0026,pixel));
+    tilt=grain*.83+vec3f(yarn,.74*yarn.x+.83*yarn.y)*.108;
+    rgb*=1.+.024*(yarn.x+yarn.y)+.018*yarn.x*yarn.y+.086*brush;
     let fold=(q.x*9.+.076*sin(7.*q.y))*6.283185;
     let bulk=smoothstep(.16,.33,q.y)*(1.-smoothstep(.86,1.,q.y));
     if(folded){
@@ -671,10 +748,40 @@ fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
       ao-=.37*depth*pow(.5-.5*cos(fold),2.);
       rgb*=1.+.075*sin(fold+.45)*depth;
     }
+    // The hanging skirt has a measured bottom. On unrectified canopy
+    // gores use the break into the vertical valance to catch street dust.
+    let vertical=1.-smoothstep(.15,.87,abs(n.y));
+    var hem=select(vertical*(1.-smoothstep(2.24,2.77,above)),
+        1.-smoothstep(.016,.23,q.y),folded || panel.w>0.);
+    if(canopy){
+      let disk=2.*q-1.;
+      let a=abs(disk);
+      // Distance measured across the octagon, including its flat sides.
+      let span=max(a.x,a.y)+.414214*min(a.x,a.y);
+      let rib=min(min(a.x,a.y),.707107*abs(a.x-a.y));
+      let footprint=length(width);
+      let tension=smoothstep(.075,.38,span)*(1.-smoothstep(.025,.088,footprint));
+      let stitch=(1.-smoothstep(.003,.019+footprint,rib))*tension;
+      let phase=8.*atan2(disk.y,disk.x);
+      let foldShade=(.5+.5*cos(phase))*tension;
+      let pull=sin(phase*2.+span*2.7)*tension*span;
+      let across=u/max(.18,length(u));
+      tilt+=across*(sin(phase)*.071*tension+.024*pull);
+      let crown=1.-smoothstep(.17,.81,span);
+      hem=smoothstep(.81,1.,span)*(.84+.16*brush);
+      rgb*=vec3f(1.)+vec3f(.083,.059,.028)*crown;
+      rgb*=1.-.16*stitch-.083*foldShade+.026*pull;
+      ao-=.085*stitch;
+    }
+    let gather=sin(31.*s+1.9*p.y+.41*sin(11.*s))*near*vertical;
+    rgb*=1.+.046*gather;
+    rgb=mix(rgb,vec3f(.33,.251,.161),hem*(.149+.047*brush));
+    tilt+=u*(gather*.039);
     // Keep the pale parasol gores below the shoulder as the sun moves
     // over them, so the authored raised seams and scallops stay visible.
-    rgb*=1.-.50*smoothstep(.28,.76,dye.g);
-    rough=.816-.135*wet;
+    let pale=select(.50,.19,canopy && panel.w<.5);
+    rgb*=1.-pale*smoothstep(.28,.76,dye.g);
+    rough=.816-.135*wet+.063*hem;
     coat=0.;
     metal=0.;
     cloth=1.;
@@ -700,6 +807,16 @@ fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
     coat=select(.28,0.,roof);
     rolling=.65;
     fill=vec3f(.03,.036,.042)*(.46+rim*rim);
+  }
+  if(tag==${SIGN} || id==${WOOD} || id==${STEEL}){
+    let foot=(1.-smoothstep(.014,.51,above+.092*brush))*(1.-smoothstep(.18,.72,abs(n.y)));
+    let kick=sin(above*146.+s*5.2+brush*1.9);
+    let rub=smoothstep(.54,.94,kick)*smoothstep(.35,.91,sin(18.9*s+above*9.))*near*foot;
+    rgb=mix(rgb,vec3f(.183,.132,.093),foot*(.17+.08*brush));
+    rgb=mix(rgb,vec3f(.317,.257,.213),rub*.38);
+    rough+=foot*(.13-.09*wet)+rub*.081;
+    coat*=1.-.49*foot;
+    ao*=1.-.27*foot;
   }
   return mat4x4f(vec4f(rgb,metal),vec4f(tilt-n*dot(n,tilt),rough),
      vec4f(fill,coat),vec4f(ao,cloth,rolling,1.));
@@ -732,7 +849,7 @@ export function commercialFinish(stage,survey,panel,rgb,grain,finish){
   const n=normalWorldGeometry
   const shopLayers=shop(world,n,eye,panel,fwidth(panel.yz),fwidth(world).length().mul(.58),
     rgb,grain,stage.optics.wetness,finish?float(0):contactInk(survey,panel),attribute('siteFinish','vec2').y,
-    stage.optics.night.oneMinus())
+    stage.optics.night.oneMinus(),attribute('color','vec4').a.mul(6).sub(.5))
   const {layers,civic,optical}=finish?finish(stage,panel,rgb,shopLayers):
     {layers:shopLayers.toVar(),civic:float(0),optical:float(0)}
   const [base,micro,sky,light]=[layers[0],layers[1],layers[2],layers[3]]

@@ -43,7 +43,7 @@ function casements(parts){
       const rx=Math.abs(dx)*.5+.39,rz=Math.abs(dz)*.5+.39
       for(let u=Math.floor((x-rx)/pitch);u<=(x+rx)/pitch;u++)
         for(let v=Math.floor((z-rz)/pitch);v<=(z+rz)/pitch;v++)
-          for(let j=Math.floor((y-h-.27)/pitch);j<=(y+h+.27)/pitch;j++){
+          for(let j=Math.floor((y-h-.83)/pitch);j<=(y+h+.27)/pitch;j++){
             const bin=(u+v*2053+j*7919)&(slots-1)
             if(pass)ids[--offsets[bin]]=id
             else offsets[bin]++
@@ -59,7 +59,7 @@ function casements(parts){
   return Fn(()=>{
     const p=positionWorld
     const weight=smoothstep(16,39,cameraPosition.sub(p).length()).oneMinus()
-    const shade=float(0).toVar()
+    const contact=vec2(0).toVar()
     If(weight.greaterThan(0),()=>{
       const k=p.div(pitch).floor()
       const key=int(dot(k,vec3(1,7919,2053))).bitAnd(int(slots-1))
@@ -72,10 +72,16 @@ function casements(parts){
         const d=vec2(along,q.y.add(.011).abs().sub(a.w)).max(0)
         const reach=b.w.mul(smoothstep(-.4,.15,q.y).mul(-.39).add(1.13))
         const mask=smoothstep(.04,.085,gap).oneMinus().mul(smoothstep(.97,.998,dot(normalWorldGeometry.xz,b.xy)))
-        shade.assign(shade.max(smoothstep(0,reach,d.length()).oneMinus().pow2().mul(mask)))
+        const shade=smoothstep(0,reach,d.length()).oneMinus().pow2()
+        // Water leaves the two ends of the sill, never the head of the
+        // window. Share the opening lookup with the short contact shadow.
+        const drop=q.y.negate().sub(a.w)
+        const run=smoothstep(-.02,.04,drop).mul(smoothstep(.04,.79,drop).oneMinus())
+          .mul(smoothstep(.012,.139,along.add(.035).abs()).oneMinus())
+        contact.assign(contact.max(vec2(shade,run).mul(mask)))
       })
     })
-    return shade.mul(weight).mul(.69)
+    return contact.mul(weight).mul(vec2(.69,1))
   })()
 }
 
@@ -163,7 +169,8 @@ function roof(source,parts,stage,clay){
   const resolve=smoothstep(.13,.74,footprint).oneMinus()
   const tile=sample(m.map).rgb
   const face=sample(m.normalMap).rg.sub(.5)
-  const grit=sample(m.roughnessMap).g.sub(.75)
+  const arh=m.roughnessMap?sample(m.roughnessMap):vec3(1,m.roughness,.65)
+  const grit=arh.g.sub(.75)
   const joint=plane.y.add(.5).fract().sub(.5)
   const aa=width.y.mul(.5).clamp(.004,.25)
   const transition=smoothstep(aa.negate(),aa,joint)
@@ -179,28 +186,33 @@ function roof(source,parts,stage,clay){
   // Filter the slate grain at two larger physical scales, rotated off
   // the courses. Each pitch has its own distribution of silvered stone.
   const drift=area.add(vec2(area.y,area.x.negate()).mul(.63))
-  const cluster=texture(m.roughnessMap,drift.div(12.37).add(seed.mul(.017))).level(5).g.sub(.755)
-  const patch=texture(m.roughnessMap,area.yx.div(41.8).add(seed.mul(.031))).level(6).g.sub(.755)
+  const cluster=m.roughnessMap?texture(m.roughnessMap,drift.div(12.37).add(seed.mul(.017))).level(5).g.sub(.755):float(0)
+  const patch=m.roughnessMap?texture(m.roughnessMap,area.yx.div(41.8).add(seed.mul(.031))).level(6).g.sub(.755):float(0)
   const silver=cluster.mul(3.2).add(patch.mul(3.8)).add(old.mul(1.3)).clamp(-.36,.42)
   const distances=folds(parts)
   const fold=smoothstep(.02,.58,distances.x.min(distances.y).min(distances.z)).oneMinus()
   const exposure=n.z.negate().mul(.047).add(n.y.mul(.076)).add(fold.mul(.12))
   const patina=old.mul(.89).add(fleck.mul(.74)).add(cluster.mul(.7)).add(exposure).add(overlap.mul(.058))
-  const moss=smoothstep(.142,.269,patina).mul(clay?.43:.54)
+  // The shuffled height follows the same tile and gradients as its face.
+  // Dust catches under the raised butt and in the cleft between slates.
+  const bed=smoothstep(.21,.49,arh.b).oneMinus().mul(resolve)
+  const fines=bed.mul(overlap.mul(.64).add(arh.r.oneMinus()).add(.13)).clamp()
+  const moss=smoothstep(.142,.269,patina.add(fines.mul(.13))).mul(clay?.43:.54)
   const stain=mix(vec3(.114,.112,.057),vec3(.267,.188,.087),fleck.mul(4).add(.45).clamp())
   const hue=r.z.sub(.5).mul(smoothstep(.42,1.35,footprint).oneMinus())
   const base=tile.mul(vec3(.28,.18,.09).mul(hue).add(1))
   const tone=base.mul(vec3(m.color.r,m.color.g,m.color.b)).mul(vec3(1.21,1,.72).mul(silver).add(1))
   const edge=lip.mul(.101).sub(overlap.mul(.41)).sub(fold.mul(.13)).add(1)
-  m.colorNode=mix(tone,stain,moss).mul(edge).mul(wetness.mul(-.26).add(1))
-  m.aoNode=overlap.mul(-.49).sub(fold.mul(.21)).add(1)
+  const dust=mix(tone,vec3(.29,.239,.167),fines.mul(.124))
+  m.colorNode=mix(dust,stain,moss).mul(edge).mul(wetness.mul(-.26).add(1))
+  m.aoNode=overlap.mul(-.49).sub(fold.mul(.21)).add(1).mul(mix(1,arh.r,.77))
   // Fold unresolved cleavage into the roughness lobe instead of
   // continuing to steer highlights with sub-pixel normals.
   const tilt=r.yz.sub(.5).mul(clay?.042:.113).mul(resolve)
   const roll=clay?cell.x.fract().mul(Math.PI*2).sin().mul(.129).mul(resolve):float(0)
   const slope=face.mul(1.63).add(tilt).add(vec2(roll,lip.mul(.073)))
   const variance=dot(dFdx(slope),dFdx(slope)).add(dot(dFdy(slope),dFdy(slope))).min(.11)
-  const rough=grit.mul(.61).add(clay?.63:.385).add(moss.mul(.29)).sub(wetness.mul(.134))
+  const rough=grit.mul(.61).add(clay?.63:.385).add(moss.mul(.29)).add(fines.mul(.1)).sub(wetness.mul(.134))
   m.roughnessNode=rough.pow2().add(variance).add(resolve.oneMinus().mul(.091)).sqrt().clamp(.24,.91)
   m.normalNode=normalMap(vec3(slope.mul(.5).add(.5),1))
   const eye=cameraPosition.sub(p).normalize()
@@ -263,6 +275,7 @@ class Pavement {
       const start=base
       base+=g.v
       if(g.l!=='house'&&g.m!=='gardenWall'&&g.m!=='rubble')continue
+      const boundary=g.m==='gardenWall'||g.m==='rubble'
       // Fitted roofs divide a single elevation at every change of pitch.
       // Cancel the two bevels where the surface continues uninterrupted.
       // Hash to a local slot, then compare all three original coordinates
@@ -286,6 +299,7 @@ class Pavement {
         }
         joins[slot]=v*2+side+1
       }
+      let dye=0
       for(let j=0;j<f.length;){
         // MeshPack emits both windings of a quad fan, isolated triangles
         // and roof steps with the *upper* pair first (or one collapsed end).
@@ -313,6 +327,17 @@ class Pavement {
         if(quad){
           const left=Math.max(p[i+10],p[i+1]),right=Math.max(p[i+7],p[i+4])
           write(i,0,left);write(i+3,1,right);write(i+6,1,right);write(i+9,0,left)
+          // Four returns and a lid per enclosure prism. Hash its centre
+          // once, so the colour changes at real piers, never mid-panel.
+          // W is otherwise a duplicate of Z on these rectangular walls.
+          if(boundary){
+            if(i%60===0){
+              const x=(p[i+48]+p[i+54])*.5,z=(p[i+50]+p[i+56])*.5
+              const bay=Math.floor(x/2.5)*73+Math.floor(z/2.5)*157
+              dye=Math.sin(bay+Math.round(x*8)*13+Math.round(z*8)*47)*.5
+            }
+            for(let k=0;k<4;k++)data[4*(start+id+k)+3]=dye
+          }
           // The sign marks a surveyed roof return. All four vertices
           // carry it, so the distance to the lower rake stays affine.
           if(g.m==='gables')for(let k=0;k<4;k++){
@@ -437,17 +462,38 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
   const active=location.z.greaterThan(.5).select(1,0)
   const h=above(location.xy)
   const boundary=key==='gardenWall'||rubble
-  const top=(key==='gables'?location.z:location.z.min(location.w)).sub(1)
+  const top=(key==='gables'||boundary?location.z:location.z.min(location.w)).sub(1)
   const drip=smoothstep(0,.128,top).oneMinus().pow2()
   const eave=boundary?drip.mul(.87):smoothstep(0,.47,top).oneMinus().pow2()
   const arris=smoothstep(0,boundary?.027:.019,corners).oneMinus()
   const edge=arris.y.sub(arris.x)
-  const base=texture(m.map).rgb
-  const normal=texture(m.normalMap).rgb
+  const p=positionWorld,n=normalWorldGeometry,age=stage.mats.render.map
+  const wall=vec2(dot(p.xz,vec2(n.z,n.x.negate())),p.y)
+  const rotate=(c,s)=>wall.mul(c).add(vec2(wall.y.negate(),wall.x).mul(s))
+  // Warp the float marks with a much larger, oblique wash. All three
+  // authored channels and the tangent normal stay registered in the warp.
+  const wash=plaster?texture(age,rotate(.832,.555).div(13.79)).level(3).rgb.sub(vec3(.836,.795,.697)):null
+  const st=plaster?uv().add(wash.rb.mul(.34).mul(active)):uv()
+  const base=texture(m.map,st).rgb
+  const normal=texture(m.normalMap,st).rgb
+  const arh=m.userData.arhPacked&&m.roughnessMap?texture(m.roughnessMap,st):vec3(1,m.roughness,.6)
   const micro=texture(stage.mats.render.normalMap,uv().mul(4.137)).rg.sub(.5)
-  const grain=plaster?base.g.sub(.81):texture(stage.mats.render.map,uv().mul(1.321)).g.sub(.81)
-  const {damp,toe,shade}=dampFoot(h,grain.add(micro.x.mul(.47)),wet)
-  const joint=stone?smoothstep(.23,.446,base.g).oneMinus():rubble?smoothstep(.095,.29,base.g).oneMinus():float(0)
+  const grain=texture(age,rotate(.555,-.832).div(3.17)).g.sub(.795)
+  const low=smoothstep(.22,.51,arh.b).oneMinus()
+  const {damp,toe,shade}=dampFoot(h,grain.add(micro.x.mul(.47)).add(low.mul(.11)),wet)
+  const joint=plaster?float(0):low.mul(arh.r.oneMinus().mul(.68).add(.39))
+  // A rising fill intersects the actual relief. High tips stay dry
+  // while silt and olive growth settle into the pores below 70 cm.
+  const fill=damp.mul(.31).add(.128).add(grain.mul(.53)).add(wet.mul(.053))
+  const deposit=smoothstep(-.095,.075,fill.sub(arh.b)).mul(damp).mul(low)
+  const runs=texture(age,wall.mul(vec2(1.87,.107))).g
+  const streak=smoothstep(.707,.827,runs.add(grain.mul(.22))).oneMinus()
+  const lip=boundary?float(0):frames.x.mul(active)
+  const drop=smoothstep(.02,boundary?.35:streak.mul(.68).add(.48),top).oneMinus()
+  const runoff=boundary?drop:drop.max(frames.y)
+  const tracks=runoff.mul(streak.pow2().mul(boundary?.32:.21).add(.026)).mul(active)
+  const chip=arris.x.max(arris.y).mul(smoothstep(.33,.72,arh.b.oneMinus().add(micro.y.mul(.54))))
+  const worn=chip.mul(active)
   let pigment=base,bevel=vec2(0),tooth=vec2(0),mineral=float(0)
   if(stone){
     const grid=uv().mul(vec2(6,-12))
@@ -461,24 +507,31 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
     pigment=base.mul(tint.mul(fade).add(1))
     bevel=edge.mul(cut.sign()).mul(vec2(.089,-.107)).mul(fade)
   }else if(plaster){
-    const sand=texture(lime,uv().mul(boundary?3.2:3.56))
+    const sand=texture(lime,rotate(.96,-.28).div(.971))
     const grit=sand.b.sub(.49)
     mineral=grit.mul(.31).add(sand.a.sub(.5).mul(.20))
     tooth=sand.rg.sub(.5).mul(1.42)
-    // Neither the elevation tile nor the age wash modulates open render.
-    pigment=vec3(.867,.814,.707).mul(vec3(.24,.22,.17).mul(grit).add(1))
+    const chalk=wash.g.mul(1.7).add(grain.mul(.82)).clamp(-.18,.18)
+    const mineralTint=vec3(1.02,1.015,1).add(vec3(.61,.39,-.27).mul(chalk))
+    pigment=mix(base,vec3(.867,.814,.707),.35).mul(mineralTint)
+      .mul(grit.mul(.22).add(grain.mul(.46)).add(arh.b.sub(.53).mul(.074)).add(1))
   }
-  bevel=bevel.add(vec2(edge.mul(boundary?-.34:.28),smoothstep(0,.018,top).oneMinus().mul(.27)))
+  if(boundary)pigment=pigment.mul(vec3(.162,.121,.046).mul(location.w).add(1))
+  const sediment=mix(vec3(.249,.184,.119),vec3(.102,.132,.055),smoothstep(-.061,.042,grain))
+  pigment=mix(pigment,sediment,deposit.mul(boundary?.68:.49))
+  bevel=bevel.add(vec2(edge.mul(boundary?-.34:.28).mul(chip.mul(-.69).add(1)),
+    smoothstep(0,.018,top).oneMinus().mul(.27))).add(micro.mul(chip).mul(1.36))
   const warmth=vec3(.97,.995,1.085).mul(shade).mul(active).oneMinus()
-  const lip=!boundary?frames.mul(active):float(0)
   const carved=joint.mul(damp.mul(.31).add(.18)).add(eave.mul(.57)).mul(active).add(lip.mul(.32)).min(.84)
   const tint=vec3(m.color.r,m.color.g,m.color.b)
   m.colorNode=mix(base,pigment,active).mul(tint).mul(warmth).mul(carved.oneMinus())
+    .mul(vec3(.91,.99,1.16).mul(tracks).oneMinus()).mul(worn.mul(low.mul(-.35).add(.17)).add(1))
   m.aoNode=toe.mul(.52).add(damp.mul(.12)).add(joint.mul(.28)).add(eave.mul(.54)).mul(active)
-    .add(lip.mul(.46)).oneMinus().max(.18)
-  m.roughnessNode=(plaster?mineral.negate():grain.mul(.27)).sub(damp.mul(wet).mul(.32)).add(joint.mul(.081))
-    .mul(active).add(m.roughness).clamp(.39,.98)
-  const strength=stone?.89:plaster?.24:.99
+    .add(lip.mul(.46)).oneMinus().mul(mix(1,arh.r,active.mul(.78))).max(.18)
+  m.roughnessNode=(plaster?mineral.negate():grain.mul(.27)).sub(damp.mul(wet.mul(.27).add(.065)))
+    .add(joint.mul(.081)).add(arh.g.sub(m.roughness).mul(.78)).mul(active).add(m.roughness)
+    .sub(tracks.mul(wet).mul(.41)).add(worn.mul(.078)).clamp(.39,.98)
+  const strength=stone?.89:plaster?.52:.99
   let slope=normal.rg.sub(.5).mul(2*strength).add(micro.mul(plaster?1.12:.39)).add(tooth).add(bevel)
   const original=normal.rg.sub(.5).mul(2*m.normalScale.x)
   if(key==='gables'){
@@ -488,8 +541,6 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
     // Narrow vertical tracks in the limewash, confined to flashing,
     // cornice and true corners. Continuous rakes share the same metre UVs.
     const step=location.w.lessThan(-.5).select(active,0)
-    const runs=texture(m.map,uv().mul(vec2(2.31,.149))).g
-    const streak=smoothstep(.68,.87,runs).oneMinus()
     const corner=smoothstep(.012,.49,corners.x.min(corners.y)).oneMinus()
     const flashing=smoothstep(.035,streak.mul(.31).add(.46),foot).oneMinus()
     const dripZone=smoothstep(.06,streak.mul(.86).add(.42),top).oneMinus()

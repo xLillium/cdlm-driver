@@ -186,6 +186,12 @@ export class Stage {
       this.player&&(early.paint??compressed('vernis.bin',false,'textures/'))
     ])
     this.mats=palette
+    // The distant orthophoto already has a white vertex stream. Centre
+    // its subtle, shared valley tint around the original exposure.
+    if(this.backend==='WebGPU'){
+      palette.vista.vertexColors=true
+      palette.vista.color.setRGB(1.019,1.012,1.017)
+    }
     this.water=new Loire(this,net,water)
     this.mats.river=this.water.material
     this.lamps=lamps

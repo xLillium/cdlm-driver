@@ -13,6 +13,41 @@ export function boundaryEdges({index,g},visit){
   for(const id of rim)visit(Math.floor(id/g.v),id%g.v)
 }
 
+// Flush paving is densely subdivided at the change of UV frame. Join
+// collinear boundary segments before inserting them in the street grid.
+// Keep corners, branches, changes of grade and the original TIN intact.
+export function boundaryRuns(part,visit){
+  const {pos:p}=part,links=new Map()
+  function link(a,b){
+    if(!links.has(a))links.set(a,new Set())
+    links.get(a).add(b)
+  }
+  boundaryEdges(part,(a,b)=>{link(a,b);link(b,a)})
+  const junctions=new Set()
+  for(const [a,neighbours] of links)if(neighbours.size!==2)junctions.add(a)
+  function unlink(a,b){links.get(a).delete(b);links.get(b).delete(a)}
+  function extend(a,b){
+    const x=p[3*a],z=p[3*a+2],dx=p[3*b]-x,dz=p[3*b+2]-z
+    const len=hypot(dx,dz)
+    if(len<.005)return b
+    const slope=(p[3*b+1]-p[3*a+1])/len
+    let last=len
+    while(!junctions.has(b)&&links.get(b).size===1){
+      const c=links.get(b).values().next().value
+      const u=p[3*c]-x,v=p[3*c+2]-z,d=(u*dx+v*dz)/len
+      if(d<=last||d>4||Math.abs(u*dz-v*dx)>.004*len||Math.abs(p[3*c+1]-p[3*a+1]-slope*d)>.025)break
+      unlink(b,c)
+      b=c;last=d
+    }
+    return b
+  }
+  for(const [a,list] of links)for(const b of list){
+    unlink(a,b)
+    const end=extend(a,b)
+    visit(extend(end,a),end)
+  }
+}
+
 // The half-metre D952 verge is a path triangle. At the lake asphalt
 // meets ground directly. Classify both sides of actual open edges so
 // neither an interior chord nor a raised kerb can collect verge dust.

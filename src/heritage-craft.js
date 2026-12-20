@@ -4,10 +4,11 @@ import {Fn,If,Loop,Break,Return,attribute,globalId,storageTexture,texture,textur
   normalView,normalViewGeometry,positionViewDirection,cameraViewMatrix,cameraPosition,positionWorld,faceDirection,
   diffuseColor,reflect,materialReference} from 'three/tsl'
 import {reflectedStreet} from './artisan.js'
-import {markCommerce,commercialFinish,satinLimit} from './commerce-craft.js'
+import {markCommerce,shopGrade,commercialFinish,satinLimit} from './commerce-craft.js'
 import {markCivic,civicFinish,masts} from './civic-craft.js'
 import {Grid} from './math.js'
 import {lanternLight,stoneLight} from './stone-light.js'
+import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
 
 // Peak-to-trough relief in metres. The UV Jacobian supplies the actual
 // scale of the cut, including the stretched blocks around tapered piers.
@@ -105,7 +106,9 @@ function groundLevel(net){
   const curb=mix(start,end,t).add(t.mul(t.oneMinus()).mul(crown*4))
   const pier=across.lessThan(7.5).and(along.greaterThan(-.008)).and(along.lessThan(1.008))
     .and(p.y.greaterThan(curb.sub(.25)))
-  return p.y.sub(pier.select(curb,ground))
+  // Keep the analytic deck profile separate. Hardware can use it without
+  // binding the elevation map in either of the full finish batches.
+  return {above:p.y.sub(pier.select(curb,ground)),curb,across,along:along.mul(b.len),length:b.len}
 }
 
 // Reciprocal basis of the projected tangent plane. Unlike a normalized
@@ -243,23 +246,35 @@ class HeritageLight extends T.PhysicalLightingModel {
   }
 }
 
-function facade(stage,above,base,cavity,ashlar,wood,grit){
+function facade(stage,above,base,cavity,ashlar,wood,grit,returns,plaster){
   const {wetness}=stage.optics
   const {openness}=stage.skylight
   const age=stage.mats.render.map
-  const wall=vec2(p.x.add(p.z.mul(.76)),p.y)
-  const fleck=texture(age,wall.div(1.73)).g.sub(.81)
-  const salt=texture(age,wall.div(5.3)).g.sub(.81)
+  const upright=smoothstep(.22,.71,n.y.abs()).oneMinus()
+  const wall=mix(p.xz,vec2(dot(p.xz,vec2(n.z,n.x.negate())),p.y),upright)
+  // Keep the original stone coordinates. On render, cross the float
+  // strokes and the drying patches at different angles to the plumb line.
+  const rotate=(c,s)=>wall.mul(c).add(vec2(wall.y.negate(),wall.x).mul(s))
+  const turn=(c,s)=>plaster?mix(wall,rotate(c,s),plaster):wall
+  const fleck=texture(age,turn(.96,-.28).div(1.73)).g.sub(.81)
+  const salt=texture(age,turn(.8,.6).div(5.3)).g.sub(.81)
   const limit=salt.mul(1.14).add(fleck.mul(.82)).add(wetness.mul(.14)).add(.55).clamp(.28,.85)
-  const contact=smoothstep(-.02,0,above).mul(smoothstep(.22,.71,n.y.abs()).oneMinus())
+  const contact=smoothstep(-.02,0,above).mul(upright)
   const damp=smoothstep(.03,limit,above).oneMinus().mul(contact)
   const toe=smoothstep(0,.19,above).oneMinus().mul(contact)
   const exposed=n.y.mul(faceDirection)
   const cap=smoothstep(.35,.91,exposed)
   const shelter=openness.oneMinus()
   const soffit=smoothstep(.15,.72,exposed.negate()).mul(shelter)
-  const streak=texture(age,wall.mul(vec2(1.81,.153))).g.sub(.81)
-  const rain=streak.mul(2.6).add(.53).clamp().mul(soffit)
+  // Recover the vertical component of the sky gradient in metres.
+  // A sill cuts off the upper hemisphere as we approach from below.
+  const dx=dFdx(wall),dy=dFdy(wall),det=dx.x.mul(dy.y).sub(dx.y.mul(dy.x))
+  const gradient=dy.x.mul(dFdx(openness)).sub(dx.x.mul(dFdy(openness)))
+    .mul(det.sign()).div(det.abs().max(1e-8))
+  const overhang=smoothstep(.012,.19,gradient).mul(upright).mul(wood.oneMinus())
+  const streak=texture(age,wall.mul(vec2(1.81,.113))).g
+  const trickle=smoothstep(.707,.834,streak.add(salt.mul(.28))).oneMinus()
+  const rain=trickle.mul(soffit.mul(.61).add(overhang.mul(.69)).add(upright.mul(shelter).mul(.23)))
   const mossZone=damp.mul(cavity).add(cap.mul(shelter).mul(.46)).clamp().mul(wood.oneMinus())
   const moss=smoothstep(-.095,.078,salt.add(fleck.mul(.78))).mul(mossZone)
   const shade=damp.mul(wetness.mul(.14).add(.31)).add(toe.mul(.38))
@@ -273,11 +288,43 @@ function facade(stage,above,base,cavity,ashlar,wood,grit){
   const stone=base.mul(warmth.mul(vec3(.21,.105,-.095)).add(1))
   const dust=mix(stone,vec3(.61,.53,.42),cap.mul(.106).mul(wood.oneMinus()))
   const pits=grit.length().mul(.48).min(.13)
-  const pigment=mix(dust,vec3(.127,.17,.052),moss.mul(.77))
+  // Split hard normals have zero screen curvature inside each primitive.
+  // Include measured returns as well as rolled corners on rounded piers.
+  const bend=smoothstep(.014,.21,fwidth(n).length()).max(returns)
+  const cut=bend.mul(wood.oneMinus()).mul(smoothstep(14,47,distance).oneMinus())
+  const flake=smoothstep(-.046,.058,fleck.add(grit.y.mul(.57)).sub(cavity.mul(.19)))
+  const arris=cut.mul(flake.mul(.27).sub(.094).sub(cavity.mul(.19)))
+  let pigment=mix(dust,vec3(.127,.17,.052),moss.mul(.77)).mul(arris.add(1))
     .mul(shade.oneMinus()).mul(cavity.mul(-.28).add(1)).mul(pits.oneMinus())
   const occlusion=toe.mul(.47).add(damp.mul(.14)).add(soffit.mul(.53)).add(cavity.mul(.46))
+  // The cutwaters follow the sloping Loire plane, independent of the
+  // active planar reflection (which can switch to a lake or millstream).
+  const level=p.y.sub(p.x.mul(RIVER_SLOPE).add(RIVER_LEVEL))
+  const tide=level.add(fleck.mul(.49)).add(salt.mul(.84)).sub(cavity.mul(.076))
+  const bank=smoothstep(-.075,0,level).mul(smoothstep(.99,1.4,level).oneMinus()).mul(upright).mul(wood.oneMinus())
+  const film=smoothstep(.08,.72,tide).oneMinus().mul(bank)
+  const silt=smoothstep(.026,.165,tide.sub(.94).abs()).oneMinus().mul(bank)
+  const algae=mix(vec3(.091,.059,.028),vec3(.061,.087,.031),smoothstep(-.061,.045,salt))
+  pigment=mix(pigment,vec3(.382,.258,.141),silt.mul(.36))
+    .mul(film.mul(-.38).add(1))
+  pigment=mix(pigment,algae,film.mul(cavity.mul(.32).add(trickle.mul(.27)).add(.39)))
   const satin=damp.mul(-.175).sub(wetness.mul(cap).mul(.27)).add(moss.mul(.136))
-  return {pigment,ao:occlusion.oneMinus().max(.18),satin}
+    .sub(film.mul(.47)).add(silt.mul(.053)).sub(rain.mul(wetness).mul(.13))
+  const finish={pigment,ao:occlusion.oneMinus().max(.18),satin}
+  if(plaster){
+    // The render tile averages .788 green in linear light. Separate the
+    // broad ivory/chalk wash from fine sand so bright walls retain grain.
+    const wash=texture(age,rotate(.514,-.858).div(14.63)).g.sub(.788)
+    const chalk=wash.mul(2.16).add(salt.add(.022).mul(1.23)).clamp(-.195,.195)
+    const tooth=fleck.add(.022).mul(1.18).clamp(-.132,.132)
+    const chip=cut.mul(flake.mul(.21).sub(.125))
+    const runs=trickle.mul(overhang.mul(.138).add(shelter.mul(.058)))
+    const foot=damp.mul(wetness.mul(.066).add(.074))
+    const tint=vec3(.973,.986,1.012).add(vec3(1.03,.79,-.18).mul(chalk))
+      .add(tooth).add(chip).sub(vec3(1,.95,.82).mul(runs.add(foot)))
+    finish.lime=mix(vec3(1),tint,plaster.mul(upright))
+  }
+  return finish
 }
 
 function slates(stage,base,cavity,rough,clay,st){
@@ -406,7 +453,50 @@ function housingContact(parts,streams,survey){
   return attribute('siteLoggia','vec2')
 }
 
-function panels(stage,m,maps,response,above,loggia){
+// On split masonry faces, match coincident stations with crossing wall
+// tangents. Store distance to each return on the colour pass only.
+// This needs neither a depth tap nor another ceiling survey.
+function wallReturns(parts,streams){
+  if(!streams)return float(0)
+  const {position,normal}=streams,xyz=position.array
+  const edge=new Uint16Array(position.count*2).fill(65535)
+  let base=0,found=false
+  for(const {mesh} of parts){
+    const f=mesh.geometry.index.array,corners=new Map()
+    // Two independent distances let a narrow pier wear at both ends.
+    // Match upright edges at their mid-height, including split indices.
+    function pair(a,b,side){
+      const i=3*a,j=3*b
+      if(Math.abs(xyz[i]-xyz[j])+Math.abs(xyz[i+2]-xyz[j+2])>.002)return
+      const key=(Math.round(xyz[i]*128)*1048576+Math.round(xyz[i+2]*128))*8192+
+        Math.round((xyz[i+1]+xyz[j+1])*16)
+      const other=corners.get(key)
+      if(!other){corners.set(key,{a,b,side});return}
+      const k=other.a
+      if(Math.abs(normal.getX(a)*normal.getX(k)+normal.getZ(a)*normal.getZ(k))>.72)return
+      found=true
+      edge[2*a+side]=edge[2*b+side]=edge[2*k+other.side]=edge[2*other.b+other.side]=0
+    }
+    const key=kindOf(mesh.material)
+    if(relief[key]&&key!=='Chene'&&key!=='Ardoise'&&key!=='Tuile')for(let i=0;i+5<f.length;i+=3){
+      if(f[i]!==f[i+3]||f[i+2]!==f[i+4])continue
+      const a=base+f[i],b=base+f[i+1],c=base+f[i+2],d=base+f[i+5]
+      if(Math.abs(normal.getY(a))<.12){
+        if(Math.abs(position.getY(a)-position.getY(b))>.02){pair(a,b,0);pair(c,d,1)}
+        else{pair(a,d,0);pair(b,c,1)}
+      }
+      i+=3
+    }
+    base+=mesh.geometry.attributes.position.count
+  }
+  if(!found)return float(0)
+  streams.siteReturn=new T.BufferAttribute(edge,2,true)
+  const q=attribute('siteReturn','vec2')
+  const pixels=q.div(fwidth(q).max(.00001))
+  return smoothstep(.04,1.56,pixels.x.min(pixels.y)).oneMinus()
+}
+
+function panels(stage,m,maps,response,above,loggia,returns){
   const {kinds,color,detail}=maps
   const style=color.isDataArrayTexture?attribute('siteLayer','vec2').toVarying().setInterpolation('flat'):null
   const layer=style?.x.toInt()
@@ -429,12 +519,15 @@ function panels(stage,m,maps,response,above,loggia){
   const concrete=is('Beton').mul(housing)
   const ray=reliefRay(response,layer,height,stage.optics.sunDir)
   const base=ray.read(color).rgb,finish=ray.read(detail).rgb,orm=ray.read(response)
-  const plaster=is('Crepi')
-  const cavity=orm.a.mul(active).mul(plaster.mul(-.91).add(1))
+  const crepi=is('Crepi')
+  const plain=loggia?smoothstep(1,2,loggia.x).oneMinus():float(1)
+  const plaster=kinds.some(k=>['Crepi','Enduit','Muret'].includes(k))?
+    crepi.mul(plain).add(is('Enduit')).add(is('Muret')):null
+  const cavity=orm.a.mul(active).mul(crepi.mul(-.91).add(1))
   const wall=active.sub(roof)
   let micro=grain(stage,mix(vec3(.81),vec3(2.31,.23,2.31),wood)).mul(wall)
-  const lime=mix(base,vec3(.765,.735,.668),plaster.mul(.61))
-  const stone=facade(stage,above,lime,cavity,ashlar,wood,micro)
+  const lime=mix(base,vec3(.765,.735,.668),crepi.mul(.49))
+  const stone=facade(stage,above,lime,cavity,ashlar,wood,micro,returns,plaster)
   // Four embedded rack feet, at the surveyed pitch on the brick apron.
   // Restrict contact to upward-facing brick immediately below the tubes.
   if(kinds.includes('Brique')){
@@ -448,7 +541,7 @@ function panels(stage,m,maps,response,above,loggia){
   }
   let pigment=mix(base,stone.pigment,wall),ao=mix(float(1),stone.ao,wall)
   let rough=orm.g.add(stone.satin.mul(wall)),sheen
-  const strength=ashlar.mul(.54).add(active.mul(.29)).add(1).sub(plaster.mul(.58))
+  const strength=ashlar.mul(.54).add(active.mul(.29)).add(1).sub(crepi.mul(.44))
   let slope=finish.rg.sub(.5).mul(2).mul(strength)
   if(kinds.includes('Ardoise')||kinds.includes('Tuile')){
     const slate=slates(stage,base,cavity,orm.g,is('Tuile'),ray.st)
@@ -486,6 +579,12 @@ function panels(stage,m,maps,response,above,loggia){
     ao=mix(ao,falloff.mul(-.87).add(1),housing)
     rough=mix(rough,orm.g.mul(.34).add(.584).sub(damp.mul(.24)).sub(grit.mul(.61)),housing)
     slope=slope.mul(housing.mul(.29).add(1))
+  }
+  // The loggia pass replaces the wall colour. Carry the wash across its
+  // render panels, leaving the concrete slab, painted plinth and trim alone.
+  if(plaster){
+    pigment=pigment.mul(stone.lime)
+    micro=micro.mul(plaster.mul(.34).add(1))
   }
   if(loggia||kinds.includes('Ardoise')||kinds.includes('Tuile'))satinLimit(m,roof.max(housing))
   if(kinds.includes('Tuffeau'))stoneLight(m,lanternLight(stage).mul(is('Tuffeau')),cavity)
@@ -564,6 +663,7 @@ function panelSurvey(cache,survey){
     }
     rows.push({key,base,tags,paint,apertures:{...survey.civic.apertures},
       labels:survey.rectangles.slice(base).map(v=>v.toArray())})
+    shopGrade(survey.civic.net,streams,tags)
     streams.sitePanel=new T.BufferAttribute(tags,4,true)
     return attribute('sitePanel','vec4')
   }
@@ -575,7 +675,54 @@ function panelSurvey(cache,survey){
   return {apply,finish}
 }
 
-function hardware(stage,m,panel,survey,civic=false){
+// Measured from the crown of the carriageway. The handrail, lower bars
+// and girder seams all follow the arch rather than a fixed world height.
+function bridgeSteel(stage,deck,paint,bevel,facets){
+  const s=deck.along,h=p.y.sub(deck.curb).add(.141)
+  const bridge=s.greaterThan(-12).and(s.lessThan(deck.length+12))
+    .and(deck.across.lessThan(5.6)).and(deck.across.greaterThan(2.94))
+  const visible=smoothstep(29,78,distance).oneMinus().mul(bridge.select(paint,0))
+  const plate=vec2(s,h.add(deck.across.mul(.37)))
+  const bow=plate.mul(vec2(4.31,7.37)).add(plate.yx.mul(1.34)).sin()
+  const wrinkle=vec3(bow.x.mul(.013),bow.y.mul(.018),bow.x.mul(-.009))
+  const tilt=wrinkle.sub(n.mul(dot(wrinkle,n))).mul(visible)
+  const splash=smoothstep(.058,.45,h.abs()).oneMinus()
+  const top=smoothstep(.53,.96,n.y.mul(faceDirection))
+  // The split splice plates have paired fasteners 240 mm apart. Their
+  // 4.60 m pitch restarts after each of the four masonry towers.
+  const first=s.lessThan(44.893).select(6.045,s.lessThan(134.958).select(50.825,
+    s.lessThan(224.978).select(140.865,s.lessThan(315.068).select(230.925,321.715))))
+  const count=first.lessThan(10).or(first.greaterThan(320)).select(7,17)
+  const offset=s.sub(first)
+  const bolt=offset.sub(offset.div(4.6).round().clamp(0,count).mul(4.6)).abs().sub(.12).abs()
+  const span=fwidth(s).min(.075)
+  const pair=smoothstep(.006,span.add(.026),bolt).oneMinus().mul(smoothstep(.013,.072,span).oneMinus())
+  const fastener=pair.mul(smoothstep(.012,.046,h.sub(1.154).abs()).oneMinus())
+  const risk=bevel.mul(.86).max(splash.mul(.81)).max(top.mul(.68)).max(fastener)
+  const grain=texture(stage.mats.render.map,plate.mul(vec2(1.29,1.63))).g
+  const loss=grain.sub(.795).mul(-3.85).add(facets.mul(2.6)).add(risk.mul(.48))
+  const primer=smoothstep(.557,.677,loss).mul(risk).mul(visible)
+  const chip=smoothstep(.673,.753,loss).mul(risk).mul(visible)
+  const rust=smoothstep(-.044,.041,facets.add(splash.mul(.052)))
+  // Narrow streams start beneath the top rail, the two bar joints and
+  // the lower splice. Use the same column down a face, even on a grade.
+  const rail=mix(1.26,1.154,pair)
+  const row=h.greaterThan(.94).select(rail,h.greaterThan(.21).select(.94,h.greaterThan(-.49).select(.21,-.49)))
+  const drop=row.sub(h)
+  const lane=texture(stage.mats.render.map,vec2(s.mul(2.23),row.add(h.mul(.079)))).g
+  const trail=smoothstep(.716,.781,lane).oneMinus().mul(.68).max(h.greaterThan(.94).select(pair,0))
+  const drips=trail.mul(smoothstep(-.01,.021,drop)).mul(smoothstep(.036,.47,drop).oneMinus())
+    .mul(n.y.abs().oneMinus()).mul(visible)
+  const oxide=mix(vec3(.045,.022,.013),vec3(.183,.065,.028),smoothstep(.01,.12,drop))
+  const stain=mix(oxide,vec3(.266,.154,.059),smoothstep(.12,.48,drop))
+  const exposed=mix(vec3(.041,.045,.049),vec3(.174,.063,.029),rust)
+  return {tilt,chip,rust,drips,colour:rgb=>{
+    const rim=mix(rgb,vec3(.42,.438,.399),primer.sub(chip).mul(.67))
+    return mix(mix(rim,exposed,chip),stain,drips.mul(.38))
+  }}
+}
+
+function hardware(stage,m,panel,deck,survey,civic=false){
   const tag=panel.x.mul(255).round()
   const is=key=>mask(finishes,tag,key)
   const metal=is('Iron').add(is('Paint')).add(is('Bronze'))
@@ -596,20 +743,22 @@ function hardware(stage,m,panel,survey,civic=false){
   const facets=texture(stage.mats.render.map,plane.div(1.32)).g.sub(.81)
   const zinc=facets.mul(3.21).add(.32).clamp()
   const wear=bevel.mul(zinc.mul(.62).add(.68)).mul(metal)
-  const weave=plane.mul(vec2(274,312))
+  const weave=plane.mul(vec2(214,238))
   const thread=weave.mul(6.283185).sin().mul(smoothstep(vec2(.12),vec2(.52),fwidth(weave)).oneMinus())
   const wave=vec2(panel.w,panel.w.mul(7.31).fract()).sub(.5).mul(.009).mul(glass).mul(valid)
-  const fibre=thread.mul(.095).mul(cloth)
+  const fibre=thread.mul(.114).mul(cloth)
   const yarnSlope=vec3(fibre,fibre.x.mul(.69).add(fibre.y.mul(.81)))
   const ripple=vec3(n.z.mul(wave.x),wave.y,n.x.negate().mul(wave.x)).add(yarnSlope)
-  const slope=forging.mul(metal.mul(1.39).add(cloth.mul(.58)).add(.16)).mul(glass.oneMinus())
+  let slope=forging.mul(metal.mul(1.39).add(cloth.mul(.68)).add(.16)).mul(glass.oneMinus())
     .add(ripple.sub(n.mul(dot(ripple,n))))
+  const steel=survey&&!civic&&bridgeSteel(stage,deck,is('Paint').add(is('Iron')),bevel,facets)
+  if(steel)slope=slope.add(steel.tilt)
   m.normalNode=normalViewGeometry.mul(faceDirection).add(toView(slope)).normalize()
   const pigment=vec3(m.color.r,m.color.g,m.color.b)
   const oxide=mix(vec3(.81,1.04,1.17),vec3(.46,1.21,.86),is('Bronze'))
   const patina=mix(vec3(1),oxide,zinc.mul(.63).mul(wear))
   const linen=mix(vec3(1),vec3(1.13,.97,.78),cloth)
-  const yarn=facets.mul(.63).mul(cloth).add(fibre.x.mul(.36))
+  const yarn=facets.mul(.7).mul(cloth).add(fibre.x.add(fibre.y).mul(.23)).add(fibre.x.mul(fibre.y).mul(1.37))
   m.colorNode=pigment.mul(patina).mul(wear.mul(.89).add(1)).mul(glass.mul(-.91).add(1))
     .mul(linen).mul(yarn.add(1))
   const rough=m.roughnessNode??float(m.roughness)
@@ -633,7 +782,15 @@ function hardware(stage,m,panel,survey,civic=false){
     const f=commercialFinish(stage,survey,panel,rgb,forging,civic?civicFinish:null)
     const choose=(base,value)=>mix(base,value,f.active)
     m.vertexColors=false
-    m.colorNode=choose(m.colorNode.mul(rgb),f.colour)
+    let dye=m.colorNode.mul(rgb)
+    if(steel){
+      dye=steel.colour(dye)
+      const {chip,rust,drips}=steel
+      m.roughnessNode=mix(m.roughnessNode,rust.mul(.29).add(.44),chip).add(drips.mul(.093)).min(.99)
+      m.metalnessNode=mix(m.metalnessNode,rust.mul(-.72).add(.82),chip)
+      coat=coat.mul(chip.oneMinus())
+    }
+    m.colorNode=choose(dye,f.colour)
     m.normalNode=normalViewGeometry.mul(faceDirection).add(toView(choose(slope,f.tilt))).normalize()
     m.roughnessNode=choose(m.roughnessNode,f.rough)
     m.metalnessNode=choose(m.metalnessNode,f.metal)
@@ -659,7 +816,7 @@ function standard(source){
 }
 
 export function heritageCraft(stage,net,survey){
-  const above=groundLevel(net),fields=new Map(),dressed=new Map()
+  const deck=groundLevel(net),{above}=deck,fields=new Map(),dressed=new Map()
   const facade=panelSurvey(stage.fittings,survey)
   masts(stage,above)
   function dress(source,kind,parts,streams){
@@ -669,7 +826,7 @@ export function heritageCraft(stage,net,survey){
     let m
     if(kind==='finishes'){
       const civic=survey.civic.names.has(parts[0].mesh)
-      m=hardware(stage,source,facade.apply(parts,streams),survey,civic)
+      m=hardware(stage,source,facade.apply(parts,streams),deck,survey,civic)
     }
     else if(finishes.includes(key)&&!source.map)m=hardware(stage,standard(source),vec4(finishes.indexOf(key)/255,0,0,0))
     else if(key==='Plomb')m=leaded(stage,standard(source))
@@ -683,7 +840,7 @@ export function heritageCraft(stage,net,survey){
         for(const t of [maps.color,maps.detail,maps.response])stage.renderer.initTexture(t)
         fields.set(maps.response,reliefField(maps))
       }
-      panels(stage,m,maps,fields.get(maps.response).dst,above,housingContact(parts,streams,survey.civic))
+      panels(stage,m,maps,fields.get(maps.response).dst,above,housingContact(parts,streams,survey.civic),wallReturns(parts,streams))
     }
     dressed.set(source,m)
     return m

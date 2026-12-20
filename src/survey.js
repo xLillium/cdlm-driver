@@ -74,6 +74,26 @@ export class SurveySurface extends T.Mesh {
   }
 }
 
+// A broad mineral wash crosses the roof proxies and the adjoining fields.
+// Bake once into the existing copied colours. Matching world positions
+// share the same tint across tiles, river captures and LOD boundaries.
+function valleyTint({position,color},land){
+  const c=color.array,p=position.array
+  for(let i=0,k=0;i<p.length;i+=3,k+=4){
+    const x=p[i],z=p[i+2]
+    const sun=.63*Math.sin(.043*x-.021*z)+.37*Math.sin(.016*x+.057*z)
+    if(land){
+      c[k]=250+Math.round(4.5*sun)
+      c[k+1]=252+Math.round(2.5*sun)
+      c[k+2]=251-Math.round(3.5*sun)
+    }else{
+      c[k]=Math.round(c[k]*(1+.045*sun))
+      c[k+1]=Math.round(c[k+1]*(1+.023*sun))
+      c[k+2]=Math.round(c[k+2]*(1-.029*sun))
+    }
+  }
+}
+
 // Map buffers are in the same Lambert-93 frame as the contact grid. Preserve
 // the exact source positions and winding, including overlapping road decals.
 // The original array views of drivable triangles stay in the contact grid.
@@ -108,6 +128,8 @@ export function assembleSurvey(scene,tiles){
       t.part=null
     }
     const label=family[0].obj.name
+    if(material.vertexColors&&(label==='houses / skyline'||label==='land / vista'))
+      valleyTint(streams,label==='land / vista')
     const add=(members,layer)=>{
       const mesh=new SurveySurface(label,material,members,streams,layer)
       scene.add(mesh)

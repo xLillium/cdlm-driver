@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {tex} from './assets.js'
 import {Upstairs,roomTint} from './interiors.js'
 import {shellHit} from './vehicle-reflections.js'
-import {Fn,If,vec2,vec3,vec4,texture,normalMap,dFdx,dFdy,positionWorld,cameraPosition,normalWorldGeometry,
+import {Fn,If,vec2,vec3,vec4,texture,uniformArray,normalMap,dFdx,dFdy,fwidth,positionWorld,cameraPosition,normalWorldGeometry,
   dot,uv,attribute,diffuseColor,smoothstep,mix,normalWorld,reflect,equirectUV,cubeTexture} from 'three/tsl'
 
 // PBR glazing looks into modelled rooms. Only purpose-built bulbs and a
@@ -153,7 +153,7 @@ function throughGlass(stage,atlas,joinery,local,size,row,seed,style,eye){
     const edge=xy.sub(.5).abs()
     const inside=smoothstep(.486,.5,edge.x.max(edge.y)).oneMinus()
     const office=id.equal(16).or(id.equal(20)).or(id.equal(27))
-    const mask=depth.greaterThan(.48).and(office.not()).select(inside.mul(card.a),0)
+    const mask=depth.greaterThan(.48).and(office.not()).select(inside.mul(card.a).mul(.48),0)
     const warm=vec3(1,.74,.46).mul(glow.mul(.56).add(.24)).mul(tint)
     const drop=q.y.sub(.317).max(0)
     const axis=q.x.mul(6).fract().sub(.5).div(drop.mul(1.23).add(.21))
@@ -238,6 +238,46 @@ class WindowLight extends T.PhysicalLightingModel {
   }
 }
 
+// shopfronts.py / decals, in atlas order. Open sign centre/top, hours
+// and CB top left in local pixels. Pack each pair into one exact float
+// so dark ink and light paper have identical coverage, even at dusk.
+const notices=[
+  [348,177,0,0,0,0], [411,193,0,0,388,256], [0,0,681,219,321,276], [],
+  [411,195,0,0,321,278], [411,186,494,213,0,0], [0,0,0,0,321,266], [0,0,0,0,416,281],
+  [348,177,681,207,0,0], [348,184,0,0,416,276], [], [0,0,241,213,321,274],
+  [348,181,0,0,321,273], [348,191,0,0,0,0], [0,0,241,225,388,280], [],
+  [411,199,241,213,388,265], [348,182,681,212,321,261], [0,0,681,224,0,0], [0,0,0,0,321,266],
+  [411,191,241,215,0,0], [348,189,0,0,388,255], [0,0,0,0,388,274], [0,0,494,235,0,0],
+  [411,198,0,0,388,269], [348,176,0,0,0,0], [0,0,241,224,388,281], [0,0,40,219,388,280]
+].map(([x=0,y=0,u=0,v=0,a=0,b=0])=>new T.Vector3(x+y*1024,u+v*1024,a+b*1024))
+
+function windowDressings(row,style,xy,ink,pixels){
+  const shop=row.greaterThanEqual(3)
+  const index=row.sub(3).mul(4).add(style).clamp(0,notices.length-1).toInt()
+  const stamp=uniformArray(notices,'vec3').element(index)
+  const pixel=fwidth(pixels).max(.65)
+  const near=smoothstep(3,14,pixel.x.max(pixel.y)).oneMinus()
+  const paper=(code,x,y,w,h)=>{
+    const origin=vec2(code.mod(1024),code.div(1024).floor())
+    const d=xy.sub(origin).sub(vec2(x,y)).abs().sub(vec2(w,h)).div(pixel)
+    return smoothstep(-.5,.5,d.x.max(d.y)).oneMinus()
+  }
+  const plaque=paper(stamp.x,.5,9,25.5,9).max(paper(stamp.y,18.5,24,18.5,24))
+    .max(paper(stamp.z,9,6,9,6))
+  const decal=shop.select(plaque.mul(near),0)
+  // The atlas is sRGB decoded by the colour sampler. Preserve coloured
+  // stock, light lettering and flowers while leaving the dark aisle open.
+  const peak=ink.r.max(ink.g).max(ink.b),chroma=peak.sub(ink.r.min(ink.g).min(ink.b))
+  const side=xy.x.sub(384).abs().greaterThan(80)
+  const stock=smoothstep(.095,.32,peak).max(smoothstep(.053,.21,chroma))
+  const display=stock.mul(side.select(.81,.42)).mul(smoothstep(89,159,xy.y))
+  const pot=style.equal(0).select(79,170)
+  const planted=style.equal(0).or(style.equal(2)).or(style.equal(5)).or(style.equal(9)).or(style.equal(11))
+  const leaf=xy.sub(vec2(pot,318)).div(vec2(37,49)).length()
+  const plant=row.equal(0).and(planted).select(smoothstep(.84,1.08,leaf).oneMinus().mul(stock),0)
+  return {decal,front:shop.select(display,plant).max(decal)}
+}
+
 export function townhouseWindows(material,stage,atlas,size){
   const m=new T.MeshStandardNodeMaterial({map:material.map,vertexColors:true})
   m.name='Langeais · vitrines et croisées'
@@ -272,15 +312,26 @@ export function townhouseWindows(material,stage,atlas,size){
   const relief=surface.rg.sub(128/255).mul(1.42)
   const slope=mix(relief,blown,glass)
   m.normalNode=normalMap(vec3(slope.mul(.5).add(.5),1))
+  const ink=texture(material.map).rgb
+  const {decal,front}=windowDressings(row,style,xy,ink,pixels)
+  const handle=shop.select(vec2(441,230),vec2(style.mod(2).equal(0).select(215,39),215))
+  const palm=xy.sub(handle).div(shop.select(vec2(18,46),vec2(21,27)))
+  const smudge=shop.or(door).select(smoothstep(.22,1.28,palm.length()).oneMinus(),0)
+  const ledge=shop.select(302,door.select(204,365)).sub(xy.y)
+  const sill=smoothstep(0,27,ledge).oneMinus().pow2()
+  const dust=smoothstep(.4,.5,prismatic.abs().x.max(prismatic.abs().y))
+    .mul(.052).add(sill.mul(stage.optics.wetness.mul(.14).add(.113)))
+    .mul(relief.x.mul(1.7).add(.87).clamp(.42,1.25))
   const satin=shutter.select(.66,door.select(.38,.47)).add(relief.x.clamp(-.1,.1).mul(.43))
-  m.roughnessNode=mix(mix(satin,door.select(.26,.235),metal),shop.select(.076,.097),glass)
+  const pane=shop.select(.076,.097).add(dust).add(smudge.mul(.102))
+  m.roughnessNode=mix(mix(satin.sub(smudge.mul(.081)),door.select(.26,.235),metal),mix(pane,.41,decal),glass)
   m.metalnessNode=metal.mul(door.select(.69,.89))
   const rim=local.min(local.oneMinus()).mul(size)
   const lip=smoothstep(0,.045,rim.x.min(rim.y))
   const inset=mix(shutter.select(.61,.43),1,lip)
   const brass=door.select(metal,0)
-  const pigment=mix(texture(material.map).rgb,vec3(1,.70,.26),brass)
-  m.colorNode=mix(pigment.mul(inset),vec3(.003,.005,.006),glass)
+  const pigment=mix(ink,vec3(1,.70,.26),brass)
+  m.colorNode=mix(pigment.mul(inset),vec3(.003,.005,.006).add(vec3(.067,.058,.043).mul(dust)),glass)
   m.aoNode=mix(inset,1,glass)
   m.emissiveNode=Fn(()=>{
     const eye=cameraPosition.sub(positionWorld).normalize()
@@ -292,7 +343,13 @@ export function townhouseWindows(material,stage,atlas,size){
       // Front and rear air/glass interfaces, including internal returns.
       const fresnel=f.mul(2).div(f.add(1))
       const reflected=reflectedStreet(stage,ray,normalWorldGeometry)
-      result.assign(mix(interior,reflected,fresnel).mul(glass))
+      const day=stage.optics.night.oneMinus()
+      const lamps=vec3(1,.773,.509).mul(stage.lamps.strength).mul(shop.select(.64,.092))
+      const light=stage.skylight.sky.mul(.39).add(day.mul(.36)).add(lamps)
+      const display=mix(interior,ink.mul(light),front)
+      const haze=dust.add(smudge.mul(.073)).add(decal.mul(.17))
+      const street=mix(reflected,stage.skylight.sky.mul(.48),haze)
+      result.assign(mix(display,street,fresnel).mul(glass))
     })
     return result
   })()

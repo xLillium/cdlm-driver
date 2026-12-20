@@ -602,6 +602,8 @@ fn mobilier(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
       metal=mix(metal,.81,bar);
       tilt+=v*(roll-.5)*bar;
       fill=mix(fill*(1.-.39*shadow),tintBar*(.068+.47*roll)*(.22+.78*day),bar);
+      let hand=(1.-smoothstep(.032,.153,dist))*(1.-bar);
+      rough+=hand*(.083+.046*brush);
     }
   }else if(id==${TIMETABLE}){
     let margin=min(q,1.-q)*vec2f(.276,1.007);
@@ -796,6 +798,25 @@ fn mobilier(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
     ao=1.-.45*soil;
     fill+=sky*(.029+.137*edge+.059*rim*rim+.055*up)*select(1.,.43,ironwork);
     if(wheel||plate||copper){fill+=rgb*sky*(.108+.23*q.y);}
+  }
+  if(id==${RAIL} || id==${STEEL} || id==${CAST}){
+    let s=dot(p,u);
+    let top=smoothstep(.57,.93,n.y);
+    let toe=select(0.,1.-smoothstep(.02,.45,detail.x),id!=${RAIL});
+    let zone=max(edge,max(.79*top,.63*toe));
+    let wear=.59*grain.a+.41*grain.g+.23*zone;
+    let base=smoothstep(.876,.966,wear)*zone*near;
+    let chip=smoothstep(.965,1.04,wear)*zone*near;
+    let joint=select(1.,(1.-q.y)*detail.y,profile>0);
+    let stream=smoothstep(.75,.98,sin(s*79.+sin(s*37.)*3.+.54*p.y));
+    let rust=stream*(1.-smoothstep(.015,.39,joint))*near*(1.-top);
+    let oxide=mix(vec3f(.061,.032,.019),vec3f(.217,.096,.043),smoothstep(.028,.29,joint));
+    rgb=mix(rgb,vec3f(.41,.437,.407),.54*(base-chip));
+    rgb=mix(rgb,oxide,max(chip,.213*rust));
+    metal*=1.-.68*chip;
+    rough+=.162*chip+.066*rust;
+    coat*=1.-chip;
+    tilt+=.013*(u*sin(5.41*s+1.23*p.y)+v*sin(7.92*p.y-.93*s));
   }
   return mat4x4f(vec4f(rgb,metal),vec4f(tilt-n*dot(n,tilt),rough),
      vec4f(fill,coat),vec4f(ao,0.,rolling,1.));
