@@ -138,6 +138,24 @@ body.starting #loader{opacity:.99}
 #controlsHint kbd:last-child{margin-right:4px}
 #controlsHint kbd{background:#04152066;opacity:1}
 #walkerHint{bottom:8%;font-size:17px}
+#interactRow{position:absolute;display:flex;align-items:stretch;bottom:6%;left:50%;transform:translateX(-50%);pointer-events:auto;
+  background:#071b21de;box-shadow:0 4px 16px #020f1726;border:1px solid #fff9e924;border-radius:6px;backdrop-filter:blur(14px);overflow:hidden;
+  max-width:94vw;font:500 clamp(14px,1vw,18px)/1.22 var(--type)}
+#interactRow button{padding:10px 15px;min-height:44px;gap:9px}
+#interactRow button:hover,#interactRow button:focus-visible{background:#fff8e918}
+#interactRow button:focus-visible{outline-offset:-2px}
+#interactRow kbd{color:var(--gold);opacity:1;font-size:.81em}
+#interactRow #prevAction,#interactRow #nextAction{font:400 27px/.75 var(--type);min-width:42px}
+#carPicker{white-space:nowrap}
+#carPicker[aria-expanded=true]{border-right:1px solid #fff8e926}
+#carPicker[aria-expanded=true]+button+#actionHint{min-width:min(214px,46vw)}
+#aimDot{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;border-radius:50%;background:#fff9e9;box-shadow:0 0 0 1px #0415208c,0 1px 5px #0007}
+#aimDot.ready{width:9px;height:9px;border:2px solid var(--gold);background:#071b2140}
+@media(pointer:coarse){
+  #interactRow{bottom:max(25%,132px)}
+  #interactRow kbd{display:none}
+  #interactRow button{padding:8px 11px}
+}
 #toast{top:13%;max-width:89vw;white-space:normal;text-align:center;padding:9px 23px;background:#071b21cf;backdrop-filter:blur(14px);border-radius:4px;color:#fff9ea;pointer-events:none;opacity:0;transition:opacity .25s ease}
 #toast.visible{opacity:1}
 .starting[data-state=title] #toast{transition:none}

@@ -1,4 +1,5 @@
 import {Band, Noise, TAU, clamp01, decay, drive, pole} from './dsp.js'
+import {cabinSeal} from './cabin.js'
 
 // Spatial hearing envelopes (metres) shared by SoundStage / Acoustics.
 // Market/café cues stay intimate; tennis rally cues carry cleanly across the court.
@@ -10,7 +11,7 @@ export const lifeRanges = {
 }
 
 // Restrained per-kind cooldowns (seconds) so rapid triggers never stack harshly.
-const cooldowns = {cup: .28, crate: .32, racket: .18, bounce: .16}
+const cooldowns = {cup: .28, crate: .32, racket: .18, bounce: .16, glass: .12, bell: .2}
 
 class LifeVoice {
   constructor(rate, seed) {
@@ -55,7 +56,23 @@ class LifeVoice {
     this.rise = 1
     this.riseStep = 0
 
-    if (kind === 'cup') {
+    if (kind === 'bell' || kind === 'glass') {
+      // Short bright glass tap or a desk bell with a slowly beating rim.
+      const bell = kind === 'bell'
+      const hz = (bell ? 1260 : 3060) * jitter
+      this.level = (bell ? .097 : .076) * (.42 + .58 * p) * g * levelJitter
+      this.w1 = TAU * hz / r
+      this.w2 = TAU * (bell ? hz + 5.2 : hz * 1.41) / r
+      this.w3 = this.w1 * (bell ? 2.64 : 1.96)
+      this.e1 = 1; this.e2 = .41; this.e3 = .32; this.eNoise = .5
+      this.d1 = decay(bell ? .237 : .038, r)
+      this.d2 = decay(bell ? .17 : .023, r)
+      this.d3 = decay(bell ? .088 : .016, r)
+      this.dNoise = decay(.0026, r)
+      this.bandA.tune(2280 * jitter, 1.7, r)
+      this.bandB.tune(644 * jitter, 1.2, r)
+      this.life = Math.ceil((bell ? 1.8 : .3) * r)
+    } else if (kind === 'cup') {
       // Porcelain cup-on-saucer clink: three inharmonic ceramic partials + brief
       // glaze contact tap + subtle secondary settle rock ~38 ms later.
       const f0 = 2340 * jitter
@@ -140,7 +157,7 @@ class LifeVoice {
       }
       const x = this.rand.next() * this.scale
       let raw = 0
-      if (kind === 'cup') {
+      if (kind === 'cup' || kind === 'bell' || kind === 'glass') {
         this.p1 += this.w1
         this.p2 += this.w2
         this.p3 += this.w3
@@ -237,7 +254,7 @@ export class LifeCueTracker {
     const sounds = game?.residents?.sounds
     if (!sounds) return false
     const active = !!(live && port && game.state === 'play'
-      && game.settings?.traffic && !game.settings?.mute)
+      && game.settings?.traffic && !game.settings?.mute && !game.visits?.active)
     if (!active) {
       this.serial = sounds.serial
       this.armed = false
@@ -254,7 +271,7 @@ export class LifeCueTracker {
     const spec = lifeRanges[sounds.kind]
     if (!spec || !acoustics) return false
     const msg = this.msg
-    if (!acoustics.cue(game.stage.camera, sounds.x, sounds.y, sounds.z, spec.near, spec.range, !!game.car?.cockpit, msg)) return false
+    if (!acoustics.cue(game.stage.camera, sounds.x, sounds.y, sounds.z, spec.near, spec.range, cabinSeal(game.car), msg)) return false
     msg.kind = sounds.kind
     msg.power = Number.isFinite(sounds.power) ? sounds.power : 1
     port.postMessage(msg)

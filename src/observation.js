@@ -30,21 +30,25 @@ export class Observation {
       if(p?.tap&&game.state==='photo'&&e.type==='pointerup'){
         this.viewfinder.pick(e.clientX,e.clientY)
       }
+      if(p?.use&&game.state==='play'&&e.type==='pointerup')game.interactions.aim(e,true)
     }
     const clear=()=>{pointers.clear();this.last=.5}
     canvas.addEventListener('contextmenu',e=>{if(game.state==='photo')e.preventDefault()})
     canvas.addEventListener('pointerdown',e=>{
       if(!['play','photo'].includes(game.state))return
       canvas.setPointerCapture(e.pointerId)
-      pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,moved:0,tap:e.button===0&&game.state==='photo'})
-      if(pointers.size>1)for(const p of pointers.values())p.tap=false
+      pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,moved:0,tap:e.button===0&&game.state==='photo',use:e.button===0&&game.state==='play'})
+      if(pointers.size>1)for(const p of pointers.values())p.tap=p.use=false
     })
     canvas.addEventListener('pointermove',e=>{
       const p=pointers.get(e.pointerId)
-      if(!p)return
+      if(!p){
+        if(game.state==='play')game.interactions.aim(e)
+        return
+      }
       const dx=e.clientX-p.x,dy=e.clientY-p.y
       p.moved+=Math.abs(dx)+Math.abs(dy)
-      if(p.moved>5)p.tap=false
+      if(p.moved>5)p.tap=p.use=false
       if(game.state==='photo'){
         if(pointers.size>1){
           const q=[...pointers.values()].find(other=>other!==p)
@@ -55,6 +59,8 @@ export class Observation {
         }else if(e.shiftKey||e.buttons&2)this.still.pan(-2*dx/innerWidth,-2*dy/innerHeight)
         else if(!p.tap)this.still.drag(dx,dy)
       }else if(game.state==='play'){
+        game.interactions.pointer=null
+        if(game.boarding.active)return
         if(game.walk.active)game.walk.look(dx,dy)
         else{
           this.offsetX=clamp(this.offsetX-dx*.0032,-1.47,1.47)
@@ -63,6 +69,7 @@ export class Observation {
       }
       p.x=e.clientX;p.y=e.clientY
     })
+    canvas.addEventListener('pointerleave',()=>{if(game.interactions)game.interactions.pointer=null})
     for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,release)
     window.addEventListener('blur',clear)
     document.addEventListener('visibilitychange',clear)

@@ -28,6 +28,20 @@ function stoppingRoom(v,player){
     const clearance=n.dist>1.91?2.45:0
     room=Math.min(room,Math.max(clearance,n.s-v.s-6.46))
   }
+  // A parked car can fit beside a lane while its door swings into it.
+  // Reserve the entire sweep as soon as the latch releases, so oncoming
+  // drivers can stop before the occupant plants a foot in the lane.
+  if(player.doorOpen>0||player.passengerDoorOpen>0){
+    const reach=player.id==='clio'?1.84:2
+    for(let side=-1;side<=1;side+=2){
+      if(!(side<0?player.doorOpen:player.passengerDoorOpen))continue
+      const x=player.x+side*reach*Math.cos(player.yaw)
+      const z=player.z-side*reach*Math.sin(player.yaw)
+      const n=v.route.nearest(x,z,v.s,v.s+53,stoppingPoint)
+      if(n.s>v.s+.1&&n.dist<1.46&&Math.abs(v.route.heightAt(n.s)-player.y)<2.1)
+        room=Math.min(room,Math.max(0,n.s-v.s-5.3))
+    }
+  }
   return room
 }
 

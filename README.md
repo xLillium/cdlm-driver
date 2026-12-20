@@ -28,6 +28,21 @@ For the best experience, use desktop Chrome or Edge with hardware acceleration. 
 
 The **RIVE 37 GT** is the default. Choose **Switch to Clio I Chipie** during loading or on the title screen to drive the red 1994 Renault. You can also pause and select **Change car**. The scene reloads with the other car stopped at your location.
 
+### An evening at the guinguette
+
+| ![The driver plants a boot on the road and steps out of the red Clio](docs/images/clio-guinguette.jpg) | ![The driver at a guinguette table facing another guest, with the Loire beyond](docs/images/terrasse-loire.jpg) |
+|:---:|:---:|
+| **D 952 · Above the Loire** | **Guinguette Langeais-Loire · On the terrace** |
+
+1. Start on the south bank in either car. Press **E** for the evening drive. Open the atlas with **M**, search for `guinguette` and choose **Set GPS**.
+2. Cross the suspension bridge and stop by the river. Leave enough room to swing the driver’s door open. Switch off the engine with **U** and press **F** to step out.
+3. Follow the dotted gold line on the minimap down to the terrace. Walk up beside the empty chair and press **Enter** to sit. Press **C** for the view from your seat. The evening continues while you watch the lights come on.
+4. Press **Enter** to stand. Walk back to the driver’s door, press **F** to climb in and **U** to start the engine. If you skip **U** when parking, the driver handles the ignition in both directions.
+
+Try a café table in town or approach a bench from the front. For an indoor stop, search the atlas for `visit`. Follow the last stretch on foot and press **Enter** at the door. The château, station, bakery and optician each have one furnished room imagined for the game. Try opening the coffer, stamping a ticket, weighing a loaf or lifting a pair of glasses. Click an object or face it and press **Enter**. Turn back towards the entrance to leave.
+
+### More drives
+
 In the Clio, press **C** twice for the cockpit. Hold **I** to glance at the five-speed lever, then accelerate or tap **Space**. Watch the right glove leave the wheel, work the control and return to the turning rim. Release **I** to look ahead. [See the gear change and handbrake in motion](https://cdlm-driver.vercel.app/releases/?v=v0.9.40&scene=2&motion=1).
 
 **Eleven new stops in v0.9.41.** Walk under the brick arches of [Les Halles](https://cdlm-driver.vercel.app/?place=halles), follow the path from the [municipal pool](https://cdlm-driver.vercel.app/?place=piscine) to the [timber shelter](https://cdlm-driver.vercel.app/?place=preau), then take the Clio to [La Fourchine after dark](https://cdlm-driver.vercel.app/?car=clio&place=carrefour&night). [Compare the four locations in motion](https://cdlm-driver.vercel.app/releases/?v=v0.9.41&scene=1&motion=1).
@@ -38,7 +53,7 @@ In the Clio, press **C** twice for the cockpit. Hold **I** to glance at the five
 
 **Below the château.** Start outside [Marguerite](https://cdlm-driver.vercel.app/?place=marguerite) and press **F** to explore the shopfronts on Rue Anne de Bretagne. Look up at the gable of [Maison Renaissance](https://cdlm-driver.vercel.app/?place=renaissance), then head to [Rue Foulques Nerra](https://cdlm-driver.vercel.app/?place=foulques_nerra) for the cellars cut into the hillside. [Compare the town and its residents](https://cdlm-driver.vercel.app/releases/?v=v0.9.46&scene=1&motion=1).
 
-**A walk along the Loire.** On WebGPU, park by the [guinguette](https://cdlm-driver.vercel.app/?place=guinguette) and press **F** to walk down to the tables. At the [slipway](https://cdlm-driver.vercel.app/?place=cale), watch the two wooden boats rock below the suspension bridge. [See the riverbank after dark](https://cdlm-driver.vercel.app/releases/?v=v0.9.45&scene=9&motion=1).
+**A walk along the Loire.** Park by the [guinguette](https://cdlm-driver.vercel.app/?place=guinguette) and press **F** to walk down to the tables. At the [slipway](https://cdlm-driver.vercel.app/?place=cale), watch the two wooden boats rock below the suspension bridge. [See the riverbank after dark](https://cdlm-driver.vercel.app/releases/?v=v0.9.45&scene=9&motion=1).
 
 Click a photo to start nearby. These are in-game captures from v0.9.38.
 
@@ -79,9 +94,14 @@ Use **W A S D**, the arrow keys or **Z Q S D** on a French AZERTY keyboard. Pres
 | Handbrake · look behind | **Space** · **Shift** | A · B |
 | Sound the horn while driving | Hold **B** | — |
 | Chase → bonnet → cockpit → wide chase | **C** | Y |
-| Clio cockpit · look at the console | Hold **I** or drag down and right | Right stick down and right |
+| Cockpit · look at the console | Hold **I** or drag down and right | Right stick down and right |
+| Open car controls · browse · use | **Tab** · **← →** · **Enter** | D-pad ↓ · ← → · ↑ |
+| Ignition · driver and passenger doors | **U** · **1** and **2** | Car controls |
+| Driver and passenger windows | **3** and **4** | Car controls |
+| Hazards · wipers (auto, on, off) | **5** · **6** | Car controls |
 | Get out when stopped · get back in | **F** | LB |
-| Walk · run | **W A S D** · **Shift** | Left stick · A |
+| Walk · run · switch perspective | **W A S D** · **Shift** · **C** | Left stick · A · Y |
+| Use a control or object · enter or leave · sit or stand | **Enter** or click the prompt | D-pad ↑ |
 | Recover the car or return to it | **R** | X |
 | Atlas · clear route | **M** · **X** | View opens the atlas |
 | Minimap · full HUD | **N** · **H** | Right stick click toggles HUD |
@@ -92,7 +112,11 @@ Use **W A S D**, the arrow keys or **Z Q S D** on a French AZERTY keyboard. Pres
 | Mute · adjust the mix | **V** · **Esc** → Sound | Menu → Sound |
 | Pause and settings | **Esc** | Menu |
 
+Both cars have clickable cockpit controls. Press **C** twice from chase view, hold **I** and click a switch. Close both front doors before driving away.
+
 ### Photograph the drive
+
+Photo Mode works outdoors while driving, walking or sitting.
 
 Try the cover shot. [Start near the château in the rain](https://cdlm-driver.vercel.app/?place=gambetta&night&rain), press **O** and swing the camera low behind the RIVE. Set the lens to **32 mm** at **ƒ/4**, focus on the car and leave room for the reflections. Press **Enter** to save a PNG without the controls.
 
@@ -138,6 +162,10 @@ npm run check:map
 npm run build
 npm run preview
 ```
+
+For the local evening drive, append `?drive&car=clio&evening` or `?drive&car=rive&evening` to the URL. Replace `drive` with `place=guinguette` to start at the riverside stop.
+
+The [journey tests](tests/player-journey.test.js) drive both cars across the bridge, walk to the table and return after dark using the fixed-step simulation. For in-game checks with Playwright Chromium, set `QA_URL` to the running server URL including the trailing slash and run `node qa/immersion.mjs`. Set `QA_PARAM` to `car=clio&evening` or `car=rive&night&rain`. Append `&webgl` to test WebGL2. The script captures each interaction at a repeatable position, then tests pause, re-entry and acceleration in real time.
 
 <details>
 <summary>Graphics, performance and camera comfort</summary>

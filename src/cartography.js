@@ -134,6 +134,16 @@ class Chart {
     c.strokeStyle='#103a43';c.lineWidth=unit*8;c.stroke()
     c.strokeStyle='#34e5d4';c.lineWidth=unit*4.8;c.stroke()
   }
+  walk(c,goal,unit){
+    c.save()
+    c.lineJoin=c.lineCap='round'
+    c.beginPath()
+    for(const p of goal.onFoot)c.lineTo(p.x,p.z)
+    c.lineWidth=unit*5;c.strokeStyle='#10282cdc';c.stroke()
+    c.setLineDash([unit,unit*5])
+    c.lineWidth=unit*2.7;c.strokeStyle=gold;c.stroke()
+    c.restore()
+  }
 }
 
 export class Atlas {
@@ -185,7 +195,12 @@ export class Atlas {
     canvas.addEventListener('pointerup',e=>{
       if(pan&&!pan.moved){
         const x=this.x+(e.clientX-this.cx)/this.scale,z=this.z+(e.clientY-this.cy)/this.scale
-        const hit=this.nav.places.find(p=>Math.hypot(p.x-x,p.z-z)*this.scale<12)
+        // Several neighbouring shopfronts can fit in the same touch radius.
+        let hit,nearest=12/this.scale
+        for(const p of this.nav.places){
+          const d=Math.hypot(p.x-x,p.z-z)
+          if(d<nearest){hit=p;nearest=d}
+        }
         const target=hit??this.nav.pin(x,z)
         if(target)this.select(target,false)
       }
@@ -199,9 +214,10 @@ export class Atlas {
     this.query.value=''
     this.list=this.nav.places
     this.resize(true)
-    this.select(this.nav.goal??this.selection??this.list[0],false)
+    const walking=player!==this.nav.car&&this.nav.footGoal&&dist(player,this.nav.footGoal)<75
+    this.select(this.nav.goal??this.nav.footGoal??this.selection??this.list[0],walking)
     this.entries()
-    el('clear').hidden=!this.nav.route
+    el('clear').hidden=!this.nav.route&&!this.nav.footGoal
   }
   resize(center=false){
     const panel=document.querySelector('.mapPanel').getBoundingClientRect()
@@ -224,7 +240,7 @@ export class Atlas {
       b.dataset.place=p.id
       b.textContent=p.name
       const small=document.createElement('small')
-      small.textContent=metres(dist(this.player,p))
+      small.textContent=(p.visit?'Visit · ':'')+metres(dist(this.player,p))
       b.appendChild(small)
       b.classList.toggle('selected',p===this.selection)
       b.addEventListener('click',()=>this.select(p))
@@ -242,13 +258,14 @@ export class Atlas {
     this.selection=p
     if(center&&p){
       this.x=p.x;this.z=p.z
-      this.scale=Math.max(this.scale,Math.min(this.w/730,this.h/660))
+      const zoom=p.visit?Math.min(6.2,this.w/150,this.h/150):Math.min(this.w/730,this.h/660)
+      this.scale=Math.max(this.scale,zoom)
     }
     for(const b of el('places').children)b.classList.toggle('selected',b.dataset.place===p?.id)
     const end=p?.access??p
     const route=p&&dist(this.nav.car,end)>10?this.net.routeTo(this.nav.car,p):null
     this.preview=route
-    const detail=p?[route?metres(route.length):dist(this.nav.car,end)<10?'Here':'Local access',p.access?'Walk from '+p.access.name:Math.round(p.y)+' m elev.',p.way.one?'One way':null].filter(Boolean).join('   ·   '):''
+    const detail=p?[p.visit,route?metres(route.length):dist(this.nav.car,end)<10?'Here':'Local access',p.access?'Walk from '+p.access.name:Math.round(p.y)+' m elev.',p.way.one?'One way':null].filter(Boolean).join('   ·   '):''
     el('placeName').textContent=p?.name||'Choose a point on the map'
     el('placeDetail').textContent=detail
     document.querySelector('[data-do=travel]').disabled=!p
@@ -280,6 +297,7 @@ export class Atlas {
     this.chart.draw(c,scale)
     if(this.preview)this.chart.route(c,{route:this.preview,progress:0},.8/scale)
     else this.chart.route(c,nav,.8/scale)
+    if(this.selection?.onFoot)this.chart.walk(c,this.selection,1/scale)
     c.restore()
     c.textAlign='center';c.textBaseline='middle'
     c.lineJoin='round'
@@ -296,12 +314,7 @@ export class Atlas {
     const sel=this.selection
     if(sel){
       const u=px(sel.x),v=py(sel.z)
-      if(sel.onFoot){
-        c.save();c.beginPath();c.setLineDash([2.5,4])
-        for(const q of sel.onFoot)c.lineTo(px(q.x),py(q.z))
-        c.lineWidth=2.5;c.strokeStyle=gold;c.stroke();c.restore()
-        circle(c,px(sel.access.x),py(sel.access.z),4,gold,ink,1)
-      }
+      if(sel.onFoot)circle(c,px(sel.access.x),py(sel.access.z),4,gold,ink,1)
       c.font='600 15px "Segoe UI",sans-serif'
       const width=c.measureText(sel.name).width+26
       if(space(u,v-27,width)){
@@ -314,7 +327,12 @@ export class Atlas {
     for(const p of nav.places){
       if(p===sel)continue
       const u=px(p.x),v=py(p.z)
-      circle(c,u,v,4.7,gold,ink,1.8)
+      if(p.visit&&scale>1.3){
+        // Open doorway at street scale. Keep the town overview uncluttered.
+        circle(c,u,v,8.5,ink,gold,1.5)
+        c.fillStyle=gold;c.fillRect(u-3.5,v-5,7,10)
+        c.fillStyle=ink;c.fillRect(u-1.6,v-3,3.3,8)
+      }else circle(c,u,v,4.7,gold,ink,1.8)
       if(space(u,v-15,c.measureText(p.name).width))label(p.name,u,v-15)
     }
     if(scale>.75){
@@ -363,19 +381,29 @@ export class Atlas {
   hud(player,heading,dt){
     const c=this.mini,nav=this.nav
     const r=215
-    const scale=1.48-.5*smooth(0,35,Math.abs(player.speed))+(player!==nav.car?.45:0)
+    const walking=player!==nav.car
+    const goal=nav.goal??nav.footGoal
+    const trail=walking&&goal?.onFoot&&!goal.n&&dist(player,goal.access)<100
+    // Keep both the parked car and the entrance in view, close enough to
+    // resolve short changes of direction at the base of the château steps.
+    const scale=trail?clamp(163/Math.max(1,dist(player,goal),dist(player,nav.car)),1.93,11)
+      :1.48-.5*smooth(0,35,Math.abs(player.speed))+(walking?.45:0)
     c.clearRect(0,0,r*2,r*2);c.save();c.translate(r,r)
     circle(c,0,0,198,'#031521cc','#fffbec96',3);c.clip()
     c.save()
     c.rotate(heading);c.scale(scale,scale);c.translate(-player.x,-player.z)
     c.globalAlpha=.87;c.drawImage(this.chart.base,...this.chart.region);c.globalAlpha=1
     c.lineCap=c.lineJoin='round'
-    this.chart.route(c,nav,2.1/scale)
-    if(player!==nav.car)circle(c,nav.car.x,nav.car.z,8/scale,light,ink,2)
-    if(nav.goal)circle(c,nav.goal.x,nav.goal.z,12/scale,gold,ink,3)
+    if(trail)this.chart.walk(c,goal,2.65/scale)
+    else this.chart.route(c,nav,2.1/scale)
+    if(walking)circle(c,nav.car.x,nav.car.z,8/scale,light,ink,3/scale)
+    if(nav.goal||trail){
+      const end=walking?goal:goal.access??goal
+      circle(c,end.x,end.z,12/scale,gold,ink,3/scale)
+    }
     c.restore()
-    circle(c,0,0,29,'#38d3bd38','#70e7df94',2)
-    arrow(c,0,0,player.yaw-heading,2.18)
+    circle(c,0,0,trail?19:29,'#38d3bd38','#70e7df94',2)
+    arrow(c,0,0,player.yaw-heading,trail?1.54:2.18)
     circle(c,0,0,201,this.vignette)
     c.restore()
     const nx=r+Math.sin(heading)*191,nz=r-Math.cos(heading)*191

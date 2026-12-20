@@ -27,6 +27,22 @@ export function paintTextures(raw){
     spacing:p/1000,stride:q/1000,exposure:new T.BufferAttribute(exposure,1)}
 }
 
+// The rain bake is indexed by the untouched body. Replay the door cutter's
+// edge splits in order, since later cuts may lie on an earlier split edge.
+export function paintExposure(geometry,exposure){
+  const {count}=geometry.attributes.position
+  const splits=geometry.userData.doorSplits
+  if(count===exposure.count)return exposure
+  if(splits?.length!==3*(count-exposure.count))throw Error('RIVE paint exposure mismatch')
+  const values=new Float32Array(count)
+  values.set(exposure.array)
+  for(let i=0,n=exposure.count;i<splits.length;i+=3,n++){
+    const a=values[splits[i]],b=values[splits[i+1]]
+    values[n]=a+(b-a)*splits[i+2]
+  }
+  return new T.BufferAttribute(values,1)
+}
+
 // Use the survey at the car itself. A camera on the other side of a portal
 // (or a player walking away from the RIVE) must have no say in deposition.
 export function underCover(roofList,position){
@@ -193,8 +209,7 @@ export class PaintRain {
       if(!skin&&!trim&&!original.name.startsWith('01 '))return
       if(!skin&&!trim){
         const {exposure}=this.data
-        if(mesh.geometry.attributes.position.count!==exposure.count)throw Error('RIVE paint exposure mismatch')
-        mesh.geometry.setAttribute('enamel',exposure)
+        mesh.geometry.setAttribute('enamel',paintExposure(mesh.geometry,exposure))
       }
       if(!materials.has(original)){
         const node=stage.renderer.library.fromMaterial(original)

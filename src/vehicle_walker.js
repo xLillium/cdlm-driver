@@ -158,10 +158,25 @@ function leg(get, side) {
   const dir = new V(), bend = new V(), link = new V()
   const qa = new Q(), qb = new Q(), qf = new Q()
   const euler = new THREE.Euler()
-  let pitch = 0, floor = 0, lift = 0
+  let pitch = 0, floor = 0, lift = 0, footYaw = null, bank = 0
   return {
     side, hip, knee, ankle, foot, shoe, upper, lower, orientation: qf,
+    plant(contact) {
+      floor = contact.ground
+      lift = contact.lift
+      footYaw = contact.yaw
+      bank = contact.roll
+      pitch = contact.sole + contact.pitch
+      const pivot = contact.pitch > 0 ? .086 : -.178
+      const support = .083 * Math.cos(contact.pitch) + pivot * Math.sin(contact.pitch)
+      // Rotate the ankle about the planted edge of the shoe. The heel
+      // or toe stays over the same patch of paving through weight transfer.
+      const roll = .083 * Math.sin(contact.pitch) + pivot * (1 - Math.cos(contact.pitch))
+      foot.set(contact.x, floor + lift, contact.z)
+      ankle.set(foot.x + roll*Math.sin(footYaw), foot.y + support, foot.z + roll*Math.cos(footYaw))
+    },
     sit(ground, scale, dt, variant, atTable) {
+      footYaw = null; bank = 0
       floor = damp(floor, clamp(ground / scale, -.16, .16), 29, dt)
       const gap = variant % 2 ? .085 : .138
       pitch = lift = 0
@@ -178,6 +193,7 @@ function leg(get, side) {
     // Feet move backwards at exactly ground speed during stance. The cubic
     // swing matches that velocity at lift-off and the following heel strike.
     target(t, stride, activity, run, ground, scale, dt) {
+      footYaw = null; bank = 0
       const stance = Math.min(mix(.57, .337, run), mix(.677, .73, run) / stride)
       floor = damp(floor, clamp(ground / scale, -.24, .24), 29, dt)
       const reach = stride * stance * .5
@@ -224,7 +240,8 @@ function leg(get, side) {
       knee.copy(hip).addScaledVector(dir, along).addScaledVector(bend, offset)
       qa.setFromUnitVectors(DOWN, link.subVectors(knee, hip).normalize())
       qb.setFromUnitVectors(DOWN, link.subVectors(ankle, knee).normalize())
-      qf.setFromEuler(euler.set(pitch, -side * mix(.122, .036, activity) + turn * .019, 0, 'YXZ'))
+      const yaw = footYaw ?? (-side * mix(.122, .036, activity) + turn * .019)
+      qf.setFromEuler(euler.set(pitch, yaw, bank, 'YXZ'))
       upper.quaternion.copy(hips.quaternion).invert().multiply(qa)
       lower.quaternion.copy(qa).invert().multiply(qb)
       shoe.quaternion.copy(qb).invert().multiply(qf)
@@ -319,7 +336,7 @@ function character(template, variant, seed, craft) {
     }
     for (let i=0; i<2; i++) {
       const leg = limbs[i], arm = arms[i], s = leg.side
-      leg.sit((i ? state.groundR : state.groundL) || 0, scale, dt, seed, craft && table)
+      leg.sit((i ? state.groundR : state.groundL) || 0, scale, dt, seed, (craft || human) && table)
       leg.ceiling(hips)
       leg.solve(hips, 0, 0)
       const active = s === facing ? 1 : .22
@@ -376,10 +393,20 @@ function character(template, variant, seed, craft) {
       seated(state, dt, breath, glance)
       return
     }
-    stride = mix(clamp(.86 + .299 * speed, .832, 1.547), clamp(1.64 + .221 * speed, 1.81, 2.884), run) * pace
-    phase = (phase + dt * velocity / (scale * stride) + 1) % 1
-    limbs[0].target(phase, stride, activity, run, state.groundL || 0, scale, dt)
-    limbs[1].target((phase + .5) % 1, stride, activity, run, state.groundR || 0, scale, dt)
+    const gait = state.gait
+    if (gait) {
+      phase = gait.phase
+      stride = gait.stride
+      activity = gait.activity
+      run = gait.run
+      limbs[0].plant(gait.left)
+      limbs[1].plant(gait.right)
+    } else {
+      stride = mix(clamp(.86 + .299 * speed, .832, 1.547), clamp(1.64 + .221 * speed, 1.81, 2.884), run) * pace
+      phase = (phase + dt * velocity / (scale * stride) + 1) % 1
+      limbs[0].target(phase, stride, activity, run, state.groundL || 0, scale, dt)
+      limbs[1].target((phase + .5) % 1, stride, activity, run, state.groundR || 0, scale, dt)
+    }
     const cycle = phase * TAU
     const sway = Math.sin(cycle) * activity
     const twist = (limbs[0].ankle.z - limbs[1].ankle.z) * .248 * activity
@@ -392,7 +419,7 @@ function character(template, variant, seed, craft) {
     const target = .919 + floor - mix(.032, .065, run) * activity - bob + breath * .002 * (1 - activity)
     hips.position.y = softMinimum(ceiling, target, .013)
     const lean = clamp(turn * speed * .048, -.253, .253)
-    spine.rotation.set(-.031 - .127 * run - breath * .006, -.84 * twist, .059 * sway + lean * .55, 'YXZ')
+    spine.rotation.set(-.031 - .127 * run - breath * .006 - (gait?.lean || 0), -.84 * twist, .059 * sway + lean * .55, 'YXZ')
     chest.rotation.set(.023 - .062 * run + .014 * Math.cos(2 * cycle) * activity,
       -.872 * twist + .03 * turn, -.017 * sway + lean * .41, 'YXZ')
     neck.rotation.set(.015 + .081 * run + breath * .008, turn * .075 + glance * .61,
@@ -429,7 +456,7 @@ function character(template, variant, seed, craft) {
   }
   update({}, 0)
   return {
-    root, update, feet, legs: limbs, head, scale, lod, arms, lids, spine, chest,
+    root, update, feet, legs: limbs, head, scale, lod, arms, lids, hips, spine, chest, neck,
     get stride() { return stride * scale },
     get phase() { return phase },
     dispose() {

@@ -4,6 +4,31 @@ import {track} from '../src/math.js'
 import {RoadNetwork} from '../src/network.js'
 import {Traffic} from '../src/traffic.js'
 
+test('traffic waits for an open door in its lane and proceeds when it shuts',()=>{
+  const way={limit:50,width:6}
+  const route=track([{x:0,z:0,y:41,way},{x:0,z:180,y:41,way}])
+  route.controls=[]
+  function approach(id,side,y){
+    const player={id,x:side*2.9,z:34,y,yaw:0,speed:0,doorOpen:+(side>0),passengerDoorOpen:+(side<0)}
+    const car={...route.at(0),route,s:0,speed:11,active:true,caution:1,stop:0,waiting:0}
+    const traffic=Object.assign(Object.create(Traffic.prototype),{
+      net:{},frame:0,observers:[],near:[],cars:[car],position:{},ahead:{},steering:{},
+      crosswalk:{step(){},limit:(_,speed)=>speed}
+    })
+    for(let i=0;i<120*10;i++)traffic.step(player)
+    if(y===41){
+      assert.ok(car.z>27&&car.z<30&&car.speed<.05,id+' stops clear of the door')
+      player.doorOpen=player.passengerDoorOpen=0
+      for(let i=0;i<120*4;i++)traffic.step(player)
+    }
+    assert.ok(car.z>40&&car.speed>5,id+' can pass on a clear lane')
+  }
+  for(const id of ['clio','rive'])for(const side of [-1,1]){
+    approach(id,side,41)
+    approach(id,side,46)
+  }
+})
+
 test('traffic samples retain the exact lane and axle heights across joins, jumps and stale cursors',()=>{
   const path=track(Array.from({length:47},(_,i)=>({
     x:Math.cos(i)*3,z:i*1.35,y:i%5,way:i

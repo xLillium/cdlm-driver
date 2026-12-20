@@ -3,6 +3,7 @@ import {Mix} from './sound/mix.js'
 import {Acoustics, spatialSources} from './sound/acoustics.js'
 import {deckPhase} from './sound/road.js'
 import {LifeCueTracker} from './sound/life.js'
+import {CabinCues} from './sound/cabin.js'
 
 const foot = (sample, wet) => {
   if (wet > .34 && (sample.asphalt || sample.curb)) return 'splash'
@@ -16,6 +17,7 @@ export class SoundStage {
     this.elapsed = 0
     this.enabled = this.playing = this.fault = false
     this.ctx = this.source = this.mix = null
+    this.cabin = new CabinCues()
     this.reset()
     this.frame = {type: 'drive', car: 'rive', canopy: 0, horn: false, deckPhase: null, deckDir: 0}
     this.footstep = {}
@@ -25,7 +27,8 @@ export class SoundStage {
   }
   reset() {
     this.acoustics?.reset()
-    this.half = this.walking = this.lastGear = null
+    this.cabin.reset()
+    this.half = this.lastGear = null
     this.blade = this.sweepDir = 0
     this.life?.reset()
     this.elapsed = 1
@@ -124,16 +127,16 @@ export class SoundStage {
       this.acoustics.overhead(game.focus, game.stage.camera.position, dt)
       return
     }
-    const {car, cam, walk, stage, model, net} = game, f = this.frame
+    const {car, cam, walk, stage, model, net, visits} = game, f = this.frame
     this.car = car
     const park = walk.active, cabin = !!car.cockpit
     f.car = car.id
     f.speed = park ? 0 : Math.abs(car.speed)
     f.wheelbase = car.car.base
-    f.throttle = car.throttle
-    f.rpm = car.rpm
+    this.cabin.update(game, f, this.elapsed, this)
+    f.throttle = f.ignition ? car.throttle : 0
+    f.rpm = f.ignition ? car.rpm : 0
     f.reverse = car.gear < 0
-    f.cabin = +cabin
     f.hood = +(!park && cam.mode === 1)
     f.park = park
     f.horn = !park && game.state === 'play' && !game.promenade?.active && !document.hidden && !!game.controls?.input?.horn
@@ -155,7 +158,8 @@ export class SoundStage {
     f.rain = stage.rain
     f.night = stage.hour
     f.wet = stage.wetness
-    f.cover = stage.shower.shelter
+    f.indoor = !!visits?.active
+    f.cover = f.indoor ? 1 : stage.shower.shelter
     const blade = model.glass?.swept || 0, sweep = blade - this.blade
     f.blade = blade
     f.sweep = Math.min(1, Math.abs(sweep) / (this.elapsed * 3.64))
@@ -164,12 +168,19 @@ export class SoundStage {
       this.sweepDir = Math.sign(sweep)
     }
     this.blade = blade
-    if (this.walking !== null && park !== this.walking) this.hit('door', .78, -.58)
-    this.walking = park
-    const half = park ? Math.floor(walk.figure.phase * 2) : null
-    if (half !== null && this.half !== null && half !== this.half && walk.speed > .24) {
-      const ground = net.sample(walk.x, walk.z, walk.y, this.footstep)
-      this.hit(foot(ground, stage.wetness), Math.min(1, .41 + .13 * walk.speed), half ? .24 : -.24)
+    const moving = park && !game.boarding?.active && !game.seating?.active
+    const phase = f.indoor ? visits.phase : walk.gait?.phase ?? walk.figure.phase
+    const half = moving && Number.isFinite(phase) ? Math.floor(phase * 2) % 2 : null
+    if (half !== null && this.half !== null && half !== this.half) {
+      // On a verge one foot can be on stone while the other is in grass.
+      // Use the animation's planted footprint, including a turning step.
+      const heel = half ? walk.gait?.right : walk.gait?.left
+      const pace = f.indoor ? walk.speed : Math.max(walk.speed, .32 * Math.abs(walk.turn))
+      if (pace > .24) {
+        const kind = f.indoor ? 'heel' : foot(net.sample(heel?.anchorX ?? walk.x,
+          heel?.anchorZ ?? walk.z, walk.y, this.footstep), stage.wetness)
+        this.hit(kind, Math.min(1, .32 + .19 * pace), half ? .24 : -.24)
+      }
     }
     this.half = half
     this.acoustics.update(game, f, this.elapsed, dt)

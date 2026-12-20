@@ -4,11 +4,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js'
 import { separateRiveWheel, cockpitRig, mountMirrors } from './vehicle_driver.js'
 import { clioControls } from './clio_controls.js'
+import { doorRig } from './vehicle_doors.js'
 import { instruments } from './vehicle_instruments.js'
 import { separateClioWipers, separateWipers, wetWindscreen } from './vehicle_glass.js'
 import { parkedVehicles } from './vehicle_parking.js'
-import { cabinBatches } from './vehicle_cabin.js'
-import { batchRive } from './vehicle_finish.js'
+import { cabinBatches, dressSwitches } from './vehicle_cabin.js'
+import { batchRive, dressClio } from './vehicle_finish.js'
 import { dressRive } from './rive-craft.js'
 import { tyreContact } from './vehicle_contact.js'
 import { CARS, DEFAULT_CAR } from './driving.js'
@@ -196,9 +197,48 @@ function materials(native, low, resources, glazing, clio) {
   return Object.fromEntries(special)
 }
 
+// The Chipie's smoked rear strips carry white reversing bulbs in the GLB
+// emission map. The adjacent amber chambers share the same prism UVs, so
+// give them a separate filament return and preserve reverse independently.
+function clioIndicators(body, resources) {
+  const strip = body.getObjectByName('Chassis').children.find(m => m.material?.name === 'Smoke')
+  const geometry = strip.geometry.clone()
+  const { position, normal } = geometry.attributes
+  const p = new V(), n = new V()
+  for (let i=0; i<position.count; i++) {
+    p.fromBufferAttribute(position,i).addScaledVector(n.fromBufferAttribute(normal,i),.0008)
+    position.setXYZ(i,p.x,p.y,p.z)
+  }
+  // Sample the bulb footprint in the lower row of the rear lens atlas.
+  const data = new Uint8Array(256*128*4)
+  for (let y=0; y<128; y++) for (let x=0; x<256; x++) {
+    const r2 = ((x-119)/49)**2 + ((y-101)/22)**2
+    const glow = Math.exp(-1.6*r2) * (.93 + .07*Math.cos(x*2)*Math.cos(y*2))
+    const j = (256*y+x)*4
+    data[j]=255
+    data[j+1]=68+42*glow
+    data[j+2]=3
+    data[j+3]=255*glow
+  }
+  const map = new THREE.DataTexture(data,256,128)
+  map.magFilter = map.minFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  const amber = new THREE.MeshBasicMaterial({ map, color:new THREE.Color(3.4,1.3,.8),
+    side:THREE.DoubleSide, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending })
+  amber.forceSinglePass = true
+  const pair = new THREE.Mesh(geometry,amber)
+  pair.name = 'Rear hazard lamps'
+  pair.rotation.y = -Math.PI * .5
+  pair.renderOrder = 2
+  body.add(pair)
+  resources.push(geometry,amber,map)
+  return pair
+}
+
 function lampRig(body, spec, mats, halo, resources, low) {
   let spot = null, fronts = null, backs = null, mount = null
   const masked = spec.id === 'clio'
+  const indicators = masked && !low ? clioIndicators(body,resources) : null
   if (masked) {
     // The Clio stores per-chamber light masks with minimal emission
     // in static viewers. Brightness in play is set by the lamp rig.
@@ -267,16 +307,20 @@ function lampRig(body, spec, mats, halo, resources, low) {
         mats.Headlamp.emissiveIntensity = state.lights ? 4.8 : 0
         mats.Brake.emissiveIntensity = (state.lights ? .32 : 0) + b * 2.85
         mats.Lens.emissiveIntensity = (state.lights ? 1.05 : 0) + b * .13
-        mats.Smoke.emissiveIntensity = state.gear < 0 && !state.parked ? 1.85 : 0
+        mats.Smoke.emissiveIntensity = state.gear < 0 && !state.parked && state.ignition ? 1.85 : 0
+        if (indicators) {
+          indicators.visible = state.hazardBlink > 0
+          indicators.material.opacity = state.hazardBlink
+        }
       } else {
         if (mats.Headlamp) mats.Headlamp.emissiveIntensity = state.lights ? 6.8 : .42
         if (mats.Brake) mats.Brake.emissiveIntensity = (state.lights ? 1.56 : .17) + b * 6.1
         if (mats.Lens) mats.Lens.emissiveIntensity = (state.lights ? 3.2 : .08) + b * 7.5
       }
-      if (mats.Amber) mats.Amber.emissiveIntensity = state.lights ? .46 : .055
+      if (mats.Amber) mats.Amber.emissiveIntensity = (state.lights ? .46 : .055) + state.hazardBlink * 5.2
       if (mats.Dashboard_Print) {
         const panel = mats.Dashboard_Print
-        const dialLight = state.lights && !state.parked
+        const dialLight = state.lights && !state.parked && state.ignition
         panel.emissive.setHex(dialLight ? 0xffc284 : 0xffffff)
         panel.emissiveIntensity = dialLight ? .78 : .12
       }
@@ -344,6 +388,7 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
   const mechanical = clio ? clioControls(native, resources) : null
   const glass = !low && playerSpecs[spec.id] ? wetWindscreen(native, resources, spec.id) : null
   const { mirrors = [], setMirrorTexture = () => {} } = low ? {} : mountMirrors(body, spec, resources)
+  const doors = low ? null : doorRig(body, native, mirrors, spec, resources)
   const light = lampRig(body, spec, mats, masks.halo, resources, low)
   // Traffic rigs share their immutable contact plane just like the GLB
   // streams. A newly occupied slot must never allocate a GPU geometry.
@@ -379,8 +424,9 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     state.pitch = trafficSpecs[spec.id] ? 0 : input.pitch || 0
     state.brake = input.brake || 0
     const blink = input.parked ? 0 : clamp(input.blink || 0, 0, 1)
-    signals.left = input.signal < 0 ? blink : 0
-    signals.right = input.signal > 0 ? blink : 0
+    state.hazardBlink = clamp(input.hazardBlink || 0, 0, 1)
+    signals.left = input.signal < 0 ? blink : state.hazardBlink
+    signals.right = input.signal > 0 ? blink : state.hazardBlink
     state.hand = input.hand || 0
     state.rpm = input.rpm ?? 950
     state.gear = input.gear ?? 1
@@ -392,6 +438,8 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     state.rimKick = input.rimKick || 0
     state.shiftImpulse = input.shiftImpulse || 0
     state.parked = !!input.parked
+    state.ignition = input.ignition !== false
+    state.wipers = input.wipers || 'auto'
     state.cockpit = !state.parked && !!input.cockpit
     state.lights = !!input.lights
     state.night = clamp(input.night ?? 1, 0, 1)
@@ -441,6 +489,13 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     for (const pane of glazing) pane.visible = !state.cockpit
     daylight?.(state)
     rig.update(state, mechanical?.(input, dt))
+    if (doors) {
+      state.doorOpen = input.doorOpen || 0
+      state.passengerDoorOpen = input.passengerDoorOpen || 0
+      state.windowOpen = input.windowOpen || 0
+      state.passengerWindowOpen = input.passengerWindowOpen || 0
+      doors.update(state)
+    }
     cabin?.update(state)
     dash.update(state, dt)
     glass?.update(state, dt)
@@ -463,16 +518,24 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
       if (!batched && !low && playerSpecs[spec.id]) {
         const batches = clio ? null : batchRive(native, resources)
         cabin = cabinBatches(body, rig, mirrors, resources)
+        doors.bind(batches, cabin.inside)
         cabin.update(state)
-        if (batches) root.installRiveCraft = stage => {
-          dressRive(stage, batches, cabin, mats, resources)
-          dash.craft(stage)
+        // Stage invokes this hook only on WebGPU, after local reflections
+        // and before the wet varnish composes its two roughness lobes.
+        root.installRiveCraft = stage => {
+          if (clio) dressClio(stage, native, doors, resources)
+          else {
+            dressRive(stage, batches, cabin, mats, resources)
+            dash.craft(stage)
+          }
+          dressSwitches(stage, body, clio, resources)
           delete root.installRiveCraft
         }
       }
       batched = true
     },
     get cabin() { return cabin },
+    driverDoor: doors?.driver, passengerDoor: doors?.passenger,
     root, body, native, wheels, cockpit, hood, mirrors, setMirrorTexture, update, ground,
     headlights: light.spot, mountBeam: light.mount, controls: rig, screen: dash?.screen, shadow, paint: mats.Paint, glass, signals,
     wheelbase: spec.wheelbase, width: spec.width, length: spec.length, spec,

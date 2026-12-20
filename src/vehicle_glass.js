@@ -325,7 +325,7 @@ function rainGlass(native, resources, glass) {
     return false
   }
   let acc = 0
-  return (state, dt, alpha) => {
+  return (state, dt, alpha, wiping) => {
     const rain = state.rain
     field.visible = state.cockpit && rain > .025
     if (!field.visible) return
@@ -350,7 +350,7 @@ function rainGlass(native, resources, glass) {
       if (delays[i] > 0) continue
       const speed = state.speed, side = sides[i], radius = radii[i]
       const t = travel[i] += (.013 * speed - .113) * elapsed * (radius / .01)
-      if (!glass.contains(t, side) || wiped(blades.opposed ? Math.abs(side) : side, t)) {
+      if (!glass.contains(t, side) || (wiping && wiped(blades.opposed ? Math.abs(side) : side, t))) {
         sides[i] = (random() * 2 - 1) * .592
         travel[i] = random() * .867 + .077
         delays[i] = .24 + random() * .68
@@ -376,17 +376,24 @@ export function wetWindscreen(native, resources, id) {
   if (!group || !group.children.length) return null
   const glass = id === 'clio' ? clioGlass : riveGlass
   let blades = null, rain = null, phase = 0, value = 0, frequency = 0
+  let rest = 0, previousRest = 0, lastRate = 0
   function prepare(optical = false) {
     blades ??= group.children.map(part => sweep(part, resources, glass))
     if (!optical) rain ??= rainGlass(native, resources, glass)
   }
-  function pose(at) {
+  function move(at) {
     phase = at
     value = .5 - .5 * Math.cos(phase * TAU)
     for (let i = 0; i < blades.length; i++) blades[i].move(value)
   }
   return {
-    group, prepare, pose, opposed: !!glass.blades.opposed,
+    group, prepare, opposed: !!glass.blades.opposed,
+    pose(at) {
+      // Deterministic capture poses have no history from the previous shot.
+      rest = previousRest = 0
+      lastRate = frequency
+      move(at)
+    },
     // The optical pass takes its footprint from the same 3D keyframes as
     // the rubber, including its bow, contact width and opposed end caps.
     station: (x, y, z, point) => screenStation(x, z, point, y, glass),
@@ -413,17 +420,34 @@ export function wetWindscreen(native, resources, id) {
     },
     get phase() { return phase },
     get frequency() { return frequency },
+    get previousRest() { return previousRest },
+    get rest() { return rest },
+    get filmRate() { return rest < 1.2 ? lastRate : 0 },
     get swept() { return value },
     update(state, dt) {
-      if (!blades && state.rain <= .025) return
+      const wet = state.rain ?? 0
+      const powered = state.ignition !== false && !state.parked
+      const active = powered && (state.wipers === 'on' || (state.wipers !== 'off' && wet > .025))
+      if (!blades && !active && wet <= .025) return
       if (!blades) prepare()
-      const active = state.rain > .025
-      frequency = active || phase > 0 ? .654 + state.rain * .518 : 0
-      if (frequency) {
+      if (active || phase > 0) {
+        // The motor's park contact completes the current cycle even after
+        // switching off. Do not start a second stroke on a long frame.
+        if (!frequency) previousRest = rest
+        frequency = lastRate = .654 + wet * .518
         const next = phase + dt * frequency
-        pose(next < 1 ? next : active ? next % 1 : 0)
+        if (next >= 1) previousRest = 0
+        rest = 0
+        if (!active && next >= 1) {
+          rest = (next - 1) / frequency
+          frequency = 0
+          move(0)
+        } else move(next % 1)
+      } else {
+        frequency = 0
+        rest = Math.min(2, rest + dt)
       }
-      rain?.(state, dt, value)
+      rain?.(state, dt, value, frequency > 0)
     },
   }
 }

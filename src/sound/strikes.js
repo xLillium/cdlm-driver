@@ -10,6 +10,16 @@ const profiles = {
   selector:  [.115, 165, .022, 820, .82, .011, .024, .46, .08],
   wiper:  [.091, 158, .031, 516, .63, .018, .013, .36, .14],
   door:   [.37, 82, .075, 211, 1.11, .036, .030, .63, .16],
+  latch:  [.176, 231, .022, 1170, 1.36, .012, .037, .71, .1],
+  key:    [.128, 308, .016, 1489, 1.25, .011, .044, .85, .09],
+  gasket: [.112, 121, .021, 563, .65, .015, .016, .44, .08],
+  switch: [.121, 352, .014, 1742, 1.18, .008, .016, .62, .06],
+  relay:  [.084, 414, .011, 1550, 1.08, .005, .012, .35, .1],
+  seat:   [.133, 107, .052, 478, 1.04, .061, .082, .51, .12],
+  threshold: [.275, 94, .067, 499, .86, .027, .093, .68, .18],
+  wood:   [.195, 176, .049, 810, .67, .023, .039, .58, .12],
+  metal:  [.138, 362, .052, 1547, 1.05, .016, .022, .64, .09],
+  paper:  [.117, 419, .016, 2406, 1.24, .061, .092, .89, .14],
   heel:   [.148, 143, .024, 352, .84, .022, .046, .54, .12],
   grass:  [.172, 91, .017, 230, 1.08, .036, .065, .59, .12],
   gravel: [.133, 129, .028, 594, 1.23, .034, .057, .65, .12],
@@ -40,10 +50,11 @@ class Strike {
     this.fall = decay(tail, this.rate)
     this.release = decay(hiss, this.rate)
     this.bright = bright
-    this.edge = kind === 'gravel' ? .74 : kind === 'grass' ? .57 : kind === 'splash' ? .85 : .37
-    this.knock = kind === 'impact' || kind === 'door' ? .114 : kind === 'shift' ? .049 : .017
+    this.edge = kind === 'paper' ? .99 : kind === 'seat' ? .69
+      : kind === 'gravel' ? .74 : kind === 'grass' ? .57 : kind === 'splash' ? .85 : .37
+    this.knock = kind === 'metal' ? .28 : kind === 'impact' || kind === 'door' ? .114 : kind === 'shift' ? .049 : .017
     this.panel.tune(hz * pitch, kind === 'door' ? 2.65 : 1.45, this.rate)
-    this.grains = kind === 'gravel' || kind === 'impact'
+    this.grains = kind === 'gravel' || kind === 'impact' || kind === 'paper'
     this.ring = TAU * resonance * pitch / this.rate
     this.delay = Math.round(gap * pitch * this.rate)
     this.tap = tap

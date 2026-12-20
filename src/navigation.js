@@ -1,5 +1,6 @@
 import {angle,bearing,clamp,dist} from './math.js'
 import {laneOffset} from './network.js'
+import {doorways} from './doorways.js'
 
 // Each bookmark refers to a real OSM way and a point along that way in metres.
 // Moving between bookmarks never unlocks or hides roads.
@@ -47,7 +48,8 @@ const PLACES=[
  ['renaissance','Maison Renaissance · 1 rue Anne de Bretagne',39195357,8.5,1],
  ['hermine','Crêperie La Blanche Hermine',39195357,3.8,1],
  ['marguerite','Marguerite · 6 rue Anne de Bretagne',39195357,17.62,1],
- ['boulangerie_eglise',"Boulangerie de l'Église · Rue Charles VIII",338055455,31.7,1],
+ // Stop short enough for the RIVE's longer door to clear the shopfront.
+ ['boulangerie_eglise',"Boulangerie de l'Église · Rue Charles VIII",338055455,28.5,1],
  ['ami_james',"L'ami James · 11 rue Charles VIII",338055455,54.1,1],
  ['cafe_eglise',"Café Restaurant de l'Église · Place Saint-Jean",1173984516,7,-1],
  ['atelier',"L'Atelier Gourmand · Place Léon Boyer",184441416,33.3,1],
@@ -57,16 +59,33 @@ const PLACES=[
  ['eve_conduite','Eve conduite · 11 bis rue Charles VIII',338055455,59.7,1],
  ['salon_gwen','Le Salon by Gwen · 31 rue Anne de Bretagne',39195357,122.29,1],
  ['precept','Le Precept · Rue Jeanne d’Arc',1151011753,22.47,-1],
- ['foulques_nerra','Rue Foulques Nerra',348403001,46.6,1]
+ ['foulques_nerra','Rue Foulques Nerra',348403001,46.6,1],
+ ['optician','Langeais Optique',89117684,13,1]
 ]
+// Existing bookmarks keep their public road and URL. Share the actual
+// standing point with the entrance interaction, including its floor height.
+const entrances=new Map(doorways.map(d=>[d.id==='bakery'?'boulangerie_eglise':d.id,d]))
+const visits={
+  chateau:['Guardroom','salle des gardes castle guardroom'],
+  gare:['Waiting room','salle d attente train station waiting room'],
+  boulangerie_eglise:['Bakery','bakery bread'],
+  optician:['Optician','optician opticien lunettes']
+}
 // Keep driving on the public network. The last few metres continue on
 // foot, through the open arch, across the entrance steps or under cover.
 const APPROACHES={
+  // Pass the stone bollards to the south, turn back up both stair flights,
+  // cross the drawbridge and turn towards the turret inside the courtyard.
+  chateau:[[41.95,-30.45],[38.064,-29.947],[38.021,-36.269],[37.131,-38.325],
+    [31.637,-36.035],[31.102,-35.383],[18.484,-31.496],[11.07,-25.061]],
+  // Round the rear of the car before climbing the central station steps.
+  gare:[[347.05,46.6],[348.11,49.57],[350.69,53.66],[351.77,56.12]],
+  optician:[],
   renaissance:[[30.54,31.23]],
   // Cross behind the car on the one-way approach from the château.
   hermine:[[32.97,24.79],[30.54,23.08],[28.68,24.57],[26.31,26.65]],
   marguerite:[[23.56,35.21],[21.48,33.92],[20.08,36.4]],
-  boulangerie_eglise:[[-.6,-112.2],[-1.24,-113.98]],
+  boulangerie_eglise:[[-.6,-112.2]],
   ami_james:[[-10.79,-133.01]],
   cafe_eglise:[[-.255,-138.188]],
   // Climb the north steps before turning along the terrace.
@@ -80,13 +99,16 @@ const APPROACHES={
   foulques_nerra:[[-6.73,-33.16],[-5.00,-36.52]],
   halles:[[156.84,53.15],[149.55,44.43],[148.7,39.4],[143.9,32.9],[132.8,25.1]],
   bibliotheque:[[206.77,-.49],[177.52,24.66]],
-  pointp:[[1364.51,-820.19]],
-  piscine:[[891.85,-550.82],[895.36,-544.94]],
+  // These two entrances sit across the parked car from the driver's side.
+  pointp:[[1375,-836.11],[1372.05,-834.43],[1364.51,-820.19]],
+  piscine:[[886.15,-553.23],[888.4,-550.68],[891.85,-550.82],[895.36,-544.94]],
   preau:[[972.6,-526],[976.08,-525.8],[982.96,-522.18],[992.95,-514]],
   tennis:[[989.57,-560.47],[992.13,-555.40],[996.46,-555.66],[998.85,-556.99]],
   camping:[[1004,-550.69],[1008.35,-551.18]],
-  // Walk around the parked car before turning down the bank.
-  guinguette:[[-2.895,310.229],[.267,316.08],[-3.455,321.743],[2.726,334.305],[-4.453,337.836],[-5.665,334.354]],
+  // Walk around the parked car, down the bank and along the service aisle
+  // beside the vacant chair at the second table, café local (-2.092, -1.2).
+  guinguette:[[-2.895,310.229],[.267,316.08],[-3.455,321.743],[2.726,334.305],
+    [-4.453,337.836],[-5.303,335.089],[-6.963,335.906],[-7.347,335.159],[-8.007,335.35]],
   // Follow the surveyed riverside paths 270645491 and 302446814 down
   // the levée. Stop on the dry part of the launch, above the waterline.
   cale:[[-270.296,400.527],[-267.864,405.18],[-267.486,413.781],[-263.004,418.819],[-256.933,425.643],[-251.416,430.47],
@@ -212,6 +234,13 @@ export class Exploration {
       const drop=way.name||(id==='pointp'?'Rue Carnot':id==='bibliotheque'?'Mairie':id==='halles'||id==='marche'?'Place de l’Europe':'Allée du Lac')
       point.access={...point,name:drop}
       point.onFoot=[point.access,...approach.map(([x,z])=>({x,z}))]
+      const door=entrances.get(id)
+      if(door){
+        const {x,y,z}=door
+        point.onFoot.push({x,y,z})
+        point.visit=visits[id][0]
+        point.search+=' visit inside interieur '+visits[id][1]
+      }
       Object.assign(point,point.onFoot.at(-1))
     }
     // OSM maps the only drive in via Place Archambault Boisaubert as
@@ -234,14 +263,21 @@ export class Exploration {
     return best<140?at:null
   }
   clear(){
-    this.route=null;this.goal=null;this.progress=0;this.remaining=0
+    this.route=null;this.goal=null;this.footGoal=null;this.progress=0;this.remaining=0
     this.turns=[];this.guidance=null;this.off=0
+  }
+  arrive(target){
+    this.clear()
+    // Keep authored paths after the driving leg ends. An address-to-road
+    // line can cross private property, so it remains an atlas reference only.
+    if(APPROACHES[target.id]||target.id==='marche')this.footGoal=target
+    this.notify(target.access?target.name+' · Continue on foot':target.name)
   }
   go(target){
     if(!target)return false
     const path=this.net.routeTo(this.car,target)
     if(!path||path.length<9){
-      this.notify(dist(target,this.car)<15?'Already here':'No connected public road')
+      this.notify(dist(target.access??target,this.car)<15?'Already here':'No connected public road')
       return false
     }
     this.clear();this.goal=target;this.setRoute(path);return true
@@ -252,16 +288,16 @@ export class Exploration {
   }
   travel(target){
     if(!target)return false
-    this.clear()
     const {way,dir,s}=target.access??target
     const p=way.route.at(s,dir*laneOffset(way))
     if(dir<0)p.yaw=angle(p.yaw+Math.PI)
     this.car.place(p)
-    this.notify(target.access?target.name+' · Continue on foot':target.name)
+    this.arrive(target)
     return true
   }
   step(dt){
     this.totalTime+=dt
+    if(this.footGoal&&dist(this.car,this.footGoal.access)>45)this.footGoal=null
     if(!this.route)return
     let n=this.route.nearest(this.car.x,this.car.z,Math.max(0,this.progress-70),this.progress+110,this.position)
     if(n.dist>14)n=this.route.nearest(this.car.x,this.car.z,0,this.route.length,this.position)
@@ -274,10 +310,10 @@ export class Exploration {
       g.distance=Math.max(0,t.s-n.s);g.left=t.change>0
       g.name=t.to.name;g.angle=t.change
     }else this.guidance=null
-    if(this.remaining<15){
-      const name=this.goal.name+(this.goal.access?' · Continue on foot':'')
-      this.clear();this.notify(name);return
-    }
+    // At a doorway keep guiding the car to the actual drop-off. A 15 m
+    // early arrival on the narrow one-way streets can miss the whole shop.
+    const arrival=this.goal.visit||this.goal.id==='guinguette'?4:15
+    if(this.remaining<arrival){this.arrive(this.goal);return}
     if(n.dist>13&&this.totalTime>this.nextRoute&&this.car.road?.edge<1){
       this.nextRoute=this.totalTime+2.6
       const reroute=this.net.routeTo(this.car,this.goal)

@@ -19,12 +19,15 @@ const keyBindings=[
  ['Accelerate · reverse / brake','W · S  /  ↑ · ↓'],['Steer left · right','A · D  /  ← · →'],
  ['Handbrake · horn','Space · B'],['Look behind','Shift'],['Look around','Drag'],['Cycle cameras','C'],
  ['Park and get out · get in','F'],['Walk · run','WASD · Shift'],['Recover car · return to car','R'],
+ ['Use object · sit or stand','Enter · Click'],['Car controls','Tab · ← → · Enter'],['Look at console','Hold I'],
+ ['Ignition · doors','U · 1 / 2'],['Windows · hazards · wipers','3 / 4 · 5 · 6'],
  ['Map · GPS display','M · N'],['Toggle HUD · photo mode','H · O'],['Bridge to château · take the wheel','J'],
  ['Headlights · time of day','L · T'],['Evening drive · hold or resume','E'],['Wet weather · mute','G · V'],['Pause · confirm','Esc · Enter']
 ]
 const padBindings=[
  ['Accelerate · brake / reverse','RT · LT'],['Steer · walk','Left stick'],['Look around','Right stick'],
  ['Handbrake · run','A'],['Look behind','B'],['Change camera','Y'],['Get out or in','LB'],
+ ['Interact · sit or stand','D-pad up'],['Car controls · browse','D-pad down · ← →'],
  ['Recover · return to car','X'],['Map · pause','View · Menu'],['Choose street','D-pad up / down'],
  ['GPS · start here','A · Y'],['Photo mode','RB'],['Headlights · toggle HUD','L3 · R3'],['Confirm · back','A · B']
 ]
@@ -103,6 +106,15 @@ export class Interface {
     this.turnDistance=label('turnDistance')
     this.turnName=label('turnName')
     this.walkerHint=label('walkerHint')
+    this.interactRow=el('interactRow')
+    this.carPicker=el('carPicker')
+    this.pickerName=label('pickerName')
+    this.pickerKey=label('pickerKey')
+    this.actionHint=el('actionHint')
+    this.actionKey=label('actionKey')
+    this.actionLabel=label('actionLabel')
+    this.prev=el('prevAction');this.next=el('nextAction')
+    this.dot=el('aimDot')
     this.street=label('street')
     this.elevation=label('elevation')
     this.atlas=new Atlas(game.nav,intent=>game.action(intent))
@@ -134,8 +146,7 @@ export class Interface {
   }
   bindings(pad=false){
     const b=el('bindings');b.replaceChildren()
-    const inputs=pad?padBindings:this.game.car.id==='clio'
-      ? [...keyBindings,['Glance at the console in cockpit','Hold I']]:keyBindings
+    const inputs=pad?padBindings:keyBindings
     for(const [text,key] of inputs){
       const row=document.createElement('div')
       row.className='binding'
@@ -230,6 +241,40 @@ export class Interface {
     }
     return show
   }
+  prompt(){
+    const {interactions,walk,visits,car,cam,controls,cabin,seating,boarding,playTime}=this.game
+    const pad=controls.gamepad,open=cabin.open
+    const aiming=walk.active?walk.first&&!seating.active:cam.mode===2
+    const center=interactions.target()
+    const hit=aiming&&interactions.pointer&&interactions.target(interactions.pointer)
+    const target=hit||center
+    const door=boarding.nearDoor()&&!visits.active&&!seating.active
+    const stopped=!walk.active&&Math.abs(car.speed)<.15
+    const picker=open||stopped&&!target&&(playTime>6||pad||!car.ignition||cabin.locked)
+    const action=open?cabin.label():target?.label||(door?'Get in':stopped&&!car.ignition?'Start engine':'')
+    hide(this.interactRow,boarding.active||!picker&&!action)
+    hide(this.carPicker,!picker)
+    hide(this.actionHint,!action)
+    hide(this.prev,!open);hide(this.next,!open)
+    if(open!==this.pickerOpen){
+      this.carPicker.setAttribute('aria-expanded',String(open))
+      write(this.pickerName,open?'Close':'Car controls')
+      this.pickerOpen=open
+    }
+    if(picker)write(this.pickerKey,pad?'↓':'Tab')
+    if(action){
+      write(this.actionKey,door&&!target?(pad?'LB':'F'):(pad?'↑':'Enter'))
+      write(this.actionLabel,action)
+    }
+    hide(this.dot,!aiming||open||center?.held||!visits.active&&!pad&&!center)
+    if(this.dot.classList.contains('ready')!==!!center)this.dot.classList.toggle('ready',!!center)
+    let returnHint=''
+    if(walk.active&&!visits.active&&!action&&!seating.active&&!boarding.active){
+      const distance=dist(walk,car)
+      returnHint=distance<4.4?'Move to the driver’s door':(pad?'X':'R')+'   ·   '+car.car.name+'    '+metres(distance)
+    }
+    write(this.walkerHint,returnHint)
+  }
   draw(dt,state=this.game.state){
     const {settings,car,walk,nav,focus,cam,controls,playTime}=this.game
     this.timer=Math.max(0,this.timer-dt)
@@ -242,22 +287,24 @@ export class Interface {
     // Let the compositor finish one fade. Retargeting the CSS transition
     // on every animation frame restarts style resolution for a full second.
     const fading=playTime>=6&&playTime<7.5
-    const opacity=!walk.active&&!controls.gamepad&&playTime<6?'':'0'
+    const opacity=!walk.active&&!controls.gamepad&&playTime<6&&this.interactRow.hidden?'':'0'
     if(opacity!==this.opacity){
       if(this.hint.classList.contains('dismissed')!==fading)this.hint.classList.toggle('dismissed',fading)
       this.hint.style.opacity=this.opacity=opacity
     }
     hide(this.instruments,walk.active||cam.mode===2)
-    hide(this.mini,!settings.gps)
+    const inside=this.game.visits.active
+    hide(this.mini,!settings.gps||inside||this.game.boarding.active||this.game.seating.active)
     const showNav=nav.route&&settings.gps&&!walk.active
     hide(this.guidance,!showNav)
     if(playTime<.16||this.lastHud>.039){
       const road=focus.road
-      write(this.street,road?.way.name||road?.way.ref||'Langeais')
+      const location=this.game.seating.seat?.riverView!=null?'Guinguette Langeais-Loire':this.game.visits.room?.name
+      write(this.street,location||road?.way.name||road?.way.ref||'Langeais')
       const elevation=Math.round(focus.y)
       if(elevation!==this.metres)write(this.elevation,(this.metres=elevation)+' m')
       if(!walk.active)this.tach.draw(car)
-      if(settings.gps)this.atlas.hud(focus,walk.active?walk.heading:cam.yaw??car.yaw,this.lastHud)
+      if(!this.mini.hidden)this.atlas.hud(focus,walk.active?walk.heading:cam.yaw??car.yaw,this.lastHud)
       if(showNav){
         const g=nav.guidance
         const href=g?(g.left?'#i-left':'#i-right'):'#i-route'
@@ -265,7 +312,7 @@ export class Interface {
         write(this.turnDistance,metres(g?g.distance:nav.remaining))
         write(this.turnName,g?.name||nav.goal.name)
       }
-      write(this.walkerHint,walk.active?(dist(walk,car)<4.4?(controls.gamepad?'LB':'F')+'   ·   Get in':(controls.gamepad?'X':'R')+'   ·   '+car.car.name+'    '+metres(dist(walk,car))):'')
+      this.prompt()
       this.lastHud=0
     }
   }

@@ -4,6 +4,8 @@ const actions={
   KeyR:'reset',KeyL:'lights',KeyT:'time',KeyG:'weather',KeyM:'map',KeyH:'hud',
   KeyN:'gps',KeyF:'walk',KeyO:'photo',KeyJ:'promenade',KeyX:'cancel',
   KeyE:'evening',KeyV:'mute',KeyK:'controls',KeyZ:'fovMinus',KeyY:'fovPlus',
+  Tab:'cabin',KeyU:'ignition',Digit1:'door',Digit2:'passengerDoor',Digit3:'window',
+  Digit4:'passengerWindow',Digit5:'hazards',Digit6:'wipers',
   ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'
 }
 const padActions={0:'accept',1:'cancel',2:'reset',3:'camera',4:'walk',5:'photo',8:'map',9:'pause',12:'up',13:'down',14:'left',15:'right',10:'lights',11:'hud'}
@@ -82,7 +84,7 @@ export class Controls {
     }catch{this.unsupported=true}
   }
   down(key,arrow,touch){
-    return this.keys.has(key)||(!this.photo&&this.keys.has(arrow))||this.touch.has(touch)?1:0
+    return this.keys.has(key)||(!this.photo&&!this.browsing&&this.keys.has(arrow))||this.touch.has(touch)?1:0
   }
   poll(){
     const pads=navigator.getGamepads?.()

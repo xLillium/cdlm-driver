@@ -2,12 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
+import { gunzipSync } from 'node:zlib'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Vector3, Color, Matrix4, Texture, Scene } from 'three'
 import { vehicleFactory, vehicleSpecs, trafficSpecs } from '../../src/vehicles.js'
 import { trafficFinish } from '../../src/vehicle_traffic.js'
 import { SUN_LAYER } from '../../src/shadows.js'
 import { Driver, STEP } from '../../src/driving.js'
+import { paintTextures, paintExposure } from '../../src/vernis.js'
 
 // This test exercises the rig without needing a GPU. The companion viewer
 // checks the real CanvasTexture, lights, glass and reflections in Chromium.
@@ -138,15 +140,77 @@ const stats = scene => {
   return { triangles, batches }
 }
 
-test('RIVE master is preserved, including all triangles after splitting the wheel', () => {
+// Clipping a face on the shut line creates new triangles, but should
+// neither delete area from the finish nor leave a second copy underneath.
+function surfaceArea(mesh) {
+  const { index, attributes: { position } } = mesh.geometry
+  const a = new Vector3(), b = new Vector3(), c = new Vector3()
+  let area = 0
+  for (let i=0; i<index.count; i+=3) {
+    a.fromBufferAttribute(position,index.getX(i))
+    b.fromBufferAttribute(position,index.getX(i+1))
+    c.fromBufferAttribute(position,index.getX(i+2))
+    area += b.sub(a).cross(c.sub(a)).length() * .5
+  }
+  return area
+}
+
+test('RIVE master and each closed surface are preserved after splitting the wheel and doors', () => {
   assert.equal(riveDigest, '3ee0a4f8a1c50bffbb5df895ad2a6ef51a4d91fa9015f7899b96386f52cbeb09')
   const car = make()
   const original = car.controls.original
   assert.equal(original.children.length, 4)
-  assert.equal(stats(car.native).triangles, 233144)
+  assert.equal(stats(models.rive).triangles, 233144)
+  const added = { 1:910, 5:48, 10:48, 13:108, 16:128 }
+  const source = models.rive.getObjectByName('RIVE_37_GT_Surface')
+  const panel = car.native.getObjectByName(source.name)
+  for (const mesh of panel.children) {
+    const n = added[parseInt(mesh.material.name,10)]
+    if (!n) continue
+    const master = source.children.find(m => m.material.name === mesh.material.name)
+    assert.equal(mesh.geometry.index.count - master.geometry.index.count,n*3,mesh.material.name)
+    near(surfaceArea(mesh),surfaceArea(master),1e-6)
+  }
+  assert.equal(stats(car.native).triangles, 233144 + Object.values(added).reduce((a,b) => a+b,0))
   assert.equal(original.getObjectByName('RIVE_Wheel_10').geometry.index.count / 3, 56 * 8 * 2)
   assert.ok(original.getObjectByName('RIVE_Wheel_06').geometry.index.count / 3 >= 100)
   assert.ok(original.getObjectByName('RIVE_Wheel_06').geometry.index.count / 3 < 140)
+  car.dispose()
+})
+
+test('the RIVE rain bake follows every cut edge and duplicated door vertex', async () => {
+  const raw = gunzipSync(await readFile(new URL('../../public/textures/vernis.bin.gz', import.meta.url)))
+  const data = paintTextures(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength))
+  const car = make()
+  car.batchFinishes()
+  const enamel = scene => scene.getObjectByName('RIVE_37_GT_Surface').children
+    .find(o => o.material?.name.startsWith('01 ')).geometry
+  assert.equal(paintExposure(enamel(models.rive),data.exposure),data.exposure)
+  const geometry = enamel(car.native)
+  const { position } = geometry.attributes
+  const splits = geometry.userData.doorSplits
+  const exposure = paintExposure(geometry,data.exposure)
+  const original = data.exposure.count
+  assert.equal(exposure.count,position.count)
+  assert.equal(splits.length,3*(position.count-original))
+  assert.deepEqual(exposure.array.subarray(0,original),data.exposure.array)
+  let blended = 0, chained = 0, duplicated = 0
+  const a = new Vector3(), b = new Vector3(), p = new Vector3()
+  for (let i=original; i<position.count; i++) {
+    const k = 3*(i-original), u = splits[k], v = splits[k+1], t = splits[k+2]
+    assert.ok(u<i && v<i && t>=0 && t<=1)
+    a.fromBufferAttribute(position,u)
+    b.fromBufferAttribute(position,v)
+    p.fromBufferAttribute(position,i)
+    near(p.distanceTo(a.lerp(b,t)),0,2e-7)
+    near(exposure.getX(i),(1-t)*exposure.getX(u)+t*exposure.getX(v),1e-7)
+    if (u===v) duplicated++
+    else if (exposure.getX(u)!==exposure.getX(v)) blended++
+    if (u>=original || v>=original) chained++
+  }
+  assert.ok(blended && chained && duplicated)
+  data.caps.dispose()
+  data.tracks.dispose()
   car.dispose()
 })
 

@@ -92,6 +92,13 @@
       <div id="driveInfo"><span id="odo">0.0 km</span></div>
     </div>
     <div id="walkerHint"></div>
+    <div id="interactRow" hidden>
+      <button id="carPicker" data-do="cabin" aria-expanded="false"><kbd id="pickerKey">Tab</kbd><span id="pickerName">Car controls</span></button>
+      <button data-do="left" id="prevAction" aria-label="Previous control">‹</button>
+      <button id="actionHint" data-do="interact"><kbd id="actionKey"></kbd><span id="actionLabel"></span></button>
+      <button data-do="right" id="nextAction" aria-label="Next control">›</button>
+    </div>
+    <div id="aimDot" hidden></div>
     <div id="controlsHint"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</span><span><kbd>C</kbd> Camera</span><span><kbd>F</kbd> Walk</span><span><kbd>M</kbd> Map</span><span><kbd>Esc</kbd> Menu</span></div>
   </div>
   <button id="takeWheel" data-do="promenade" class="basic">Drive</button>

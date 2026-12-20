@@ -175,6 +175,7 @@ export class Acoustics {
     this.places=this.voices.slice(5)
     this.pair=[null,null]
     this.flank={x:0,y:0,z:0}
+    this.sill={x:0,y:0,z:0}
     this.coach={}
     this.water={x:0,y:0,z:0,x2:0,z2:0,stream:0,distance:0}
     // Place Pierre de Brosse, Le Reinitas on Rue Thiers and the mapped
@@ -182,7 +183,7 @@ export class Acoustics {
     this.terraces=[{x:45,y:43,z:-25},{x:199.7,y:42.55,z:-112.2}]
     for(const seat of net.map.terraces?.seats??[])
       this.terraces.push({x:seat.x,y:seat.y+1.24,z:seat.z})
-    this.vx=this.vz=this.reverb=this.canopy=this.street=0
+    this.vx=this.vz=this.reverb=this.canopy=this.street=this.cabin=0
     this.reset()
   }
   reset(){
@@ -218,12 +219,16 @@ export class Acoustics {
     if(d>=range)return null
     const blocked=this.obstruction(dx,dy,dz)
     const falloff=(1-smooth(range*.66,range,d))/Math.sqrt(1+sq(d/near))
-    v.gain=falloff*(1-.63*blocked)*(this.cabin?.48:1)
-    v.cutoff=1/(1+d*.014+9.4*blocked*blocked+(this.cabin?5.3:0))
+    v.gain=falloff*(1-.63*blocked)*(this.indoor?this.sill.gain:1-.52*this.cabin)
+    v.cutoff=1/(1+d*.014+9.4*blocked*blocked+(this.indoor?12:5.3*this.cabin))
     v.pitch=radialPitch(dx,dy,dz,this.vx,0,this.vz,sx,sz)
-    v.x=dx*m[0]+dy*m[1]+dz*m[2]
-    v.y=dx*m[4]+dy*m[5]+dz*m[6]
-    v.z=dx*m[8]+dy*m[9]+dz*m[10]
+    if(this.indoor){
+      v.x=this.sill.x;v.y=this.sill.y;v.z=this.sill.z
+    }else{
+      v.x=dx*m[0]+dy*m[1]+dz*m[2]
+      v.y=dx*m[4]+dy*m[5]+dz*m[6]
+      v.z=dx*m[8]+dy*m[9]+dz*m[10]
+    }
     return v
   }
   // Project a one-shot world life cue into camera space with distance rolloff,
@@ -236,7 +241,7 @@ export class Acoustics {
     this.ear=ear
     const blocked=this.obstruction(dx,dy,dz)
     const falloff=(1-smooth(range*.66,range,d))/Math.sqrt(1+sq(d/near))
-    const gain=falloff*(1-.63*blocked)*(cabin?.44:1)
+    const gain=falloff*(1-.63*blocked)*(1-.56*cabin)
     if(gain<=.001){out.gain=0;return false}
     const lx=dx*m[0]+dy*m[1]+dz*m[2]
     const lz=dx*m[8]+dy*m[9]+dz*m[10]
@@ -244,18 +249,19 @@ export class Acoustics {
     const behind=clamp(lz*inv,0,1)
     out.gain=gain
     out.pan=clamp(lx*inv,-.88,.88)
-    out.cutoff=1/(1+d*.016+9.4*blocked*blocked+(cabin?5.3:0)+behind*.42)
+    out.cutoff=1/(1+d*.016+9.4*blocked*blocked+5.3*cabin+behind*.42)
     return true
   }
   update(game,frame,dt,frameTime=dt){
     const {stage,focus,rail,traffic,settings}=game
     const eye=this.ear=stage.camera.position
     this.basis=stage.camera.matrixWorld.elements
-    this.cabin=frame.cabin
+    this.cabin=frame.cabin ?? 0
+    this.indoor=frame.indoor
     this.overhead(focus,eye,frameTime)
     const sin=Math.sin(focus.yaw),cos=Math.cos(focus.yaw),side=focus.v||0
-    this.vx=-sin*focus.speed-cos*side
-    this.vz=-cos*focus.speed+sin*side
+    this.vx=this.indoor?0:-sin*focus.speed-cos*side
+    this.vz=this.indoor?0:-cos*focus.speed+sin*side
     this.sceneryTimer-=dt
     if(this.sceneryTimer<=0||Math.abs(this.lastX-eye.x)+Math.abs(this.lastZ-eye.z)>3){
       this.lastX=eye.x;this.lastZ=eye.z
@@ -269,7 +275,23 @@ export class Acoustics {
     frame.street=(1-this.tunnel)*this.street
     frame.valley=(1-this.tunnel)*(1-this.street)
     this.reverb=frame.tunnel+frame.street
-    frame.room=this.reverb*(this.cabin?.43:1)
+    frame.room=this.reverb*(1-.57*this.cabin)
+    if(this.indoor){
+      // Reuse the short masonry taps for close indoor contacts. Only the
+      // vaulted stone room sustains a noticeable low-frequency tail.
+      frame.valley=0
+      const {room,camera}=game.visits
+      frame.street=room.id==='gare'?.91:.58
+      frame.tunnel=room.id==='chateau'?.46:0
+      // Keep surveying sources in town coordinates. In the furnished room
+      // their muffled sound now comes from its door, even when looking back.
+      const {sill}=this,m=camera.matrixWorld.elements
+      const x=-camera.position.x,y=1.28-camera.position.y,z=room.depth*.5-camera.position.z
+      sill.gain=.28/Math.sqrt(1+.12*(x*x+z*z))
+      sill.x=x*m[0]+y*m[1]+z*m[2]
+      sill.y=x*m[4]+y*m[5]+z*m[6]
+      sill.z=x*m[8]+y*m[9]+z*m[10]
+    }
     for(let i=0;i<this.voices.length;i++)this.voices[i].gain=0
     if(this.hasWater){
       const p=this.water
@@ -279,7 +301,19 @@ export class Acoustics {
       if(bank)bank.variant=p.stream
     }
     const dry=(1-smooth(.06,.25,frame.rain))*(1-smooth(.08,.25,frame.night))
-    if(dry>0){
+    const patrons=game.residents?.patrons
+    if(patrons?.length){
+      // Follow the people still at their tables as evening falls, including
+      // the riverside seats that don't exist in the static street survey.
+      let x=0,y=0,z=0
+      for(let i=0;i<patrons.length;i++){
+        const seat=patrons[i].seat
+        x+=seat.x;y+=seat.y+1.24;z+=seat.z
+      }
+      const n=patrons.length
+      const cafe=this.source(5,x/n,y/n,z/n,8,43)
+      if(cafe)cafe.gain*=Math.min(.86,.18*n)
+    }else if(dry>0){
       // Pan toward the cluster, attenuate by the nearest actual table.
       // Otherwise two distant groups can sound close in the gap between.
       let weight=0,x=0,y=0,z=0,nearest=Infinity

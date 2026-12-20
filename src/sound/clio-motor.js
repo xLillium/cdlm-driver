@@ -81,14 +81,20 @@ export class ClioMotor {
   }
   render(left, right) {
     const {rpm, throttle, cabin, hood, park, speed, reverse} = this.target
+    const stopped = park || this.target.ignition === false
     const rate = this.rate
     for (let i = 0; i < left.length; i++) {
+      if (stopped && this.level < 1e-6) {
+        left.fill(0, i)
+        right.fill(0, i)
+        return
+      }
       const shifting = this.shiftTime > 0
       if (shifting) this.shiftTime--
       const lever = shifting ? (this.down ? .42 : .018) : throttle
       this.load += this.track * (lever - this.load)
       this.rev += this.track * (Math.max(480, rpm) - this.rev)
-      this.level += this.slide * ((park ? 0 : 1) - this.level)
+      this.level += this.slide * ((stopped ? 0 : 1) - this.level)
       this.cabin += this.slide * (cabin - this.cabin)
       this.bonnet += this.slide * (hood - this.bonnet)
       const revs = clamp01(this.rev / 6100), idle = clamp01((1350 - this.rev) / 650)

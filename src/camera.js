@@ -114,11 +114,12 @@ export class CameraRig {
     const lastOrbit=this.orbit,lastLook=this.look
     // Keep the road steady during a shift. A deliberate glance can reach
     // the console via keyboard, a downward drag, or the right stick.
-    const glance=chipie&&input.consoleView&&!input.lookBack
+    const glance=cockpit&&input.consoleView&&!input.lookBack
     const down=input.lookY||0
-    this.orbit=damp(this.orbit,input.lookBack?Math.PI:glance?-.89:(input.lookX||0)*2.12,glance?9:12,dt)
-    this.look=damp(this.look,glance?2.32:chipie&&down>0?down*2.32:down,glance?9:14,dt)
-    const lean=chipie?smooth(.26,2.32,this.look)*smooth(.05,.81,-this.orbit):0
+    this.orbit=damp(this.orbit,input.lookBack?Math.PI:glance?(chipie?-.89:-.75):(input.lookX||0)*2.12,glance?9:12,dt)
+    this.look=damp(this.look,glance?(chipie?2.32:1.55):cockpit&&down>0?down*2.32:down,glance?9:14,dt)
+    const lean=cockpit?smooth(.26,chipie?2.32:1.55,this.look)*smooth(.05,chipie?.81:.72,-this.orbit):0
+    const leftLean=cockpit?smooth(.26,1.56,this.look)*smooth(.18,1.05,this.orbit):0
     // Measure only the player's damped pan, including its return to centre.
     // Heading, apex anticipation and suspension remain part of reprojection.
     this.manualAngular=dt>0?Math.hypot(this.orbit-lastOrbit,(this.look-lastLook)*(onboard?.44:.15))/dt:0
@@ -170,10 +171,10 @@ export class CameraRig {
         pos.x+=clamp(swing*.029+side*.36+.009*left,-.03,.03)
         pos.y+=clamp(drop-Math.min(0,drop)*brace*.42-.011*left,-.023,.017)
         pos.z+=clamp(mix(lag*.054,.031,brace*.94)+shift*.009,-.045,.032)
-        // Lean over the tunnel to look past the right shoulder and sleeve.
-        // Only a down-and-right glance moves the eye out of the seat box.
-        pos.x+=lean*.154
-        pos.z-=lean*.145
+        // Lean over the tunnel or towards the latch to look past the
+        // driver's sleeve. Keep the normal driving view in the seat box.
+        pos.x+=lean*.154-leftLean*.142
+        pos.z-=lean*.145+leftLean*.067
       }else{
         pos.x+=clamp(side*.48,-.018,.018)
         pos.y+=clamp(vertical*.52,-.018,.025)

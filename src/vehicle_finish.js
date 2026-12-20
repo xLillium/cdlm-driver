@@ -1,6 +1,68 @@
 import * as T from 'three/webgpu'
-import { attribute } from 'three/tsl'
+import { attribute, fwidth, materialClearcoatRoughness, materialColor, materialRoughness,
+  reference, smoothstep, vec2, vec3 } from 'three/tsl'
 import { depthMesh } from './shadows.js'
+import { clioDoorFrame, clioDoorWear } from './vehicle_door_trim.js'
+
+// Native Clio coordinates in metres, nose -X. Project worn plastic along
+// the moulding, turning the grain across the ends of the two bumpers.
+function clioPlastic(p) {
+  const side = p.z.abs()
+  const bumper = smoothstep(1.34,1.56,p.x.abs()).mul(smoothstep(.531,.581,p.y).oneMinus())
+  const strip = smoothstep(.032,.049,p.y.sub(.507).abs()).oneMinus().mul(smoothstep(.771,.794,side))
+  const mirror = smoothstep(.776,.803,side).mul(smoothstep(.853,.891,p.y))
+  const exposed = bumper.max(strip).max(mirror)
+  const along = p.x.add(p.z.mul(.83))
+  const fade = along.mul(7.7).add(p.y.mul(19)).sin().mul(.23).add(.64)
+  const line = p.y.add(along.mul(.043)).add(along.mul(18).sin().mul(.0024))
+  const fine = smoothstep(.001,.005,fwidth(line)).oneMinus()
+  const scratch = line.mul(612).sin().max(0).pow(6).mul(fine)
+    .mul(smoothstep(.48,.91,along.mul(16).sin()))
+  return exposed.mul(fade.add(scratch.mul(.55)))
+}
+
+export function dressClio(stage,native,doors,resources) {
+  const dry = stage.optics.wetness.oneMinus()
+  for (const mesh of native.getObjectByName('Chassis').children) {
+    const source = mesh.material, name = source?.name
+    if (!['Paint','Trim','Liner'].includes(name)) continue
+    // Keep Coachwork's probe, the original tangent maps and the live cabin
+    // exposure. Other draws using the same swatches have different pivots.
+    const m = stage.renderer.library.fromMaterial(source)
+    if (!m) continue
+    if (m !== source) resources.push(m)
+    mesh.material = m
+    const p = clioDoorFrame(name,doors), side = p.z.abs()
+    let color = materialColor.rgb, rough = materialRoughness
+    if (name !== 'Paint') {
+      m.emissiveNode = reference('emissive','color',source).mul(reference('emissiveIntensity','float',source))
+      const {scuff,touch} = clioDoorWear(p)
+      color = color.add(vec3(.009,.008,.006).mul(scuff))
+      rough = rough.add(scuff.mul(.086)).sub(touch.mul(.084))
+    }
+    if (name === 'Trim') {
+      const chalk = clioPlastic(p)
+      const hatch = smoothstep(1.697,1.718,p.x).mul(smoothstep(.021,.039,p.y.sub(.604).abs()).oneMinus())
+        .mul(smoothstep(.042,.073,side).oneMinus())
+      const lever = smoothstep(.036,.104,vec2(p.x.add(.09),p.z).length()).oneMinus()
+        .mul(smoothstep(.345,.457,p.y)).mul(smoothstep(.5,.554,p.y).oneMinus())
+      color = color.add(vec3(.0051,.005,.0046).mul(chalk))
+      rough = rough.add(chalk.mul(.077)).sub(lever.max(hatch).mul(.095))
+    }
+    if (name !== 'Liner') {
+      const hub = vec2(p.x.abs().sub(1.236),p.y.sub(.274))
+      const lip = smoothstep(.014,.081,hub.length().sub(.315).abs()).oneMinus()
+      const tide = p.y.add(p.x.mul(12).add(side.mul(5)).sin().mul(.015))
+      const rocker = smoothstep(.158,.378,tide).oneMinus().mul(smoothstep(.705,.753,side))
+      const spray = rocker.max(lip.mul(smoothstep(.702,.779,side)).mul(.72)).mul(dry)
+      color = color.mul(spray.mul(-.061).add(1)).add(vec3(.012,.009,.005).mul(spray))
+      rough = rough.add(spray.mul(.093))
+      if (name === 'Paint') m.clearcoatRoughnessNode = materialClearcoatRoughness.add(spray.mul(.059))
+    }
+    m.colorNode = color
+    m.roughnessNode = rough
+  }
+}
 
 // The original body and wheels are split by Blender finish. Each island is
 // independent, so per-vertex PBR values interpolate only within one finish.

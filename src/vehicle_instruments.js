@@ -112,9 +112,11 @@ function dialFace(c, index, crafted = false) {
 
 function needles(c, state, crafted) {
   const kph = Math.round(Math.abs(state.speed) * 3.6)
+  const ignition = state.ignition !== false
   const gear = state.gear < 0 ? 'R' : state.gear === 0 ? 'N' : String(state.gear)
   const vals = [
-    kph / 320, state.rpm / 9000, 0, (86 + state.rpm / 530 + 2.8 * state.throttle) / 140, .77,
+    kph / 320, ignition ? state.rpm / 9000 : 0, 0,
+    ignition ? (86 + state.rpm / 530 + 2.8 * state.throttle) / 140 : 0, ignition ? .77 : 0,
   ]
   for (let i = 0; i < dials.length; i++) {
     c.save()
@@ -135,12 +137,23 @@ function needles(c, state, crafted) {
       circle(c, 0, 0, 9, '#191f25')
       circle(c, 0, 0, 5, gold)
     } else {
-      text(c, gear, -32, 0, 67, state.rpm > 7750 ? danger : white)
-      text(c, String(kph).padStart(3, '0') + '  km/h', -5, 61, 19, '#80e9d8')
+      if (ignition) {
+        text(c, gear, -32, 0, 67, state.rpm > 7750 ? danger : white)
+        text(c, String(kph).padStart(3, '0') + '  km/h', -5, 61, 19, '#80e9d8')
+      }
       circle(c, -74, 0, 5, state.lights ? '#63bafe' : '#2c3742')
       circle(c, 74, 0, 5, state.brake > .08 ? danger : '#362821')
+      if (state.hazardBlink > .5) arrows(c, 0, -26, 51)
     }
     c.restore()
+  }
+}
+
+function arrows(c, x, y, span) {
+  for (const side of [-1, 1]) {
+    const tip = x + span * side
+    for (const dy of [-7, 7]) line(c, tip, y, tip - 8 * side, y + dy, 4, '#73fda8')
+    line(c, tip, y, tip - 18 * side, y, 4, '#73fda8')
   }
 }
 
@@ -284,8 +297,9 @@ function clioReadings(c, state, image) {
     c.fillRect(290 + i * 24, 176, 20, 28)
     text(c, odometer[i], 300 + i * 24, 190, 25, white, 500)
   }
-  if (state.hand > .05) clioDecal(c, image, 816, 120, 30, 28, 526, 278)
+  if (state.ignition !== false && state.hand > .05) clioDecal(c, image, 816, 120, 30, 28, 526, 278)
   if (state.lights) clioDecal(c, image, 918, 120, 30, 28, 730, 278)
+  if (state.hazardBlink > .5) arrows(c, 656, 305, 46)
   const { clockX, clockY } = clioAtlas
   function pointer(fraction, length, stroke) {
     const angle = fraction * 2 * PI
@@ -358,6 +372,7 @@ export function instruments(body, id, spec, dialSheet) {
   screen.name = 'Instruments'
   body.add(screen)
   let cooldown = 0
+  let power, blink
   let signature = ''
   let crafted = false
   return {
@@ -374,6 +389,14 @@ export function instruments(body, id, spec, dialSheet) {
     },
     update(state, dt) {
       cooldown -= dt
+      // The key and flash relay are live even at rest. Invalidate the
+      // cached canvas on an edge, not on every frame of the lamp fade.
+      if (power !== state.ignition || blink !== (state.hazardBlink > .5)) {
+        power = state.ignition
+        blink = state.hazardBlink > .5
+        cooldown = 0
+        signature = ''
+      }
       if (cooldown > 0 && !(clio && dt === 0)) return
       cooldown = state.cockpit ? 1 / 36 : 1 / 6
       panel?.speedometer(state.speed)
@@ -387,7 +410,7 @@ export function instruments(body, id, spec, dialSheet) {
         const level = Math.round(state.night * 32) / 32
         screen.material.color.setRGB(1, 1 - level * (state.lights ? .43 : .15),
           1 - level * (state.lights ? .69 : .18))
-        screen.material.color.multiplyScalar(1 - level * (state.lights ? .20 : .65))
+        screen.material.color.multiplyScalar(1 - level * (state.lights && power !== false ? .20 : .65))
       }
       if (signature === value) return
       signature = value

@@ -25,6 +25,7 @@ import {Exploration} from './navigation.js'
 import {Traffic,TrafficModels} from './traffic.js'
 import {Interface,el} from './interface.js'
 import {Observation} from './observation.js'
+import {Interactions} from './interactions.js'
 import {RailTraffic} from './rail.js'
 import {addAutoroute,throughTraffic} from './autoroute.js'
 const options=new URLSearchParams(location.search)
@@ -146,7 +147,7 @@ class Langeais {
     await tick()
     const car=this.car=new Driver(net,player)
     this.nav=new Exploration(net,car,this.notify)
-    if(stage.backend!=='WebGPU')this.nav.places=this.nav.places.filter(p=>!['marche','guinguette','cale'].includes(p.id))
+    if(stage.backend!=='WebGPU')this.nav.places=this.nav.places.filter(p=>p.id!=='marche')
     this.sound?.prepare(net)
     this.cam=new CameraRig(stage.camera,net)
     if(options.has('cockpit'))this.cam.mode=2
@@ -169,11 +170,11 @@ class Langeais {
     const downloadRoad=map.highwayScene?compressed('autoroute.json',true):null
     const [,,express,characters,goods,portraits]=await Promise.all([stage.world(net,early,progress),this.rail.init(stage.scene),
       downloadRoad,stage.backend==='WebGPU'&&import('./character-craft.js'),
-      stage.backend==='WebGPU'&&Promise.all([loadModel('market'),loadModel('escale')]),
+      Promise.all([stage.backend==='WebGPU'&&loadModel('market'),loadModel('escale')]),
       stage.rasterJob?.then(r=>r.portraits)])
     await tick()
     if(characters){
-      const craft=characters.characterCraft(stage,net,portraits)
+      const craft=characters.characterCraft(stage,net,portraits,car)
       walker.installCraft(craft)
       craft.cockpit(this.model.cabin?.inside)
       this.residents.contacts=craft.contacts
@@ -206,6 +207,7 @@ class Langeais {
     progress(52,'Preparing the '+vehicleName)
     await tick()
     this.observation=new Observation(this)
+    this.interactions=new Interactions(this)
     if(!(options.has('qa')&&options.has('medium')))steadyCockpit(this.model,this.observation.mirror.texture)
     if(stage.backend==='WebGPU'&&stage.renderer.reversedDepthBuffer)vehicleDepth(stage,player)
     this.ui=new Interface(this)
@@ -388,13 +390,18 @@ class Langeais {
       overcast:stage.overcast,evening:this.evening.active?(this.evening.held?'held':'running'):'off',
       rain:stage.rain,wetness:stage.wetness,paintWater:stage.paintRain?.amount,night:stage.hour,dusk:stage.dusk,
       utc:stage.daylight.utc,time:this.playTime,route:this.nav.goal?.name||null,quality:stage.quality,loadMs:this.loadMs,
-      traffic:this.traffic.near.length,pedestrians:this.residents.live.size,walking:this.walk.active}
+      traffic:this.traffic.near.length,pedestrians:this.residents.live.size,walking:this.walk.active,
+      boarding:this.boarding.active,seated:this.seating.active,room:this.visits.room?.id??null,
+      ignition:car.ignition,door:car.doorOpen,window:car.windowOpen,passengerDoor:car.passengerDoorOpen,
+      passengerWindow:car.passengerWindowOpen,hazards:car.hazards,wipers:car.wipers}
   }
   change(state){
     if(state===this.state)return
     if(state!=='photo'&&this.state!=='photo')this.acc=0
     this.resolution.resume()
     this.state=state;this.stateTime=0
+    this.interactions.pointer=null
+    this.cabin.open=false
     this.controls.clear()
     this.ui.state(state)
     this.controls.photo=this.stage.optics.lens.active=state==='photo'
@@ -408,9 +415,9 @@ class Langeais {
     this.change('play')
   }
   beginTour(){
-    const {promenade,walk,nav,cam,car,controls,observation}=this
+    const {promenade,nav,cam,car,controls,observation}=this
     if(promenade.active)return
-    walk.enter(true)
+    this.interactions.reset()
     nav.clear()
     this.previousCamera=cam.mode
     cam.mode=0
@@ -452,7 +459,7 @@ class Langeais {
   travel(p){
     if(!p)return
     this.takeWheel()
-    this.walk.enter(true)
+    this.interactions.reset()
     if(!this.nav.travel(p))return
     this.visit(p)
     this.stage.optics.taa?.reset()
@@ -552,6 +559,7 @@ class Langeais {
         stage.resize();stage.woodland.lastX=Infinity;this.saveSettings();return
       }
     }
+    if(k==='photo'&&this.visits.active){this.notify('Photo mode is available outside');return}
     if(['pause','map','photo','controls'].includes(k)){this.change(k);return}
     if(k==='evening'){
       this.residents.market?.set(false)
@@ -575,28 +583,18 @@ class Langeais {
     }
     if(state!=='play')return
     if(this.promenade.active&&['reset','camera','walk','cancel'].includes(k))this.takeWheel()
-    if(k==='lights'){this.lightSwitch=!car.lights;this.notify(this.lightSwitch?'Headlights on':'Headlights off')}
     if(k==='hud'||k==='gps'){settings[k]=!settings[k];this.saveSettings()}
-    if(k==='reset'){
-      if(walk.active)walk.enter(true)
-      else car.reset()
-    }
+    if(!this.promenade.active&&this.interactions.action(k,source))return
+    if(k==='lights'){this.lightSwitch=!car.lights;this.notify(this.lightSwitch?'Headlights on':'Headlights off')}
     if(k==='camera'){
       if(walk.active){walk.first=!walk.first;walk.pitch=walk.first?.04:.16}
       else {
         const view=cam.next()
-        this.notify(player==='clio'&&cam.mode===2&&!controls.gamepad&&!matchMedia('(pointer:coarse)').matches
-          ? view+' · Hold I to look down':view)
+        this.notify(cam.mode===2&&!controls.gamepad&&!matchMedia('(pointer:coarse)').matches
+          ? view+' · Hold I and click a switch':view)
       }
     }
-    if(k==='walk'){
-      if(walk.active)walk.enter()
-      else if(walk.exit()){
-        car.park()
-        this.controls.stopRumble()
-      }
-    }
-    if(k==='cancel'&&source!=='pad'&&nav.route){nav.clear();this.notify('GPS cleared')}
+    if(k==='cancel'&&source!=='pad'&&(nav.route||nav.footGoal)){nav.clear();this.notify('GPS cleared')}
   }
   loop(now){
     const raw=Math.max(.00001,(now-this.last)*.001);this.last=now
@@ -621,8 +619,7 @@ class Langeais {
       while(this.acc>=STEP){
         this.rail.step(this.playTime)
         this.traffic.step(this.car,this.stage.wetness,this.settings.traffic)
-        if(this.walk.active)this.walk.step(input,this.traffic.near)
-        else{
+        if(!this.interactions.step(STEP,input)){
           const command=ride.active?ride.drive(this.stage.wetness,this.traffic.near):input
           this.car.step(command,this.stage.wetness,this.traffic.near)
           if(ride.active&&ride.over)this.takeWheel()
@@ -646,8 +643,16 @@ class Langeais {
     const adaptive=driving&&this.settings.quality==='high'
     this.stage.fastDrive=adaptive&&this.resolution.fast
     this.stage.optics.sceneScale=adaptive?this.resolution.scale:1
-    this.arrange(dt,input,preview)
-    this.stage.draw();this.frame++
+    if(this.visits.active){
+      const sim=this.state==='play'?dt:0
+      if(this.evening.active)this.evening.step(this.weather,sim)
+      this.stage.advanceWeather(sim,this.weather)
+      this.visits.draw(sim)
+    }else{
+      this.arrange(dt,input,preview)
+      this.stage.draw()
+    }
+    this.frame++
     this.sound?.update(this,dt)
     this.ui.draw(dt)
   }
@@ -669,12 +674,13 @@ class Langeais {
     const cut=this.promenade.active?this.promenade.cut:(live&&!walk.active&&cam.snap)
     if(this.promenade.active&&live)this.promenade.select(pose,traffic.near,cam)
     car.cockpit=(live||state==='photo'&&observation.still.locked)&&!walk.active&&cam.mode===2
-    car.lights=this.lightSwitch??(stage.hour>.24||stage.rain>.48)
+    car.lights=this.lightSwitch??(car.ignition&&(stage.hour>.24||stage.rain>.48))
     car.rain=stage.rain;car.night=stage.hour
     model.update(car,sim,summerMinute(stage.daylight.utc))
+    this.cockpit.update(sim)
     model.ground(this.net)
-    if(walk.active)walk.draw(sim,live||state==='pause')
     cam.dynamic=this.settings.motion
+    if(walk.active)this.interactions.draw(sim,live||state==='pause')
     stage.optics.driveFov=null
     if(title)cam.beauty(model,this.sceneTime)
     else if(state==='photo')observation.photo(dt,input)
@@ -711,7 +717,7 @@ class Langeais {
     this.residents.market?.set(false)
     this.takeWheel()
     this.hold=true
-    this.walk.enter(true);this.nav.clear();this.cam.mode=0;this.cam.reset()
+    this.interactions.reset();this.nav.clear();this.cam.mode=0;this.cam.reset()
     this.car.place(this.net.getStart())
     this.started=true
     const {stage,weather}=this
@@ -734,7 +740,7 @@ class Langeais {
     this.tourShot=name
     if(name.includes('cockpit'))this.cam.mode=2
     if(name.includes('hood'))this.cam.mode=1
-    if(name.includes('walk'))this.walk.exit()
+    if(name.includes('walk')&&this.walk.exit())this.cabin.ignite(false)
     if(name.includes('photo'))this.change('photo')
     if(['map','pause','controls'].includes(name))this.change(name)
     if(name.includes('gps'))this.nav.go(this.nav.places[0])

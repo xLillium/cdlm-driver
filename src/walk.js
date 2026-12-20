@@ -9,9 +9,16 @@ import {SundayMarket} from './market.js'
 import {LoireStop,riverside} from './escale.js'
 import {accessories,holdItem,terraceOpen} from './errand-props.js'
 import {STEP} from './driving.js'
+import {Footwork} from './footwork.js'
+import {doorSpecs} from './vehicle_doors.js'
 import {angle,bearing,clamp,damp,dist,mix,project,random,track} from './math.js'
 
 const base=new Vector3(),view=new Vector3()
+const walkerRadius=.276
+// Local X, forward distance. Animated boarding leaves room for the door
+// to swing past the driver's knees, so use only its rearward landing.
+export const driverStepZ=car=>car.id==='clio'?.48:.74
+const exits=[[-1.42,.12],[1.42,.12],[-1.42,-.8],[1.42,-.8],[0,-3.05]]
 function normalContact(x,z,r,net,y,out={}){
   for(const s of net.walls.at(x,z)){
     if(s.feature.top!=null&&(s.feature.top<y+.08||s.feature.base>y+1.68))continue
@@ -40,6 +47,37 @@ function separation(p,car,r=1.19){
     p.x+=n*(r-d)/d;p.z+=m*(r-d)/d
   }
 }
+// Boarding owns the driver's door until it latches. The passenger door can
+// stay open after the driver gets out. Leave the space on either side of
+// the moving panel walkable, including the space behind the latch.
+function passengerContact(p,walk,bodyClearance){
+  const {car}=walk,spec=doorSpecs[car.id]
+  if(!spec||p.y+.08>car.y+spec.top||p.y+1.68<car.y+.20)return
+  const dx=p.x-car.x,dz=p.z-car.z
+  if(dx*dx+dz*dz>7)return
+  const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
+  const x=dx*c-dz*s,z=dx*s+dz*c
+  if(x<=0)return
+  // The door card and the outer skin rotate together around the hinge.
+  // Use their midpoint and include half their thickness in the capsule.
+  const angle=spec.angle*clamp(car.passengerDoorOpen,0,1)
+  const a=Math.sin(angle),b=Math.cos(angle)
+  const half=(spec.handle[0]-spec.pull[0])*.5
+  const offset=spec.handle[0]-half-spec.hingeX,length=spec.rear-spec.hingeZ
+  const u=length*a+offset*b,v=length*b-offset*a
+  const t=clamp(((x-spec.hingeX)*u+(z-spec.hingeZ)*v)/(u*u+v*v),0,1)
+  const nx=x-spec.hingeX-t*u,nz=z-spec.hingeZ-t*v
+  const radius=walkerRadius+half,d=Math.hypot(nx,nz)
+  if(d>=radius-1e-8)return
+  // At the acute angle between sill and door, a normal push may cross
+  // the sill. Keep the last clear position instead of popping through it.
+  const push=d>.00001?radius/d-1:radius/Math.hypot(u,v)
+  const px=x+(d>.00001?nx:v)*push,pz=z+(d>.00001?nz:-u)*push
+  if(px<bodyClearance){p.x=walk.x;p.z=walk.z;return}
+  const nextX=car.x+c*px+s*pz,nextZ=car.z-s*px+c*pz
+  normalContact(nextX,nextZ,walkerRadius,walk.net,p.y,p)
+  if(Math.abs(p.x-nextX)+Math.abs(p.z-nextZ)>.0001){p.x=walk.x;p.z=walk.z}
+}
 function footHeight(net,f,p,s,c){
   return clamp(net.height(p.x+f.x*c+f.z*s,p.z+f.z*c-f.x*s,p.y)-p.y,-.21,.21)
 }
@@ -54,6 +92,9 @@ export class Walk {
   surface={}
   pose={}
   roadHit={}
+  gait=new Footwork()
+  pace=0
+  effort=0
   constructor(stage,net,figure,car,rig,notify){
     this.stage=stage;this.net=net;this.figure=figure;this.car=car
     this.rig=rig;this.notify=notify
@@ -61,11 +102,16 @@ export class Walk {
     figure.root.visible=false
     this.active=false;this.first=false;this.pitch=.16
   }
-  exit(){
+  stop(){
+    this.speed=this.turn=this.pace=this.effort=0
+    this.reversing=false
+    this.gait.reset()
+  }
+  exit(driverOnly=false){
     const d=this.car
     if(Math.abs(d.speed)>.75){this.notify('Stop to get out');return false}
     const s=Math.sin(d.yaw),c=Math.cos(d.yaw)
-    for(const [side,ahead] of [[-1.42,.12],[1.42,.12],[-1.42,-.8],[1.42,-.8],[0,-3.05]]){
+    for(const [side,ahead] of driverOnly?[[-1.42,-driverStepZ(d)]]:exits){
       const x=d.x+side*c-ahead*s,z=d.z-side*s-ahead*c
       const q=this.net.sample(x,z,d.y,this.surface)
       const adjusted=normalContact(x,z,.31,this.net,q.y,this.contact)
@@ -73,7 +119,7 @@ export class Walk {
       this.active=true;d.parked=true
       d.speed=d.v=d.omega=0;d.throttle=d.hand=d.steer=d.brake=d.pedalBrake=d.clutch=d.shiftDir=0;d.rpm=0
       this.x=x;this.z=z;this.y=q.y;this.yaw=this.heading=d.yaw;this.viewY=this.y
-      this.speed=this.turn=0;this.road=q.road&&Object.assign(this.roadHit,q.road);this.phase=0;this.first=false;this.pitch=.16
+      this.stop();this.road=q.road&&Object.assign(this.roadHit,q.road);this.phase=0;this.first=false;this.pitch=.16
       this.figure.root.visible=true;this.rig.reset()
       return true
     }
@@ -98,15 +144,32 @@ export class Walk {
     this.heading=angle(this.heading+dt*(input.lookX*2.83+(!input.analog?sideways*2.34:0)))
     this.pitch=clamp(this.pitch+input.lookY*dt*1.9,-.82,1.18)
     const axis=input.analog?sideways:0
-    const velocity=clamp(Math.hypot(longitudinal,axis),0,1)*(input.run?4.65:1.75)
-    const theta=this.heading+Math.atan2(axis,longitudinal)
-    this.speed=damp(this.speed,velocity,velocity>this.speed?9:16,dt)
-    this.turn=angle((velocity>.09?theta:this.heading)-this.yaw)*12
+    // Keep the driver's chest facing the road when backing away from the
+    // car. At a reversal the planted leg absorbs the old momentum first.
+    // Hysteresis keeps a thumbstick near the backward diagonal from
+    // repeatedly changing the leading foot and requesting half-turns.
+    const reverse=this.reversing=longitudinal<-(this.reversing?.38:.62)*Math.abs(axis)
+    const intent=clamp(Math.hypot(longitudinal,axis),0,1)
+    const offset=reverse?Math.atan2(-axis,-longitudinal):Math.atan2(axis,longitudinal)
+    const error=angle(this.heading+(intent>.04?offset:0)-this.yaw)
+    this.turn=damp(this.turn,clamp(12*error,-4.8,4.8),39,dt)
     this.yaw=angle(this.yaw+this.turn*dt)
-    let x=this.x-Math.sin(this.yaw)*this.speed*dt,z=this.z-Math.cos(this.yaw)*this.speed*dt
-    const p=normalContact(x,z,.276,this.net,this.y,this.contact)
+    const limit=reverse?(input.run?-1.84:-1.14):(input.run?4.65:1.75)
+    const desired=limit*intent*clamp(1.15*Math.cos(error),0,1)
+    // Keep effort separate from distance so a glancing hit can slide along
+    // a wall. Release pressure immediately when the control is released.
+    if(desired*this.effort<=0||Math.abs(desired)<Math.abs(this.effort))this.effort=this.pace
+    const braking=this.effort*(desired-this.effort)<0
+    const change=damp(this.effort,desired,braking?17:10,dt)-this.effort
+    const maxChange=(braking?17:11)*dt
+    this.effort+=clamp(change,-maxChange,maxChange)
+    if(!intent&&Math.abs(this.effort)<.006)this.effort=0
+    const startX=this.x,startZ=this.z
+    let x=this.x-Math.sin(this.yaw)*this.effort*dt,z=this.z-Math.cos(this.yaw)*this.effort*dt
+    const bodyClearance=this.car.id==='clio'?1.08:1.245
+    const p=normalContact(x,z,walkerRadius,this.net,this.y,this.contact)
     p.y=this.y
-    separation(p,this.car,this.car.id==='clio'?1.08:1.245)
+    separation(p,this.car,bodyClearance)
     for(const vehicle of near)if(vehicle.active)separation(p,vehicle,1.25)
     // Give people space on foot. Slide along the outside of their stance
     // and re-check the nearest wall before accepting the step.
@@ -117,20 +180,30 @@ export class Walk {
         const d2=dx*dx+dz*dz
         if(d2>=.25||d2<.000001||Math.abs(p.y-a.y)>1.65)continue
         const k=.5/Math.sqrt(d2)-1
-        normalContact(p.x+dx*k,p.z+dz*k,.276,this.net,this.y,p)
+        normalContact(p.x+dx*k,p.z+dz*k,walkerRadius,this.net,this.y,p)
       }
     }
+    if(this.car.passengerDoorOpen>0)passengerContact(p,this,bodyClearance)
     const [x0,z0,x1,z1]=this.net.map.bounds
     x=clamp(p.x,x0,x1);z=clamp(p.z,z0,z1)
     const q=this.net.sample(x,z,this.y,this.surface)
     if(!q.wet&&Math.abs(q.y-this.y)<.45){
       this.x=x;this.z=z;this.y=q.y;this.road=q.road&&Object.assign(this.roadHit,q.road)
-    }else this.speed*=.65
-    this.viewY=damp(this.viewY,this.y,18,dt)
+    }
+    // Drive the gait with the distance actually travelled. Pushing against
+    // a wall must not keep the legs running or play repeated footfalls.
+    this.speed=Math.min(Math.abs(this.effort),Math.hypot(this.x-startX,this.z-startZ)/dt)
+    this.pace=Math.sign(this.effort)*this.speed
+    this.gait.step(this,dt)
+    this.viewY=damp(this.viewY,this.y,13,dt)
   }
   draw(dt,moveCamera=true){
     const {rig,figure,stage}=this
-    const pose=footHeights(this.net,figure,this,this.pose)
+    if(!this.gait.ready)this.gait.step(this,0)
+    const pose=this.pose
+    pose.gait=this.gait
+    pose.groundL=this.gait.left.ground
+    pose.groundR=this.gait.right.ground
     figure.root.visible=!this.first||!moveCamera
     figure.root.position.set(this.x,this.y+.008,this.z)
     figure.root.rotation.y=this.yaw
@@ -139,7 +212,8 @@ export class Walk {
     if(!moveCamera)return
     const cam=stage.camera,yaw=this.heading
     if(this.first){
-      cam.position.set(this.x,this.viewY+1.66+.013*Math.sin(figure.phase*Math.PI*4)*Math.min(1,this.speed),this.z)
+      const rise=rig.dynamic===false?0:this.gait.rise
+      cam.position.set(this.x,this.viewY+1.66+rise,this.z)
       cam.rotation.set(-this.pitch,yaw,0,'YXZ')
       cam.near=.04;cam.fov=71
     }else{
@@ -198,13 +272,13 @@ export class Residents {
   }
   districtLife(car,traffic,goods){
     const {stage,net}=this
+    const material=new MeshStandardMaterial({vertexColors:true,roughness:.76})
+    this.escale=new LoireStop(net,stage,material,propShapes(goods[1]))
     if(stage.backend!=='WebGPU'){
       if(traffic.crosswalk)traffic.crosswalk.ready=false
       return
     }
-    const material=new MeshStandardMaterial({vertexColors:true,roughness:.76})
     const parts=propShapes(goods[0])
-    this.escale=new LoireStop(net,stage,material,propShapes(goods[1]))
     this.market=new SundayMarket(net,stage,material,parts)
     this.env={car,near:traffic.near,night:false,dusk:false,market:false,rain:0}
     this.tennis=new Tennis(net)
@@ -218,7 +292,7 @@ export class Residents {
     this.stage=stage;this.net=net;this.player=player
     this.routes=[];this.pool=[];this.live=new Map()
     this.guests=(net.map.terraces?.seats??[]).map(seat=>({seat,actor:null}))
-    if(stage.backend==='WebGPU')riverside(net,this.guests)
+    riverside(net,this.guests)
     const rand=random(8354)
     for(const way of net.map.ways){
       if(!way.route||way.private||way.ring||way.kind==='service'||way.kind==='primary')continue
@@ -278,15 +352,13 @@ export class Residents {
     // export. Keep the same clothes and face when a guest re-enters view.
     const {patrons,candidates,scores,stride}=this
     const {env,stage}=this
+    this.escale?.update(t,stage)
+    for(const row of this.guests)row.active=terraceOpen(row.seat.seed,stage.hour>.62,stage.rain)
     if(env){
       env.rain=stage.rain
       env.night=stage.hour>.62
       env.dusk=stage.dusk>.44
       env.market=this.market.active
-      this.escale.update(t,stage)
-      for(const row of this.guests){
-        row.active=terraceOpen(row.seat.seed,env.night,env.rain)
-      }
       if(traffic)schedule(this.visits,focus,dt,env)
       const tennis=this.tennis
       // Allow for the fenced half-diagonal. Keep both players, the ball

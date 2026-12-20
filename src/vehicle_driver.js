@@ -82,8 +82,8 @@ function armSolver(driver, side, base, rotor, radius, free) {
   const upper = driver.getObjectByName('Upper' + suffix)
   const fore = driver.getObjectByName('Fore' + suffix)
   const glove = driver.getObjectByName('Grip' + suffix)
-  // The Chipie's right hand moves between three pivots. Solve it in the
-  // sprung body frame so countersteer cannot drag it off a console control.
+  // Solve the right hand in the sprung frame so countersteer cannot
+  // drag it off the shift lever, parking brake or dashboard.
   if (free) base.parent.add(glove)
   else rotor.add(glove)
   const gripAngle = .012 * side
@@ -189,10 +189,22 @@ export function cockpitRig(body, native, prototype, spec, resources) {
   const original = native.getObjectByName('Handwheel')
   const axis = new V(1, spec.tilt, 0).normalize()
   if (spec.id === 'rive') riveDetails(rotor, resources)
-  const links = [-1, 1].map(side => armSolver(driver, side, base, rotor, spec.radius, side > 0 && spec.id === 'clio'))
+  const links = [-1, 1].map(side => armSolver(driver, side, base, rotor, spec.radius, side > 0))
+  let busy = false
   return {
     driver, head, links, rotor, original, base,
+    // Called after the normal pose. The left arm stays on the rotating
+    // rim even while leaning forward. Give the mechanical controls priority.
+    touch(hand) {
+      if (busy || !driver.visible) return false
+      driver.position.z = spec.seat[2] - hand.reach * hand.lean
+      links[0].solve()
+      links[1].solve(hand)
+      return true
+    },
     update(state, hand) {
+      busy = hand?.reach > 0
+      driver.position.z = spec.seat[2]
       // A quick rack keeps the palms on the leather even at full road lock.
       const turn = 1.74 * Math.tanh(3.43 * state.steer) + state.rimKick
       original.quaternion.setFromAxisAngle(axis, turn)

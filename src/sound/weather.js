@@ -47,24 +47,27 @@ export class Weather {
     this.life = new Countryside(rate)
     this.air = new AirGain(rate)
     this.pole = pole(3.21, rate)
-    this.rain = this.cabin = this.night = this.cover = this.canopy = 0
+    this.rain = this.cabin = this.gap = this.night = this.cover = this.canopy = 0
   }
   set(frame) {
     this.target = frame
     this.air.set(frame)
   }
   render(left, right) {
-    const {rain, cabin, night, cover, canopy} = this.target
+    const {rain, cabin, gap = 0, night, cover, canopy} = this.target
     for (let i = 0; i < left.length; i++) {
       this.rain += this.pole * (rain - this.rain)
       this.cabin += this.pole * (cabin - this.cabin)
+      this.gap += this.pole * (gap - this.gap)
       this.night += this.pole * (night - this.night)
       this.cover += this.pole * (cover - this.cover)
       this.canopy += this.pole * (canopy - this.canopy)
       const gain = this.air.tick()
       this.life.tick(this.rain, this.cabin, this.night, this.cover, this.canopy, gain)
-      left[i] = this.l.tick(this.rain, this.cabin, this.night, this.cover, this.canopy, gain) + this.life.l
-      right[i] = this.r.tick(this.rain, this.cabin, this.night, this.cover, this.canopy, gain) + this.life.r
+      // The road-side rain wash enters first at the open window. Blend a
+      // little of each aperture into the other ear across the cabin.
+      left[i] = this.l.tick(this.rain, this.cabin - .22 * this.gap, this.night, this.cover, this.canopy, gain) + this.life.l
+      right[i] = this.r.tick(this.rain, this.cabin + .48 * this.gap, this.night, this.cover, this.canopy, gain) + this.life.r
     }
   }
 }

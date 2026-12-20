@@ -1,5 +1,33 @@
 import * as T from 'three/webgpu'
-import {Fn,attribute,uniformArray,positionLocal,normalLocal,tangentLocal,vec4,mat3,vec3} from 'three/tsl'
+import {Fn,attribute,uniformArray,positionLocal,normalLocal,tangentLocal,vec4,mat3,vec3,
+  positionGeometry,normalGeometry,materialRoughness,smoothstep,vec2,fwidth} from 'three/tsl'
+
+// CockpitActions mounts its moving switch panel after the stage has dressed
+// the vehicle. Keep the original legends and material colours live.
+export function dressSwitches(stage,body,clio,resources){
+  function attach({child}){
+    const shell=child.getObjectByName('Commutateurs')
+    if(!shell?.isMesh)return
+    body.removeEventListener('childadded',attach)
+    const m=stage.renderer.library.fromMaterial(shell.material)
+    if(!m)return
+    if(m!==shell.material)resources.push(m)
+    shell.material=m
+    // Measure proud faces along the tilted radio plate's normal. The GT's
+    // three round plungers and the Chipie's hazard key sit off that plate.
+    const p=positionGeometry
+    const main=clio?vec2(.77,-.35):vec2(.637,-.136)
+    const extra=clio?vec2(.791,-.355):vec2(.754,-.1485)
+    const separate=p.x.lessThan(clio?-.1:-.045)
+    const axis=clio?vec2(.525,.851):separate.select(vec2(.305,.952),vec2(.444,.896))
+    const depth=p.yz.sub(separate.select(extra,main)).dot(axis)
+    const face=smoothstep(.003,.011,depth).mul(smoothstep(.28,.85,normalGeometry.yz.dot(axis)))
+    const wipe=p.x.add(p.y.mul(.32)).mul(336)
+    const streak=wipe.sin().mul(smoothstep(.72,2.9,fwidth(wipe)).oneMinus())
+    m.roughnessNode=materialRoughness.sub(face.mul(streak.mul(.014).add(clio?.066:.044)))
+  }
+  body.addEventListener('childadded',attach)
+}
 
 // Leave the IK hierarchy and moving rim intact. A vertex belongs to just one
 // rigid pivot, so it only needs one transform index, with no blend weights.

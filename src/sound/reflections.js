@@ -116,7 +116,7 @@ export class StreetReflections {
     this.valley = zone(ctx, this.send, mix.master, 1, valleyResponse)
   }
   set(time, room, frame) {
-    const through = frame?.cabin ? .36 : 1
+    const through = 1 - .64 * (frame?.cabin ?? 0)
     fade(this.street, (frame?.street ?? room) * .32 * through, time, .069)
     fade(this.tunnel, (frame?.tunnel ?? 0) * .58 * through, time, .014)
     fade(this.valley, (frame?.valley ?? 1 - room) * .21 * through, time, .093)

@@ -36,34 +36,69 @@ function panes(model){
     ends.set(id,Math.min(ends.get(id)??Infinity,p.getX(i)))
   }
   const chart=new T.BufferAttribute(new Float32Array(3*p.count),3)
-  const point=new T.Vector3(),faces=[]
+  const point=new T.Vector3(),fixed=[],driver=[],passenger=[]
   const {cockpit,shift}=model.spec,eyeX=cockpit[2]-shift
+  const regulator=glass.geometry.userData.doorSpec
+  // The GT has a short fixed quarter light on each side behind the cut.
+  // Keep the rear windscreen out of this three-pane optical pass.
+  const rear=!clio&&regulator?regulator.rear-shift+.001:0
   const pitch=Math.tan(.055)
   const halfWidth=clio ? .699 : .649,centre=clio ? -.13 : .205,belt=clio ? 1.085 : .96
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i),end=ends.get(root(i))
     if(end<-.8)chart.setXYZ(i,z,model.glass.station(x,y,z,point),0)
-    else if(end<0){
+    else if(end<rear){
       // Constant fore/aft X leans aft in projection as the lower glass
       // flares out. Unroll each side onto its vertical mid-height plane
-      // along rays from the nominal seat. Keep the chart fixed to the car
-      // when the driver looks around. The same U serves seeds and trails.
+      // along rays from the nominal seat. Keep U attached to the pane
+      // when looking around, lowering a window or swinging a door.
       const door=Math.sign(z)
       const scale=(door*halfWidth+cockpit[0])/(z+cockpit[0])
       const u=eyeX+(x-eyeX+(y-cockpit[1])*pitch)*scale
       chart.setXYZ(i,u-centre,(door>0?1.32:1.89)+(y-belt)*1.06,door)
     }
   }
-  for(let i=0;i<index.count;i++){
-    const j=index.getX(i)
-    if(ends.get(root(j))<0)faces.push(j)
+  for(let i=0;i<index.count;i+=3){
+    const j=index.getX(i),end=ends.get(root(j))
+    if(end>=rear)continue
+    const faces=end<-.8||end>=0?fixed:chart.getZ(j)>0?driver:passenger
+    faces.push(j,index.getX(i+1),index.getX(i+2))
   }
   const geometry=new T.BufferGeometry()
+  // Share the actual deformed surface, including its rotated normals.
+  // The exterior tint mesh is hidden from the cockpit but still moves.
   geometry.setAttribute('position',p)
   geometry.setAttribute('normal',n)
   geometry.setAttribute('glassChart',chart)
-  geometry.setIndex(faces)
-  return {geometry,glass}
+  geometry.setIndex(fixed.concat(driver,passenger))
+  const left=[...new Set(driver)],right=[...new Set(passenger)],fixedCount=fixed.length
+  let driverDrop=0,passengerDrop=0
+  function lower(ids,centre,amount){
+    // Sample the original material height. The runnels ride down with
+    // the glass instead of compressing into the space above the sill.
+    const drop=amount*regulator.drop
+    for(const i of ids)chart.setY(i,centre+(p.getY(i)+drop-belt)*1.06)
+    chart.needsUpdate=true
+  }
+  function windows(car){
+    if(!regulator)return
+    const l=car.windowOpen??0,r=car.passengerWindowOpen??0
+    if(l===driverDrop&&r===passengerDrop)return
+    if(l!==driverDrop)lower(left,1.32,l)
+    if(r!==passengerDrop)lower(right,1.89,r)
+    // Exclude the submerged surface completely at the lower end stop.
+    // A folded edge can otherwise still refract a thin band of pixels.
+    if((driverDrop===1)!==(l===1)||(passengerDrop===1)!==(r===1)){
+      const indices=geometry.index
+      let count=fixedCount
+      if(l!==1){indices.array.set(driver,count);count+=driver.length}
+      if(r!==1){indices.array.set(passenger,count);count+=passenger.length}
+      indices.needsUpdate=true
+      geometry.setDrawRange(0,count)
+    }
+    driverDrop=l;passengerDrop=r
+  }
+  return {geometry,glass,windows}
 }
 
 // Trace the projected silhouette of every rubber cross-section onto the
@@ -305,10 +340,13 @@ function drained(p){
 // A point on a filament stops moving as soon as the head passes it.
 // Resolve both blade crossings once, from the rounded chart coordinates
 // actually stored in the trail. Phase and speed remain live on every tick.
-function crossingAge(a,b,p,frequency){
+function crossingAge(a,b,p,frequency,previousRest){
   if(a>.5||!frequency)return Infinity
-  return Math.min(p>=a?p-a:p-a+1,p>=b?p-b:p-b+1,
-    p+a>=1?p+a-1:p+a,p+b>=1?p+b-1:p+b)/frequency
+  const elapsed=Math.min(p>=a?p-a:p-a+1,p>=b?p-b:p-b+1,
+    p+a>=1?p+a-1:p+a,p+b>=1?p+b-1:p+b)
+  // Until the first pass reaches this point, the last real crossing
+  // predates the stop. Never erase a drop ahead of the restarting blade.
+  return elapsed/frequency+(elapsed>p?previousRest:0)
 }
 
 class Water {
@@ -331,7 +369,7 @@ class Water {
   wipeAge(x,y){
     if(y>=1||y<0||Math.abs(x)>=.7||!this.blades.frequency)return Infinity
     const i=2*(Math.floor((x/1.4+.5)*sweepWidth)+sweepWidth*Math.floor(y*sweepHeight))
-    return crossingAge(this.crossings[i],this.crossings[i+1],this.blades.phase,this.blades.frequency)
+    return crossingAge(this.crossings[i],this.crossings[i+1],this.blades.phase,this.blades.frequency,this.blades.previousRest)
   }
   leave(p,j,x,y){
     const t=p.tail,o=j*pointSize
@@ -500,7 +538,7 @@ class Water {
 
   deposit(field){
     field.clear()
-    const {swept,phase,frequency}=this.blades
+    const {swept,phase,frequency,previousRest}=this.blades
     for(const p of this.drops){
       if(p.delay>0)continue
       const fade=Math.min(1,p.age*23,(p.life-p.age)*3,this.amount*3)
@@ -510,7 +548,7 @@ class Water {
       const t=p.tail
       let index=pointSize*p.head
       for(let j=0;j<p.n;j++){
-        if(!p.door&&crossingAge(t[index+3],t[index+4],phase,frequency)<.055){p.n=j;break}
+        if(!p.door&&crossingAge(t[index+3],t[index+4],phase,frequency,previousRest)<.055){p.n=j;break}
         const u=t[index],v=t[index+1],taper=(1-j/trail)*t[index+2]
         field.mark((x+u)*.5,(y+v)*.5,(x-u)*.5,(y-v)*.5,r*taper,.59,fade*.9)
         x=u;y=v
@@ -599,7 +637,7 @@ fn glassScatter(p: vec2i, low: texture_2d<f32>,
 // outer angular field where the transmitted ray runs out of screen data.
 const glassLight=wgslFn(`
 fn glassLight(pixel: vec2f, pos: vec3f, normal: vec3f, axis: vec3f, q: vec3f,
-              focal: vec2f, storm: vec4f, wipe: vec4f,
+              focal: vec2f, storm: vec4f, wipe: vec4f, rest: vec2f,
               src: texture_2d<f32>, low: texture_2d<f32>, wide: texture_2d<f32>, tap: sampler,
               fine: texture_2d<f32>, repeatTap: sampler, runs: texture_2d<f32>,
               crossing: texture_2d<f32>) -> vec4f {
@@ -634,7 +672,10 @@ fn glassLight(pixel: vec2f, pos: vec3f, normal: vec3f, axis: vec3f, q: vec3f,
     let t = textureLoad(crossing,vec2i(coord),0).rg;
     if (t.x<=.5) {
       let elapsed = fract(wipe.x + vec4f(-t,t));
-      let age = min(min(elapsed.x,elapsed.y),min(elapsed.z,elapsed.w))/wipe.y;
+      let since = min(min(elapsed.x,elapsed.y),min(elapsed.z,elapsed.w));
+      // Let the last pass refill progressively while parked. On restart
+      // include stationary time only for the yet untouched glass.
+      let age = since/wipe.y + rest.x + select(0.,rest.y,since>wipe.x);
       // Subtract only the sheltered part of this particular interval.
       let rainTime = age-clamp(age-wipe.w,0.,wipe.z);
       wet *= smoothstep(.039,.96,rainTime);
@@ -733,14 +774,15 @@ export class RainGlass {
   active=false
   constructor(model){
     this.blades=model.glass
-    const {geometry,glass}=panes(model)
-    this.geometry=geometry;this.glass=glass
+    const {geometry,glass,windows}=panes(model)
+    this.geometry=geometry;this.glass=glass;this.windows=windows
     const lines=contactLines(model,geometry)
     this.map=crossings(lines)
     this.water=new Water(this.map,lines,this.blades)
     this.field=runoff(lines)
     this.storm=uniform(new T.Vector4())
     this.wipe=uniform(new T.Vector4())
+    this.rest=uniform(new T.Vector2())
   }
   reset(wetCockpit){
     this.active=false
@@ -758,6 +800,7 @@ export class RainGlass {
       return
     }
     const {water,blades}=this
+    this.windows(car)
     if(!this.ready||dt>0){
       const air=Math.sign(car.speed)*Math.min(1.38,(car.speed/22)**2)
       const rain=stage.rain**.76*(.79+.21*stage.wetness)
@@ -766,7 +809,8 @@ export class RainGlass {
       else water.advance(dt,rain,air,covered)
       this.ready=true
       water.deposit(this.field)
-      this.wipe.value.set(blades.phase,blades.frequency,water.cover,water.open)
+      this.wipe.value.set(blades.phase,blades.filmRate,water.cover,water.open)
+      this.rest.value.set(blades.rest,blades.previousRest)
       this.storm.value.set(water.amount,stage.hour,water.clock,Math.min(1,stage.rain*7))
     }
   }
@@ -795,13 +839,14 @@ export class RainGlass {
     const chart=attribute('glassChart','vec3')
     const local=view.mul(vec4(positionGeometry,1))
     const normal=view.mul(vec4(normalGeometry,0)).xyz
-    const axis=chart.z.abs().greaterThan(.5).select(view.element(0).xyz,view.element(2).xyz)
+    const sideAxis=view.element(1).xyz.cross(normal).mul(chart.z)
+    const axis=chart.z.abs().greaterThan(.5).select(sideAxis,view.element(2).xyz)
     const optical=new T.NodeMaterial()
     optical.side=T.DoubleSide
     optical.depthWrite=optical.depthTest=false
     optical.vertexNode=projection.mul(local)
     optical.fragmentNode=glassLight(screenCoordinate.xy,varying(local.xyz),varying(normal).normalize(),
-      varying(axis),chart,focal,this.storm,this.wipe,source,texture(low),texture(wide),tap,fine,sampler(fine),runs,texture(this.map))
+      varying(axis),chart,focal,this.storm,this.wipe,this.rest,source,texture(low),texture(wide),tap,fine,sampler(fine),runs,texture(this.map))
     const windows=new T.Mesh(this.geometry,optical)
     windows.frustumCulled=false
     windows.renderOrder=1
