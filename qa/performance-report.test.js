@@ -49,6 +49,12 @@ test('drive medians weight runs equally and pooled intervals retain the hitch',(
   assert.equal(pooled.fps,53.57)
   assert.equal(pooled.withinBudgetPct,66.67)
   assert.equal(pooled.callbackOverBudgetPct,16.67)
+  assert.equal(pooled.cpu99Ms,62)
+  assert.equal(pooled.cpuWorstMs,62)
+  assert.equal(pooled.cpuOverTwo,1)
+  assert.deepEqual(runs[1].longestGap,{ms:70,frame:5,metres:0,previousCpuMs:62})
+  assert.deepEqual(runs[1].slowestCallback,{cpuMs:62,frame:4,metres:0,nextGapMs:70})
+  assert.equal(runs[0].longestGap.previousCpuMs,null)
   assert.equal(pooled.over50,1)
   assert.equal(pooled.p95Ms,70)
   assert.equal(pooled.nativePct,83.33)
@@ -61,6 +67,7 @@ test('one-second windows include the boundary frame and never join partial drive
   assert.deepEqual(runs[0].cadence,{seconds:1,atLeast120:1})
   assert.deepEqual(runs[1].cadence,{seconds:1,atLeast120:0})
   assert.deepEqual(pooled.cadence,{seconds:2,atLeast120:1})
+  assert.equal(runs[1].longestGap.previousCpuMs,null)
 })
 
 test('incomplete or profiled drives cannot enter a timing comparison',()=>{

@@ -42,10 +42,26 @@ function summary(records){
     over33:ms.filter(x=>x>1000/30).length,over50:ms.filter(x=>x>50).length,
     withinBudgetPct:round(100*(1-late/ms.length)),overTwoPct:round(100*overTwo/ms.length),
     p95Ms:percentile(ms,.95),p99Ms:percentile(ms,.99),worstMs:ms.at(-1),
-    cpu50Ms:median(cpu),cpu95Ms:percentile(cpu,.95),
+    cpu50Ms:median(cpu),cpu95Ms:percentile(cpu,.95),cpu99Ms:percentile(cpu,.99),
+    cpuWorstMs:cpu.at(-1),cpuOverTwo:cpu.filter(x=>x>budget*2).length,
     callbackOverBudgetPct:round(100*cpu.filter(x=>x>budget).length/cpu.length),
     avgTriangles:Math.round(mean(records.map(r=>r[5]))),avgDraws:Math.round(mean(records.map(r=>r[4]))),
     nativePct:round(100*records.filter(r=>r[19]===1).length/ms.length)
+  }
+}
+// A row's RAF interval ends *before* that row's callback runs. Report
+// the neighbours within this drive only. A long gap alone cannot tell
+// us whether submission, the GPU or the browser delayed the next tick.
+function extremes(records){
+  let gap=0,slow=0
+  for(let i=1;i<records.length;i++){
+    if(records[i][0]>records[gap][0])gap=i
+    if(records[i][1]>records[slow][1])slow=i
+  }
+  const interval=records[gap],callback=records[slow]
+  return {
+    longestGap:{ms:interval[0],metres:interval[2],frame:interval[6],previousCpuMs:records[gap-1]?.[1]??null},
+    slowestCallback:{cpuMs:callback[1],metres:callback[2],frame:callback[6],nextGapMs:records[slow+1]?.[0]??null}
   }
 }
 let settings
@@ -64,14 +80,14 @@ for(const dir of dirs){
   const conditions={browser,params,graphics:end.graphics,output,config}
   settings??=conditions
   assert.deepEqual(conditions,settings,'Run with matching browser, route, graphics and resolution')
-  for(const [i,name] of [[0,'ms'],[1,'cpu'],[4,'draws'],[5,'triangles'],[6,'frame'],[19,'sceneScale']])
+  for(const [i,name] of [[0,'ms'],[1,'cpu'],[2,'metres'],[4,'draws'],[5,'triangles'],[6,'frame'],[19,'sceneScale']])
     assert.equal(fields[i],name)
   for(const row of records){
     assert.ok(row[0]>0&&row[1]>=0&&row[19]>0)
     all.push(row)
   }
   assert.ok(records.every((r,i)=>!i||r[6]===records[i-1][6]+1),'Missing frames')
-  runs.push({...summary(records),cadence:cadence(records)})
+  runs.push({...summary(records),cadence:cadence(records),...extremes(records)})
 }
 const report={settings,medianFps:median(runs.map(r=>r.fps)),pooled:summary(all),runs}
 report.pooled.cadence={
