@@ -197,6 +197,10 @@ class PortraitLight extends T.PhysicalLightingModel {
     this.lut = lut
     this.surface = surface
   }
+  sunlit(lit) {
+    const { skin, hair } = this.surface
+    return lit.or(skin.greaterThan(0)).or(hair.greaterThan(0))
+  }
   direct(data, builder) {
     super.direct(data, builder)
     if (data.lightNode.light !== this.stage.sun) return

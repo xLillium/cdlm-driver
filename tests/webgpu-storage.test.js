@@ -1,6 +1,44 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {combineWrites,depthOrder,stableMaps,versionedGroups,volumeUploads} from '../src/render-storage.js'
+import {cacheViewKey,combineWrites,depthOrder,stableMaps,versionedGroups,volumeUploads} from '../src/render-storage.js'
+
+test('successive draws reuse a view key only inside the same renderer call, scene and lights',()=>{
+  let visits=0
+  const nodes={renderer:{info:{calls:1}},getCacheKey(){return ++visits}}
+  cacheViewKey(nodes)
+  const scene={},lights={}
+  assert.equal(nodes.getCacheKey(scene,lights),1)
+  assert.equal(nodes.getCacheKey(scene,lights),1)
+  nodes.renderer.info.calls++
+  assert.equal(nodes.getCacheKey(scene,lights),2)
+  assert.equal(nodes.getCacheKey(scene,{}),3)
+  assert.equal(nodes.getCacheKey({},lights),4)
+  assert.equal(nodes.getCacheKey(scene,lights),5)
+})
+
+test('shared view blocks advance once, read-only storage checks identity, version and disposal',()=>{
+  let full=0,local=0
+  const bindings={attributes:{disposeVersion:0},nodes:{updateGroup:()=>true},_update(){full++}}
+  stableMaps(bindings)
+  const shared={updateType:'render',shared:true,version:2}
+  const group={bindings:[{groupNode:shared},{groupNode:shared}]}
+  bindings._update(group);bindings._update(group)
+  shared.version++
+  bindings._update(group);bindings._update(group)
+  assert.equal(full,2)
+  const storage={isStorageBuffer:true,access:'readOnly',groupNode:{updateType:'object'},attribute:{version:0}}
+  const uniform={isUniformBuffer:true,update(){local++;return false},updateRanges:[]}
+  const mixed={bindings:[storage,uniform]}
+  bindings._update(mixed);bindings._update(mixed)
+  storage.attribute.version++
+  bindings._update(mixed)
+  storage.attribute={version:1}
+  bindings._update(mixed)
+  bindings.attributes.disposeVersion++
+  bindings._update(mixed);bindings._update(mixed)
+  assert.equal(full,6)
+  assert.equal(local,2)
+})
 
 test('one volume write respects subarray offsets and tightly packed 3D rows',()=>{
   const writes=[],other=[]

@@ -5,6 +5,24 @@ import {Node,NodeFrame,UniformNode,ReferenceNode} from 'three/webgpu'
 import {renderGroup} from 'three/tsl'
 import {SiteState,SiteUpdates,ViewFields,siteBindings} from '../src/site-bindings.js'
 
+test('a different street index with the same version requires a fresh upload',()=>{
+  const state=new SiteState(),mesh={geometry:new BoxGeometry(),material:new MeshStandardMaterial()}
+  assert.ok(!state.reusable(mesh))
+  assert.ok(state.reusable(mesh))
+  mesh.geometry.setIndex(mesh.geometry.index.clone())
+  assert.ok(!state.reusable(mesh))
+})
+
+test('full updates retain object callbacks and retry failed view updates after the first visit',()=>{
+  const frame=new NodeFrame(),calls=[]
+  const local=new UniformNode(1).onObjectUpdate(()=>{calls.push('local');return 2})
+  const camera=new Node().onRenderUpdate(f=>calls.push(f.renderId))
+  const retry=new Node().onRenderUpdate(()=>{calls.push('retry');return false})
+  const plan=new SiteUpdates([local,camera,retry],frame,null,false)
+  for(const id of [1,1,2,1]){frame.renderId=id;plan.apply(frame)}
+  assert.deepEqual(calls,['local',1,'retry','local','retry','local',2,'retry','local',1,'retry'])
+})
+
 test('fixed scenery can change draw ranges without replaying frame-independent uniforms',()=>{
   const state=new SiteState(),mesh=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial(),4)
   mesh.setColorAt(0,new Color())

@@ -311,10 +311,20 @@ function drainage(m,stage,{field,large,detail,grit},deck,up,joint=null,pocket=nu
     const shade=smoothstep(.08,.46,stage.lamps.diffuse.r).oneMinus().mul(stage.optics.night)
     absorption=absorption.mul(shade.mul(.13).oneMinus())
   }
-  m.colorNode=active.select(dry.mul(absorption.oneMinus()),dry)
+  // Evaluate the dry finish once, ahead of the branch. Both sides of a
+  // select would compile their own copy of its relief march and samples.
+  m.colorNode=Fn(()=>{
+    const result=vec3(dry).toVar()
+    If(active,()=>{result.mulAssign(absorption.oneMinus())})
+    return result
+  })()
   // Keep the GGX base broad even underneath the separate water interface.
   const satin=pool.mul(-.17).sub(rim.mul(.09)).add(joint?.54:.49).add(open.oneMinus().mul(.23))
-  m.roughnessNode=active.select(mix(rough,satin,wet.mul(up)).clamp(.27,1),rough)
+  m.roughnessNode=Fn(()=>{
+    const result=float(rough).toVar()
+    If(active,()=>{result.assign(mix(result,satin,wet.mul(up)).clamp(.27,1))})
+    return result
+  })()
   // A monotone coverage code survives MSAA resolves and bilinear sampling.
   // The first interval is damp substrate, the second is standing water.
   const pores=pocket?pocket.mul(.084).add(.274):float(.30)
@@ -345,6 +355,9 @@ class StreetLight extends T.PhysicalLightingModel {
     super()
     Object.assign(this,{sun,visibility,quartz,powder,matte})
   }
+  // The quartz flash is not tied to the terminator, and paving that carries
+  // it faces the sky anyway.
+  sunlit(lit){return this.quartz?null:lit}
   direct(data,builder){
     if(data.lightNode.light!==this.sun)return super.direct(data,builder)
     const lightColor=data.lightColor.mul(this.visibility)

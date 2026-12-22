@@ -51,7 +51,8 @@ fn giSeed(cell: vec2i, extent: vec2f, focal: vec2f, clip: vec2f, night: f32,
     let y = dot(response,vec3f(.2126,.7152,.0722));
     let gate = saturate((material.a-.82)/.18);
     let lamp = step(.766,material.a)*(1.0-step(.797,material.a));
-    let color = max(textureLoad(hdr,p,0).rgb,vec3f(0));
+    var color = vec3f(0);
+    if (gate+lamp > 0.) { color = max(textureLoad(hdr,p,0).rgb,vec3f(0)); }
     // Transport the excess over the low-frequency fill already supplied
     // by the survey. Only a small fraction of that fill can re-scatter.
     // A hue-preserving shoulder limits highlights *before* the reduction.
@@ -155,12 +156,11 @@ fn giHorizon(cell: vec2i, extent: vec2f, focal: vec2f, up: vec3f,
       let scale = f32(1u<<u32(level));
       let q = vec2i(p/scale);
       var source: vec4f;
-      var face: vec4f;
       switch level {
-        case 0: { source=textureLoad(l0,q,0); face=textureLoad(n0,q,0); }
-        case 1: { source=textureLoad(l1,q,0); face=textureLoad(n1,q,0); }
-        case 2: { source=textureLoad(l2,q,0); face=textureLoad(n2,q,0); }
-        default: { source=textureLoad(l3,q,0); face=textureLoad(n3,q,0); }
+        case 0: { source=textureLoad(l0,q,0); }
+        case 1: { source=textureLoad(l1,q,0); }
+        case 2: { source=textureLoad(l2,q,0); }
+        default: { source=textureLoad(l3,q,0); }
       }
       radius *= 1.57;
       let centre = (vec2f(q)+.5)*scale;
@@ -185,6 +185,15 @@ fn giHorizon(cell: vec2i, extent: vec2f, focal: vec2f, up: vec3f,
       let edge = smoothstep(0.0,.047,min(border.x/size.x,border.y/size.y));
       let area = f32(newlyVisible) * (2.0/32.0) * (2.0/f32(directions));
       let weight = area * ndl * edge * (1.0-smoothstep(21.0,38.0,distance));
+      // Coplanar and already hidden samples add nothing from here on.
+      if (weight <= 0.) { continue; }
+      var face: vec4f;
+      switch level {
+        case 0: { face=textureLoad(n0,q,0); }
+        case 1: { face=textureLoad(n1,q,0); }
+        case 2: { face=textureLoad(n2,q,0); }
+        default: { face=textureLoad(n3,q,0); }
+      }
       let emitting = smoothstep(.01,.43,dot(face.rgb*2.0-1.0,-L));
       let transfer = weight * emitting;
       incoming += source.rgb * transfer;
@@ -214,6 +223,7 @@ fn giScatter(cell: vec2i, extent: vec2f, night: f32, src: texture_2d<f32>,
              dst: texture_storage_2d<rgba16float, write>) -> void {
   if (any(cell*2 >= vec2i(extent))) { return; }
   let link = textureLoad(links,cell,0);
+  if (link.z == 0.) { textureStore(dst,cell,textureLoad(src,cell,0)); return; }
   let p = min(vec2i(link.xy),vec2i(extent-1.0)/2);
   let z = textureLoad(depth,p,0).a;
   let valid = 1.0-smoothstep(.008,.045,abs(z-link.w)/z);

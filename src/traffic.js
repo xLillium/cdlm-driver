@@ -1,4 +1,4 @@
-import {angle,clamp,damp,dist,random,track} from './math.js'
+import {angle,bearing,clamp,dist,mix,random,track} from './math.js'
 import {trafficFinish} from './vehicle_traffic.js'
 import {STEP} from './driving.js'
 import {approach,crossings,turnSignals,activeSignal} from './priority.js'
@@ -62,6 +62,33 @@ export function joinLane(route,at,points){
   return track(points,true)
 }
 
+// The edge route.at would choose: the first whose end reaches d. Cars look a
+// few metres either way, so walk from a known edge instead of searching.
+function edgeFrom(edges,i,d){
+  const last=edges.length-1
+  if(!(i>=0))i=0
+  else if(i>last)i=last
+  while(i>0&&d<=edges[i].start)i--
+  while(i<last&&edges[i].start+edges[i].len<d)i++
+  return i
+}
+function heightFrom(path,s,i){
+  const {edges,pts}=path,d=clamp(s,0,path.length),j=edgeFrom(edges,i,d),e=edges[j]
+  return mix(pts[j].y,pts[j+1].y,clamp((d-e.start)/e.len,0,1))
+}
+const YAW_BLEND=1-Math.exp(-STEP*14)
+// The arithmetic of route.at and of route.heightAt under both axles, from one
+// walk along the lane. A car keeps an edge for many steps, and its heading.
+export function followRoute(car){
+  const path=car.route,{edges,pts}=path,d=clamp(car.s,0,path.length)
+  const i=edgeFrom(edges,car.i,d),e=edges[i],p=pts[i],f=clamp((d-e.start)/e.len,0,1)
+  car.x=p.x+e.dx*f-e.dz*0/e.len;car.z=p.z+e.dz*f+e.dx*0/e.len
+  car.y=mix(p.y,pts[i+1].y,f);car.i=i
+  if(car.edge!==e){car.edge=e;car.heading=bearing(e.dx,e.dz)}
+  car.yaw+=angle(car.heading-car.yaw)*YAW_BLEND
+  car.pitch=Math.atan2(heightFrom(path,car.s+1.6,i)-heightFrom(path,car.s-1.6,i),3.2)
+}
+
 function followingSpeed(car,q,dx,dz,desired){
   if(q===car||Math.abs(q.x-car.x)>32||Math.abs(q.z-car.z)>32||Math.abs(q.y-car.y)>2.6)return desired
   const x=q.x-car.x,z=q.z-car.z
@@ -73,11 +100,18 @@ function followingSpeed(car,q,dx,dz,desired){
   return Math.min(desired,Math.max(0,speed+(along-6.1-car.speed*.64)*.96))
 }
 
+// The pose a car had before the latest step, for drawing between the two. A
+// spawn keeps the new one, so that nothing slides across the map.
+function keep(car){
+  const w=car.was??={}
+  w.x=car.x;w.y=car.y;w.z=car.z;w.yaw=car.yaw;w.pitch=car.pitch||0
+}
+
 export class Traffic {
   constructor(net,seed=37130){
     this.net=net
     this.rng=random(seed)
-    this.position={};this.ahead={};this.steering={}
+    this.position={}
     this.cars=[]
     this.near=[]
     this.routes=[]
@@ -99,10 +133,11 @@ export class Traffic {
       if(!manual&&dist(p,net.getStart())<90)return
       const shade=this.rng()
       const type=shade<.21?'van':shade<.48?'city':shade<.71?'estate':'traffic'
-      const row={...p,route,id:type,paint:type==='van'?0xe1e0d8:palette[Math.floor(this.rng()*palette.length)],
+      const row={...p,route,edge:null,heading:0,id:type,paint:type==='van'?0xe1e0d8:palette[Math.floor(this.rng()*palette.length)],
         active:true,accel:0,speed:9+this.rng()*4,steer:0,waiting:0,stop:0,brake:0,signal:0,blink:0,
         blinkOffset:(this.cars.length*.371)%1,obstacle:false,
         caution:.8+this.rng()*.19,hit(power){this.speed*=.42;this.stop=clamp(power*.12,.7,3.8)}}
+      keep(row)
       this.cars.push(row)
     }
     for(const route of this.routes){
@@ -113,6 +148,7 @@ export class Traffic {
     const reverse=this.routes[1]
     if(reverse){const n=reverse.nearest(-176,470);add(reverse,n.s,true)}
     this.crosswalk=new Crosswalk(net)
+    this.crosswalk.route.was={x:0,y:0,z:0,yaw:0,speed:0,look:0,live:false}
     this.observers=[null,...this.cars]
     this.frame=0
   }
@@ -167,6 +203,7 @@ export class Traffic {
       Object.assign(row,p)
       row.s=s;row.route=route;row.active=true
       row.stop=0;row.speed=7;row.waiting=0;row.brake=0;row.signal=0;row.blink=0
+      keep(row)
       return
     }
     row.active=false
@@ -191,6 +228,13 @@ export class Traffic {
     this.frame=0
   }
   step(player,wet=0,enabled=true){
+    // The pedestrian on the zebra walks on this clock too.
+    const walker=this.crosswalk.route
+    if(walker?.was){
+      const {pose,was}=walker
+      was.x=pose.x;was.y=pose.y;was.z=pose.z;was.yaw=pose.yaw;was.speed=pose.speed;was.look=pose.look
+      was.live=this.crosswalk.ready&&enabled&&this.crosswalk.route.active
+    }
     this.crosswalk.step(player,this.cars,enabled)
     if(!enabled){this.near.length=0;return}
     const tick=this.frame++%8===0
@@ -203,6 +247,7 @@ export class Traffic {
     for(let i=0;i<this.cars.length;i++){
       const car=this.cars[i]
       if(!car.active){if(tick)this.spawn(car,player);continue}
+      keep(car)
       const path=car.route
       if(car.s>path.length-4){
         this.continueRoute(car,player)
@@ -215,13 +260,15 @@ export class Traffic {
       }
       if(tick){
         const distance=dist(player,car)
-        const now=path.at(car.s,0,this.position,car.i),ahead=path.at(car.s+Math.max(9,car.speed*1.26),0,this.ahead)
-        const near=path.at(car.s+4.8,0,this.steering)
-        const turn=Math.abs(angle(ahead.yaw-now.yaw))
-        const vmax=clamp(now.way.limit/3.6,6,21)*car.caution*(1-.18*wet)
+        const {edges}=path,at=clamp(car.s,0,path.length),here=edgeFrom(edges,car.i,at)
+        const ahead=edges[edgeFrom(edges,here,clamp(car.s+Math.max(9,car.speed*1.26),0,path.length))]
+        const near=edges[edgeFrom(edges,here,clamp(car.s+4.8,0,path.length))]
+        const way=path.pts[here].way,yaw=bearing(edges[here].dx,edges[here].dz)
+        const turn=Math.abs(angle(bearing(ahead.dx,ahead.dz)-yaw))
+        const vmax=clamp(way.limit/3.6,6,21)*car.caution*(1-.18*wet)
         let desired=Math.min(vmax,Math.sqrt(4.5*Math.max(5,car.speed*1.1)/(turn+.02)))
-        if(now.way.ring)desired=Math.min(desired,5.8)
-        if(now.way.width<4.2)desired=Math.min(desired,8.2)
+        if(way.ring)desired=Math.min(desired,5.8)
+        if(way.width<4.2)desired=Math.min(desired,8.2)
         const dx=-Math.sin(car.yaw),dz=-Math.cos(car.yaw)
         desired=followingSpeed(car,player,dx,dz,desired)
         if(distance<55&&Math.abs(player.speed)<2.5){
@@ -240,7 +287,7 @@ export class Traffic {
         const held=car.speed<.75&&(desired<.45||car.stop>0)
         car.brake=car.accel<-.75||(car.brake>0&&car.accel<-.25)||held?1:0
         car.signal=path.turns?.length?activeSignal(path.turns,car.s,car.speed):0
-        car.steer=clamp(angle(near.yaw-now.yaw)*.57,-.6,.6)
+        car.steer=clamp(angle(bearing(near.dx,near.dz)-yaw)*.57,-.6,.6)
         if(distance<225)this.near[count++]=car
         if(car.waiting>25&&distance>245){this.spawn(car,player);continue}
       }
@@ -252,10 +299,7 @@ export class Traffic {
       car.speed=clamp(car.speed+car.accel*STEP,0,23)
       car.waiting=car.speed<.5?car.waiting+STEP:0
       car.s+=car.speed*STEP
-      const p=path.at(car.s,0,this.position,car.i)
-      car.x=p.x;car.z=p.z;car.y=p.y;car.i=p.i
-      car.yaw+=angle(p.yaw-car.yaw)*(1-Math.exp(-STEP*14))
-      car.pitch=Math.atan2(path.heightAt(car.s+1.6,p.i)-path.heightAt(car.s-1.6,p.i),3.2)
+      followRoute(car)
     }
     if(soon)this.prepareRoute(soon)
     if(tick)this.near.length=count
@@ -302,7 +346,8 @@ export class TrafficModels {
     // Keep the compiled rigs off the scene graph until they are occupied.
     for(const bin of Object.values(this.pools))for(const model of bin)model.root.removeFromParent()
   }
-  update(dt,player,traffic,extra=null){
+  // fraction is the share of the next step already due: 1 draws the latest.
+  update(dt,player,traffic,extra=null,fraction=1){
     const list=this.list
     let n=0
     for(const q of traffic.near)if(q.active&&dist(q,player)<195)list[n++]=q
@@ -323,8 +368,14 @@ export class TrafficModels {
         this.active.set(agent,model)
         if(model.root.parent!==world)world.add(model.root)
       }
-      model.root.position.set(agent.x,agent.y+.014,agent.z)
-      model.root.rotation.set(agent.pitch||0,agent.yaw,0,'YXZ')
+      const w=agent.was
+      if(w&&fraction<1){
+        model.root.position.set(mix(w.x,agent.x,fraction),mix(w.y,agent.y,fraction)+.014,mix(w.z,agent.z,fraction))
+        model.root.rotation.set(mix(w.pitch,agent.pitch||0,fraction),w.yaw+angle(agent.yaw-w.yaw)*fraction,0,'YXZ')
+      }else{
+        model.root.position.set(agent.x,agent.y+.014,agent.z)
+        model.root.rotation.set(agent.pitch||0,agent.yaw,0,'YXZ')
+      }
       agent.lights=this.stage.hour>.23||this.stage.rain>.42
       model.update(agent,dt)
     }

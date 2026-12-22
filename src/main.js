@@ -1,6 +1,10 @@
 import {steadyCockpit} from './vehicle_precision.js'
 import {vehicleDepth} from './vehicle-depth.js'
 import {siteBindings} from './site-bindings.js'
+import {drawReplay} from './draw-replay.js'
+import {sceneRoster} from './scene-roster.js'
+import {matrixRoster} from './matrix-roster.js'
+import {lightKeys} from './light-keys.js'
 import {instanceViews} from './instance-view.js'
 import {SoundStage} from './sound.js'
 import {readLevels} from './sound/mix.js'
@@ -13,6 +17,7 @@ import {GOLD} from './daylight.js'
 import {RoadNetwork} from './network.js'
 import {TreeSurvey} from './tree-survey.js'
 import {DEFAULT_CAR,Driver,STEP} from './driving.js'
+import {drawnChassis} from './chassis-feel.js'
 import {CameraRig} from './camera.js'
 import {Promenade} from './promenade.js'
 import {compressed,landSurvey,loadModel,worldMap} from './assets.js'
@@ -242,6 +247,10 @@ class Langeais {
     if(stage.backend==='WebGPU')await tick()
     await Promise.all([prepareDrive(stage,this.model,this.observation,progress),this.sound?.ready])
     if(!(options.has('qa')&&options.has('refresh')))stage.siteBindings=siteBindings(stage)
+    if(stage.siteBindings)stage.replay=drawReplay(stage)
+    stage.roster=sceneRoster(stage)
+    stage.matrices=matrixRoster(stage)
+    if(stage.backend==='WebGPU')stage.lightKeys=lightKeys(stage.renderer)
     if(stage.backend==='WebGPU')this.civilians.finishPreparation()
     progress(91,'Focusing the camera')
     // Chromium can defer the first presentation of the dial gradients
@@ -639,6 +648,7 @@ class Langeais {
     this.render(dt,input)
   }
   render(dt,input,preview=false){
+    const deadline=performance.now()+this.pacing.budget
     const driving=this.started&&(this.state==='play'||this.state==='pause')
     const adaptive=driving&&this.settings.quality==='high'
     this.stage.fastDrive=adaptive&&this.resolution.fast
@@ -647,7 +657,7 @@ class Langeais {
       const sim=this.state==='play'?dt:0
       if(this.evening.active)this.evening.step(this.weather,sim)
       this.stage.advanceWeather(sim,this.weather)
-      this.visits.draw(sim)
+      this.visits.draw(sim,this.acc/STEP)
     }else{
       this.arrange(dt,input,preview)
       this.stage.draw()
@@ -655,6 +665,8 @@ class Langeais {
     this.frame++
     this.sound?.update(this,dt)
     this.ui.draw(dt)
+    // The frame is on its way to the GPU. Plant the ground ahead now.
+    this.stage.woodland.cover?.prefetch(deadline)
   }
   arrange(dt,input,preview){
     const {stage,car,cam,walk,model,traffic,weather,observation,state}=this
@@ -668,30 +680,33 @@ class Langeais {
     if(this.cardActive&&!card)stage.resetTime(weather)
     this.cardActive=card
     if(card)this.cardLight.rain=weather.rain
-    const pose=title?(cam.portrait?this.portraitHero:this.hero):car.interpolate(this.acc/STEP,this.drivePose)
+    // Everything is drawn at one moment, between the last two steps.
+    const fraction=this.acc/STEP,displayTime=Math.max(0,this.playTime-(STEP-this.acc))
+    const pose=title?(cam.portrait?this.portraitHero:this.hero):car.interpolate(fraction,this.drivePose)
+    const drawn=title?car:drawnChassis(car,fraction)
     model.root.position.set(pose.x,pose.y+.006,pose.z)
-    model.root.rotation.set(title?0:car.roadPitch,pose.yaw,title?0:car.roadRoll,'YXZ')
+    model.root.rotation.set(title?0:drawn.roadPitch,pose.yaw,title?0:drawn.roadRoll,'YXZ')
     const cut=this.promenade.active?this.promenade.cut:(live&&!walk.active&&cam.snap)
     if(this.promenade.active&&live)this.promenade.select(pose,traffic.near,cam)
     car.cockpit=(live||state==='photo'&&observation.still.locked)&&!walk.active&&cam.mode===2
     car.lights=this.lightSwitch??(car.ignition&&(stage.hour>.24||stage.rain>.48))
     car.rain=stage.rain;car.night=stage.hour
-    model.update(car,sim,summerMinute(stage.daylight.utc))
+    model.update(drawn,sim,summerMinute(stage.daylight.utc))
     this.cockpit.update(sim)
     model.ground(this.net)
     cam.dynamic=this.settings.motion
-    if(walk.active)this.interactions.draw(sim,live||state==='pause')
+    if(walk.active)this.interactions.draw(sim,live||state==='pause',fraction)
     stage.optics.driveFov=null
     if(title)cam.beauty(model,this.sceneTime)
     else if(state==='photo')observation.photo(dt,input)
     else if(this.promenade.active){
-      this.promenade.frame(stage.camera,pose,sim,cam,model,this.acc)
+      this.promenade.frame(stage.camera,pose,sim,cam,model,this.acc,drawn)
       stage.optics.driveFov=stage.camera.fov
     }
     else if(!walk.active){
       observation.input(input,dt)
       const continuous=!cam.snap&&dt>0
-      cam.driving(dt,pose,car,model,input,this.settings.traffic?traffic.near:null)
+      cam.driving(dt,pose,drawn,model,input,this.settings.traffic?traffic.near:null)
       if(continuous)stage.optics.driveFov=stage.camera.fov
     }
     const focus=walk.active?walk.figure.root.position:model.root.position
@@ -703,13 +718,13 @@ class Langeais {
     stage.mist.update(sim,model,car,this.settings.traffic?traffic.near:null)
     stage.tyreTracks?.update(sim,car,model.wheels,stage.wetness)
     stage.wetStreet.update(model,car)
-    this.civilians.update(sim,this.focus,traffic,this.through(this.playTime,focus,this.settings.traffic))
+    this.civilians.update(sim,this.focus,traffic,this.through(displayTime,focus,this.settings.traffic),fraction)
     stage.optics.shutter?.track(stage.camera,pose,car,
       live&&!title&&!walk.active&&!this.promenade.active&&cam.dynamic&&stage.quality!=='performance'&&stage.optics.fx,
       title?'title':walk.active?(walk.first?'first':'walk'):this.promenade.active?'tour'+this.promenade.cut:cam.mode,
       sim,model,this.civilians.active,cam.manualAngular)
-    this.rail.draw(focus,stage,sim)
-    this.residents.update(this.focus,this.playTime,sim,!title&&this.settings.traffic)
+    this.rail.draw(focus,stage,sim,this.acc)
+    this.residents.update(this.focus,displayTime,sim,!title&&this.settings.traffic,fraction)
     observation.mirrors(dt)
   }
   async setShot(name){

@@ -349,13 +349,18 @@ function crossingAge(a,b,p,frequency,previousRest){
   return elapsed/frequency+(elapsed>p?previousRest:0)
 }
 
-class Water {
+export class Water {
   constructor(map,lines,blades){
     this.crossings=map.image.data
     this.blades=blades
     this.lines=lines
     this.lips=lines.map(poses=>new Float32Array(poses[0].length))
-    this.bins=new Int32Array(stride*(Math.ceil(height/cell)+2))
+    // Both sweeps read memory once per drop, and the rest of a frame has
+    // evicted it by the next one. Keep what they need small and in drop order.
+    this.bins=new Int16Array(stride*(Math.ceil(height/cell)+2))
+    this.near=new Float64Array(3*(population+spares))
+    this.texel=new Int32Array(population+spares).fill(-1)
+    this.under=new Float32Array(2*(population+spares))
     this.drops=Array.from({length:population+spares},(_,i)=>({
       door:i<population?i%4<2?0:i%4===2?1:-1:0,tail:new Float32Array(pointSize*trail),
       x:0,y:0,r:0,vx:0,vy:0,lastX:0,lastY:0,path:0,seed:0,age:0,life:0,
@@ -370,6 +375,16 @@ class Water {
     if(y>=1||y<0||Math.abs(x)>=.7||!this.blades.frequency)return Infinity
     const i=2*(Math.floor((x/1.4+.5)*sweepWidth)+sweepWidth*Math.floor(y*sweepHeight))
     return crossingAge(this.crossings[i],this.crossings[i+1],this.blades.phase,this.blades.frequency,this.blades.previousRest)
+  }
+  // wipeAge for drop i. Most beads stay on one texel of the 6 MB map for
+  // many frames, and its two crossing times never change.
+  dropAge(i,x,y){
+    const {frequency,phase,previousRest}=this.blades
+    if(y>=1||y<0||Math.abs(x)>=.7||!frequency)return Infinity
+    const k=2*(Math.floor((x/1.4+.5)*sweepWidth)+sweepWidth*Math.floor(y*sweepHeight))
+    const {texel,under}=this
+    if(texel[i]!==k){texel[i]=k;under[2*i]=this.crossings[k];under[2*i+1]=this.crossings[k+1]}
+    return crossingAge(under[2*i],under[2*i+1],phase,frequency,previousRest)
   }
   leave(p,j,x,y){
     const t=p.tail,o=j*pointSize
@@ -471,7 +486,8 @@ class Water {
       const carried=lerp(lip[i],lip[Math.max(i-1,0)],Math.min(1,travel*3.1))
       lip[i]=Math.min(2,carried*drain+travel*supply*(.22+.56*i/lip.length))
     }
-    this.bins.fill(-1)
+    const {bins,near,drops}=this
+    bins.fill(-1)
     for(let i=0;i<this.drops.length;i++){
       const p=this.drops[i]
       if(p.delay>0){
@@ -483,7 +499,7 @@ class Water {
       p.age+=dt
       flow(p,this)
       p.x+=dt*p.vx;p.y+=dt*p.vy
-      const wiped=!p.door&&this.wipeAge(p.x,p.y)<dt+.007
+      const wiped=!p.door&&this.dropAge(i,p.x,p.y)<dt+.007
       if(wiped||drained(p)||p.age>p.life){
         if(wiped)this.collect(p)
         p.delay=.035+this.random()*.88
@@ -505,17 +521,19 @@ class Water {
       // bead and initiate a runnel. Drain excess above the shedding radius.
       const k=1+Math.floor((p.x+width*.5)/cell)+(1+Math.floor(p.y/cell))*stride
       for(let y=k-stride;y<=k+stride;y+=stride)for(let j=y-1;j<=y+1;j++){
-        const id=this.bins[j]
+        const id=bins[j]
         if(id<0)continue
-        const q=this.drops[id],rx=q.x-p.x,ry=q.y-p.y
-        if(rx*rx+ry*ry>(q.r+p.r)**2*.81)continue
-        const a=p.r*p.r*p.r,b=q.r*q.r*q.r
+        // A binned bead is finished for this tick, so its copy stays exact.
+        const rx=near[3*id]-p.x,ry=near[3*id+1]-p.y,qr=near[3*id+2]
+        if(rx*rx+ry*ry>(qr+p.r)**2*.81)continue
+        const q=drops[id],a=p.r*p.r*p.r,b=qr*qr*qr
         p.x+=rx*b/(a+b);p.y+=ry*b/(a+b)
         p.r=Math.min(.0072,Math.cbrt(a+b))
         q.delay=.12+this.random()*.8
-        this.bins[j]=-1
+        bins[j]=-1
       }
-      this.bins[k]=i
+      bins[k]=i
+      near[3*i]=p.x;near[3*i+1]=p.y;near[3*i+2]=p.r
     }
     if(this.phase<.5&&this.blades.phase>=.5&&this.amount>.12){
       for(let side=0;side<this.lines.length;side++){

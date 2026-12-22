@@ -40,6 +40,14 @@ async function compile(device,descriptor,lines){
   return result
 }
 
+// Ultra ships only what differs from the shared archive. Its order lists
+// descriptors across both, and only against the capture it was split from.
+export function mergeUltra(base,delta){
+  if(!base?.id||delta?.base!==base.id||delta.revision!==base.revision||!Array.isArray(delta.order))return {}
+  const all=base.pipelines.concat(delta.pipelines)
+  return {revision:base.revision,lines:base.lines.concat(delta.lines),pipelines:delta.order.map(i=>all[i])}
+}
+
 export function queuePipelines(device,read,parallel=12){
   const controller=new AbortController()
   const held=[]
@@ -77,17 +85,25 @@ export function prefetchPipelines(stage){
   const {renderer,quality}=stage
   const {backend}=renderer
   if(!import.meta.env?.PROD||REVISION!=='187'||!backend.isWebGPUBackend||backend.compatibilityMode||
-    quality!=='high'||renderer.samples!==4||!renderer.reversedDepthBuffer||
+    !['high','ultra'].includes(quality)||renderer.samples!==4||!renderer.reversedDepthBuffer||
     backend.device.adapterInfo?.isFallbackAdapter||(navigator.hardwareConcurrency??0)<12||navigator.connection?.saveData||
     new URLSearchParams(location.search).has('transport'))return
   return queuePipelines(backend.device,async signal=>{
-    const url=new URL('./webgpu-warmup.gz',import.meta.url)
-    const response=await fetch(url,{signal,cache:'force-cache'})
-    if(!response.ok)return {}
-    const bytes=await archiveBytes(response)
+    const read=async url=>{
+      const response=await fetch(url,{signal,cache:'force-cache'})
+      if(!response.ok)return {}
+      return JSON.parse(new TextDecoder().decode(await archiveBytes(response)))
+    }
+    const shared=new URL('./webgpu-warmup.gz',import.meta.url)
+    let archive
+    if(quality==='ultra'){
+      // A glob, so a build without the Ultra capture requests nothing.
+      const [ultra]=Object.values(import.meta.glob('./webgpu-warmup-ultra.gz',{query:'?url',import:'default',eager:true}))
+      if(!ultra)return {}
+      archive=mergeUltra(...await Promise.all([read(shared),read(ultra)]))
+    }else archive=await read(shared)
     // On a slow connection the real compiler may already be running.
     // Do not start a second queue at that point.
-    if(stage.optics?.renderPipeline)return {}
-    return JSON.parse(new TextDecoder().decode(bytes))
+    return stage.optics?.renderPipeline?{}:archive
   })
 }

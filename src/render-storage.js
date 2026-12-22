@@ -1,5 +1,6 @@
 import {DynamicDrawUsage,REVISION} from 'three'
 import {renderGroup,screenSize} from 'three/tsl'
+import {uniformPages} from './uniform-pages.js'
 
 // A uniform group has a fixed set of fields. Three r187 empties a Set
 // and a resizable array on each update. Retain the indices and range
@@ -96,6 +97,22 @@ export function versionedGroups(nodes){
   }
 }
 
+// Three keys the environment by (scene, lights, renderer call). Consecutive
+// objects in a pass almost always share that key. Avoid two nested WeakMap
+// reads per object. A nested shadow or reflection increments info.calls.
+export function cacheViewKey(nodes){
+  if(!nodes?.renderer?.info||typeof nodes.getCacheKey!=='function')return
+  const compute=nodes.getCacheKey
+  let scene,lights,call=-1,key
+  nodes.getCacheKey=function(nextScene,nextLights){
+    const id=this.renderer.info.calls
+    if(call===id&&scene===nextScene&&lights===nextLights)return key
+    const result=compute.call(this,nextScene,nextLights)
+    scene=nextScene;lights=nextLights;call=id;key=result
+    return result
+  }
+}
+
 // Three r187 uploads complete volumes a slice at a time. Our sky and
 // street light fields are contiguous and already oriented for WebGPU.
 // Send the original view in one operation, including its byte offset.
@@ -143,28 +160,66 @@ export function combineWrites(backend){
 // On r187, re-checking immutable maps on a moving mesh builds the full
 // bind group cache key even when nothing is re-bound. In the common case
 // only uniform values change. A version bump, a texture swap (including
-// rotating sky captures), a storage dependency or video needs Three's
+// rotating sky captures), a storage allocation change or video needs Three's
 // complete binding and mip generation path.
 export function stableMaps(bindings){
   if(typeof bindings?._update!=='function')return
   const normal=bindings._update,plans=new WeakMap()
   function prepare(group){
-    const uniforms=[],maps=[]
+    // The identical render group can feed hundreds of draws. With no
+    // object fields, every lookup in updateGroup will give the same
+    // answer after the first visit. Only use this for compiled groups
+    // whose bindings all have the very same shared version counter.
+    const shared=group.bindings[0]?.groupNode
+    if(shared?.shared&&shared.updateType!=='object'&&group.bindings.length>1&&
+       group.bindings.every(b=>b.groupNode===shared)){
+      return {shared,version:shared.version}
+    }
+    const uniforms=[],maps=[],buffers=[]
     for(const entry of group.bindings){
       if(entry.isUniformBuffer)uniforms.push(entry)
       else if(entry.isSampler&&entry.textureNode&&entry.groupNode.updateType==='object')maps.push(entry)
+      else if(entry.isStorageBuffer&&entry.access==='readOnly'&&entry.groupNode.updateType==='object'&&
+              typeof bindings.attributes?.disposeVersion==='number'){
+        buffers.push({entry,attribute:entry.attribute,version:entry.attribute.version})
+      }
       else return null
     }
-    return {maps,uniforms}
+    return {maps,uniforms,buffers,disposed:bindings.attributes?.disposeVersion}
   }
   bindings._update=function(group,all){
     let plan=plans.get(group)
     if(plan===undefined){
+      const result=normal.call(this,group,all)
       plans.set(group,prepare(group))
-      return normal.call(this,group,all)
+      return result
     }
     if(!plan)return normal.call(this,group,all)
-    const {maps,uniforms}=plan
+    if(plan.shared){
+      const version=plan.shared.version
+      if(plan.version===version)return
+      const result=normal.call(this,group,all)
+      plan.version=version
+      return result
+    }
+    const {maps,uniforms,buffers}=plan
+    // Lighting lists are written by a compute pass. Reading their existing
+    // GPU buffers needs no CPU upload or key rebuild. Recheck the device
+    // allocation after any disposal, even for an unchanged attribute ID.
+    for(let i=0;i<buffers.length;i++){
+      const row=buffers[i],a=row.entry.attribute
+      if(a!==row.attribute||a.version!==row.version||a.usage===DynamicDrawUsage||
+         plan.disposed!==this.attributes.disposeVersion){
+        const result=normal.call(this,group,all)
+        for(let j=0;j<buffers.length;j++){
+          const item=buffers[j]
+          item.attribute=item.entry.attribute
+          item.version=item.attribute.version
+        }
+        plan.disposed=this.attributes.disposeVersion
+        return result
+      }
+    }
     for(let i=0;i<maps.length;i++){
       const b=maps[i],t=b.texture
       if(!t||b.textureNode.value!==t||b.version!==t.version||t.isStorageTexture||t.isVideoTexture)
@@ -217,8 +272,10 @@ export function renderStorage(backend){
     if(backend.renderer?._opaqueSort===null)backend.renderer.setOpaqueSort(depthOrder)
     reuseUploads(backend.renderer)
     versionedGroups(backend.renderer?._nodes)
+    cacheViewKey(backend.renderer?._nodes)
     volumeUploads(backend)
     combineWrites(backend)
+    uniformPages(backend)
     stableMaps(backend.renderer?._bindings)
   }
   shareScreenSize(backend)

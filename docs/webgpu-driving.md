@@ -143,6 +143,24 @@ The renderer keeps four-sample MSAA, temporal reconstruction, wet reflections an
 
 Run `node qa/site-bindings.mjs` to check reused bindings against forced updates. Run `node qa/resolution.mjs` for scaling, recovery, pause, presets, photo and resize checks. The latter waits for a complete temporal exposure before comparing restored native frames. Independent native renders can differ at isolated daylight edges. The test allows a peak of six 8-bit codes, at most five channels per million over one code, and less than 0.001 code of mean absolute error. These limits apply to **restored** native output. Driving at a lower internal resolution can soften detail.
 
+### What each frame reuses
+
+These modules lower the cost of a frame without changing the picture. Each one checks the Three revision or the methods it relies on and leaves the standard path in place when they differ.
+
+| Module | What it does |
+| --- | --- |
+| `src/draw-replay.js`, `src/scene-roster.js`, `src/matrix-roster.js` | Replay unchanged draws and walk the scene and its matrices as flat lists. |
+| `src/uniform-pages.js`, `src/light-keys.js` | Pack small uniform blocks into shared buffers and remember the light list hash of passes without lights. |
+| `src/shader-demand.js`, `src/late-sky.js` | Skip shading work whose result is multiplied by zero and draw the sky only where no surface covers it. |
+
+Everything on screen is drawn at one moment between the last two physics steps: the car, traffic, train, barriers, residents, walker and tour camera. A pose read directly from the simulation would move unevenly on a 144 or 240 Hz display. `tests/smooth-motion.test.js` checks this.
+
+For a picture comparison with a build from before this change, set `langeais.acc=1/120` in the new build first. Otherwise moving objects appear one physics step behind.
+
+Sending the whole frame in one queue submission was tried and removed. It lowered CPU time, but in Ultra at 850 m, where the GPU sets the pace, it did not raise the frame rate and caused about 27 gaps over 16 ms in most three-second samples, against 2 to 8 without it.
+
+On 22 December 2026, twelve fixed views at 1920 × 1080 (eight in Native, four in Ultra) were compared with `de4c9c0`. At most 0.01% of the pixels in a view differed by more than one 8-bit level.
+
 ## Production checks
 
 - The delivery check compared 3,013 glTF accessors in each of two delivery formats with the source models, for 6,026 checks across 90 files. It also checked 246,901 tree records, the navigation manifest and all ten survey and field archives. The seven geometry downloads fell from 61.19 MB to 35.35 MB. The three fields fell from 31.49 MB to 19.67 MB. The new fittings file adds 6.25 MB.

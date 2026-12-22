@@ -8,7 +8,7 @@ import {parseGlb} from '../pipeline/landmarks.mjs'
 import {RoadNetwork} from '../src/network.js'
 import {STREET_LAYER,CAPTURE_LAYER} from '../src/survey.js'
 import {Practicals} from '../src/night-craft.js'
-import {ClusteredLights,active,clusterIndex,lightCandidates} from '../src/clustered-lights.js'
+import {ClusteredLights,active,clusterIndex,lightBands,lightCandidates} from '../src/clustered-lights.js'
 import {formFactor,ggxFit} from '../src/ltc-lights.js'
 import {appendShadows,blockerGrid,blockers,blocked,sector} from '../src/practical-shadows.js'
 
@@ -320,8 +320,21 @@ test('camera cull keeps tangent lights in survey order across every depth slice'
     lamp(0,0,135,7,true)
     lamp(0,0,136,7,false)
     const ids=new Uint32Array(entries.length/16)
-    const n=lightCandidates(new Float32Array(entries),camera.matrixWorldInverse,focal,ids)
+    const data=new Float32Array(entries),rows=lightBands(ids.length)
+    const n=lightCandidates(data,camera.matrixWorldInverse,focal,ids,rows)
     assert.deepEqual([...ids.subarray(0,n)],expected)
+    for(let i=0;i<7;i++){
+      const base=i*(ids.length+1),lo=i?1<<i:0,hi=2<<i
+      const list=[...rows.subarray(base+1,base+1+rows[base])]
+      assert.deepEqual(list,expected.filter(id=>{
+        const depth=-new V().fromArray(data,16*id).applyMatrix4(camera.matrixWorldInverse).z
+        const radius=data[id*16+3]+.025
+        return depth+radius>=lo&&depth-radius<=hi
+      }))
+    }
+    data.fill(0)
+    lightCandidates(data,camera.matrixWorldInverse,focal,null,rows)
+    for(let i=0;i<7;i++)assert.equal(rows[i*(ids.length+1)],0)
   }
 })
 

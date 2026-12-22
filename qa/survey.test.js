@@ -4,6 +4,39 @@ import * as T from 'three'
 import {assembleSurvey,SurveyRegion,CAPTURE_LAYER,STREET_LAYER} from '../src/survey.js'
 import {SUN_LAYER} from '../src/shadows.js'
 
+test('rolling WebGPU selection agrees with a full scan across turns, jumps and exact boundaries',()=>{
+  function build(rolling){
+    const tiles=Array.from({length:1100},(_,i)=>{
+      const x=i===0?0:((i*73)%1700)-850,z=i===0?0:((i*41)%440)-220
+      const layer=['house','vista','street','ground'][i%4]
+      return {id:i,c:new T.Vector3(x,0,z),r:i%17,d:600+i%150,layer,
+        bounds:i%4<2?[x-10,z-20,x+10,z+20]:null,transition:238,
+        obj:{visible:true,castShadow:i%3===0}}
+    })
+    const colour={tiles,layers:new T.Layers()},depth={tiles:[...tiles].reverse(),castShadow:true}
+    colour.layers.set(STREET_LAYER)
+    const region=new SurveyRegion([colour],[depth],rolling)
+    return {region,row:colour.region,shadow:depth.region}
+  }
+  const a=build(true),b=build(false),eye=new T.Vector3()
+  function check(x,z,factor=1){
+    eye.set(x,0,z)
+    a.region.update(eye,factor);b.region.update(eye,factor)
+    assert.deepEqual(a.row.flags,b.row.flags)
+    assert.equal(a.row.revision,b.row.revision)
+    assert.deepEqual(a.row.near.map(t=>t.id),b.row.near.map(t=>t.id))
+    assert.deepEqual(a.shadow.near.map(t=>t.id),b.shadow.near.map(t=>t.id))
+  }
+  check(0,0)
+  assert.ok(a.row.blocks.reduce((n,r)=>n+r.count,0)<a.row.tiles.length/2)
+  for(let i=0;i<320;i++)check(i*.86,20*Math.sin(i*.05))
+  for(const x of [115,248,600]){
+    check(x-1,0);check(x-1e-8,0);check(x,0);check(x+1e-8,0)
+  }
+  check(603,1,.65);check(602,2,1.32);check(-945,-180)
+  for(let i=0;i<32;i++)check(-945+i*.8,-180)
+})
+
 test('survey reuses packed vertices and updates only the changed indices in each view',()=>{
   const material=new T.MeshStandardMaterial({vertexColors:true})
   const make=x=>{

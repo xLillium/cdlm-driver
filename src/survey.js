@@ -147,8 +147,9 @@ export function assembleSurvey(scene,tiles){
 // Shadows have their own ordering. The river can also promote a distant
 // skyline tile for a single capture, so leave that camera's vistas intact.
 export class SurveyRegion {
-  constructor(surfaces,combined=[]){
+  constructor(surfaces,combined=[],rolling=false){
     const map=new Map()
+    let phase=0
     for(const mesh of surfaces){
       if(mesh.castShadow)continue
       const {tiles}=mesh
@@ -156,6 +157,16 @@ export class SurveyRegion {
       if(!row){
         row={tiles,near:[],enabled:false,vista:tiles.some(t=>t.layer==='vista'),
           spans:surveySpans(tiles),flags:new Uint8Array(tiles.length),revision:0}
+        if(rolling&&tiles.length>=64){
+          row.blocks=[]
+          // Stagger the first renewal so a straight drive does not need
+          // to revisit the entire valley on the same simulation step.
+          for(let first=0;first<tiles.length;first+=128){
+            const end=Math.min(first+128,tiles.length)
+            row.blocks.push({first,end,x:0,z:0,pad:0,initial:2+2*(phase++%8),
+              edges:new Uint32Array(end-first),count:0})
+          }
+        }
         map.set(tiles,row)
       }
       if(!row.vista||mesh.layers.isEnabled(STREET_LAYER))mesh.region=row
@@ -170,10 +181,10 @@ export class SurveyRegion {
     }
   }
   update(eye,factor){
-    let changed=false
+    let shadows=false
     for(const row of this.rows){
       if(row.depth){
-        if(!changed&&row.enabled)continue
+        if(!shadows&&row.enabled)continue
         const {tiles,near}=row
         let n=0
         for(let i=0;i<tiles.length;i++){
@@ -183,17 +194,19 @@ export class SurveyRegion {
           if(obj.dynamic||obj.visible&&obj.castShadow)near[n++]=tile
         }
         near.length=n
-      }else if(batchVisibility(row,eye,factor)){
-        row.revision++
-        changed=true
+      }else{
+        const changes=batchVisibility(row,eye,factor)
+        if(changes){
+          row.revision++
+          if(changes&2)shadows=true
+        }
       }
       row.enabled=true
     }
   }
 }
 
-// The distance scan touches every tile in the valley at each change
-// of district. Pack the immutable limits together, away from mesh data.
+// Pack the immutable limits together, away from mesh data.
 // Keep double precision for the exact LOD boundary on overlapping roofs.
 // A negative transition is the complementary distant view of a block.
 function surveySpans(tiles){
@@ -211,32 +224,70 @@ function surveySpans(tiles){
   return spans
 }
 function batchVisibility(row,eye,factor){
-  const {tiles,spans:a,flags,near}=row
-  let changed=!row.enabled
-  for(let i=0,k=0;i<tiles.length;i++,k+=10){
+  const {tiles,flags,near,blocks}=row
+  let changed=0
+  if(blocks){
+    for(let i=0;i<blocks.length;i++)changed|=scan(row,eye,factor,blocks[i])
+    row.factor=factor
+  }else changed=scan(row,eye,factor,null)
+  if(changed){
+    let n=0
+    for(let i=0;i<tiles.length;i++)if(flags[i]&1)near[n++]=tiles[i]
+    near.length=n
+  }
+  return changed
+}
+
+// Distance to a point or rectangle can change by at most the distance
+// travelled. Inside this disk only tiles near a threshold need the exact
+// tests. Apply the same strict comparisons on both paths, including the
+// complementary skyline and the independent shadow boundary.
+function scan(row,eye,factor,block){
+  const {tiles,spans:a,flags}=row
+  let first=0,end=tiles.length,pad=0,edges=null,changed=0
+  if(block){
+    const dx=eye.x-block.x,dz=eye.z-block.z
+    if(row.enabled&&row.factor===factor&&dx*dx+dz*dz<block.pad*block.pad){
+      edges=block.edges
+      end=block.count
+    }else{
+      block.x=eye.x;block.z=eye.z
+      block.pad=row.factor===factor&&dx*dx+dz*dz<32*32?16:block.initial
+      pad=block.pad+.00001
+      first=block.first;end=block.end
+      block.count=0
+    }
+  }
+  for(let j=first;j<end;j++){
+    const i=edges?edges[j]:j,k=10*i
     const dx=eye.x-a[k],dz=eye.z-a[k+1],dd=dx*dx+dz*dz
     const radius=a[k+2]*factor+a[k+3]
-    let visible=dd<radius*radius
+    let visible=dd<radius*radius,edge=false
     const transition=a[k+5]
     if(visible&&transition){
       const x=Math.max(0,a[k+6]-eye.x,eye.x-a[k+8])
       const z=Math.max(0,a[k+7]-eye.z,eye.z-a[k+9])
-      const close=x*x+z*z<(transition*factor)**2
+      const d=x*x+z*z
+      const close=d<(transition*factor)**2
       visible=transition<0?!close:close
+      if(pad)edge=Math.abs(Math.sqrt(d)-Math.abs(transition*factor))<=pad
+    }
+    if(pad){
+      const distance=Math.sqrt(dd)
+      if(edge||Math.abs(distance-Math.abs(radius))<=pad||
+         a[k+4]&&Math.abs(distance-Math.sqrt(a[k+4]))<=pad)
+        block.edges[block.count++]=i
     }
     const cast=dd<a[k+4]
     const value=(visible?1:0)|(cast?2:0)
     if(row.enabled&&flags[i]===value)continue
     flags[i]=value
     const obj=tiles[i].obj
+    const casting=obj.visible&&obj.castShadow
     obj.visible=visible
     if(a[k+4])obj.castShadow=cast
-    changed=true
-  }
-  if(changed){
-    let n=0
-    for(let i=0;i<tiles.length;i++)if(flags[i]&1)near[n++]=tiles[i]
-    near.length=n
+    changed|=1
+    if(!block||casting!==(obj.visible&&obj.castShadow))changed|=2
   }
   return changed
 }

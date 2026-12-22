@@ -1,6 +1,7 @@
 import {bearing,clamp,dist,lineSegment,smooth,track} from './math.js'
 import {loadTrain} from './vehicle_train.js'
 import {loadModel} from './assets.js'
+import {STEP} from './driving.js'
 
 // The clock is compressed for play. Stops and the meeting of the train and
 // road are on the surveyed railway. Times here are not a public timetable.
@@ -107,19 +108,30 @@ export class RailTraffic {
       driver.reset({...lane,yaw},'rail')
     }
   }
-  draw(focus,stage,dt){
-    const {train,ride}=this
-    train.root.visible=this.onLine&&dist(focus,this.point)<950
+  // acc is the frame's time still waiting for a step. Drawing runs that far
+  // past the previous step, as the player's car does, and leaves the ride,
+  // hinges and track used by the simulation alone.
+  draw(focus,stage,dt,acc=STEP){
+    const {train}=this
+    let {ride,track:line,point,onLine,time}=this
+    if(acc<STEP){
+      time-=STEP-acc
+      ride=this.shown=service(this.source,time,this.shown)
+      line=ride.direction===1?this.lines[0]:this.lines[1]
+      point=this.shownPoint=line.at(ride.s,0,this.shownPoint)
+      onLine=ride.s>=-39.6&&ride.s<=line.length+39.6
+    }
+    train.root.visible=onLine&&dist(focus,point)<950
     if(train.root.visible){
       const state=Object.assign(this.trainState,ride)
-      state.track=this.track;state.night=stage.hour
+      state.track=line;state.night=stage.hour
       train.update(state,dt)
     }
     for(const g of this.gates){
       g.o.visible=dist(focus,this.crossing)<380
       if(!g.o.visible)continue
       g.arm.rotation.z=-(1-ride.barrier)*1.519
-      g.mat.emissiveIntensity=ride.warning&&Math.sin(this.time*9.24)>.04?8.2:.003
+      g.mat.emissiveIntensity=ride.warning&&Math.sin(time*9.24)>.04?8.2:.003
       g.mat.color.setScalar(g.mat.emissiveIntensity>.1?1:.104)
     }
   }

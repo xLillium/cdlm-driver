@@ -1,5 +1,5 @@
 import {Matrix4,Vector2,StorageBufferAttribute,Group,Mesh,MeshBasicNodeMaterial} from 'three/webgpu'
-import {Fn,If,Loop,storage,uniform,uniformArray,renderGroup,wgslFn,instanceIndex,positionView,positionWorld,
+import {Fn,If,Loop,storage,uniform,buffer as uniformBuffer,renderGroup,wgslFn,instanceIndex,positionView,positionWorld,
   cameraPosition,cameraWorldMatrix,cameraProjectionMatrix,normalWorld,roughness,diffuseContribution,specularColorBlended,
   clearcoat,clearcoatNormalView,clearcoatRoughness,vec2,vec3,vec4,uint,float,dot,smoothstep,fwidth} from 'three/tsl'
 import {spectrum} from './practical-survey.js'
@@ -36,8 +36,19 @@ fn clusterBounds(id:u32,focal:vec2f)->mat3x3f{
 // every one of the 3,024 cluster loops. A sphere crossing a slice may reach
 // the full width of its far plane, even at depth zero in the first slice.
 // Round the slice ratio up and pad for the GPU's float32 view transform.
-export function lightCandidates(entries,view,focal,indices){
+// Three adjacent depth slices span one octave. Give each octave its
+// own conservative list, with the original survey order and room for
+// every light. The first octave starts at the eye, the last ends at 128 m.
+const slicesPerBand=3,bands=nz/slicesPerBand
+export function lightBands(count){
+  const stride=count+1
+  return new Uint32Array(4*Math.ceil(bands*stride/4))
+}
+
+export function lightCandidates(entries,view,focal,indices,rows=null){
   const m=view.elements
+  const stride=entries.length/16+1
+  if(rows)for(let i=0;i<bands;i++)rows[i*stride]=0
   let count=0
   for(let i=0;i<entries.length;i+=16){
     const x=entries[i],y=entries[i+1],z=entries[i+2],radius=entries[i+3]+.025
@@ -46,7 +57,21 @@ export function lightCandidates(entries,view,focal,indices){
     const far=Math.min(128,Math.max(1,depth+radius)*1.26)
     if(Math.abs(m[0]*x+m[4]*y+m[8]*z+m[12])>far/focal.x+radius)continue
     if(Math.abs(m[1]*x+m[5]*y+m[9]*z+m[13])>far/focal.y+radius)continue
-    indices[count++]=i/16
+    const source=i/16
+    if(indices)indices[count]=source
+    count++
+    if(rows){
+      const near=depth-radius,end=depth+radius
+      for(let band=0;band<bands;band++){
+        const boundary=2<<band
+        if(near<=boundary){
+          const base=band*stride
+          const index=++rows[base]
+          rows[base+index]=source
+        }
+        if(end<boundary)break
+      }
+    }
   }
   return count
 }
@@ -54,17 +79,22 @@ export function lightCandidates(entries,view,focal,indices){
 // Every cluster owns a disjoint list sized for the complete survey. No
 // atomics, overflow fallback or nondeterministic light order. Reject the
 // back half of a panel's bounding sphere before the fragment workload.
-function culling(buffer,offset,count,view,focal,candidates,live){
+function culling(buffer,offset,count,view,focal,rows){
   const records=storage(buffer,'vec4',buffer.count)
-  const indices=uniformArray(candidates,'uint')
+  // Four ordinals per 16-byte uniform slot. The existing compute pass
+  // still owns the final sphere, facing and cone tests for every tile.
+  const indices=uniformBuffer(rows,'uvec4',rows.length/4)
+  const read=i=>indices.element(i.shiftRight(2)).element(i.bitAnd(3))
   return Fn(()=>{
     const cell=instanceIndex
     const box=bounds(cell,focal).toVar()
     const lo=box[0],hi=box[1],size=box[2]
     const head=cell.mul(count+1).add(offset),total=uint(0).toVar()
     const areas=uint(0).toVar()
+    const row=cell.div(uint(tiles*slicesPerBand)).mul(uint(count+1)).toVar()
+    const live=read(row).toVar()
     Loop({start:uint(0),end:live,type:'uint',condition:'<'},({i})=>{
-      const source=indices.element(i).toVar()
+      const source=read(row.add(i).add(uint(1))).toVar()
       const id=source.mul(4)
       const light=records.element(id).toVar()
       const p=view.mul(vec4(light.xyz,1)).xyz
@@ -312,9 +342,8 @@ export class ClusteredLights {
     const buffer=new StorageBufferAttribute(values,4)
     this.data=storage(buffer,'vec4',buffer.count).setName('practicals').toReadOnly()
     this.entries=values.subarray(0,survey.lights.length*16)
-    this.candidates=new Uint32Array(Math.max(1,survey.lights.length))
-    this.live=uniform(0,'uint')
-    this.pass=culling(buffer,this.offset,survey.lights.length,this.view,this.focal,this.candidates,this.live)
+    this.candidates=lightBands(survey.lights.length)
+    this.pass=culling(buffer,this.offset,survey.lights.length,this.view,this.focal,this.candidates)
     this.stage=stage
     const context=stage.renderer.contextNode.value
     const {getGI}=context
@@ -372,7 +401,7 @@ export class ClusteredLights {
       this.view.value.equals(camera.matrixWorldInverse))return
     this.view.value.copy(camera.matrixWorldInverse)
     this.focal.value.set(p[0],p[5])
-    this.live.value=lightCandidates(this.entries,this.view.value,this.focal.value,this.candidates)
+    lightCandidates(this.entries,this.view.value,this.focal.value,null,this.candidates)
     renderer.compute(this.pass)
     this.populated=true
   }

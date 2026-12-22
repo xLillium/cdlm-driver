@@ -1,4 +1,21 @@
-import {clamp,damp,smooth} from './math.js'
+import {clamp,damp,mix,smooth} from './math.js'
+
+const views=new WeakMap()
+// The car as it looks between its last two steps, for the model and camera.
+// Anything not set here reads through to the car itself, which is returned
+// whole at a full step or when it did not take the latest one.
+export function drawnChassis(d,f){
+  const p=d.prev
+  if(!(f<1)||!p.live)return d
+  let v=views.get(d)
+  if(!v){v=Object.create(d);v.hub=[0,0,0,0];views.set(d,v)}
+  v.roadPitch=mix(p.roadPitch,d.roadPitch,f);v.roadRoll=mix(p.roadRoll,d.roadRoll,f)
+  v.steer=mix(p.steer,d.steer,f);v.rimKick=mix(p.rimKick,d.rimKick,f)
+  v.heave=mix(p.heave,d.heave,f);v.sway=mix(p.sway,d.sway,f);v.odometer=mix(p.odometer,d.odometer,f)
+  v.pitch=mix(p.pitch,d.pitch||0,f);v.roll=mix(p.roll,d.roll||0,f)
+  for(let i=0;i<4;i++)v.hub[i]=mix(p.hub[i],d.hub[i],f)
+  return v
+}
 
 // FL, FR, RL, RR. Positive deflection is body down, positive hub travel
 // is wheel up. Only their sum compresses a spring. All lengths are metres.

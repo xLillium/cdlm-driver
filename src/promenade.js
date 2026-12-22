@@ -119,7 +119,9 @@ export class Promenade {
     }
     if(this.onboard)this.cut=cut
   }
-  frame(camera,pose,dt,rig,model,fraction=0){
+  // fraction is the frame's time in seconds still waiting for a step, and car
+  // the player's car as it is drawn at that moment.
+  frame(camera,pose,dt,rig,model,fraction=0,car=this.car){
     const {path}=this
     // Interpolate the same car pose as the driver sees, including body
     // movement over grade changes. Ease the yaw through short road links.
@@ -128,13 +130,13 @@ export class Promenade {
     while(cut<shots.length-1&&this.s>=shots[cut+1][0])cut++
     const [start,,a,b,world]=shots[cut]
     if(this.onboard||world==='interior'){
-      if(rig)rig.driving(dt,pose,this.car,model,mountInput)
+      if(rig)rig.driving(dt,pose,car,model,mountInput)
       this.cut=cut
       return
     }
     const end=shots[cut+1]?.[0]??path.length
     const finale=world==='castle'
-    const t=finale?clamp((this.time-(this.cutTime??0))/8.35,0,1):clamp((s-start)/(end-start),0,1)
+    const t=finale?clamp((this.time-(STEP-fraction)-(this.cutTime??0))/8.35,0,1):clamp((s-start)/(end-start),0,1)
     const blend=finale?smooth(0,1,t):.33*t+.67*smooth(0,1,t)
     for(let i=0;i<7;i++)vector[i]=mix(a[i],b[i],blend)
     const [side,height,ahead,lens,aim,lead,lateral]=vector

@@ -103,21 +103,27 @@ export class Interactions {
     return false
   }
   step(dt,input){
-    const {walk,cabin,boarding,seating,visits,traffic}=this.game
+    const {car,walk,cabin,boarding,seating,visits,traffic}=this.game
     cabin.step(dt)
+    // Only ordinary walking is drawn between steps. Transfers, seats and
+    // rooms keep the pose of their own latest tick.
+    if(boarding.active||visits.active||seating.active)walk.was.live=false
     if(boarding.active){
       boarding.step(dt)
       if(!boarding.active&&!walk.active)cabin.ignite(cabin.restart)
     }else if(visits.active)visits.step(dt,input)
     else if(seating.active)seating.step(dt,input)
     else if(walk.active)walk.step(input,traffic.near)
-    else return cabin.locked
+    else if(!cabin.locked)return false
+    // The car sits this tick out. Draw its body as it is, not between two
+    // states which it has stopped updating.
+    if(car?.prev)car.prev.live=false
     return true
   }
-  draw(dt,moveCamera){
+  draw(dt,moveCamera,fraction){
     const {boarding,seating,walk}=this.game
     if(boarding.active)boarding.draw(dt,moveCamera)
     else if(seating.active)seating.draw(dt,moveCamera)
-    else walk.draw(dt,moveCamera)
+    else walk.draw(dt,moveCamera,fraction)
   }
 }

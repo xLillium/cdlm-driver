@@ -3,6 +3,7 @@ import {DirectionalLight,Vector3} from 'three'
 import {Fn,If,shadow,positionWorld,dot,uniform,renderGroup,vec2,vec3,smoothstep,mix,
   screenCoordinate,interleavedGradientNoise,cos,sin,texture,samplerComparison,wgslFn,normalWorldGeometry,vec4,lightShadowMatrix} from 'three/tsl'
 import {alignSun,SUN_LAYER} from './shadows.js'
+import {sunlit} from './shader-demand.js'
 
 function setMap(light,span,size,bias,slope,radius){
   const s=light.shadow,c=s.camera
@@ -43,6 +44,22 @@ fn ${name}Tap(d:texture_depth_2d,c:sampler_comparison,q:vec2f,z:f32,b:mat2x2f,s:
   let shift=(b*p)*r;
   return textureSampleCompare(d,c,q+shift,${cutout?'z':'z+dot(s,shift)'});
 }`)
+  // With no blocker in reach the disk is at its smallest, and all sixteen
+  // taps with their bilinear footprints fall inside one 4 x 4 block. Four
+  // gathers settle the block. If every texel is lit at the depth hardest to
+  // light, each tap would return exactly 1. Otherwise take the taps.
+  const reach=.85*Math.sqrt((taps-.5)/taps)*1.001
+  const open=detail&&!cutout?`
+  if(hits.y==0.){
+    let block=floor(q*${size}.-${.5+reach})+1.;
+    let hard=z-${Math.sign(range)*reach/size}*length(slope);
+    let lit=min(
+      min(textureGatherCompare(depth,cmp,block/${size}.,hard),
+          textureGatherCompare(depth,cmp,(block+vec2f(2,0))/${size}.,hard)),
+      min(textureGatherCompare(depth,cmp,(block+vec2f(0,2))/${size}.,hard),
+          textureGatherCompare(depth,cmp,(block+vec2f(2,2))/${size}.,hard)));
+    if(all(lit==vec4f(1))){return 1.;}
+  }`:''
   const searchDisk=disk(probes-1).map(p=>`hits+=${name}Block(depth,q,z,b,slope,${p});`).join('\n  ')
   const filterDisk=disk(taps,1.57).map(p=>`total+=${name}Tap(depth,cmp,q,z,b,slope,radius,${p});`).join('\n  ')
   return wgslFn(`
@@ -52,7 +69,7 @@ fn ${name}(depth:texture_depth_2d,cmp:sampler_comparison,coord:vec3f,axis:vec2f,
   let z=coord.z;
   let centre=(textureLoad(depth,vec2i(q*${size}.),0)-z)*${range}.;
   var hits=select(vec2f(0),vec2f(centre,1),centre>${texel*.5});
-  ${searchDisk}
+  ${searchDisk}${open}
   let gap=hits.x/max(hits.y,1.);
   let radius=min(gap*.011+${texel*(detail?.85:1.15)},${Math.max(.118,texel*2.5)})/${span}.;
   var total=0.;
@@ -130,17 +147,23 @@ export function sunSplits(stage){
     // Evaluate each cascade in a single place. All overlap pixels still
     // use exactly the two original samples and smoothstep endpoints.
     const result=vec3(1).toVar()
-    If(r2.lessThan(22*22),()=>{result.assign(vec3(detail))})
-    If(r2.greaterThan(113*113),()=>{result.assign(vec3(stage.skylight.horizon))})
-    If(r2.greaterThanEqual(17*17).and(r2.lessThan(139*139)),()=>{
-      const remote=vec3(valley).toVar()
-      If(r2.lessThan(22*22),()=>{
-        result.assign(mix(result,remote,smoothstep(17*17,22*22,r2)))
-      }).Else(()=>{
-        result.assign(mix(remote,result,smoothstep(113*113,139*139,r2)))
+    const cast=()=>{
+      If(r2.lessThan(22*22),()=>{result.assign(vec3(detail))})
+      If(r2.greaterThan(113*113),()=>{result.assign(vec3(stage.skylight.horizon))})
+      If(r2.greaterThanEqual(17*17).and(r2.lessThan(139*139)),()=>{
+        const remote=vec3(valley).toVar()
+        If(r2.lessThan(22*22),()=>{
+          result.assign(mix(result,remote,smoothstep(17*17,22*22,r2)))
+        }).Else(()=>{
+          result.assign(mix(remote,result,smoothstep(113*113,139*139,r2)))
+        })
       })
-    })
-    if(!builder.material.alphaTest&&!builder.material.alphaToCoverage)stage.canopy?.shade(result,r2)
+      if(!builder.material.alphaTest&&!builder.material.alphaToCoverage)stage.canopy?.shade(result,r2)
+    }
+    // A face turned away from the sun multiplies all of this by zero.
+    const lit=stage.backend==='WebGPU'&&sunlit(builder.context.lightingModel,sun)
+    if(lit)If(lit,cast)
+    else cast()
     return result
   })()
   return {far,focus,contact:new ContactShadow(),update(dir,point,capture=false){

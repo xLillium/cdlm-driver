@@ -78,6 +78,10 @@ function passengerContact(p,walk,bodyClearance){
   normalContact(nextX,nextZ,walkerRadius,walk.net,p.y,p)
   if(Math.abs(p.x-nextX)+Math.abs(p.z-nextZ)>.0001){p.x=walk.x;p.z=walk.z}
 }
+// Everything of the gait that the figure and the first person lens read.
+const gaitKeys=['stride','activity','run','lean','rise']
+const footKeys=['x','z','ground','lift','yaw','roll','sole','pitch']
+function gaitStore(){return {phase:0,left:{},right:{}}}
 function footHeight(net,f,p,s,c){
   return clamp(net.height(p.x+f.x*c+f.z*s,p.z+f.z*c-f.x*s,p.y)-p.y,-.21,.21)
 }
@@ -93,6 +97,9 @@ export class Walk {
   pose={}
   roadHit={}
   gait=new Footwork()
+  // The state before the latest step and where that step left us.
+  was={gait:gaitStore(),live:false}
+  between={gait:gaitStore()}
   pace=0
   effort=0
   constructor(stage,net,figure,car,rig,notify){
@@ -103,6 +110,7 @@ export class Walk {
     this.active=false;this.first=false;this.pitch=.16
   }
   stop(){
+    this.was.live=false
     this.speed=this.turn=this.pace=this.effort=0
     this.reversing=false
     this.gait.reset()
@@ -137,8 +145,41 @@ export class Walk {
     this.heading=angle(this.heading-dx*.005)
     this.pitch=clamp(this.pitch+dy*.004,-.82,1.18)
   }
+  keep(){
+    const w=this.was,g=this.gait,out=w.gait
+    w.x=this.x;w.y=this.y;w.z=this.z;w.viewY=this.viewY;w.yaw=this.yaw
+    w.heading=this.heading;w.pitch=this.pitch;w.speed=this.speed;w.turn=this.turn
+    w.live=g.ready
+    if(!g.ready)return
+    out.phase=g.phase
+    for(const k of gaitKeys)out[k]=g[k]
+    for(const k of footKeys){out.left[k]=g.left[k];out.right[k]=g.right[k]}
+  }
+  // What to draw when a share f of the next step is due. Only what is left of
+  // the last step is taken back, so a turn of the mouse since then stays in
+  // full. A walker who was moved by anything else is drawn where they are.
+  shown(f){
+    const w=this.was
+    if(!(f<1)||!w.live||this.x!==w.endX||this.y!==w.endY||this.z!==w.endZ||this.yaw!==w.endYaw)return this
+    const k=1-f,out=this.between,g=this.gait,q=out.gait,p=w.gait
+    out.x=this.x-(w.endX-w.x)*k;out.y=this.y-(w.endY-w.y)*k;out.z=this.z-(w.endZ-w.z)*k
+    out.viewY=this.viewY-(w.endView-w.viewY)*k
+    out.yaw=this.yaw-angle(w.endYaw-w.yaw)*k
+    out.heading=this.heading-angle(w.endHeading-w.heading)*k
+    out.pitch=this.pitch-(w.endPitch-w.pitch)*k
+    out.speed=this.speed-(this.speed-w.speed)*k;out.turn=this.turn-(this.turn-w.turn)*k
+    const cycle=g.phase-p.phase
+    q.phase=(g.phase-(cycle-Math.round(cycle))*k+1)%1
+    for(const key of gaitKeys)q[key]=g[key]-(g[key]-p[key])*k
+    for(const key of footKeys){
+      q.left[key]=g.left[key]-(g.left[key]-p.left[key])*k
+      q.right[key]=g.right[key]-(g.right[key]-p.right[key])*k
+    }
+    return out
+  }
   step(input,near){
     const dt=STEP
+    this.keep()
     const longitudinal=input.gas-input.brake-input.moveZ
     const sideways=input.steer
     this.heading=angle(this.heading+dt*(input.lookX*2.83+(!input.analog?sideways*2.34:0)))
@@ -196,35 +237,39 @@ export class Walk {
     this.pace=Math.sign(this.effort)*this.speed
     this.gait.step(this,dt)
     this.viewY=damp(this.viewY,this.y,13,dt)
+    const w=this.was
+    w.endX=this.x;w.endY=this.y;w.endZ=this.z;w.endView=this.viewY;w.endYaw=this.yaw
+    w.endHeading=this.heading;w.endPitch=this.pitch
   }
-  draw(dt,moveCamera=true){
+  draw(dt,moveCamera=true,fraction=1){
     const {rig,figure,stage}=this
     if(!this.gait.ready)this.gait.step(this,0)
+    const at=this.shown(fraction),gait=at.gait
     const pose=this.pose
-    pose.gait=this.gait
-    pose.groundL=this.gait.left.ground
-    pose.groundR=this.gait.right.ground
+    pose.gait=gait
+    pose.groundL=gait.left.ground
+    pose.groundR=gait.right.ground
     figure.root.visible=!this.first||!moveCamera
-    figure.root.position.set(this.x,this.y+.008,this.z)
-    figure.root.rotation.y=this.yaw
-    pose.speed=this.speed;pose.turn=this.turn;pose.look=angle(this.heading-this.yaw)
+    figure.root.position.set(at.x,at.y+.008,at.z)
+    figure.root.rotation.y=at.yaw
+    pose.speed=at.speed;pose.turn=at.turn;pose.look=angle(at.heading-at.yaw)
     figure.update(pose,dt)
     if(!moveCamera)return
-    const cam=stage.camera,yaw=this.heading
+    const cam=stage.camera,yaw=at.heading
     if(this.first){
-      const rise=rig.dynamic===false?0:this.gait.rise
-      cam.position.set(this.x,this.viewY+1.66+rise,this.z)
-      cam.rotation.set(-this.pitch,yaw,0,'YXZ')
+      const rise=rig.dynamic===false?0:gait.rise
+      cam.position.set(at.x,at.viewY+1.66+rise,at.z)
+      cam.rotation.set(-at.pitch,yaw,0,'YXZ')
       cam.near=.04;cam.fov=71
     }else{
       const s=Math.sin(yaw),c=Math.cos(yaw)
-      base.set(this.x,this.viewY+1.39,this.z)
+      base.set(at.x,at.viewY+1.39,at.z)
       const reach=cam.aspect<1?5:3.64
-      view.set(s*Math.cos(this.pitch),Math.sin(this.pitch),c*Math.cos(this.pitch)).multiplyScalar(reach).add(base)
+      view.set(s*Math.cos(at.pitch),Math.sin(at.pitch),c*Math.cos(at.pitch)).multiplyScalar(reach).add(base)
       view.x+=c*.35;view.z-=s*.35
       rig.avoid(base,view,dt,null,true)
       cam.position.copy(view)
-      cam.lookAt(base.x-s,base.y-Math.sin(this.pitch),base.z-c)
+      cam.lookAt(base.x-s,base.y-Math.sin(at.pitch),base.z-c)
       cam.fov=57;cam.near=.07
     }
     cam.updateProjectionMatrix()
@@ -243,6 +288,13 @@ function closestActors(rows,focus,range,capacity,list,scores,seated){
     const limit=seated||row.visit?range:range+row.path.length*.48
     const dx=p.x-focus.x,dz=p.z-focus.z
     if(Math.abs(dx)>=limit||Math.abs(dz)>=limit)continue
+    // Squares settle most of a full list without a root. The margin is far
+    // wider than rounding, so close calls still go to hypot below.
+    const square=dx*dx+dz*dz
+    if(count===capacity){
+      const last=scores[capacity-1]
+      if(row.visit!=='crossing'&&row.visit!=='tennis'&&(last<0||square>last*last*1.000001))continue
+    }
     const d=Math.hypot(dx,dz)
     if(d>=limit)continue
     // Keep an active crossing visible even on a busy square.
@@ -262,6 +314,7 @@ export class Residents {
   candidates=[]
   scores=new Float64Array(14)
   stepPoint={}
+  crossing={}
   stride={speed:0,turn:0,groundL:0,groundR:0}
   seated={pose:'seated',seatHeight:.46,tableHeight:.74,look:0,sip:0}
   sounds={serial:0,kind:'',x:0,y:0,z:0,power:1}
@@ -346,7 +399,9 @@ export class Residents {
       this.stage.scene.add(actor.root)
     }
   }
-  update(focus,t,dt,traffic=true){
+  // t is the display time. fraction belongs to the zebra's pedestrian, who
+  // walks on the traffic's steps.
+  update(focus,t,dt,traffic=true,fraction=1){
     const range=this.stage.quality==='performance'?60:100
     // The local placement of each occupied chair is part of the Blender
     // export. Keep the same clothes and face when a guest re-enters view.
@@ -389,8 +444,12 @@ export class Residents {
       g.actor.update(state,dt)
       if(g.item){
         holdItem(g,g.actor,state.sip)
-        if(dt>0&&g.sip>0&&state.sip===0)this.emit('cup',g.item.position,.76)
-        g.sip=state.sip
+        // Keep the last played sip while paused: the display time steps back
+        // there by the unplayed share of a step.
+        if(dt>0){
+          if(g.sip>0&&state.sip===0)this.emit('cup',g.item.position,.76)
+          g.sip=state.sip
+        }
       }
     }
     for(const [r,a] of this.live)if(!candidates.includes(r)){
@@ -403,7 +462,15 @@ export class Residents {
       const f=(t+delay)%(2*(span+2.7))
       const back=f>span+2.7
       const time=back?f-span-2.7:f
-      const p=route.visit?route.pose:path.at((back?span-time:time)*speed,0,this.stepPoint)
+      let p=route.visit?route.pose:path.at((back?span-time:time)*speed,0,this.stepPoint)
+      const w=route.was
+      if(w?.live&&fraction<1){
+        const q=this.crossing
+        q.x=mix(w.x,p.x,fraction);q.y=mix(w.y,p.y,fraction);q.z=mix(w.z,p.z,fraction)
+        q.yaw=w.yaw+angle(p.yaw-w.yaw)*fraction
+        q.speed=mix(w.speed,p.speed,fraction);q.look=mix(w.look,p.look,fraction)
+        p=q
+      }
       let actor=this.live.get(route)
       if(!actor){
         actor=this.pool.pop()||this.player.createLocal(121+this.live.size)

@@ -20,6 +20,8 @@ export class InstanceSpans {
     }
     // A wide interval reduces command count for low-poly plants.
     this.step=Math.max(1,Math.min(32,Math.ceil(9600/(geometry.index??geometry.attributes.position).count)))
+    // At most one transition per group plus the end of the final run.
+    this.ranges=new Uint32Array(1+Math.ceil(mesh.instanceMatrix.count/this.step))
   }
   fit(mesh){
     const {center:c,half:h,step,boxes,padding}=this
@@ -27,6 +29,9 @@ export class InstanceSpans {
     const roots=this.grass&&mesh.geometry.attributes.collar
     if(this.version===instanceMatrix.version&&this.count===count&&this.source===instanceMatrix&&
        (!roots||this.roots===roots&&this.rootVersion===roots.version))return
+    this.viewId=-1
+    const capacity=1+Math.ceil(instanceMatrix.count/step)
+    if(capacity>this.ranges.length)this.ranges=new Uint32Array(capacity)
     this.source=instanceMatrix
     this.version=instanceMatrix.version
     this.count=count
@@ -56,9 +61,33 @@ export class InstanceSpans {
   // Bound the complete growth interval and the 3.2 cm root inset.
   // Reading four floats per root saves scanning tens of thousands of
   // matrices every time the visible cells change.
-  fitGrass(a,count){
+  // The uploader clears the ranges before draw(). Read them while the
+  // producer still owns them. Every changed root invalidates its complete
+  // group, including the old and new last groups when the prefix resizes.
+  updateRoots(mesh){
+    const roots=mesh.geometry.attributes.collar
+    const {count,instanceMatrix}=mesh
+    if(!this.grass||!count||this.roots!==roots||this.source!==instanceMatrix||
+       this.version+1!==instanceMatrix.version||this.rootVersion+1!==roots.version||
+       !roots.updateRanges.length)return
+    const a=roots.array,step=this.step
+    const common=Math.min(this.count,count)
+    const unchanged=this.count===count?count:common-common%step
+    if(unchanged<count)this.fitGrass(a,count,unchanged)
+    for(let i=0;i<roots.updateRanges.length;i++){
+      const {start,count:n}=roots.updateRanges[i]
+      const first=Math.floor(start/(4*step))*step
+      const stop=Math.min(unchanged,(start+n)/4)
+      if(first<stop)this.fitGrass(a,count,first,stop)
+    }
+    this.viewId=-1
+    this.version=instanceMatrix.version
+    this.rootVersion=roots.version
+    this.count=count
+  }
+  fitGrass(a,count,first=0,stop=count){
     const {boxes,step,low,high}=this
-    for(let i=0,k=0;i<count;i+=step,k++){
+    for(let i=first,k=first/step;i<stop;i+=step,k++){
       const box=boxes[k]??=new Box3()
       let west=Infinity,east=-Infinity,bottom=Infinity,top=-Infinity,north=Infinity,south=-Infinity
       const end=Math.min(count,i+step)*4
@@ -77,21 +106,25 @@ export class InstanceSpans {
     if(count*size<75000||count<=this.step||camera.isArrayCamera)return false
     this.fit(mesh)
     const frustum=view(camera)
-    let start=-1
-    for(let i=0,j=0;i<count;i+=this.step,j++){
-      if(frustum.intersectsBox(this.boxes[j])){
-        if(start<0)start=i
-      }else if(start>=0){
-        if(indexed)pass.drawIndexed(size,i-start,first,0,start)
-        else pass.draw(size,i-start,first,start)
-        info.update(mesh,size,i-start)
-        start=-1
+    // The canopy depth and colour draws share bounds. Reuse exactly the
+    // same intervals only under the same projection, including TAA jitter.
+    const {ranges,step,boxes}=this
+    if(this.viewId!==viewId||this.rangeCount!==count){
+      this.viewId=viewId
+      this.rangeCount=count
+      let n=0,inside=false
+      for(let i=0,j=0;i<count;i+=step,j++){
+        const visible=frustum.intersectsBox(boxes[j])
+        if(visible!==inside){ranges[n++]=i;inside=visible}
       }
+      if(inside)ranges[n++]=count
+      this.used=n
     }
-    if(start>=0){
-      if(indexed)pass.drawIndexed(size,count-start,first,0,start)
-      else pass.draw(size,count-start,first,start)
-      info.update(mesh,size,count-start)
+    for(let i=0;i<this.used;i+=2){
+      const from=ranges[i],n=ranges[i+1]-from
+      if(indexed)pass.drawIndexed(size,n,first,0,from)
+      else pass.draw(size,n,first,from)
+      info.update(mesh,size,n)
     }
     return true
   }
@@ -100,10 +133,11 @@ export class InstanceSpans {
 // Do this at submission. A shadow pass can project the very same objects
 // after the colour list was built. Work with the actual jittered projection.
 const frustum=new Frustum(),projection=new Matrix4(),eye=new Matrix4(),combined=new Matrix4()
-let coordinates,reverse
+let coordinates,reverse,viewId=0
 function view(camera){
   if(coordinates!==camera.coordinateSystem||reverse!==camera.reversedDepth||
     !projection.equals(camera.projectionMatrix)||!eye.equals(camera.matrixWorldInverse)){
+    viewId++
     coordinates=camera.coordinateSystem
     reverse=camera.reversedDepth
     projection.copy(camera.projectionMatrix)

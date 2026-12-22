@@ -85,6 +85,7 @@ export class Driver {
     const c=this.car,sz=Math.sin(this.yaw),cz=Math.cos(this.yaw)
     const speed=Math.abs(this.speed),gate=smooth(.3,3.8,speed)
     this.grit=this.stone=0
+    this.map.focus?.(this.x,this.z,this.y)
     let wet=0,rough=0,on=0,hit=0
     for(let i=0;i<4;i++){
       const half=axleTrack(c,i<2)*.5
@@ -164,6 +165,12 @@ export class Driver {
     const dt=STEP,c=this.car
     const old=this.prev
     old.x=this.x;old.z=this.z;old.y=this.y;old.yaw=this.yaw
+    // Drawing only (chassis-feel.js). A new or reset car has none of these.
+    old.roadPitch=this.roadPitch;old.roadRoll=this.roadRoll;old.steer=this.steer;old.rimKick=this.rimKick
+    old.heave=this.heave;old.pitch=this.pitch||0;old.roll=this.roll||0;old.sway=this.sway;old.odometer=this.odometer
+    const hub=old.hub??=[0,0,0,0]
+    for(let i=0;i<4;i++)hub[i]=this.hub[i]
+    old.live=true
     this.elapsed+=dt
     this.hitTime=Math.max(0,this.hitTime-dt)
     this.damagePulse*=Math.exp(-dt*7)

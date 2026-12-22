@@ -41,11 +41,15 @@ function clampEnd(x){return Math.min(1,Math.max(0,(Math.abs(x)-.93)*4.5))}
 
 // Forward scattering through the thinner, outer leaves. All directions must
 // be in the same space (view for the light loop, world for the impostors).
+const clearSun=({sunDir,overcast,rain,night})=>smoothstep(.02,.23,sunDir.y).mul(night.oneMinus())
+  .mul(smoothstep(.18,.94,overcast).oneMinus()).mul(rain.mul(-.75).add(1))
+const behind=(n,l)=>n.mul(.32).sub(l)
+// The range over which `transmission` is not zero.
+const translucent=(optics,n,v,l)=>clearSun(optics).greaterThan(0).and(dot(v,behind(n,l)).greaterThan(0))
 function transmission(optics,n,v,l){
-  const {sunDir,overcast,rain,night,dusk}=optics
-  const clear=smoothstep(.02,.23,sunDir.y).mul(night.oneMinus())
-    .mul(smoothstep(.18,.94,overcast).oneMinus()).mul(rain.mul(-.75).add(1))
-  const path=dot(v,n.mul(.32).sub(l).normalize()).clamp().pow2().pow2()
+  const {dusk}=optics
+  const clear=clearSun(optics)
+  const path=dot(v,behind(n,l).normalize()).clamp().pow2().pow2()
   const rim=dot(n,v).abs().oneMinus().clamp().pow2()
   const leaf=mix(vec3(1.37,1.08,.41),vec3(2.18,1.03,.32),dusk)
   return leaf.mul(path).mul(rim.mul(.74).add(.39)).mul(clear)
@@ -59,6 +63,10 @@ export class GrassLight extends T.PhysicalLightingModel {
     super()
     this.stage=stage
     this.tip=tip
+  }
+  sunlit(lit,nl,l){
+    return lit.or(this.tip.greaterThan(0).and(nl.greaterThan(-.28)
+      .or(translucent(this.stage.optics,normalView,positionViewDirection,l))))
   }
   direct(data,builder){
     super.direct(data,builder)
@@ -106,6 +114,9 @@ export class PlantLight extends T.PhysicalLightingModel {
 
 // Preserve the shadow map, cloud attenuation, probe GI, lamps and GGX.
 class LeafLight extends PlantLight {
+  sunlit(lit,nl,l){
+    return nl.greaterThan(-.31).or(translucent(this.stage.optics,normalView,positionViewDirection,l))
+  }
   direct(data,builder){
     const {lightNode,lightDirection:l,lightColor,reflectedLight}=data
     const {stage,shell}=this

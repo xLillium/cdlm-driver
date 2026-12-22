@@ -9,6 +9,7 @@ import {markCivic,civicFinish,masts} from './civic-craft.js'
 import {Grid} from './math.js'
 import {lanternLight,stoneLight} from './stone-light.js'
 import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
+import {inQuad,sampleIf} from './shader-demand.js'
 
 // Peak-to-trough relief in metres. The UV Jacobian supplies the actual
 // scale of the cut, including the stretched blocks around tapered piers.
@@ -159,12 +160,15 @@ function reliefRay(response,layer,height,sun){
 
 // Reorient the slopes from the three orthogonal projections, then
 // remove the component along the receiver normal before going to view space.
-function grain(stage,scale){
+function grain(stage,scale,on=null){
   const q=p.mul(scale)
   const weights=n.mul(n).mul(n).mul(n)
   const w=weights.div(dot(weights,vec3(1)))
-  const read=st=>texture(stage.mats.render.normalMap,st).rg.sub(.5)
-  const x=read(q.zy).mul(w.x),y=read(q.xz).mul(w.y),z=read(q.xy).mul(w.z)
+  // Beyond the fade, and on an axis the face is square to, the weight is 0.
+  const near=on?distance.lessThan(28).and(on):distance.lessThan(28)
+  const read=(st,weight)=>sampleIf(inQuad(near.and(weight.greaterThan(0))),
+    texture(stage.mats.render.normalMap,st),vec4(.5)).rg.sub(.5).mul(weight)
+  const x=read(q.zy,w.x),y=read(q.xz,w.y),z=read(q.xy,w.z)
   const field=vec3(y.x.add(z.x),x.y.add(z.y),x.x.add(y.y))
   return field.sub(n.mul(dot(field,n))).mul(smoothstep(12,28,distance).oneMinus())
 }
@@ -183,6 +187,9 @@ class HeritageLight extends T.PhysicalLightingModel {
     super()
     this.stage=stage
     Object.assign(this,options)
+  }
+  sunlit(lit,nl){
+    return this.cloth?lit.or(nl.lessThan(.19).and(this.cloth.greaterThan(0))):lit
   }
   direct(data,builder){
     if(data.lightNode.light!==this.stage.sun)return super.direct(data,builder)
@@ -246,7 +253,7 @@ class HeritageLight extends T.PhysicalLightingModel {
   }
 }
 
-function facade(stage,above,base,cavity,ashlar,wood,grit,returns,plaster){
+function facade(stage,above,base,cavity,ashlar,wood,grit,returns,plaster,on){
   const {wetness}=stage.optics
   const {openness}=stage.skylight
   const age=stage.mats.render.map
@@ -256,8 +263,9 @@ function facade(stage,above,base,cavity,ashlar,wood,grit,returns,plaster){
   // strokes and the drying patches at different angles to the plumb line.
   const rotate=(c,s)=>wall.mul(c).add(vec2(wall.y.negate(),wall.x).mul(s))
   const turn=(c,s)=>plaster?mix(wall,rotate(c,s),plaster):wall
-  const fleck=texture(age,turn(.96,-.28).div(1.73)).g.sub(.81)
-  const salt=texture(age,turn(.8,.6).div(5.3)).g.sub(.81)
+  const read=st=>sampleIf(on,texture(age,st)).g
+  const fleck=read(turn(.96,-.28).div(1.73)).sub(.81)
+  const salt=read(turn(.8,.6).div(5.3)).sub(.81)
   const limit=salt.mul(1.14).add(fleck.mul(.82)).add(wetness.mul(.14)).add(.55).clamp(.28,.85)
   const contact=smoothstep(-.02,0,above).mul(upright)
   const damp=smoothstep(.03,limit,above).oneMinus().mul(contact)
@@ -272,7 +280,7 @@ function facade(stage,above,base,cavity,ashlar,wood,grit,returns,plaster){
   const gradient=dy.x.mul(dFdx(openness)).sub(dx.x.mul(dFdy(openness)))
     .mul(det.sign()).div(det.abs().max(1e-8))
   const overhang=smoothstep(.012,.19,gradient).mul(upright).mul(wood.oneMinus())
-  const streak=texture(age,wall.mul(vec2(1.81,.113))).g
+  const streak=read(wall.mul(vec2(1.81,.113)))
   const trickle=smoothstep(.707,.834,streak.add(salt.mul(.28))).oneMinus()
   const rain=trickle.mul(soffit.mul(.61).add(overhang.mul(.69)).add(upright.mul(shelter).mul(.23)))
   const mossZone=damp.mul(cavity).add(cap.mul(shelter).mul(.46)).clamp().mul(wood.oneMinus())
@@ -314,7 +322,7 @@ function facade(stage,above,base,cavity,ashlar,wood,grit,returns,plaster){
   if(plaster){
     // The render tile averages .788 green in linear light. Separate the
     // broad ivory/chalk wash from fine sand so bright walls retain grain.
-    const wash=texture(age,rotate(.514,-.858).div(14.63)).g.sub(.788)
+    const wash=sampleIf(inQuad(plaster.mul(upright).greaterThan(0)),texture(age,rotate(.514,-.858).div(14.63))).g.sub(.788)
     const chalk=wash.mul(2.16).add(salt.add(.022).mul(1.23)).clamp(-.195,.195)
     const tooth=fleck.add(.022).mul(1.18).clamp(-.132,.132)
     const chip=cut.mul(flake.mul(.21).sub(.125))
@@ -327,7 +335,7 @@ function facade(stage,above,base,cavity,ashlar,wood,grit,returns,plaster){
   return finish
 }
 
-function slates(stage,base,cavity,rough,clay,st){
+function slates(stage,base,cavity,rough,clay,st,on){
   const row=st.y.mul(mix(31,18,clay))
   const plane=vec2(st.x.mul(mix(23,22,clay)),row)
   const width=fwidth(uv()).mul(vec2(23,31))
@@ -336,8 +344,8 @@ function slates(stage,base,cavity,rough,clay,st){
   const seed=dot(cell,vec2(.754877,.56984)).fract()
   const tilt=vec2(seed,seed.mul(7.31).fract()).sub(.5).mul(resolve)
   const field=p.xz.add(vec2(.53,-.42).mul(p.y))
-  const patch=texture(stage.mats.render.map,field.div(13.71)).g.sub(.81)
-  const patina=texture(stage.mats.render.map,field.div(3.53)).g.sub(.81)
+  const read=st=>sampleIf(on,texture(stage.mats.render.map,st)).g.sub(.81)
+  const patch=read(field.div(13.71)),patina=read(field.div(3.53))
   const old=patch.mul(1.8).add(patina).add(cavity.mul(.066))
   const lichen=smoothstep(.117,.298,old)
   const shade=cavity.mul(-.44).add(1)
@@ -525,9 +533,12 @@ function panels(stage,m,maps,response,above,loggia,returns){
     crepi.mul(plain).add(is('Enduit')).add(is('Muret')):null
   const cavity=orm.a.mul(active).mul(crepi.mul(-.91).add(1))
   const wall=active.sub(roof)
-  let micro=grain(stage,mix(vec3(.81),vec3(2.31,.23,2.31),wood)).mul(wall)
+  // In a shared atlas the finish is one flat layer per triangle, and every
+  // mineral term is weighted by `wall`, every slate term by `roof`.
+  const mineral=style?wall.greaterThan(0):null
+  let micro=grain(stage,mix(vec3(.81),vec3(2.31,.23,2.31),wood),mineral).mul(wall)
   const lime=mix(base,vec3(.765,.735,.668),crepi.mul(.49))
-  const stone=facade(stage,above,lime,cavity,ashlar,wood,micro,returns,plaster)
+  const stone=facade(stage,above,lime,cavity,ashlar,wood,micro,returns,plaster,mineral)
   // Four embedded rack feet, at the surveyed pitch on the brick apron.
   // Restrict contact to upward-facing brick immediately below the tubes.
   if(kinds.includes('Brique')){
@@ -544,7 +555,7 @@ function panels(stage,m,maps,response,above,loggia,returns){
   const strength=ashlar.mul(.54).add(active.mul(.29)).add(1).sub(crepi.mul(.44))
   let slope=finish.rg.sub(.5).mul(2).mul(strength)
   if(kinds.includes('Ardoise')||kinds.includes('Tuile')){
-    const slate=slates(stage,base,cavity,orm.g,is('Tuile'),ray.st)
+    const slate=slates(stage,base,cavity,orm.g,is('Tuile'),ray.st,style?roof.greaterThan(0):null)
     pigment=mix(pigment,slate.pigment,roof)
     ao=mix(ao,cavity.mul(-.52).add(1),roof)
     rough=mix(rough,slate.gloss,roof)
@@ -564,10 +575,11 @@ function panels(stage,m,maps,response,above,loggia,returns){
     // at a measured overhead edge or the contact with the garden soil.
     const along=vec3(n.z,0,n.x.negate())
     const s=vec2(dot(p,along),p.y)
-    const drip=texture(stage.mats.render.map,s.mul(vec2(1.69,.13))).g
+    const painted=inQuad(housing.greaterThan(0))
+    const drip=sampleIf(painted,texture(stage.mats.render.map,s.mul(vec2(1.69,.13)))).g
     const damp=overhang.mul(.08).add(toe.mul(.125)).mul(smoothstep(.71,.91,drip).oneMinus())
     const falloff=overhang.mul(.28).add(soffit.mul(.24)).add(joint.mul(.28)).add(damp).min(.62)
-    const sand=texture(stage.civicAtlas,mix(p.xz,s,vertical).mul(.81)).depth(3)
+    const sand=sampleIf(painted,texture(stage.civicAtlas,mix(p.xz,s,vertical).mul(.81)).depth(3))
     const pores=along.mul(sand.r.sub(.5)).add(vec3(0,sand.g.sub(.5),0))
     micro=micro.add(pores.mul(housing).mul(vertical).mul(structural.mul(.37).add(1.16)))
     const plasterTone=vec3(.779,.754,.704).mul(sand.b.sub(.5).mul(.26).add(1))

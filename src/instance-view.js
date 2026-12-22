@@ -37,19 +37,35 @@ export class InstanceView {
     const {count,instanceMatrix}=this.mesh
     const sight=this.stage?.visibility
     const walls=sight?.covers(frustum)
-    if(this.version!==instanceMatrix.version){
+    if(this.version!==instanceMatrix.version||this.source!==instanceMatrix){
+      this.source=instanceMatrix
       this.version=instanceMatrix.version
       this.valid=0
+      this.lastHit=-1
+      this.lastWallHit=-1
+    }
+    // Test the last visible instance first. The shadow camera often sees
+    // the opposite end of the planting, so keep its hint independent.
+    // A hit is always tested against the current frustum and walls.
+    const hint=walls?this.lastWallHit:this.lastHit
+    if(hint>=0&&hint<count){
+      const box=this.boxes[hint]
+      if(frustum.intersectsBox(box)&&(!walls||!sight.hidden(box)))return true
     }
     // Stop at the first positive. Never edit count here. A shadow pass can
     // run between projecting the driver camera and submitting its draws.
     for(let i=0;i<count;i++){
+      if(i===hint)continue
       if(i===this.valid){
         this.bounds(i,instanceMatrix.array)
         this.valid++
       }
       const box=this.boxes[i]
-      if(frustum.intersectsBox(box)&&(!walls||!sight.hidden(box)))return true
+      if(frustum.intersectsBox(box)&&(!walls||!sight.hidden(box))){
+        if(walls)this.lastWallHit=i
+        else this.lastHit=i
+        return true
+      }
     }
     return false
   }

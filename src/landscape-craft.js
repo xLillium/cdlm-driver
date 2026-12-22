@@ -592,7 +592,7 @@ async function exclusion(stage,net,yieldFrame,job){
     packed=mask.pack(parkingFootprints(net))
   }
   const {covered,sealed}=groundCoverage(packed,net.extent)
-  const blocked=(x,z,r)=>{
+  const blocked=(x,z,r,clearCentre=false)=>{
     if(x-r<=west||z-r<=north||x+r>=east||z+r>=south)return true
     const plots=stage.residential.plots.at(x,z)
     for(let i=0;i<plots.length;i++){
@@ -601,7 +601,9 @@ async function exclusion(stage,net,yieldFrame,job){
     }
     const a=floor((x-west-r)*8),b=floor((x-west+r)*8)
     const c=floor((z-north-r)*8),d=floor((z-north+r)*8)
-    return covered(a,b,c,d,false)||inside(x,z)
+    // A surviving root has already passed the footprint test at its
+    // centre. Its wider fringe changes only the coverage and plot bounds.
+    return covered(a,b,c,d,false)||(!clearCentre&&inside(x,z))
   }
   blocked.sealed=sealed
   return blocked

@@ -11,6 +11,7 @@ export class RoadNetwork {
   constructor(map,ground){
     this.map=map
     this.elevationHit={y:0,code:0}
+    this.near={list:null,size:0,x:0,z:0,height:null,count:0,picks:[],distances:[]}
     this.deckHit={}
     this.heightHit={}
     this.nodes=new Map()
@@ -199,12 +200,43 @@ export class RoadNetwork {
     return limit
   }
   index(x,z) {return clamp(Math.round((x-this.ox)*.5),0,this.width-1)+this.width*clamp(Math.round((z-this.oz)*.5),0,this.depth-1)}
+  // A car and its wheels ask about the same few metres of road, step after
+  // step. Keep the segments of one cell that can still win close to a point,
+  // by centre distance or by verge. Queries outside search the whole cell.
+  focus(x,z,height=null){
+    const near=this.near,segments=this.roads.at(x,z)
+    if(segments===near.list&&segments.length===near.size&&(x-near.x)**2+(z-near.z)**2<=DRIFT*DRIFT&&
+      (height==null?near.height===null:Math.abs(height-near.height)<=LEVEL*.4))return
+    const {picks,distances}=near
+    let centre=Infinity,verge=Infinity
+    for(let i=0;i<segments.length;i++){
+      const s=segments[i],f=project(s,x,z)
+      const d=distances[i]=Math.sqrt((s.x+s.dx*f-x)**2+(s.z+s.dz*f-z)**2)
+      // Only a level no nearby query can reject may rule out other roads.
+      if(height!=null&&!(Math.abs(height-s.feature.y)<=2.34-LEVEL))continue
+      const far=d+REACH
+      centre=Math.min(centre,far)
+      verge=Math.min(verge,Math.max(0,far-s.halfWidth)+.001*far*far)
+    }
+    let count=0
+    for(let i=0;i<segments.length;i++){
+      const s=segments[i],least=Math.max(0,distances[i]-REACH)
+      if(least<=centre+1e-6||Math.max(0,least-s.halfWidth)+.001*least*least<=verge+1e-6)picks[count++]=s
+    }
+    near.list=segments;near.size=segments.length;near.count=count
+    near.x=x;near.z=z;near.height=height??null
+  }
   // Scattering needs the winning segment and its verge, without heading,
   // elevation, longitudinal station or a full road record for each root.
   nearestSegment(x,z,options=null,height=null) {
-    const segments=this.roads.at(x,z)
+    let segments=this.roads.at(x,z),count=segments.length
+    const near=this.near
+    if(segments===near.list&&count===near.size&&(options===null||options===EDGE)&&(x-near.x)**2+(z-near.z)**2<=REACH*REACH&&
+      (height==null?near.height===null:Math.abs(height-near.height)<=LEVEL)){
+      segments=near.picks;count=near.count
+    }
     let e=null,best=Infinity
-    for(let i=0;i<segments.length;i++){
+    for(let i=0;i<count;i++){
       const s=segments[i]
       const w=s.way
       if(options?.publicOnly && w.private)continue
@@ -442,6 +474,9 @@ export class RoadNetwork {
   getIntro(lane=false){return this.navigate(this.getStart(),this.introDestination,lane)}
 }
 const EDGE={byEdge:true}
+// Metres a query may stand from the focus, the focus may lag its car, and
+// the levels may differ. Wheels sit within 1.7 m of the centre.
+const REACH=2.8,DRIFT=.9,LEVEL=.5
 export const laneOffset=w=>w.one||w.ring||w.width<4.2?0:Math.min(1.7,w.width*.236)
 class RouteSearch {
   items=[]

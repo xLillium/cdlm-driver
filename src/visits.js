@@ -80,6 +80,8 @@ export class Visits {
   point=new Vector3()
   light={}
   phase=0
+  // How far the latest walking step went, for drawing between two of them.
+  moved={x:0,z:0,heading:0,pitch:0,speed:0,phase:0}
 
   constructor(game){
     this.game=game
@@ -118,8 +120,14 @@ export class Visits {
     this.position.x=0;this.position.z=room.depth*.5-1.08
     this.pose()
   }
+  // Only ordinary walking is drawn between steps.
+  hold(){
+    const d=this.moved
+    d.x=d.z=d.heading=d.pitch=d.speed=d.phase=0
+  }
   cross(entering){
     const {stage,sound,settings}=this.game
+    this.hold()
     this.entering=entering
     this.elapsed=0
     this.duration=settings.motion?.65:.38
@@ -149,6 +157,7 @@ export class Visits {
   }
   step(dt,input){
     const {walk}=this.game
+    this.hold()
     if(this.elapsed<this.duration){
       this.elapsed=Math.min(this.duration,this.elapsed+dt)
       // Wait until the fade covers the doorway before constructing meshes,
@@ -167,6 +176,7 @@ export class Visits {
       }
       return
     }
+    const heading=walk.heading,pitch=walk.pitch,speed=walk.speed,phase=this.phase
     walk.heading=angle(walk.heading+dt*(input.lookX*2.83+(input.analog?0:input.steer*2.34)))
     walk.pitch=clamp(walk.pitch+input.lookY*dt*1.9,-.82,1.18)
     const forward=input.gas-input.brake-input.moveZ,left=input.analog?input.steer:0
@@ -180,28 +190,36 @@ export class Visits {
     const v=sweep(p.z,p.z+dt*this.vz,u,room.depth,room.obstacles,false)
     const distance=Math.hypot(u-p.x,v-p.z)
     this.vx=(u-p.x)/dt;this.vz=(v-p.z)/dt
+    const d=this.moved
+    d.x=u-p.x;d.z=v-p.z
     p.x=u;p.z=v
     walk.speed=distance/dt
     this.phase=(this.phase+distance/(1.14+.15*walk.speed))%1
+    d.heading=angle(walk.heading-heading);d.pitch=walk.pitch-pitch
+    d.speed=walk.speed-speed;d.phase=(this.phase-phase+1)%1
   }
-  pose(){
+  // fraction is the share of the next step already due: 1 draws the latest.
+  // Only the rest of the last step is taken back, never a turn made since.
+  pose(fraction=1){
     const {game,camera,position:p}=this,{stage,walk}=game
     if(camera.aspect!==stage.camera.aspect){
       camera.aspect=stage.camera.aspect
       camera.updateProjectionMatrix()
     }
     const moving=game.settings.motion
-    const gait=moving?Math.min(1,walk.speed)*.011:0
+    const d=this.moved,k=fraction<1?1-fraction:0
+    const x=p.x-d.x*k,z=p.z-d.z*k
+    const gait=moving?Math.min(1,walk.speed-d.speed*k)*.011:0
     // A half-step over the sill. The world position and the player's aim
     // remain untouched when camera motion has been turned off.
     const t=this.elapsed/this.duration
     const advance=moving?(this.entering?.54*(1-smooth(.25,1,t)):
-      Math.min(.25,this.room.exit.z-p.z-.08)*smooth(0,.64,t)):0
-    camera.position.set(p.x,1.61-gait*Math.cos(this.phase*TAU*2),p.z+advance)
-    camera.rotation.set(-walk.pitch,walk.heading,0,'YXZ')
+      Math.min(.25,this.room.exit.z-z-.08)*smooth(0,.64,t)):0
+    camera.position.set(x,1.61-gait*Math.cos((this.phase-d.phase*k)*TAU*2),z+advance)
+    camera.rotation.set(-(walk.pitch-d.pitch*k),walk.heading-d.heading*k,0,'YXZ')
     camera.updateMatrixWorld()
   }
-  draw(dt){
+  draw(dt,fraction){
     const {room,game,camera,light}=this,{stage,rail}=game
     const t=this.elapsed/this.duration
     if(this.fade){
@@ -209,7 +227,7 @@ export class Visits {
       if(t>=1){this.fade.cancel();this.fade=null}
     }
     if(!room.scene)return
-    this.pose()
+    this.pose(fraction)
     light.night=stage.hour;light.rain=stage.rain;light.time=game.playTime
     light.utc=stage.daylight.utc;light.train=rail?.ride
     light.door=this.entering?1-smooth(.27,.96,t):smooth(0,.6,t)

@@ -14,6 +14,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { staleness, ARCHIVE, REGENERATE } from './warmup-archive.mjs'
+import { fittingStaleness } from '../pipeline/fittings.mjs'
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const SRC = join(ROOT, 'src')
@@ -238,7 +240,20 @@ for (const file of srcFiles) {
   }
 }
 
-// 9. Optional --check-diff <baseRef>: enforce qa/** untouched (committed + staged + untracked)
+// 9. Pipeline warm-up archives must match the shaders they were captured from.
+// A stale one still loads, and only costs every player launch time.
+{
+  const stale = staleness(ROOT)
+  if (stale) addErr('stale-pipeline-warmup', join(ROOT, ARCHIVE), 0, stale, `Once shader work is finished, ${REGENERATE}.`)
+}
+
+// 10. So must the baked town surveys, which otherwise run live on a first visit.
+{
+  const stale = fittingStaleness(ROOT)
+  if (stale) addErr('stale-town-bake', join(ROOT, 'public/map/fittings.bin.gz'), 0, stale, 'Once the maps and their generators are final, npm run build, serve it with `npx vite preview --host 127.0.0.1 --port 4173`, then `QA_URL=http://127.0.0.1:4173/ node qa/bake-fittings.mjs`.')
+}
+
+// 11. Optional --check-diff <baseRef>: enforce qa/** untouched (committed + staged + untracked)
 const diffIdx = process.argv.indexOf('--check-diff')
 if (diffIdx !== -1 && process.argv[diffIdx + 1]) {
   const baseRef = process.argv[diffIdx + 1]

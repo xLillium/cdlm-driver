@@ -257,14 +257,22 @@ export function footprints(map){
   const grid=new Grid(12),quarters=map.quarters??[]
   const replaced=new Set(quarters.flatMap(q=>q.buildings).map(id=>'batiment.'+id))
   function add(ring){
-    const x=ring.map(p=>p[0]),z=ring.map(p=>p[1])
-    grid.rect(Math.min(...x),Math.min(...z),Math.max(...x),Math.max(...z),ring)
+    let west=Infinity,north=Infinity,east=-Infinity,south=-Infinity
+    for(let i=0;i<ring.length;i++){
+      const p=ring[i]
+      west=Math.min(west,p[0]);east=Math.max(east,p[0])
+      north=Math.min(north,p[1]);south=Math.max(south,p[1])
+    }
+    grid.rect(west,north,east,south,{ring,west,north,east,south})
   }
   for(const b of map.buildings)if(!replaced.has(b.id))add(b.pts)
   for(const obj of [...(map.grounds?.solids??[]),...(map.terraces?.solids??[]),...quarters.flatMap(q=>q.solids)])add(obj.ring)
   return (x,z)=>{
     const rings=grid.at(x,z)
-    for(let i=0;i<rings.length;i++)if(inside(rings[i],x,z))return true
+    for(let i=0;i<rings.length;i++){
+      const r=rings[i]
+      if(x>=r.west&&x<=r.east&&z>=r.north&&z<=r.south&&inside(r.ring,x,z))return true
+    }
     return false
   }
 }
@@ -540,11 +548,31 @@ function sow(rows,x,y,z,height,width,yaw,lawn,tone,start,end){
 }
 function reserve(pool,count){
   const bin=32-Math.clz32(count-1),size=1<<bin
-  const block=pool[bin].pop()??{bin,data:new Float32Array(size*stride),slots:new Uint32Array(size)}
+  const block=pool[bin].pop()??{bin,data:new Float32Array(size*stride),slots:new Uint32Array(size),
+    span:new Float64Array(8),home:null,layout:-1,region:-1,selected:-1,fresh:0,top:-1,pass:0,count:0}
   block.layout=-1
   block.region=-1
+  block.selected=-1
   block.count=count
   return block
+}
+// Extremes of a block's roots and of their padded fade limits.
+export function boundRoots({data,count,span}){
+  let west=Infinity,east=-Infinity,north=Infinity,south=-Infinity
+  let near=Infinity,far=-Infinity,first=Infinity,last=-Infinity
+  for(let i=0,o=0;i<count;i++,o+=stride){
+    const x=data[o],z=data[o+2],start=data[o+6]-1.82,end=data[o+7]+1.82
+    if(x<west)west=x
+    if(x>east)east=x
+    if(z<north)north=z
+    if(z>south)south=z
+    if(end<near)near=end
+    if(end>far)far=end
+    if(start<first)first=start
+    if(start>last)last=start
+  }
+  span[0]=west;span[1]=east;span[2]=north;span[3]=south
+  span[4]=near;span[5]=far;span[6]=first;span[7]=last
 }
 
 class ScatterRandom {
@@ -635,7 +663,7 @@ function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand,tri,surf}
     min=Math.min(min,y);max=Math.max(max,y)
     const shade=sample(data,i+1,dx,dz)
     const clump=.5+.24*Math.sin(x*1.95+z*.83)+.19*Math.sin(z*3.1-x*.46)
-    const fringe=blocked(x,z,.62)
+    const fringe=blocked(x,z,.62,true)
     const wild=lawn||fringe?0:smooth(1.19,2.1,edge+.68*(clump-.5))
     const growth=.49*rand.next()+.51*clump
     const cut=lawn?.105+.085*growth-plot*(.035+.01*growth):.125+.13*growth
@@ -674,6 +702,7 @@ function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand,tri,surf}
     if(!count)continue
     const block=cell.blocks[i]=reserve(pool,count)
     block.data.set(data.subarray(0,count*stride))
+    boundRoots(block)
     scratch[i].count=0
   }
   cell.ready=true
@@ -706,6 +735,7 @@ function patch(stage,mat,geometry,count,name){
   mesh.boundingSphere=new T.Sphere(new T.Vector3(),130)
   mesh.occupied=new Uint8Array(count)
   mesh.layout=0
+  mesh.resident=0
   mesh.blocks=[]
   mesh.pending=[]
   mesh.streams=[mesh.instanceMatrix,geometry.attributes.collar,geometry.attributes.growth]
@@ -720,24 +750,62 @@ const hiddenRoot=0xffffffff,newRoot=0xfffffffe
 // The GPU collapses the entire tuft when its root is outside the fade
 // interval. Cull only roots that stay collapsed through the next region
 // update (1.8 m of travel plus roundoff). Keep the surviving GPU slots.
-export function selectRoots(block,origin,region){
+// Pass owned for a resident block so that departing roots release theirs.
+export function selectRoots(block,origin,region,owned){
   if(block.region===region)return block.selected
-  const {slots,data}=block
-  let selected=0
+  block.region=region
+  const {slots,data,count,span}=block
+  if(span){
+    // Rounding is monotonic, so these squared distances bound every root's
+    // exactly. Most cells lie wholly inside or outside their fade interval.
+    const a=span[0]-origin.x,b=span[1]-origin.x,c=span[2]-origin.z,d=span[3]-origin.z
+    const u=a>0?a:b<0?b:0,v=c>0?c:d<0?d:0,near=u*u+v*v
+    const w=Math.max(-a,b),h=Math.max(-c,d),far=w*w+h*h
+    const inner=span[4],outer=span[5],first=span[6],last=span[7]
+    if(inner>=0&&far<=inner*inner&&(last<=0||near>=last*last)){
+      if(block.selected!==count){
+        let fresh=0
+        for(let i=0;i<count;i++)if(!owned||slots[i]===hiddenRoot){slots[i]=newRoot;fresh++}
+        block.fresh=fresh
+      }
+      return block.selected=count
+    }
+    if(inner>=0&&near>outer*outer||first>0&&far<first*first){
+      if(block.selected!==0){
+        if(owned)for(let i=0;i<count;i++)if(slots[i]<newRoot)owned[slots[i]]=0
+        slots.fill(hiddenRoot,0,count)
+      }
+      return block.selected=0
+    }
+  }
+  let selected=0,fresh=0
   for(let i=0,o=0;i<block.count;i++,o+=stride){
     const dx=data[o]-origin.x,dz=data[o+2]-origin.z
     const start=data[o+6]-1.82,end=data[o+7]+1.82
     const d=dx*dx+dz*dz
-    if(d>end*end||start>0&&d<start*start)slots[i]=hiddenRoot
-    else{
+    if(d>end*end||start>0&&d<start*start){
+      if(owned&&slots[i]<newRoot)owned[slots[i]]=0
+      slots[i]=hiddenRoot
+    }else{
       if(slots[i]===hiddenRoot)slots[i]=newRoot
+      if(slots[i]===newRoot)fresh++
       selected++
     }
   }
-  block.region=region
+  block.fresh=fresh
   return block.selected=selected
 }
 
+// Coalesce nearby dirty spans. Leave pending ranges intact when an
+// auxiliary view skipped this mesh before the next driver submission.
+function dirty(attributes,start,end){
+  for(let i=0;i<attributes.length;i++){
+    const a=attributes[i]
+    a.addUpdateRange(start*a.itemSize,(end-start)*a.itemSize)
+  }
+}
+
+let submission=0
 function submit(mesh,focus,origin,region){
   const blocks=mesh.pending
   mesh.boundingSphere.center.copy(focus)
@@ -750,60 +818,85 @@ function submit(mesh,focus,origin,region){
   mesh.blocks=blocks;mesh.pending=previous
   mesh.region=region
   const {collar,growth}=mesh.geometry.attributes
-  const {instanceMatrix:matrices,occupied,layout}=mesh
+  const {instanceMatrix:matrices,occupied,layout,resident}=mesh
+  // Between submissions the resident roots hold exactly the slots below
+  // mesh.resident, so only departures can open a hole. That stops being
+  // provable if one of last time's blocks has since been recycled.
+  let kept=true
+  for(let i=0;i<previous.length;i++)if(previous[i].home!==mesh||previous[i].layout!==layout){kept=false;break}
   let count=0
   for(let i=0;i<blocks.length;i++){
-    const n=selectRoots(blocks[i],origin,region)
+    const block=blocks[i]
+    const n=selectRoots(block,origin,region,kept&&block.home===mesh&&block.layout===layout?occupied:null)
     if(count+n>matrices.count){blocks.length=i;break}
     count+=n
   }
-  occupied.fill(0,0,count)
-  for(const block of blocks){
-    if(block.layout!==layout)continue
-    for(let i=0;i<block.count;i++){
-      const slot=block.slots[i]
-      if(slot<count)occupied[slot]=1
+  if(kept){
+    const stamp=++submission
+    for(let i=0;i<blocks.length;i++)blocks[i].pass=stamp
+    for(let i=0;i<previous.length;i++){
+      const block=previous[i]
+      if(block.pass===stamp)continue
+      const {slots}=block
+      for(let j=0;j<block.count;j++)if(slots[j]<count)occupied[slots[j]]=0
+    }
+    if(resident>count)occupied.fill(0,count,resident)
+  }else{
+    occupied.fill(0,0,Math.max(count,resident))
+    for(let i=0;i<blocks.length;i++){
+      const block=blocks[i]
+      if(block.home!==mesh||block.layout!==layout)continue
+      for(let j=0;j<block.count;j++){
+        const slot=block.slots[j]
+        if(slot<count)occupied[slot]=1
+      }
     }
   }
   // Fill the holes left by departed cells, moving only survivors beyond
   // the new draw count. Slot ownership is local to one species and cell.
-  let free=0
-  for(const block of blocks){
-    const {slots,data}=block
-    for(let i=0;i<block.count;i++){
-      if(slots[i]===hiddenRoot||block.layout===layout&&slots[i]<count)continue
-      while(occupied[free])free++
-      slots[i]=free
-      const o=i*stride,m=free*16,a=matrices.array
-      a[m]=a[m+10]=data[o+8]
-      a[m+2]=-data[o+9];a[m+8]=data[o+9];a[m+5]=data[o+10]
-      a[m+12]=data[o];a[m+13]=data[o+1];a[m+14]=data[o+2];a[m+15]=1
-      for(let j=0;j<4;j++){
-        collar.array[free*4+j]=data[o+j]
-        growth.array[free*4+j]=data[o+4+j]
-      }
-      free++
-    }
+  const attributes=mesh.streams,a=matrices.array,roots=collar.array,forms=growth.array
+  let free=0,start=-1,end=0
+  for(let b=0;b<blocks.length;b++){
+    const block=blocks[b]
+    const held=block.home===mesh&&block.layout===layout
+    block.home=mesh
     block.layout=layout+1
+    // Nothing to place or move: no new roots and none past the draw count.
+    if(!block.selected||held&&!block.fresh&&block.top<count){block.fresh=0;continue}
+    const {slots,data}=block
+    let top=-1
+    for(let i=0;i<block.count;i++){
+      let slot=slots[i]
+      if(slot===hiddenRoot)continue
+      if(!held||slot>=count){
+        while(occupied[free])free++
+        slot=slots[i]=free
+        occupied[free]=1
+        const o=i*stride,m=free*16
+        a[m]=a[m+10]=data[o+8]
+        a[m+2]=-data[o+9];a[m+8]=data[o+9];a[m+5]=data[o+10]
+        a[m+12]=data[o];a[m+13]=data[o+1];a[m+14]=data[o+2];a[m+15]=1
+        for(let j=0;j<4;j++){
+          roots[free*4+j]=data[o+j]
+          forms[free*4+j]=data[o+4+j]
+        }
+        if(start<0)start=free
+        else if(free>=end+48){dirty(attributes,start,end);start=free}
+        end=++free
+      }
+      if(slot>top)top=slot
+    }
+    block.top=top
+    block.fresh=0
   }
+  mesh.resident=count
   mesh.layout++
   mesh.count=count
   mesh.visible=count>0
-  if(!free)return
-  // Coalesce nearby dirty spans. Leave pending ranges intact when an
-  // auxiliary view skipped this mesh before the next driver submission.
-  const attributes=mesh.streams
-  for(let i=0;i<free;){
-    if(occupied[i]){i++;continue}
-    const start=i
-    let end=++i
-    while(i<free&&i-end<48){
-      if(!occupied[i])end=i+1
-      i++
-    }
-    for(const a of attributes)a.addUpdateRange(start*a.itemSize,(end-start)*a.itemSize)
-  }
-  for(const a of attributes)a.needsUpdate=true
+  if(start<0)return
+  dirty(attributes,start,end)
+  for(let i=0;i<attributes.length;i++)attributes[i].needsUpdate=true
+  mesh.instanceSpans?.updateRoots(mesh)
 }
 
 const scatterOrder=(a,b)=>b.priority-a.priority
@@ -819,6 +912,7 @@ export class GrassRegion {
   spare=[]
   regionId=0
   cellMs=.45
+  prefetchMs=0
   cache=new Map()
   queue=[]
   cells=[]
@@ -884,7 +978,14 @@ export class GrassRegion {
     queue.sort(scatterOrder)
     this.last.copy(focus)
   }
-  populate(focus,stream,budgetMs=1.35,deferPrefetch=false){
+  scatterNext(){
+    const t0=performance.now(),cell=this.queue.pop()
+    scatter(this,cell)
+    if(!cell.box.isEmpty())this.cellMs=this.cellMs*.8+(performance.now()-t0)*.2
+    return cell
+  }
+  populate(focus,stream,budgetMs=1.35,deferPrefetch=false,afterDraw=false){
+    this.prefetchMs=0
     const start=performance.now()
     const stop=start+budgetMs
     const moved=this.last.distanceToSquared(focus)>3.24
@@ -897,16 +998,37 @@ export class GrassRegion {
       // Cells outside the visible disk are queued last. Avoid doing that
       // speculative work on a district rebuild or another costly pass.
       do{
-        if(stream&&queue.at(-1).d>2&&(deferPrefetch||queue.length<=16&&performance.now()>=start+.95))break
-        const t0=performance.now()
-        const cell=queue.pop()
-        scatter(this,cell)
-        const dt=performance.now()-t0
-        if(!cell.box.isEmpty())this.cellMs=this.cellMs*.8+dt*.2
+        if(stream&&queue.at(-1).d>2){
+          if(deferPrefetch)break
+          const limit=queue.length<=16?Math.min(stop,start+.95):stop
+          if(afterDraw){
+            this.prefetchMs=Math.max(0,limit-performance.now())
+            break
+          }
+          if(queue.length<=16&&performance.now()>=limit)break
+        }
+        const cell=this.scatterNext()
         if(cell.d<=2&&!cell.box.isEmpty())changed=true
       }while(queue.length&&(!stream&&queue.at(-1).d<=2||performance.now()+this.cellMs*.55<stop))
     }
     return changed
+  }
+  // Only the outer ring can wait for submission. Keep up with the next
+  // 1.8 m move even under load. More distant cells use spare CPU time,
+  // within the original slice, without an extra timer or a second queue.
+  prefetch(deadline){
+    if(!this.prefetchMs)return
+    const stop=performance.now()+this.prefetchMs,initial=this.queue.length
+    this.prefetchMs=0
+    while(this.queue.length){
+      const d=this.queue.at(-1).d
+      if(d<=2)break
+      const limit=d<=4?stop:Math.min(stop,deadline)
+      // One unusually slow cell must not prevent the next region from
+      // making progress while that sample is still in the cost estimate.
+      if((d>4||this.queue.length!==initial)&&performance.now()+this.cellMs*.55>=limit)break
+      this.scatterNext()
+    }
   }
 }
 
@@ -936,7 +1058,7 @@ export class Grass extends GrassRegion {
     if(!this.net.contact)return
     const {camera}=this.stage
     this.focus.value.set(focus.x,focus.z)
-    const changed=this.populate(focus,stream,1.35,deferPrefetch)
+    const changed=this.populate(focus,stream,1.35,deferPrefetch,this.stage.budget.live)
     // Interactive Photo Mode can open during a jump. Restart the exposure
     // on actual additions so a previously locked negative never hides them.
     if(changed&&this.stage.optics.lens.active)this.stage.optics.taa?.reset()

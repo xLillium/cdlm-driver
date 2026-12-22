@@ -4,6 +4,7 @@ import {launchWorker} from './launch-workers.js'
 import sites from './landmarks.json'
 import {poolWater} from './piscine.js'
 import * as T from 'three/webgpu'
+import {demandLights} from './shader-demand.js'
 import {sunSplits} from './sun-splits.js'
 import {groundRoofFixtures,repairRoofSeams} from './roof-seams.js'
 import {fitHedges} from './foliage-craft.js'
@@ -29,6 +30,7 @@ import {SUN_LAYER,alignSun,prepareLandmark,solarCasters} from './shadows.js'
 import {STREET_LAYER,SurveySurface,SurveyRegion,assembleSurvey} from './survey.js'
 import {assembleArchitecture,assembleDetails} from './architecture.js'
 import {renderStorage} from './render-storage.js'
+import {lateSky} from './late-sky.js'
 import {prefetchPipelines} from './webgpu-warmup.js'
 import {PassingLights} from './passing-lights.js'
 import {streetLights} from './lamplight.js'
@@ -95,6 +97,7 @@ export class Stage {
     this.scene.add(this.camera)
     this.renderer=new T.WebGPURenderer({canvas,antialias:true,alpha:false,
       forceWebGL:settings.webgl||false,reversedDepthBuffer:!settings.logDepth,trackTimestamp:settings.timings===true})
+    demandLights(this.renderer)
     this.renderer.toneMapping=T.ACESFilmicToneMapping
     this.renderer.toneMappingExposure=1.04
     this.renderer.shadowMap.enabled=true
@@ -118,6 +121,7 @@ export class Stage {
     this.transport=transportOptions(this.backend,this.renderer)
     this.reflections=reflectionOptions(this.backend)
     renderStorage(this.renderer.backend)
+    lateSky(this.renderer)
     if(this.backend==='WebGPU')this.finishPrefetch=prefetchPipelines(this)
     // Keep shader-written log depth on implementations without clip control.
     // Reversed 32-bit floating depth lets the GPU reject hidden fragments
@@ -362,7 +366,7 @@ export class Stage {
     await pause(48,'Casting shadows')
     if(this.resident&&this.sunSurvey!=='off')this.solar=await solarSurvey(this,this.sunSurvey==='inspect',slice(48,'Casting shadows'),await solar)
     await pause(49,'Locating the shadow casters')
-    this.region=new SurveyRegion(this.surfaces,this.solar?.combined)
+    this.region=new SurveyRegion(this.surfaces,this.solar?.combined,this.backend==='WebGPU')
     if(this.resident&&reflections)this.coach=new Coachwork(this,await reflections(slice(49,'Mapping reflections')))
     if(this.coach&&this.reflections.dash)this.screenReflection=windscreenReflection(this)
     await pause(50,'Polishing the bodywork')

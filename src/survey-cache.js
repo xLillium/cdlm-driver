@@ -55,9 +55,10 @@ export function surveyCache(revision){
   if(!verify)for(const name of names)read(name).then(value=>{
     if(!closed&&value&&!saved.has(name))saved.set(name,value)
   },()=>{})
+  // A stale bake costs seconds of launch and nothing else looks wrong.
   bakedTown().then(data=>{
     if(!closed&&data)for(const name of names)saved.set(name,data[name])
-  },()=>{})
+  },error=>console.info('Town bake unused, surveying live:',error.message))
   return {
     get:name=>saved.get(name),
     put(name,data){

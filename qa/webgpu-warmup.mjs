@@ -2,12 +2,13 @@
 // Only this capture page wraps the device. The game never replaces a
 // submitted shader, layout, binding, or pipeline with archived data.
 import {chromium} from 'playwright'
-import {gzipSync,gunzipSync} from 'node:zlib'
-import {readFileSync,writeFileSync} from 'node:fs'
+import {gzipSync} from 'node:zlib'
+import {writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {REVISION} from 'three'
-import {expandWGSL} from '../src/webgpu-warmup.js'
+import {expandWGSL,mergeUltra} from '../src/webgpu-warmup.js'
+import {ARCHIVE,ultraPath,fingerprint,readArchive,descriptorHashes,splitUltra} from '../scripts/warmup-archive.mjs'
 
 function capture(){
   const descriptors=new WeakMap()
@@ -51,20 +52,13 @@ function encode(source){
 // Asynchronous model loads can change submission order and dictionary
 // indices. Compare the complete expanded descriptors including duplicate
 // occurrences. A hash of the compressed file would reject valid captures.
-function descriptors({pipelines,lines}){
-  return pipelines.map(row=>{
-    const text=JSON.stringify(row,(_,value)=>{
-      if(!value?.ids||!value.code)return value
-      const {ids,code,...options}=value
-      return {...options,code:expandWGSL({ids,code},lines)}
-    })
-    return createHash('sha256').update(text).digest('hex')
-  }).sort()
-}
+const descriptors=archive=>descriptorHashes(archive).sort()
+// Taken before the capture, so an edit made while it runs cannot be certified.
+const source=fingerprint()
 const browser=await chromium.launch({channel:'chromium',headless:true,args:[
   '--enable-gpu','--enable-unsafe-webgpu','--disable-background-timer-throttling','--disable-renderer-backgrounding'
 ]})
-try{
+async function record(quality){
   const page=await browser.newPage({viewport:{width:1920,height:1080}})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
@@ -72,7 +66,7 @@ try{
   await page.addInitScript(capture)
   // Ignore any previous archive, so recording never records itself.
   await page.route('**/webgpu-warmup*.gz',r=>r.fulfill({body:'{}'}))
-  const url=new URL('?qa&quality=native',process.env.QA_URL||'http://127.0.0.1:5188/')
+  const url=new URL('?qa&quality='+quality,process.env.QA_URL||'http://127.0.0.1:5188/')
   await page.goto(url.href,{waitUntil:'domcontentloaded'})
   await page.waitForFunction(()=>window.langeais||window.loadError,null,{timeout:180000})
   assert.equal(await page.evaluate(()=>window.langeais?.stage.backend),'WebGPU')
@@ -89,18 +83,34 @@ try{
       pipelines.push(row)
     }
   }
-  const main=pipelines.filter(d=>d.fragment.targets.length===2)
-  assert.ok(main.length&&main.length<pipelines.length,'Expected both driving and reflection shaders')
+  const main=pipelines.filter(d=>d.fragment.targets.length===2).length
+  assert.ok(main&&main<pipelines.length,'Expected both driving and reflection shaders')
+  await page.close()
+  return {pipelines,main}
+}
+try{
+  const native=await record('native')
+  // The shared archive stops here; Ultra adds to the same dictionary.
+  const shared=lines.slice()
+  const ultra=await record('ultra')
+  assert.equal(fingerprint(),source,'Shader sources changed during the capture')
   const check=process.argv[2]==='--check'
-  const path=process.argv[check?3:2]||'src/webgpu-warmup.gz'
+  const path=process.argv[check?3:2]||ARCHIVE
   if(check){
-    const archive=JSON.parse(gunzipSync(readFileSync(path)))
+    const archive=readArchive(path),delta=readArchive(ultraPath(path))
     assert.equal(archive.revision,REVISION)
-    assert.deepEqual(descriptors(archive),descriptors({lines,pipelines}))
-    console.log(path,count,'matching pipeline descriptors')
+    assert.deepEqual(descriptors(archive),descriptors({lines:shared,pipelines:native.pipelines}))
+    assert.deepEqual(descriptors(mergeUltra(archive,delta)),descriptors({lines,pipelines:ultra.pipelines}))
+    console.log(path,native.pipelines.length,'High and',ultra.pipelines.length,'Ultra pipeline descriptors match')
   }else{
-    const data=gzipSync(JSON.stringify({revision:REVISION,lines,pipelines}))
-    writeFileSync(path,data)
-    console.log(path,data.length,'bytes,',main.length,'driving,',count-main.length,'reflections')
+    const id=createHash('sha256').update(JSON.stringify([shared,native.pipelines])).digest('hex').slice(0,16)
+    const archive={revision:REVISION,fingerprint:source,id,lines:shared,pipelines:native.pipelines}
+    const delta=splitUltra(archive,ultra.pipelines,lines)
+    for(const [file,value] of [[path,archive],[ultraPath(path),delta]]){
+      const data=gzipSync(JSON.stringify(value))
+      writeFileSync(file,data)
+      console.log(file,data.length,'bytes,',value.pipelines.length,'pipelines')
+    }
+    console.log(native.main,'driving,',native.pipelines.length-native.main,'reflections,',ultra.pipelines.length,'queued for Ultra')
   }
 }finally{await browser.close()}

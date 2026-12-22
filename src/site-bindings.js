@@ -11,18 +11,19 @@ import {STREET_LAYER,CAPTURE_LAYER} from './survey.js'
 export class SiteState {
   reusable(mesh,target,shadow,disposed,distant,portal){
     const m=mesh.material
-    const index=mesh.geometry.index?.version
+    const stream=mesh.geometry.index
+    const index=stream?.version
     const matrices=mesh.instanceMatrix?.version
     const dyes=mesh.instanceColor?.version
     const {color,roughness,emissiveIntensity}=m
     const wet=m.userData.wet?.value
     if(this.ready&&this.target===target&&this.shadow===shadow&&this.distant===distant&&this.disposed===disposed&&
-      this.index===index&&this.matrices===matrices&&this.dyes===dyes&&this.portal===portal&&
+      this.stream===stream&&this.index===index&&this.matrices===matrices&&this.dyes===dyes&&this.portal===portal&&
       this.material===m&&this.version===m.version&&this.roughness===roughness&&
       this.emission===emissiveIntensity&&this.wet===wet&&
       this.r===color?.r&&this.g===color?.g&&this.b===color?.b)return true
     this.target=target;this.shadow=shadow;this.distant=distant;this.disposed=disposed
-    this.index=index;this.matrices=matrices;this.dyes=dyes;this.portal=portal
+    this.stream=stream;this.index=index;this.matrices=matrices;this.dyes=dyes;this.portal=portal
     this.material=m;this.version=m.version;this.roughness=roughness
     this.emission=emissiveIntensity;this.wet=wet
     this.r=color?.r;this.g=color?.g;this.b=color?.b
@@ -35,7 +36,7 @@ export class SiteState {
 // animation callback for them. On the fixed survey, these are just the
 // standard material and model lookups. Keep event nodes, custom references
 // and references resolved from the draw on the normal path.
-function localField(node){
+export function localField(node){
   if(node.updateType!=='object'||node.getUpdateType!==Node.prototype.getUpdateType)return false
   if(node===objectGroup)return true
   if(node.constructor===UniformNode)return node.groupNode===objectGroup
@@ -72,17 +73,18 @@ export class ViewFields {
 // is the node itself, consult Three's actual update stamp. Nested views
 // may have overwritten it. Never assume that the last camera stayed live.
 export class SiteUpdates {
-  constructor(list,frame,view){
+  constructor(list,frame,view,shared=true){
     this.map=frame.updateMap
     this.steps=[]
     for(const node of list){
-      if(localField(node))continue
+      if(shared&&localField(node))continue
       const direct=node.getUpdateType===Node.prototype.getUpdateType&&
         node.updateReference===Node.prototype.updateReference
       const type=direct?node.updateType:null
       const field=view?.stamp(node,this.map)
-      const stamp=field||((type==='render'||type==='frame')&&this.map.get(node))
-      this.steps.push({node,stamp,field,render:!!field||type==='render'})
+      const tracked=type==='render'||type==='frame'
+      const stamp=field||(tracked&&this.map.get(node))
+      this.steps.push({node,stamp,field,tracked,render:!!field||type==='render'})
     }
   }
   apply(frame){
@@ -92,19 +94,27 @@ export class SiteUpdates {
       if(stamp&&(render?stamp.renderId===frame.renderId:stamp.frameId===frame.frameId))continue
       frame.updateNode(node)
       if(field)field.renderId=frame.renderId
+      // The first full update may create this stamp. Keep Three's own row
+      // so nested renders and updates returning false are still observed.
+      else if(!stamp&&steps[i].tracked)steps[i].stamp=this.map.get(node)
     }
   }
 }
 
-function updateFixed(nodes,states,view){
-  const plans=new WeakMap(),all=nodes.updateForRender
+function updateFixed(nodes,states,view,webgpu){
+  const fixed=new WeakMap(),full=new WeakMap(),all=nodes.updateForRender
   nodes.updateForRender=function(ro){
     const state=states.get(ro)
-    if(!state?.shared)return all.call(this,ro)
-    state.shared=false
+    const shared=state?.shared===true
+    if(shared)state.shared=false
+    else if(!webgpu)return all.call(this,ro)
     const frame=this.getNodeFrameForRender(ro),list=ro.getNodeBuilderState().updateNodes
+    if(!list.length)return
+    // Cars, crowds and changing street draws must still update every
+    // object field. Only elide already-completed frame and render nodes.
+    const plans=shared?fixed:full
     let plan=plans.get(list)
-    if(!plan||plan.map!==frame.updateMap)plans.set(list,plan=new SiteUpdates(list,frame,view))
+    if(!plan||plan.map!==frame.updateMap)plans.set(list,plan=new SiteUpdates(list,frame,shared?view:null,shared))
     plan.apply(frame)
   }
 }
@@ -179,7 +189,7 @@ export function siteBindings(stage){
   const clouds=new Set(stage.optics.atmosphere.maps.map(t=>t.texture))
   const reflectsSky=group=>group.bindings.some(binding=>clouds.has(binding.textureNode?.value))
   if(nodes.nodeFrame?.updateMap instanceof WeakMap&&typeof nodes.updateForRender==='function'){
-    updateFixed(nodes,states,new ViewFields(stage.scene.fog,sun.shadow))
+    updateFixed(nodes,states,new ViewFields(stage.scene.fog,sun.shadow),renderer.backend?.isWebGPUBackend)
   }
   const check=nodes.needsRefresh
   nodes.needsRefresh=function(ro){

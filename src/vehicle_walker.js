@@ -156,7 +156,7 @@ function leg(get, side) {
   const upper = get('Thigh' + name), lower = get('Calf' + name), shoe = get('Foot' + name)
   const foot = new V(), hip = new V(), knee = new V(), ankle = new V()
   const dir = new V(), bend = new V(), link = new V()
-  const qa = new Q(), qb = new Q(), qf = new Q()
+  const qa = new Q(), qb = new Q(), qf = new Q(), joint = new Q()
   const euler = new THREE.Euler()
   let pitch = 0, floor = 0, lift = 0, footYaw = null, bank = 0
   return {
@@ -242,16 +242,82 @@ function leg(get, side) {
       qb.setFromUnitVectors(DOWN, link.subVectors(ankle, knee).normalize())
       const yaw = footYaw ?? (-side * mix(.122, .036, activity) + turn * .019)
       qf.setFromEuler(euler.set(pitch, yaw, bank, 'YXZ'))
-      upper.quaternion.copy(hips.quaternion).invert().multiply(qa)
-      lower.quaternion.copy(qa).invert().multiply(qb)
-      shoe.quaternion.copy(qb).invert().multiply(qf)
+      // A joint rebuilds its Euler angles after every quaternion operation.
+      // Compose off the rig and hand each joint only the result.
+      upper.quaternion.copy(joint.copy(hips.quaternion).invert().multiply(qa))
+      lower.quaternion.copy(joint.copy(qa).invert().multiply(qb))
+      shoe.quaternion.copy(joint.copy(qb).invert().multiply(qf))
     },
   }
 }
 
+const composeLocal = THREE.Object3D.prototype.updateMatrix
+const descend = THREE.Object3D.prototype.updateMatrixWorld
+const skinned = THREE.SkinnedMesh.prototype.updateMatrixWorld
+
+// A rig's joints in parent-first order. Anything with its own update rules
+// keeps them: it is listed, but left to walk its own subtree.
+function flatten(root) {
+  const list = []
+  const add = (node, up) => {
+    const skin = node.updateMatrixWorld === skinned
+    const own = node.updateMatrix !== composeLocal || !skin && node.updateMatrixWorld !== descend
+    const entry = { node, up, parent: up ? up.node : root, own, skin, count: node.children.length, force: false,
+      position: node.position, quaternion: node.quaternion, scale: node.scale,
+      local: node.matrix, world: node.matrixWorld }
+    list.push(entry)
+    if (!own) for (const child of node.children) add(child, entry)
+  }
+  for (const child of root.children) add(child, null)
+  return { count: root.children.length, list }
+}
+
+// Props come and go in a hand. Notice any change of shape before posing.
+function sameShape(root, rig) {
+  if (!rig || root.children.length !== rig.count) return false
+  for (const { node, parent, own, count } of rig.list)
+    if (node.parent !== parent || !own && node.children.length !== count) return false
+  return true
+}
+
+// The crowd is a large part of the scene's matrix walk. This gives the same
+// matrices as Object3D.updateMatrixWorld, with each joint's parts to hand
+// instead of looking them up across several node classes on every frame.
 class ResidentRoot extends THREE.Group {
+  rig = null
   updateMatrixWorld(force) {
-    if (this.visible) super.updateMatrixWorld(force)
+    if (!this.visible) return
+    if (this.matrixAutoUpdate) this.updateMatrix()
+    if (this.matrixWorldNeedsUpdate || force) {
+      if (this.matrixWorldAutoUpdate === true) {
+        if (this.parent === null) this.matrixWorld.copy(this.matrix)
+        else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix)
+      }
+      this.matrixWorldNeedsUpdate = false
+      force = true
+    }
+    if (!sameShape(this, this.rig)) this.rig = flatten(this)
+    const rootWorld = this.matrixWorld
+    for (const entry of this.rig.list) {
+      const { node, up, local, world } = entry
+      let moved = up ? up.force : force
+      if (entry.own) {
+        node.updateMatrixWorld(moved)
+        continue
+      }
+      if (node.matrixAutoUpdate) {
+        if (node.pivot === null) local.compose(entry.position, entry.quaternion, entry.scale)
+        else node.updateMatrix()
+        moved = true
+      } else if (node.matrixWorldNeedsUpdate) moved = true
+      if (moved) {
+        if (node.matrixWorldAutoUpdate === true) world.multiplyMatrices(up ? up.world : rootWorld, local)
+        node.matrixWorldNeedsUpdate = false
+      }
+      entry.force = moved
+      // As SkinnedMesh does after its own matrices.
+      if (entry.skin) node.bindMatrixInverse.copy(node.bindMode === THREE.AttachedBindMode ? world : node.bindMatrix).invert()
+    }
   }
 }
 
@@ -311,6 +377,7 @@ function character(template, variant, seed, craft) {
   const orient = new Q(), shoulder = new V(), pos = new V(), trunkOrigin = new V()
   const first = new Q(), second = new Q(), euler = new THREE.Euler()
   const toast = new Q(), wrist = new Q(), elbow = new V(), rim = new V()
+  const joint = new Q(), forearm = new Q()
   const trunk = [hips, spine, chest]
   function seated(state, dt, breath, glance) {
     const bench = clamp(state.seatHeight ?? .46, .32, .62)
@@ -342,7 +409,7 @@ function character(template, variant, seed, craft) {
       const active = s === facing ? 1 : .22
       arm.clavicle.rotation.set(0, .051 * s, .022 * s * (1 + breath))
       shoulder.copy(trunkOrigin).add(pos.copy(arm.clavicle.position).applyQuaternion(orient))
-      const joint = arm.upper.quaternion.copy(orient).multiply(arm.clavicle.quaternion)
+      joint.copy(orient).multiply(arm.clavicle.quaternion)
       shoulder.add(pos.copy(arm.upper.position).applyQuaternion(joint))
       // Elbows stay just above a café edge. At a bench the wrist height
       // follows the thigh, including when a seat is unusually low.
@@ -366,8 +433,8 @@ function character(template, variant, seed, craft) {
         second.premultiply(wrist.identity().slerp(toast, sip))
         first.premultiply(toast.setFromAxisAngle(rim.set(0, 1, 0), -.68 * sip * (1 - sip)))
       }
-      joint.invert().multiply(first)
-      arm.fore.quaternion.copy(first).invert().multiply(second)
+      arm.upper.quaternion.copy(joint.invert().multiply(first))
+      arm.fore.quaternion.copy(forearm.copy(first).invert().multiply(second))
       arm.hand.rotation.set((table ? 1.59 : 1.279) - reach + (table ? -.016 : .028) * active * talk,
         s * (table ? 1.452 : 1.241), -.033 * s, 'XYZ')
       if (sip) {
@@ -436,22 +503,26 @@ function character(template, variant, seed, craft) {
       const lag = Math.sin(cycle + i*Math.PI - .391) * activity
       arm.clavicle?.rotation.set(.019 * lag, s * (.134 * swing + .022 * breath),
         s * (.033 * breath + .049 * lag + .029 * run), 'YXZ')
-      arm.upper.rotation.set(-.183 - .45 * run + swing * mix(.436, .78, run),
-        -s * (.061 + .147 * run + .008 * breath), s * (.105 + .046 * run + .013 * breath), 'ZXY')
-      arm.fore.rotation.set(.333 + .042 * activity + .887 * run - swing * .082 + lag * .042,
-        -.096 * s * swing, -.048 * s)
-      arm.hand.rotation.set(-.081 - .04 * swing + .071 * lag, -.119 * s + .051 * s * lag,
-        -.043 * s - .023 * s * breath, 'XYZ')
+      // Settle gestures and loads before setting a joint: every write to a
+      // rotation recomputes its quaternion.
+      let raise = -.183 - .45 * run + swing * mix(.436, .78, run)
+      let out = s * (.105 + .046 * run + .013 * breath)
+      let bend = .333 + .042 * activity + .887 * run - swing * .082 + lag * .042
+      let roll = -.096 * s * swing
       if (i === 0 && state.gesture) {
-        arm.upper.rotation.x += .64 * state.gesture
-        arm.fore.rotation.x += 1.05 * state.gesture
-        arm.fore.rotation.y -= .35 * state.gesture
+        raise += .64 * state.gesture
+        bend += 1.05 * state.gesture
+        roll -= .35 * state.gesture
       }
       if (i === 1 && state.carry) {
-        arm.upper.rotation.x *= .29
-        arm.upper.rotation.z += .074
-        arm.fore.rotation.x *= .42
+        raise *= .29
+        out += .074
+        bend *= .42
       }
+      arm.upper.rotation.set(raise, -s * (.061 + .147 * run + .008 * breath), out, 'ZXY')
+      arm.fore.rotation.set(bend, roll, -.048 * s)
+      arm.hand.rotation.set(-.081 - .04 * swing + .071 * lag, -.119 * s + .051 * s * lag,
+        -.043 * s - .023 * s * breath, 'XYZ')
     }
   }
   update({}, 0)
