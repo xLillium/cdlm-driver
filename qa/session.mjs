@@ -2,6 +2,17 @@ import {chromium} from 'playwright'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 
+export function attachPageMonitors(page,errors,warnings){
+  page.on('pageerror',err=>errors.push(err.stack))
+  page.on('response',response=>{
+    if(response.status()>=400)errors.push([response.status(),response.url()])
+  })
+  page.on('console',message=>{
+    if(message.type()==='error')errors.push(message.text())
+    else if(message.type()==='warning')warnings.push(message.text())
+  })
+}
+
 // Use the same hardware backend and viewport for matched in-game captures.
 // Timing tests separately measure presentation intervals without screenshots.
 export async function inspect(name,check) {
@@ -12,11 +23,7 @@ export async function inspect(name,check) {
   const width=+(env.QA_W||1920),height=+(env.QA_H||1080)
   const page=await browser.newPage({viewport:{width,height},hasTouch:env.QA_TOUCH==='1'})
   const errors=[],warnings=[],params=env.QA_PARAM||''
-  page.on('pageerror',err=>errors.push(err.stack))
-  page.on('console',message=>{
-    if(message.type()==='error')errors.push(message.text())
-    else if(message.type()==='warning')warnings.push(message.text())
-  })
+  attachPageMonitors(page,errors,warnings)
   const log={width,height,params,errors,warnings}
   try{
     await page.goto((env.QA_URL||'http://127.0.0.1:5188/')+'?qa&'+params,{waitUntil:'domcontentloaded'})
@@ -29,7 +36,7 @@ export async function inspect(name,check) {
     console.log(start.backend,start.depth,width+'x'+height,Math.round(start.loadMs)+' ms to start')
     if(new URLSearchParams(params).has('webgl'))assert.equal(start.backend,'WebGL2')
     const shot=async n=>page.evaluate(n=>window.langeais.setShot(n),n)
-    await check({page,start,shot,log,out,width,height})
+    await check({page,start,shot,log,out,width,height,browser})
     const fx=await page.evaluate(()=>window.langeais.stage.optics.fx)
     assert.ok(fx,'Post-processing fell back to the basic renderer')
     assert.deepEqual(errors,[])
