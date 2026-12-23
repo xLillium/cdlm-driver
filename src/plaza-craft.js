@@ -198,6 +198,17 @@ function matte(m,stage,rough,slope,film){
   if(film)m.rainFilm=film.mul(stage.skylight.openness.mul(.78).add(.22))
 }
 
+// Separate crushed stone from the matte binder while a chip still covers
+// a pixel. Each threshold is centred on its mean over the raster, so the
+// carriageway keeps its tone where the mip chain takes over.
+export const chipFacets={stone:[.1,.29],bitumen:[-.21,-.05]}
+export const chipMeans={chip:.057,stone:.201,bitumen:.107}
+function crushed({chip,px}){
+  const near=fall(.012,.07,px)
+  return {stone:smoothstep(...chipFacets.stone,chip).sub(chipMeans.stone).mul(near),
+    bitumen:fall(...chipFacets.bitumen,chip).sub(chipMeans.bitumen).mul(near)}
+}
+
 // Unroll the north footway from the parking return to the crossing. These
 // are the NORD kerb vertices in the station's metre frame (martin.py).
 // Along the straight parking inset the setback is exactly four courses.
@@ -252,6 +263,8 @@ function dalles(m,stage,street,detail,site,axis,kind){
   const pos=st.div(pitch),row=pos.y.floor()
   const grid=vec2(pos.x.add(row.mul(.5)),pos.y)
   const dye=texture(grain,grid.floor().add(.5).div(1024)).level(0).a.sub(.5)
+  // A second independent draw for the warmth of each cast or sawn slab.
+  const batch=centred(dye.mul(37.7).fract())
   // Integrate a 13 mm dark joint over its projected pixel. Differentiate
   // *before* staggering rows, so a change of course cannot widen the saw cut.
   const w=fwidth(st).max(vec2(.001))
@@ -281,8 +294,13 @@ function dalles(m,stage,street,detail,site,axis,kind){
   const lip=axis.mul(bevel.x).add(across.mul(bevel.y))
   const rake=dot(lip,stage.optics.sunDir.xz).max(0).mul(.21)
   const groove=joint.mul(dust.mul(.24).add(.53)).add(rake)
-  const brushMark=texture(grain,st.mul(vec2(.081,.92))).a.sub(.5)
   const {wash,warp,field}=surface
+  // Broom and run-off weathering. Long decimetre streaks follow the
+  // course, and expose the aggregate where the laitance has worn through.
+  // The same read's alpha is the 3 mm comb of the broom.
+  const cast=kind==='parvis'?.45:1
+  const weather=texture(grain,st.mul(vec2(.052,.33))),brushMark=centred(weather.a)
+  const expose=smoothstep(.36,.6,weather.r.mul(.55).add(fines.r.mul(.45))).mul(cast)
   const arh=m.roughnessMap&&m.userData?.arhPacked?texture(m.roughnessMap,st.div(3.1)):null
   const arhPocket=arh?fall(.24,.68,arh.b):float(0)
   const arhRough=arh?arh.g.sub(.8).mul(.36):float(0)
@@ -291,20 +309,29 @@ function dalles(m,stage,street,detail,site,axis,kind){
   const contact=edge.mul(fines.g.mul(.48).add(.74)).clamp()
   const recess=joint.max(fall(-.175,.027,chip).mul(.76)).max(arhPocket.mul(.42))
   const silt=contact.mul(recess.mul(.49).add(.51))
+  const streak=smoothstep(.46,.72,weather.g).mul(contact.mul(.55).add(.4)).mul(cast)
+  // Damp dirt creeps in from the saw cuts, unevenly along each edge. Fade
+  // the margin out before it narrows to a pixel.
+  const seep=fall(.004,.085,face.x.abs().min(face.y.abs()).sub(centred(surface.grit.g).mul(.07)))
+    .mul(fall(.02,.1,px)).mul(cast)
+  const mottle=surface.grit.r.sub(.454).mul(.34).add(centred(weather.g).mul(.4)).mul(cast)
+  const grime=streak.mul(.36).add(contact.mul(.2*cast)).add(seep.mul(.17))
   const moss=smoothstep(.35,.68,fines.r.add(wash.y)).mul(recess)
   const soil=mix(vec3(.58,.49,.39),vec3(.33,.406,.267),moss)
   const tone=chip.mul(.49).add(brush.mul(.19)).add(brushMark.mul(.104)).add(dust.mul(.16))
-    .add(dye.mul(.195)).add(1).sub(strip.mul(.24)).sub(groove).sub(site.b.mul(.083)).sub(arhPocket.mul(.065))
+    .add(dye.mul(.195+.2*cast)).add(1).add(chip.sub(chipMeans.chip).mul(expose).mul(.95))
+    .add(mottle).add(dust.mul(.16*cast)).add(.09*cast).sub(grime).sub(strip.mul(.24)).sub(groove).sub(site.b.mul(.083)).sub(arhPocket.mul(.065))
   const tint=kind==='parvis'?vec3(.595,.609,.636):kind==='concrete'?vec3(.366,.349,.32):
     materialReference('userData.slabTint','vec3')
-  const slab=tint.mul(tone.max(.105)).mul(vec3(dye.mul(.06).add(1),1,dye.mul(-.073).add(1)))
+  const slab=tint.mul(tone.max(.105)).mul(vec3(batch.mul(.11).add(1),1,batch.mul(-.13).add(1)))
   const stone=slab.mul(surface.tint).mul(mix(vec3(1),soil,silt))
     .mul(wet.mul(contact.mul(-.12).sub(.29)).add(1))
   m.colorNode=kind==='concrete'?mix(materialColor.rgb,stone,up):stone
   m.aoNode=joint.mul(-.23).sub(contact.mul(.18)).add(1).mul(arhAo)
   m.emissiveNode=lanternSheen(stage,joint.oneMinus().mul(.62))
-  const micro=slope.mul(.45).sub(lip.mul(.36)).mul(up)
-  matte(m,stage,dye.mul(.089).add(.849).sub(site.b.mul(.067)).add(wash.y.mul(.125)).add(silt.mul(.053)).add(arhRough),micro,
+  const micro=slope.mul(expose.mul(.4).add(.45)).sub(lip.mul(.36)).mul(up)
+  matte(m,stage,dye.mul(.089).add(.849).sub(site.b.mul(.067)).add(wash.y.mul(.125)).add(silt.mul(.053)).add(arhRough)
+    .add(expose.mul(.07)).sub(streak.mul(.07)).add(seep.mul(.05)).add(mottle.mul(.3)),micro,
     joint.mul(.14).add(.235).add(contact.mul(.12)).mul(up))
   if(kind==='parvis')stoneLight(m,stage.optics.night,joint)
   if(kind==='concrete'){
@@ -411,12 +438,23 @@ function paving(stage,net,street,detail){
   const verge=fall(.022,.31,field.y).mul(centred(grit.r).add(.78))
   const binder=centred(large.r).mul(.39).add(centred(grain.g).mul(.26))
   const fragments=chip.mul(.58).add(dust.mul(.29)).mul(fall(.018,.105,detail.px))
+  const {stone,bitumen}=crushed(detail),facet=slope.mul(wet.mul(-.21).add(.36))
+  const mineral=stone.mul(.54).sub(bitumen.mul(.42))
   road.colorNode=road.colorNode.mul(binder.add(fragments).add(1).sub(tread.mul(.41)).sub(verge.mul(.18)))
   road.roughnessNode=road.roughnessNode.sub(tread.mul(.118)).add(chip.mul(.073)).clamp(.27,.98)
+  // Tyres burnish the proud stones and leave the binder between them dull.
+  // Gambetta's strip shares the dressing, but not over its printed setts.
+  const spread=fwidth(facet).length().mul(.22).min(.09)
+  for(const m of [road,mats.ruban]){
+    const gloss=stone.mul(m.roadPolish.mul(.17).add(.07)).sub(bitumen.mul(.06))
+    m.colorNode=m.colorNode.mul(mineral.mul(m.tarmac).add(1).max(.2))
+    m.roughnessNode=m.roughnessNode.add(spread.sub(gloss).mul(m.tarmac)).clamp(.27,.98)
+    m.normalNode=m.normalNode.add(worldSlope(facet.mul(m.tarmac))).normalize()
+  }
   limitMineral(road)
   parking.color.setRGB(.86,.855,.84)
   const scrape=scrapes(detail)
-  parking.colorNode=parking.colorNode.mul(chip.mul(.48).add(.99))
+  parking.colorNode=parking.colorNode.mul(chip.mul(.48).add(mineral.mul(.6)).add(.99))
     .add(vec3(.137,.12,.086).mul(scrape).mul(wet.mul(-.52).add(1)))
   parking.roughnessNode=mix(parking.roughnessNode.max(wet.mul(-.43).add(.73)),wet.mul(-.31).add(.972),scrape)
   parking.normalNode=parking.normalNode.add(worldSlope(slope.mul(.4))).normalize()
