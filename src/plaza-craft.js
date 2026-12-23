@@ -294,12 +294,12 @@ function dalles(m,stage,street,detail,site,axis,kind){
   const lip=axis.mul(bevel.x).add(across.mul(bevel.y))
   const rake=dot(lip,stage.optics.sunDir.xz).max(0).mul(.21)
   const groove=joint.mul(dust.mul(.24).add(.53)).add(rake)
-  const brushMark=texture(grain,st.mul(vec2(.081,.92))).a.sub(.5)
   const {wash,warp,field}=surface
   // Broom and run-off weathering. Long decimetre streaks follow the
   // course, and expose the aggregate where the laitance has worn through.
+  // The same read's alpha is the 3 mm comb of the broom.
   const cast=kind==='parvis'?.45:1
-  const weather=texture(grain,st.mul(vec2(.052,.33))).rg
+  const weather=texture(grain,st.mul(vec2(.052,.33))),brushMark=centred(weather.a)
   const expose=smoothstep(.36,.6,weather.r.mul(.55).add(fines.r.mul(.45))).mul(cast)
   const arh=m.roughnessMap&&m.userData?.arhPacked?texture(m.roughnessMap,st.div(3.1)):null
   const arhPocket=arh?fall(.24,.68,arh.b):float(0)
