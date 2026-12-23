@@ -4,6 +4,7 @@ import {Fn,If,Loop,uniform,uniformArray,vec2,vec3,vec4,int,float,uv,dot,mix,smoo
 import {HEAD,TAIL,RIVE,SAMPLES} from './beam-visibility.js'
 import {depthBracket} from './scene-viewport.js'
 import {smooth} from './math.js'
+import {kelvin} from './interiors.js'
 
 const limit=16
 
@@ -20,6 +21,8 @@ function phase(mu){
 // bulbs around a corner whose sphere protrudes in front of the wall.
 function lanterns(field,ray,end,jitter,depthAt){
   const sum=vec3(0).toVar()
+  // White at the mantle, tungsten in the beam, amber in the outer fringe.
+  const mantle=kelvin(2850),beam=kelvin(2700),fringe=kelvin(2480)
   Loop({start:int(0),end:field.count,type:'int',condition:'<'},({i})=>{
     const k=i.mul(int(3)),source=field.table.element(k)
     const axis=field.table.element(k.add(int(1)))
@@ -47,7 +50,8 @@ function lanterns(field,ray,end,jitter,depthAt){
         const gate=smoothstep(-.22,.09,end.sub(along)).mul(smoothstep(0,.35,along))
         const core=r2.mul(44).add(1).reciprocal().mul(.48)
         const wing=r2.mul(3.9).add(1).reciprocal().mul(.084)
-        const glow=core.add(wing).mul(r2.mul(-.87).exp()).mul(gate).mul(projector.select(.22,1))
+        const near=r2.mul(-.87).exp().mul(gate).mul(projector.select(.22,1))
+        const glow=mantle.mul(core).add(fringe.mul(wing)).mul(near)
         const ds=stop.sub(start).div(14)
         const integral=float(0).toVar()
         Loop(14,({i:j})=>{
@@ -61,11 +65,15 @@ function lanterns(field,ray,end,jitter,depthAt){
           integral.addAssign(angular.mul(axial).div(h.pow2().mul(.64).add(1)))
         })
         const mist=integral.mul(ds).mul(phase(dot(ray,axis.xyz).negate())).mul(projector.select(.068,.086))
-        sum.addAssign(vec3(1,.49,.179).mul(glow.add(mist)).mul(visible))
+        // The same thin air lies between the eye and a distant lamp.
+        const air=at.mul(-.0062).exp()
+        sum.addAssign(glow.add(beam.mul(mist)).mul(visible).mul(air))
       })
     })
   })
-  return sum
+  // A row of lanterns in line keeps its separate cores. Roll off by the
+  // brightest channel so the overlap neither clips nor turns yellow.
+  return sum.div(sum.r.mul(.34).add(1))
 }
 
 // Clip against the six planes of a tapered beam in its own frame. For

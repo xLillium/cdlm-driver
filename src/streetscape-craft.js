@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {attribute,fwidth,normalGeometry,positionGeometry,positionWorld,texture,uv,vec3,vec4,wgslFn} from 'three/tsl'
 import {propFinish,propNoise} from './street-props.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {random,project} from './math.js'
+import {random,project,smooth} from './math.js'
 import {shadeLeaves} from './foliage-shading.js'
 import {copyPositions} from './landmark-streams.js'
 import {SUN_LAYER} from './shadows.js'
@@ -254,7 +254,15 @@ fn furnitureFinish(f: vec4f, p: vec3f, world: vec3f, ny: f32, px: f32, wet: f32)
   var rough = f.y+.065*grit;
   var metal = f.x;
   var relief = .12*grit;
-  if (f.x>.03 && f.x<.04 && f.z>0.) {
+  if (f.x==0. && f.y<.95) {
+    // Watered compost. Crumbs dry pale on top of a dark, damp bed.
+    let crumb = propNoise(p.xz*57.+vec2f(1.7*cloud));
+    let clod = propNoise(p.xz*17.+vec2f(p.y*9.));
+    let dry = smoothstep(.52,.86,.62*crumb+.38*clod+.1*grit);
+    dye = vec3f(.5,.47,.45)*(.62+.52*clod)*(1.+.62*dry)+vec3f(.1*grit);
+    rough = f.y-.17*(1.-dry)*(1.-smoothstep(.4,.8,clod));
+    relief = 1.7*crumb+.6*clod+.2*grit;
+  } else if (f.x>.03 && f.x<.04 && f.z>0.) {
     let rim = f.z-p.y;
     let line = propNoise(p.xz*vec2f(61.,72.)+vec2f(.7*cloud,.55*cloud));
     let run = smoothstep(.57,.84,line)*(1.-smoothstep(.02,.34,rim))*(1.-up);
@@ -262,7 +270,11 @@ fn furnitureFinish(f: vec4f, p: vec3f, world: vec3f, ny: f32, px: f32, wet: f32)
     let low = 1.-smoothstep(.013,min(.22,.69*f.z),p.y+.069*(cloud-.5)+.043*grit);
     let dirt = low*(.53+.47*line);
     let scuff = smoothstep(.67,.89,propNoise(vec2f((p.x+p.z)*16.,p.y*293.+p.x*24.)))*fine;
+    // Uneven firing, then the tide line of water held in the wall.
+    let tide = smoothstep(.02,.3,rim)*(1.-smoothstep(.34,.92,rim/f.z+.24*(cloud-.5)));
+    dye *= mix(vec3f(1.07,.93,.83),vec3f(.93,.96,1.),cloud)*(1.-.15*tide);
     dye *= 1.-.33*dirt-.13*run-.17*lime;
+    rough -= .045*tide;
     deposit = mix(vec3f(.073,.077,.075),vec3f(.15,.093,.047),cloud)*dirt
       + vec3f(.21,.194,.154)*(lime+.21*run+.105*scuff);
     rough += .086*dirt+.068*lime-.087*run-.095*scuff;
@@ -279,11 +291,15 @@ fn furnitureFinish(f: vec4f, p: vec3f, world: vec3f, ny: f32, px: f32, wet: f32)
     let tail = smoothstep(.67,.88,vein)*(1.-smoothstep(.006,.17,below))*side;
     let pit = smoothstep(.59,.87,fleck+.17*grit)*max(.78*joint,foot)*(.31+.69*fine);
     let rust = saturate(pit+tail*.52);
-    dye *= (1.+.34*rub)*(1.-.83*rust);
-    deposit = vec3f(.034,.036,.035)*rub + mix(vec3f(.176,.071,.022),vec3f(.049,.019,.009),pit)*rust;
-    rough += .27*rust-.149*rub+.034*wave;
-    metal *= 1.-.91*rust;
-    relief += .83*wave*side-.16*pit;
+    // Enamel over cast iron is mostly dielectric. Bare metal only shows
+    // where hands and chair backs have polished the upper arrises.
+    let worn = rub*smoothstep(.5,.82,.7*fleck+.3*vein+.12*grit)*(1.-rust);
+    let chalk = up*(1.-rub)*(.3+.7*cloud);
+    dye *= (1.+.34*rub)*(1.-.83*rust)*(1.-.4*worn);
+    deposit = vec3f(.034,.036,.035)*rub + vec3f(.105,.1,.092)*worn + vec3f(.011,.012,.012)*chalk + mix(vec3f(.176,.071,.022),vec3f(.049,.019,.009),pit)*rust;
+    rough += .27*rust-.149*rub+.034*wave-.07*worn+.06*chalk;
+    metal = mix(.62*metal,.9,worn)*(1.-.91*rust);
+    relief += .83*wave*side-.16*pit-.11*worn;
   } else if (f.x>.01 && f.x<.03) {
     let arm = f.z>7.;
     let along = select(p.x,p.z,arm);
@@ -334,6 +350,8 @@ function finishes(stage){
 
 const iron=0x35423f,edge=0x61675f,soil=0x463426
 const metal=[.73,.588],ceramic=[.035,.76],earth=[0,.97],oak=[.02,.72]
+// Growing medium, apart from the coir liners and the mortar of a drain.
+const compost=[0,.93]
 class Kit {
   p=[];n=[];colors=[];finish=[];idx=[];shell=[]
   vertex(p,n,c,dye=1,tip=0){
@@ -488,7 +506,17 @@ function stem(k,p,q,w,c,tip){
   }
   k.idx.push(i,i+1,i+2,i+2,i+1,i+3,i+2,i+3,i+4,i+4,i+3,i+5,i+4,i+5,i,i,i+5,i+1)
 }
-const petals=[0xf32239,0xff6857,0xfffaf0,0x8768bb]
+const petals=[0xd4263a,0xec6a57,0xf2ecdf,0x7d64ac]
+// Shoots shade each other towards the root and the axis of the clump. Bake
+// that into the pigment, where the open tips keep their full colour.
+function rooted(k){
+  const {p,colors}=k
+  for(let i=0;i<p.length;i+=3){
+    const light=.27+.73*smooth(.005,.19,p[i+1]+.42*hypot(p[i],p[i+2]))
+    colors[i]*=light;colors[i+1]*=light;colors[i+2]*=light*(.93+.07*light)
+  }
+  return k.geometry()
+}
 function tuft(species){
   const k=new Kit(),rng=random(19317+species*2332)
   const lavender=species===3,bush=species===4,white=species===2
@@ -499,7 +527,7 @@ function tuft(species){
     const col=leaf.clone().multiplyScalar(.47+rng()*.82)
     blade(k,p,a,h*(.7+rng()*.52),.04+t*.104,lavender ? .009:.021+rng()*.029,col,.46+rng()*.47)
   }
-  if(bush)return k.geometry()
+  if(bush)return rooted(k)
   const count=lavender?16:white?13:8
   for(let i=0;i<count;i++){
     const a=i*2.399+rng()*.67,r=.126*Math.sqrt(i/count)
@@ -524,19 +552,21 @@ function tuft(species){
         const n=new V(cos(b)*t,1.1-t*.77,sin(b)*t).normalize()
         const tangent=new V(-sin(b),0,cos(b)),bitangent=new V().crossVectors(n,tangent)
         const at=(angle,r)=>q.clone().addScaledVector(tangent,cos(angle)*r).addScaledVector(bitangent,sin(angle)*r)
-        const center=k.vertex(q,n,new T.Color(white?0xe7b947:0x880e23),1,1)
+        // Inner florets sit in the throat of the umbel.
+        const throat=.74+.26*t
+        const center=k.vertex(q,n,new T.Color(white?0xe7b947:0x880e23),throat,1)
         for(let l=0;l<5;l++){
           const a=b+l*tau/5
-          const v=k.vertex(at(a-.65,length*.59),n,col,.79,1)
-          k.vertex(at(a-.29,length).addScaledVector(n,.007),n,col,1.14,1)
-          k.vertex(at(a+.29,length).addScaledVector(n,.006),n,col,1.08,1)
-          k.vertex(at(a+.65,length*.59),n,col,.84,1)
+          const v=k.vertex(at(a-.65,length*.59),n,col,.66*throat,1)
+          k.vertex(at(a-.29,length).addScaledVector(n,.007),n,col,1.12*throat,1)
+          k.vertex(at(a+.29,length).addScaledVector(n,.006),n,col,1.04*throat,1)
+          k.vertex(at(a+.65,length*.59),n,col,.72*throat,1)
           k.idx.push(center,v,v+1,center,v+1,v+2,center,v+2,v+3)
         }
       }
     }
   }
-  return k.geometry()
+  return rooted(k)
 }
 function ivy(){
   const k=new Kit(),rng=random(283),c=new T.Color(0x688d36)
@@ -643,7 +673,7 @@ function pot(){
   k.turn([[-.004,.151],[.014,.159],[.043,.161],[.052,.152],[.094,.157],[.365,.218],[.391,.225],
     [.4,.242],[.453,.243],[.462,.229],[.46,.209],[.398,.202]],0xe3c1a6,[...ceramic,.452],26)
   k.turn([[.302,.204],[.31,.217],[.323,.216],[.333,.21]],0xcca181,[...ceramic,.452],26)
-  k.turn([[.446,.209],[.452,0]],soil,earth)
+  k.turn([[.446,.209],[.452,0]],soil,compost)
   return k.geometry()
 }
 // Use the very same fork endpoints as the sockets for the leaf sprays.
@@ -713,8 +743,10 @@ function mulch(points,grass){
     depths[j+i*cols]=depth
     const rise=min(.034,depth*.53)+.008*rng()
     const y=depth>-.08?grass(x,z):points[0].base.elements[13]
-    k.vertex(new V(x,y+max(-.016,rise),z),up,dye,(.68+.54*rng())*(depth<.034 ? .73:1))
-    k.finish.push(...earth,0,0)
+    // The crown of a plant hides most of the sky from the soil at its foot.
+    const crown=.46+.54*smooth(.05,.225,distance)
+    k.vertex(new V(x,y+max(-.016,rise),z),up,dye,(.68+.54*rng())*(depth<.034 ? .73:1)*crown)
+    k.finish.push(...compost,0,0)
     if(i&&j){
       const a=i*cols+j,b=a-cols
       if(max(depths[a],depths[b],depths[a-1],depths[b-1])>0)
@@ -724,7 +756,7 @@ function mulch(points,grass){
   for(const p of points)for(let i=0;i<14;i++){
     const a=rng()*tau,r=.075+rng()*.065,x=p.x+r*cos(a),z=p.z+r*sin(a)
     k.part(new T.IcosahedronGeometry(.009+rng()*.016).scale(1,.41,.56).rotateY(a)
-      .translate(x,grass(x,z)+.034,z),i%3?0x493423:0x735539,earth)
+      .translate(x,grass(x,z)+.034,z),i%3?0x493423:0x735539,compost)
   }
   const geo=k.geometry()
   geo.computeVertexNormals()
@@ -775,7 +807,7 @@ function basket(){
   const k=new Kit()
   k.turn([[-.209,.033],[-.182,.119],[-.128,.207],[-.048,.273],[0,.283]],0x886141,earth)
   k.turn([[-.037,.277],[-.03,.297],[.006,.301],[.014,.272]])
-  k.turn([[-.003,.279],[0,0]],soil,earth)
+  k.turn([[-.003,.279],[0,0]],soil,compost)
   for(let i=0;i<12;i++){
     const a=tau*i/12
     const point=(r,y)=>[cos(a)*r,y,sin(a)*r]
@@ -826,7 +858,7 @@ function trough(rail){
   const k=new Kit()
   k.box(0,.092,0,.916,.176,.198,0xbe7049,[...ceramic,.198],.024)
   k.box(0,.175,0,.965,.043,.232,0xd18a60,[...ceramic,.198],.012)
-  k.box(0,.198,0,.921,.012,.193,soil,earth,.006)
+  k.box(0,.198,0,.921,.012,.193,soil,compost,.006)
   for(const x of [-.319,.319]){
     k.box(x,.01,0,.036,.022,.251)
     k.box(x,.104,.115,.035,.194,.016)
