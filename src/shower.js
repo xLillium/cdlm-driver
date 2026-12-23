@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,varying,uniform,vec2,vec3,vec4,dot,cross,attribute,cameraPosition,
+import {Fn,varying,uniform,vec2,vec3,vec4,dot,cross,attribute,cameraPosition,cameraWorldMatrix,instanceIndex,
   uv,positionGeometry,mix,smoothstep,abs} from 'three/tsl'
 import {random} from './math.js'
 import {STREET_LAYER} from './survey.js'
@@ -19,32 +19,32 @@ function dropTrain(xz,time,footprint,eye,frequency,rate){
   const phase=time.mul(rate).add(seed.z).fract().toVar()
   const d=p.fract().sub(.5).sub(seed.xy.sub(.5).mul(.39)).div(frequency)
   const r=dot(d,d).max(.000001).sqrt().toVar()
-  const width=footprint.mul(.61).add(.0047)
-  const radius=phase.mul(.255/frequency).mul(seed.y.mul(.18).add(.87)).add(.009)
+  const width=footprint.mul(.42).add(.00155)
+  const radius=phase.mul(.245/frequency).mul(seed.y.mul(.18).add(.87)).add(.003)
   const band=r.sub(radius).div(width)
   const pulse=x=>smoothstep(0,1.22,abs(x)).oneMinus()
-  const fade=smoothstep(.34,1,phase).oneMinus().mul(smoothstep(.011,.031,footprint).oneMinus())
+  const fade=smoothstep(.34,1,phase).oneMinus().mul(smoothstep(.006,.021,footprint).oneMinus())
     .mul(seed.x.mul(.61).add(.59))
   const slope=pulse(band).sub(pulse(band.add(1.42)).mul(.72))
-    .add(pulse(band.add(2.94)).mul(.34)).mul(fade).mul(smoothstep(.002,.021,r))
+    .add(pulse(band.add(2.94)).mul(.34)).mul(fade).mul(smoothstep(.001,.007,r))
   const normal=d.div(r).mul(slope)
   if(!eye)return {normal}
   // Project a short ballistic splash onto the receiving plane, toward
   // the eye's far side. Split the rising circular rim into little jets.
   const age=phase.mul(6.6).clamp()
-  const rise=age.mul(age.oneMinus()).mul(.112)
+  const rise=age.mul(age.oneMinus()).mul(.037)
   const q=d.add(eye.xz.mul(rise.div(eye.y.max(.24))))
   const length=dot(q,q).max(.000001).sqrt()
   const axis=q.div(length)
-  const petals=axis.x.mul(axis.y).mul(2).pow2()
-  const crown=pulse(length.sub(age.mul(.024).add(.006)).div(width))
+  const lobes=axis.x.mul(axis.y).mul(2),petals=lobes.mul(lobes)
+  const crown=pulse(length.sub(age.mul(.008).add(.002)).div(width))
     .mul(petals.mul(.8).add(.2)).mul(age.oneMinus()).mul(fade)
   return {normal,crown}
 }
 
 export function impacts(xz,time,footprint,eye){
-  const a=dropTrain(xz,time,footprint,eye,1.71,1.32)
-  const b=dropTrain(xz.add(vec2(7.23,-3.19)),time,footprint,null,2.78,1.85)
+  const a=dropTrain(xz,time,footprint,eye,5.13,1.32)
+  const b=dropTrain(xz.add(vec2(7.23,-3.19)),time,footprint,null,8.34,1.85)
   return {normal:a.normal.add(b.normal.mul(.72)),crown:a.crown}
 }
 
@@ -96,14 +96,25 @@ function showerMaterial(shower){
   const perDrop=seed.y.mul(431).fract()
   const slant=perDrop.mul(.29).add(.86)
   const travel=vec3(wind.x.mul(slant),speed.negate(),wind.y.mul(slant)).sub(velocity)
-  const exposure=gpu?seed.w.mul(.012).add(.008).mul(sheet.select(1.68,1)):seed.w.mul(.009).add(.008)
+  const exposure=gpu?seed.w.mul(.014).add(.012).mul(sheet.select(1.53,1)):seed.w.mul(.009).add(.008)
   const axis=cross(local,travel)
   const right=axis.div(dot(axis,axis).max(.001).sqrt())
+  // Reserve the first 32 pairs in the same transparent batch for a
+  // stratified integral of forward scatter along the two dipped beams.
+  const haze=gpu?instanceIndex.lessThan(64):null
+  const alongBeam=instanceIndex.toFloat().mul(.5).floor().add(.5).mul(.29)
+  const socket=instanceIndex.mod(2).equal(0).select(wet.lamps.w,wet.lamps.w.negate())
+  const beamCentre=wet.lamps.xyz.add(wet.side.mul(socket)).sub(wet.back.mul(alongBeam))
+    .sub(vec3(0,alongBeam.mul(.024),0))
   mat.positionNode=Fn(()=>{
     let width=distance.mul(.00125).add(.006).mul(perDrop.mul(.73).add(.66))
-    if(gpu)width=width.mul(sheet.select(1.34,.88))
-    return centre.add(travel.mul(exposure).mul(positionGeometry.y))
+    if(gpu)width=width.mul(sheet.select(.83,.56))
+    const drop=centre.add(travel.mul(exposure).mul(positionGeometry.y))
       .add(right.mul(positionGeometry.x.mul(width)))
+    if(!gpu)return drop
+    const spread=vec2(.55,.29).mul(alongBeam).add(.43)
+    const disc=cameraWorldMatrix.mul(vec4(positionGeometry.xy.mul(spread),0,0)).xyz
+    return haze.select(beamCentre.add(disc),drop)
   })()
   const shade=varying(Fn(()=>{
     const air=mix(vec3(.48,.603,.725),vec3(.039,.063,.096),night)
@@ -131,8 +142,10 @@ function showerMaterial(shower){
     if(gpu){
       const gust=dot(centre.xz.sub(drift),vec2(.31,.17)).sin().mul(.23).add(1)
       const scatter=cone.mul(wet.gain.x).add(energy.mul(.22)).min(1)
-      alpha=alpha.mul(sheet.select(.64,1.08)).mul(gust).mul(scatter.mul(.42).add(1))
-      return vec4(tint.min(1.09),alpha)
+      alpha=alpha.mul(sheet.select(.86,1.31)).mul(gust).mul(scatter.mul(.42).add(1))
+      const mist=rain.mul(wet.gain.x).mul(smoothstep(.1,.45,shower.clearance(beamCentre)))
+        .mul(smoothstep(.35,9.3,alongBeam).oneMinus()).mul(.094)
+      return haze.select(vec4(1.31,1.06,.78,mist),vec4(tint.min(1.42),alpha))
     }
     return vec4(tint,alpha)
   })())
@@ -140,7 +153,11 @@ function showerMaterial(shower){
     const x=uv().x.sub(.5).mul(2),y=uv().y
     const thread=x.mul(x).oneMinus().max(0)
     const ends=smoothstep(0,.4,y).mul(smoothstep(.73,1,y).oneMinus())
-    return vec4(shade.rgb,shade.a.mul(thread).mul(ends))
+    const streak=thread.mul(ends)
+    if(!gpu)return vec4(shade.rgb,shade.a.mul(streak))
+    const q=uv().sub(.5).mul(2)
+    const glow=dot(q,q).oneMinus().max(0).pow(3)
+    return vec4(shade.rgb,shade.a.mul(varying(haze.select(1,0)).greaterThan(.5).select(glow,streak)))
   })()
   return mat
 }

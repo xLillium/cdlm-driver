@@ -72,10 +72,10 @@ export function tailFlux(wet,p,airborne=false){
     // The lenses sit under the lip of the boot. Restrict the upper
     // spill and let the cone die rapidly outside either wheel track.
     const beam=smoothstep(-.46,.22,along).mul(smoothstep(-.14,.32,delta.y).oneMinus())
-    const r2=across.pow2().mul(5.9).add(delta.y.pow2().mul(1.7)).add(along.pow2().mul(.68))
+    const r2=across.mul(across).mul(5.9).add(delta.y.mul(delta.y).mul(1.7)).add(along.mul(along).mul(.68))
     return wet.gain.y.mul(beam).div(r2.add(.61))
   }
-  const range=across.pow2().mul(2.93).add(delta.y.pow2().mul(1.54)).add(along.pow2().mul(.36))
+  const range=across.mul(across).mul(2.93).add(delta.y.mul(delta.y).mul(1.54)).add(along.mul(along).mul(.36))
   return wet.gain.y.mul(smoothstep(-.79,.16,along)).div(range.add(.51))
 }
 
@@ -216,31 +216,18 @@ export function resolvePlumes(map,at,z,depthAt){
   return pixel
 }
 
-// A flared, serrated rim, six detached beads and a low cloud of atomised
-// water. Positions on the rim are radial directions, on beads they are
-// billboard corners. The last attribute selects the ballistic trajectory.
+// Two quads per site. The first is a horizontal expanding capillary
+// ring, the second is a detached, camera-facing bead. No mist billboard.
 function crownGeometry(capacity){
   const g=new T.InstancedBufferGeometry()
-  const vertices=[],jets=[],indices=[]
-  for(let i=0;i<16;i++){
-    const a=i*Math.PI/8,j=i*2,k=(j+2)%32
-    for(const y of [0,1]){
-      vertices.push(Math.cos(a),y,Math.sin(a))
-      jets.push(0,0,i%2?.38:.93+.28*Math.sin(i*2.7),0)
-    }
-    indices.push(j,k,k+1,j,k+1,j+1)
-  }
-  for(let i=0;i<7;i++){
-    const j=vertices.length/3,angle=i*2.4
-    for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
-      vertices.push(x,y,0)
-      jets.push(Math.cos(angle),Math.sin(angle),.74+.23*Math.cos(i*4.3),i===6?2:1)
-    }
+  const vertices=[],indices=[]
+  for(const z of [0,1]){
+    const j=vertices.length/3
+    for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]])vertices.push(x,y,z)
     indices.push(j,j+1,j+2,j,j+2,j+3)
   }
   g.setIndex(indices)
   g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  g.setAttribute('jet',new T.Float32BufferAttribute(jets,4))
   g.setAttribute('strike',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4))
   g.instanceCount=0
   return g
@@ -252,33 +239,30 @@ function crownMaterial(shower){
     depthWrite:false,side:T.DoubleSide,forceSinglePass:true,fog:false,
     blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
     blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
-  const base=attribute('strike','vec4'),jet=attribute('jet','vec4')
-  const film=jet.w.lessThan(.5),mist=jet.w.greaterThan(1.5)
-  const seed=base.w,point=base.xyz
+  const base=attribute('strike','vec4'),drip=base.w.lessThan(0)
+  const film=positionGeometry.z.lessThan(.5)
+  const seed=base.w.abs(),point=base.xyz
   const phase=fall.mul(seed.mul(4).floor().add(6).mul(.25)).add(seed)
-  const age=phase.fract().mul(3.2).min(1)
+  const age=phase.fract().mul(drip.select(1.34,3.2)).min(1)
   const size=seed.mul(83).fract().mul(.48).add(.78)
   const eye=point.sub(cameraPosition),range=dot(eye,eye)
-  const near=smoothstep(5,15,range),far=smoothstep(68,142,range).oneMinus()
+  const near=smoothstep(.72,4,range),far=smoothstep(68,142,range).oneMinus()
   const shelter=smoothstep(.04,.18,shower.clearance(point))
-  // Both layers follow the shower's master visibility, including when
-  // a still view suppresses precipitation without advancing the clock.
   const rain=reference('visible','bool',shower.mesh).select(stage.optics.rain,0)
   const visible=near.mul(far).mul(shelter).mul(rain).mul(fade)
   mat.positionNode=Fn(()=>{
     const theta=phase.floor().mul(2.4).add(seed.mul(39))
-    const dir=turn(film.select(positionGeometry.xz,jet.xy),cos(theta),sin(theta))
-    const time=age.mul(film.select(1.72,1)).min(1)
-    const rise=time.mul(time.oneMinus()).mul(jet.z)
-    const height=film.select(positionGeometry.y.mul(.087),mist.select(.109,.192))
-    const spread=film.select(positionGeometry.y.mul(.016).add(time.mul(.022)).add(.005),
-      mist.select(0,age.mul(.079).add(.012)))
-    const offset=dir.mul(spread)
-    const radius=mist.select(vec2(.051,.024).mul(age.add(.41)),vec2(.0026,.0048))
-    const card=cameraWorldMatrix.mul(vec4(positionGeometry.xy.mul(radius),0,0)).xyz
-    const path=vec3(offset.x,rise.mul(height),offset.y).add(film.select(vec3(0),card))
-    const live=time.lessThan(1).and(visible.greaterThan(.0001))
-    return point.add(path.mul(live.select(size,0)))
+    const dir=vec2(cos(theta),sin(theta))
+    const q=positionGeometry.xy
+    const radius=age.mul(.015).add(.003)
+    const ring=vec3(q.x,0,q.y).mul(radius.mul(size))
+    const offset=dir.mul(age.mul(.024))
+    const bead=vec3(offset.x,age.mul(age.oneMinus()).mul(.061),offset.y)
+    const span=drip.select(vec2(.0018,.018),vec2(.00155,.00235))
+    const card=cameraWorldMatrix.mul(vec4(q.mul(span),0,0)).xyz
+    const path=drip.select(vec3(.047,-.84,-.019).mul(age.mul(age)),bead.mul(size)).add(card)
+    const live=age.lessThan(1).and(visible.greaterThan(.0001)).and(drip.and(film).not())
+    return point.add(live.select(film.select(ring,path),vec3(0)))
   })()
   const shade=varying(Fn(()=>{
     const wet=stage.wetStreet
@@ -286,22 +270,25 @@ function crownMaterial(shower){
     const along=dot(front,wet.back)
     const lateral=abs(dot(front,wet.side))
     const beam=smoothstep(0,.84,along).mul(smoothstep(1.06,along.max(0).mul(.35).add(1.52),lateral).oneMinus())
-    const sky=mix(vec3(.58,.73,.92),vec3(.039,.071,.122),stage.optics.night)
+      .mul(smoothstep(3,14,along).oneMinus())
+    const sky=mix(vec3(.48,.62,.78),vec3(.039,.071,.122),stage.optics.night)
     const amber=stage.lamps.at(point).w.mul(.64).add(beam.mul(wet.gain.x))
-    const tint=sky.add(vec3(.96,.61,.32).mul(amber)).add(vec3(.41,.013,.008).mul(tailFlux(wet,point)))
-    const coverage=film.select(positionGeometry.y.mul(.24).add(.075),mist.select(.16,.71))
-    const decay=smoothstep(.13,film.select(.575,1),age).oneMinus()
-    return vec4(tint.min(1.09),coverage.mul(decay).mul(visible))
+    const tint=sky.add(vec3(1,.76,.45).mul(amber)).add(vec3(.41,.013,.008).mul(tailFlux(wet,point)))
+    const coverage=film.select(.32,drip.select(.39,.64))
+    const decay=smoothstep(.12,1,age).oneMinus()
+    return vec4(tint.min(1.52),coverage.mul(decay).mul(visible))
   })())
   mat.fragmentNode=Fn(()=>{
-    const q=positionGeometry.xy
-    const round=dot(q,q).oneMinus().max(0)
-    return vec4(shade.rgb,shade.a.mul(film.select(1,round)))
+    const q=positionGeometry.xy,r2=dot(q,q)
+    const rim=smoothstep(.23,.61,r2).mul(smoothstep(.61,.96,r2).oneMinus())
+    const arc=q.y.mul(.37).add(.63)
+    return vec4(shade.rgb,shade.a.mul(film.select(rim.mul(arc),r2.oneMinus().max(0))))
   })()
   return mat
 }
 
-const cells=32,pitch=.8
+const cells=96,pitch=.8/3
+const wrap=i=>((i%cells)+cells)%cells
 
 // A toroidal cache of surveyed strike locations. On a straight run only
 // the newly exposed strip needs surface queries. Nothing follows the camera
@@ -330,11 +317,25 @@ export class RainImpacts {
     if(sameLevel&&x0===this.x&&z0===this.z)return
     for(let i=x0;i<x0+cells;i++)for(let j=z0;j<z0+cells;j++){
       if(sameLevel&&i>=this.x&&i<this.x+cells&&j>=this.z&&j<this.z+cells)continue
-      const k=((i&(cells-1))+(j&(cells-1))*cells)*4
+      const k=(wrap(i)+wrap(j)*cells)*4
       let hash=Math.imul(i,73856093)^Math.imul(j,19349663)
       hash=Math.imul(hash^(hash>>>16),0x7feb352d)
       const x=(i+.09+(hash&255)*.0032)*pitch,z=(j+.09+((hash>>>8)&255)*.0032)*pitch
       const deck=net.deckAt(x,z,h,this.deck)
+      // Negative seeds select falling beads in the same instance stream.
+      // Snap to the inside lip of the rail, or the inside carrying cable.
+      const off=Math.abs(deck?.off??0)
+      if(deck&&off>3.97&&off<4.19){
+        const {dx,dz,len}=net.deck,s=deck.t*len
+        const cable=off>4.12
+        const shift=((cable?4.31:4.04)-off)*Math.sign(deck.off)/len
+        const d=Math.min(s,len-s)
+        const u=d<44.893?d/44.893:(s-89.925)/90.05-Math.round((s-89.925)/90.05)
+        const height=d<44.893?1.623+12.61*u*u:(d>135?1.829:1.902)+49.24*u*u
+        sites[k]=x-dz*shift;sites[k+1]=deck.y+(cable?height-.028:.917);sites[k+2]=z+dx*shift
+        sites[k+3]=-((hash>>>16)+.5)/65536
+        continue
+      }
       const paved=deck?Math.abs(deck.off)<=2.98:net.contact.lookup(x,z,h,hit)&&
         (hit.code===2||hit.code===5||hit.code===8)
       if(!paved){

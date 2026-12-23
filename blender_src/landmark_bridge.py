@@ -25,7 +25,10 @@ STEEL = 0x455362
 FLANGE = 0x566776
 GUSSET = 0x35404B
 CABLE = 0x343B44
-ZINC = 0xD6DBD9
+# Linear pigment of the weathered blue-green suspension paint.
+HANGER = (.247,.326,.321)
+FORGING = 0x526669
+COLLAR = 0x718687
 
 
 def deck(s):
@@ -214,8 +217,15 @@ def deck_span(S,i):
                     y=lin(u,v,k/n)
                     z=deck(y)
                     S.beam((h*4.055,y,z+.214),(h*4.055,y,z+.942),.017,'paint',STEEL,.023,caps=False)
-                for j in (-1,1):
-                    S.block(h*4.061,u+j*.12,deck(u)+1.151,.021,.032,.031,'iron',0x46525B)
+                # The upper Warren node spreads the diagonal loads into the
+                # inside face of the chord. Expose both rows of rivet heads.
+                mid=(u+v)*.5
+                with S.local(h*4.116,mid,deck(mid)):
+                    cheek=[(-.36,1.243),(-.36,.975),(-.145,.823),(.145,.823),(.36,.975),(.36,1.243)]
+                    S.prism(cheek,-.037,.037,'paint',FORGING,axis=0)
+                    for j in (-1,1):
+                        for z in (1.024,1.183):
+                            S.beam((-h*.034,j*.254,z),(-h*.064,j*.254,z),.052,'iron',COLLAR,sides=6)
 
 
 def cable_height(i,s):
@@ -270,15 +280,35 @@ def suspension(S,i):
             h=deck(s)
             high=h+cable_height(i,s)
             dia=.070 if j<2 or j>=len(stations)-2 else .055
-            S.beam((x,s,h-.905),(x,s,high+.169),dia,'paint',ZINC,sides=6)
-            if S.low: continue
-            S.block(x,s,high+.026,.663,.153,.102,'paint',ZINC,.024,0)
-            S.block(x,s,high-.036,.644,.151,.034,'paint',0x737D89)
-            S.block(x,s,high+.116,.136,.128,.097,'paint',ZINC,.02)
-            S.block(x,s,h-.512,.169,.145,.42,'paint',STEEL,.015)
+            # Keep the tension line straight. Vary paint age and exposed
+            # thread length independently of the surveyed cable stations.
+            tone=mod(HANGER,.966+.069*sin(2.73*s+side))
+            S.beam((x,s,h-.905),(x,s,high+.124),dia,'paint',tone,sides=10)
+            cx=side*(4.555+.123*max(0,1-min(s-a,b-s)/11))
+            if S.low:
+                S.block(cx,s,high,.703,.204,.174,'paint',FORGING)
+                continue
+            # Forged split saddle across all four strands. A pitched bed
+            # follows the local cable tangent, even on the steep end bays.
+            grade=(cable_height(i,s+.5)-cable_height(i,s-.5))+deck(s+.5)-deck(s-.5)
+            with S.local(cx,s,high):
+                S.block(0,0,.056,.714,.234,.098,'paint',FORGING,.023,0,grade)
+                S.block(0,0,-.061,.709,.226,.087,'paint',GUSSET,.018,0,grade)
+                for k in (-1,1):
+                    S.beam((k*.317,0,-.137),(k*.317,0,.147),.067,'iron',COLLAR,sides=6)
+            S.lathe(x,s,[(high-.245,.043),(high-.153,.094),(high-.081,.094)],
+                    'paint',FORGING,8)
+            S.lathe(x,s,[(high+.096,.084),(high+.181,.084)],'iron',COLLAR,6,soft=False)
+            # Adjustment barrel above the parapet with hex lock nuts and
+            # two exposed thread crests. Shorten it at the lowest saddles.
+            top=min(high-.254,h+1.79+.046*cos(s*3.1+side))
+            S.lathe(x,s,[(h+1.17,.109,.62),(h+1.343,.109),(h+1.39,.075),
+                         (top-.09,.075),(top-.054,.047,.71)],'paint',FORGING,8)
+            S.lathe(x,s,[(top-.126,.092),(top-.059,.092)],'iron',COLLAR,6,soft=False)
+            for z in (top-.038,top-.014):
+                S.lathe(x,s,[(z,.042),(z+.012,.042)],'iron',FORGING,6)
+            S.block(x,s,h-.512,.169,.145,.66,'paint',STEEL,.015)
             S.block(side*4.465,s,h-.886,.385,.263,.173,'paint',GUSSET)
-            for k in (-1,1):
-                S.block(x+k*.275,s,high+.082,.052,.09,.058,'paint',ZINC)
 
 
 def abutment(S,north):
