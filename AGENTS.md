@@ -18,9 +18,9 @@ Workers MUST NOT edit these shared wiring / baked-archive files directly (return
 - Respect all `verify:fast` guardrails: no DOM writes or `interface.js`/`cartography.js` imports outside UI modules, no `setInterval`/`setTimeout` in engine modules, `generateMipmaps = false` on compute `StorageTexture`/`Storage3DTexture`, max 6 `tex()` calls in `src/terrain.js`, zero private-ops paths.
 
 ## 3. Deterministic Verification Command
-Run before every commit and merge:
+Run before every commit and merge (Node 22, matching CI; fail fast on non-zero exit codes in PowerShell 5.1):
 ```powershell
-npm test; npm run build; npm run verify:fast
+npm test; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; npm run build; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; npm run verify:fast; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 ```
 Notes:
 - Editing any shader/material source invalidates `src/webgpu-warmup*.gz` (`stale-pipeline-warmup` in `verify:fast`), and editing `pipeline/fittings.mjs` `fittingSources` invalidates `public/map/fittings.bin.gz` (`stale-town-bake`).
@@ -45,4 +45,4 @@ python C:/Users/OG/.t3/tooling/gpu_lock.py -- node qa/reference-views.mjs at335 
   - Sky/IBL/atmosphere: `src/sky-craft.js`, `src/sky-ibl.js`, `src/atmosphere.js`, `src/colour-script.js`, `src/valley.js`, `src/valley-mist.js`, `src/volumetric-light.js`
   - Post/GI/AO/shadows: `src/camera-craft.js`, `src/gi-craft.js`, `src/gtao-craft.js`, `src/sun-contact.js`, `src/sun-splits.js`, `src/shadows.js`
   - Surfaces/PBR/foliage/vehicles: `src/road-craft.js`, `src/wet-street.js`, `src/heritage-craft.js`, `src/residential-craft.js`, `src/streetscape-craft.js`, `src/foliage-shading.js`, `src/foliage-craft.js`, `src/surface-rasters.js`, `src/rive-craft.js`, `src/coachwork.js`
-- Keep frame pacing smooth on WebGPU (avoid extra full-screen passes, extra MRTs, or fragment texture counts above WebGPU's 16-texture cap).
+- Keep frame pacing smooth on WebGPU (avoid extra full-screen passes, extra MRTs, or fragment texture counts above WebGPU's 16-texture cap — note `mats.road` is currently at 16/16 and `mats.kerb` at 15/16).
