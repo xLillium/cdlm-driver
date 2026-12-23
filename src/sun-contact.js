@@ -58,7 +58,7 @@ export function solarContact(stage,direct,color,bounce,irradiance,at,z,observedZ
         const centre=view.observation(at).floor().add(.5).div(size).add(view.jitter.xy)
         origin.assign(vec3(centre.sub(.5).mul(vec2(2,-2)).div(focal),-1).mul(observedZ))
       })
-      for(const d of [.017,.031,.049,.072,.102,.141,.19,.255,.34,.45]){
+      for(const d of [.017,.031,.049,.072,.102,.141,.19,.255,.34]){
         const v=origin.add(toLight.mul(d))
         const dist=v.z.negate().max(.1)
         const q=v.xy.mul(focal).mul(vec2(.5,-.5)).div(dist).add(.5)
