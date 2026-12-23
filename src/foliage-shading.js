@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,attribute,cameraPosition,diffuseColor,dot,faceDirection,float,fwidth,materialNormal,mix,
+import {Fn,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,faceDirection,float,fwidth,materialNormal,mix,
   normalView,normalViewGeometry,positionViewDirection,positionWorld,
   smoothstep,texture,vec3,vec4} from 'three/tsl'
 
@@ -51,8 +51,21 @@ function transmission(optics,n,v,l){
   const clear=clearSun(optics)
   const path=dot(v,behind(n,l).normalize()).clamp().pow2().pow2()
   const rim=dot(n,v).abs().oneMinus().clamp().pow2()
-  const leaf=mix(vec3(1.37,1.08,.41),vec3(2.18,1.03,.32),dusk)
-  return leaf.mul(path).mul(rim.mul(.74).add(.39)).mul(clear)
+  const leaf=mix(vec3(1.31,1.24,.36),vec3(2.46,1.14,.29),dusk)
+  return leaf.mul(path).mul(rim.mul(.86).add(.41)).mul(clear)
+}
+
+// Interior leaves lose more sky than the linear shell suggests. Shape the
+// encoded visibility once so real sprays and the atlas share one crown.
+export const crownDepth=ao=>ao.mul(ao.mul(.42).add(.58))
+
+// Schlick reflection of the sky dome from the cuticle, on resolved outer
+// leaves only. Unresolved normals fall back to the broad diffuse return.
+function waxSky(sky,n,v,shell,up,wetness){
+  const grazing=dot(n,v).abs().clamp().oneMinus().pow2().pow2()
+  const resolved=fwidth(n).length().mul(2.4).add(1).reciprocal()
+  return sky.mul(grazing.mul(.085).add(.003)).mul(resolved).mul(shell.pow2())
+    .mul(up.mul(.5).add(.5).clamp()).mul(wetness.mul(.7).add(1))
 }
 
 // Short grass sees very little sky at the crown of the root. Keep the
@@ -74,28 +87,33 @@ export class GrassLight extends T.PhysicalLightingModel {
     const l=data.lightDirection,n=normalView
     const through=transmission(this.stage.optics,n,positionViewDirection,l)
     const wrap=dot(n,l).add(.28).div(1.28).clamp().sub(dot(n,l).clamp())
-    const light=through.mul(.76).add(wrap).mul(this.tip).mul(data.lightColor)
+    const light=through.mul(.94).add(wrap).mul(this.tip).mul(data.lightColor)
     data.reflectedLight.directDiffuse.addAssign(diffuseColor.rgb.mul(light).div(Math.PI))
+    // Blade tips lie over and catch a soft silver edge at low angles.
+    const grazing=dot(n,positionViewDirection).abs().clamp().oneMinus().pow2().pow2()
+    const resolved=fwidth(n).length().mul(2.4).add(1).reciprocal()
+    data.reflectedLight.directSpecular.addAssign(data.lightColor.mul(grazing).mul(resolved)
+      .mul(dot(n,l).clamp()).mul(this.tip.pow2()).mul(.011))
   }
 }
 
 // The same response in view space for real leaves and world space for
 // the octahedral atlas. Diffuse and transmission share the cloud mask.
 function solarLeaf(stage,n,v,l,nl,shell,base){
-  const penetration=smoothstep(.15,.95,shell).mul(.78).add(.22)
+  const penetration=smoothstep(.15,.95,shell).mul(.83).add(.19)
     .mul(smoothstep(-.31,.61,nl).mul(.41).add(.59))
   const wrap=nl.add(.31).div(1.31).clamp().sub(nl.clamp())
   const path=transmission(stage.optics,n,v,l)
   const thin=shell.pow2().mul(smoothstep(-.38,.66,nl).mul(-.61).add(1))
-  const scatter=base.max(0).sqrt().mul(vec3(.43,.51,.21))
-    .mul(path).mul(thin).mul(stage.optics.dusk.mul(.32).add(.77))
+  const scatter=base.max(0).sqrt().mul(vec3(.49,.66,.18))
+    .mul(path).mul(thin).mul(stage.optics.dusk.mul(.35).add(.82))
   return {penetration,wrap,scatter}
 }
 
 function skyLeaf(sky,base,shell){
   // Absorption on a single pass through the leaf.
-  const tint=base.max(0).sqrt().mul(vec3(1.38,1.06,.68))
-  return sky.mul(tint).mul(shell.mul(.105).add(.029))
+  const tint=base.max(0).sqrt().mul(vec3(1.13,1.27,.55))
+  return sky.mul(tint).mul(shell.pow2().mul(.178).add(.024))
 }
 
 // Hue-preserving shoulder below the optics bloom threshold (1.10).
@@ -133,15 +151,18 @@ class LeafLight extends PlantLight {
     // changes of normal before they can turn into isolated hot pixels.
     const grazing=dot(n,v).abs().clamp().oneMinus().pow2().pow2()
     const resolved=fwidth(n).length().mul(2.4).add(1).reciprocal()
-    const sheen=grazing.mul(resolved).mul(nl.clamp()).mul(stage.optics.wetness.mul(.021).add(.012))
+    const sheen=grazing.mul(resolved).mul(nl.clamp()).mul(stage.optics.wetness.mul(.021).add(.017))
     reflectedLight.directSpecular.addAssign(beam.mul(sheen))
   }
   indirect(builder){
-    const sky=this.stage.skylight.sky
+    const {skylight:{sky},optics}=this.stage
     super.indirect(builder)
-    const light=skyLeaf(sky,diffuseColor.rgb,this.shell).mul(this.stage.optics.night.mul(-.69).add(1))
+    const light=skyLeaf(sky,diffuseColor.rgb,this.shell).mul(optics.night.mul(-.69).add(1))
     const {reflectedLight,ambientOcclusion}=builder.context
     reflectedLight.indirectDiffuse.addAssign(light.mul(ambientOcclusion))
+    const n=normalView,up=dot(n,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
+    reflectedLight.indirectSpecular.addAssign(waxSky(sky,n,positionViewDirection,this.shell,up,optics.wetness)
+      .mul(ambientOcclusion))
   }
 }
 
@@ -149,7 +170,7 @@ export function shadeLeaves(stage,mat,shell=attribute('leafShell','float'),wax=0
   // DoubleSide normally flips the shading normal. The envelope instead
   // points out of the volume on *both* faces, including normal-mapped shoots.
   mat.normalNode=mat.normalMap?materialNormal.mul(faceDirection):normalViewGeometry
-  mat.aoNode=smoothstep(.13,1,shell).mul(.61).add(.39)
+  mat.aoNode=crownDepth(smoothstep(.13,1,shell).mul(.61).add(.39))
   const fleck=diffuseColor.g.mul(3.1).clamp()
   const aa=fwidth(normalViewGeometry).length().mul(.36).min(.2)
   mat.roughnessNode=float(.94).sub(fleck.mul(.13)).sub(shell.mul(.115))
@@ -190,7 +211,8 @@ export function canopyLight(stage,n,ao,leaf){
     const diffuse=stage.skyIBL.diffuse(n)
     const through=skyLeaf(sky,base,shell).mul(leaf).mul(stage.optics.night.mul(-.69).add(1))
     const indirect=diffuse.mul(base).add(through)
-    const visibility=aperture.x.mul(.68).add(.32).mul(ao)
-    return shoulder(beam.add(indirect.mul(visibility)))
+    const visibility=aperture.x.mul(.68).add(.32).mul(mix(ao,crownDepth(ao),leaf))
+    const wax=waxSky(sky,n,view,shell,n.y,wetness).mul(leaf)
+    return shoulder(beam.add(indirect.add(wax).mul(visibility)))
   })()
 }

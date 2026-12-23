@@ -159,10 +159,10 @@ fn riveLacquer(p: vec3f, n: vec3f, mu: f32, pixel: f32, paint: vec3f, primary: b
   let tilt = (vec2f(g.a,g.b*.4+g.r*.6) - vec2f(.5,.55)) * flakes;
   let face = 1. - mu;
   let layer = riveFilm(mu, 192., 1.46);
-  let flop = mix(vec3f(.84,.9,1.05), vec3f(.67,1.26,.84), face);
+  let flop = mix(vec3f(.60,.71,.86), vec3f(.55,1.22,.88), face);
   let tint = select(vec3f(1), flop + (layer-.5)*vec3f(.04,.12,.1)*face, primary);
-  let glint = flakes * smoothstep(.71,.99,g.a);
-  let pigment = paint*tint*(1. + glint*.09);
+  let glint = flakes * smoothstep(.74,.99,g.a);
+  let pigment = paint*tint*(1. + glint*.17);
   // The Kamm tail terminates in an almost vertical panel. Roll the
   // reflection into the lip and recess the return above the louvres.
   let rear = smoothstep(1.87,2.01,p.x)*smoothstep(.74,.96,n.x);
@@ -172,13 +172,13 @@ fn riveLacquer(p: vec3f, n: vec3f, mu: f32, pixel: f32, paint: vec3f, primary: b
   let lip = smoothstep(.747,.837,crown)*rear*(1.-smoothstep(.837,.87,crown));
   let recess = rear*(1.-smoothstep(.685,.778,p.y))*smoothstep(.565,.68,p.y);
   let foot = smoothstep(.13,.5,p.y);
-  let shade = mix(.46,1.,foot)*(1.-.41*recess);
-  let broad = smoothstep(.3,.88,p.y)*(.08+.27*face);
-  let fill = pigment*(glint*.04 + .54*lip + broad)*shade;
-  let base = select(.238,.208,primary) - glint*.018 + (1.-flakes)*.014;
-  let metal = select(.36,.73,primary);
-  return mat4x4f(vec4f(pigment,base), vec4f(tilt*.081+bend,metal,0.),
-    vec4f(fill, .83), vec4f(peel*.012+bend,.112,shade));
+  let shade = mix(.46,1.,foot)*(1.-.54*recess);
+  let broad = smoothstep(.3,.88,p.y)*(.045+.27*face*face);
+  let fill = pigment*(glint*.055 + .54*lip + broad)*shade;
+  let base = select(.238,.194,primary) - glint*.026 + (1.-flakes)*.014;
+  let metal = select(.36,.79,primary);
+  return mat4x4f(vec4f(pigment,base), vec4f(tilt*.094+bend,metal,0.),
+    vec4f(fill, .92), vec4f(peel*.009+bend,.082,shade));
 }`, [film])
 
 // Separate the grain scale from the much larger upholstery patterns. The
@@ -518,7 +518,7 @@ function finishMaterial(material, stage, map, headlamp) {
   // physical GGX model handles DFG multi-scatter compensation for direct
   // and environment light, also for the anisotropic tangent/bitangent pair.
   material.roughnessNode = pigment.a.add(variance.mul(.084)).min(1)
-  material.clearcoatRoughnessNode = coat.z.max(.093).add(variance.mul(.122)).min(1)
+  material.clearcoatRoughnessNode = coat.z.max(.076).add(variance.mul(.139)).min(1)
   if (headlamp) material.anisotropyNode = vec2(micro.w, 0)
   material.outputNode = vec4(output.rgb.add(sky.rgb.mul(stage.ambientGain)), output.a)
 }

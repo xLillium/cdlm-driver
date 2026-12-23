@@ -143,13 +143,13 @@ function currents(kit,hydro,p,t,distance,rain,deck){
   const short=mix(first.short,second.short,w).mul(energy)
   const fine=smoothstep(19,96,distance).oneMinus()
   const alias=smoothstep(65,305,distance)
-  const cap=texture(chop,p.add(vec2(t.mul(.72),t.mul(-.26))).div(4.12)).rgb.sub(.5)
+  const cap=texture(chop,p.add(vec2(t.mul(.72),t.mul(-.26))).div(hydro.velocity?4.12:3.07)).rgb.sub(.5)
   const impact=texture3DLevel(rings,vec3(p.mul(.582),t.mul(1.405)),0).rg.sub(.502)
   const wake=hydro.velocity?shore.mul(hydro.stream).mul(.19):cutwater(deck,p,short.b).mul(onRiver).mul(smoothstep(.02,.24,depth))
   const force=gust.mul(.83).add(.49).add(wake.mul(.59)).add(rain.mul(.44))
     .mul(onRiver.mul(.51).add(.49)).mul(shore.mul(-.43).add(1))
   const crossSlope=vec2(short.r.sub(short.g.mul(.63)),short.g.add(short.r.mul(.63)))
-  const waves=long.rg.mul(.323).add(crossSlope.mul(.189)).add(cap.rg.mul(fine).mul(.138))
+  const waves=long.rg.mul(.323).add(crossSlope.mul(.189)).add(cap.rg.mul(fine).mul(hydro.velocity?.138:.157))
     .add(fetch.rg.mul(alias.mul(.142).add(.129)))
   let phaseShore=range.mul(hydro.velocity?18:3.67).add(t.mul(2.83)).add(long.b.mul(6.7)).add(short.b.mul(2.1))
   // Shear the bank wave with the two advected scales of the stream.
@@ -305,14 +305,14 @@ export class Loire {
     const ray=refract(view.negate(),n,1/1.333)
     const path=depth.div(ray.y.negate().max(.35))
     const q=p.add(ray.xz.mul(path.min(2)))
-    const bed=atlas?streamBed(stage,kit,q,shore):riverSand(kit.beds,q).mul(.34)
+    const bed=atlas?streamBed(stage,kit,q,shore):riverSand(kit.beds,q).mul(vec3(.405,.378,.335))
     const silt=shore.mul(.49).add(shoal.mul(.57)).clamp()
     const thickness=path.add(depth.mul(mix(1.48,1,sun.y.clamp())))
     const transmission=atlas?exp(vec3(-1.13,-.51,-.43).mul(thickness).mul(silt.mul(.49).add(1))):
-      exp(vec3(-1.37,-1.06,-1.57).mul(thickness).mul(silt.mul(.32).add(1))).mul(onRiver)
-    const mineral=mix(vec3(.085,.116,.071),vec3(.028,.062,.059),smoothstep(.59,2.38,depth))
+      exp(vec3(-1.49,-.97,-1.46).mul(thickness).mul(silt.mul(.21).add(1))).mul(onRiver)
+    const mineral=mix(vec3(.071,.113,.074),vec3(.017,.051,.049),smoothstep(.48,2.17,depth))
     const water=atlas?mix(vec3(.052,.176,.134),vec3(.026,.071,.061),smoothstep(.15,1.82,depth)):
-      mix(vec3(.024,.068,.052),mix(mineral,vec3(.167,.129,.062),silt),onRiver)
+      mix(vec3(.024,.068,.052),mix(mineral,vec3(.198,.151,.077),smoothstep(.08,.92,silt)),onRiver)
     const substrate=mix(water,bed,transmission)
     const body=substrate.mul(fresnel.oneMinus())
     surface.colorNode=mix(body,vec3(.61,.63,.54),foam)
@@ -335,8 +335,8 @@ export class Loire {
       const nh=dot(n,half).clamp(),nl=dot(n,sun).clamp()
       // GGX NDF and height-correlated Smith visibility. Broaden the lobe
       // as unresolved capillaries drop out; bound the HDR tail before bloom.
-      const width=gust.mul(.046).add(.036).add(alias.mul(.08)).add(wake.mul(.042))
-      const alpha=atlas?width.add(fwidth(n).length().mul(.35).min(.21)):width
+      const width=gust.mul(.046).add(atlas?.036:.029).add(alias.mul(.08)).add(wake.mul(.042))
+      const alpha=width.add(fwidth(n).length().mul(.35).min(atlas?.21:.13))
       const a2=alpha.pow2()
       const tangent=vec3(n.y,n.x.negate(),0).normalize()
       const stretch=gust.mul(.43).add(1.13)
@@ -344,7 +344,11 @@ export class Loire {
       const distribution=a2.div(dot(projected,projected).add(a2.mul(nh.pow2())).pow2().max(1e-8).mul(Math.PI))
       const smith=c=>c.pow2().mul(a2.oneMinus()).add(a2).sqrt()
       const visibility=nl.mul(.5).div(nl.mul(smith(facing)).add(facing.mul(smith(nl))).max(.003))
-      const spec=distribution.mul(visibility).mul(schlick(dot(view,half)))
+      // Independent capillary facets flash within the lobe. Return to its
+      // mean before they shrink below a pixel.
+      const facet=atlas?float(1):mix(float(1),smoothstep(-.07,.17,cap.b.add(short.r.mul(.58))).mul(1.24).add(.38),
+        smoothstep(14,83,distance).oneMinus())
+      const spec=distribution.mul(visibility).mul(schlick(dot(view,half))).mul(facet)
       // The aureole spans more sky than the disc. Sample its angular
       // falloff in the reflected ray, even when the sun is off screen.
       const alignment=dot(view,sun).negate()
@@ -368,16 +372,16 @@ export class Loire {
       // Keep a soft, wide sky lobe as fine reflected detail goes out of band.
       const axes=vec2(dot(slope,vec2(view.z,view.x.negate())),dot(slope,view.xz))
       const distortion=axes.mul(vec2(.19,.54)).mul(distance.max(4).reciprocal().mul(1.56).add(.92))
-      const rough=gust.mul(1.18).add(.91).add(rain.mul(1.02)).add(alias.mul(.67)).add(wake)
+      const rough=gust.mul(atlas?1.18:.97).add(atlas?.91:.72).add(rain.mul(1.02)).add(alias.mul(.67)).add(wake)
       const reflected=image.sample(positionWorld,atlas?distortion.mul(1.48):distortion,atlas?rough.mul(.52):rough,sky)
-      const lobe=gust.mul(.157).add(.043).add(alias.mul(.061)).add(rain.mul(.096))
+      const lobe=gust.mul(atlas?.157:.126).add(atlas?.043:.031).add(alias.mul(.061)).add(rain.mul(.096))
       const wrap=atlas?mix(vec3(.23,.44,.21),vec3(1),access).mul(sky):sky.mul(access)
       const radiance=mix(mix(sky,reflected,ok),wrap,atlas?lobe.mul(.72):lobe)
       const luminance=dot(radiance,vec3(.213,.715,.072))
-      const muted=mix(radiance,vec3(luminance),dusk.mul(-.22).add(.34))
+      const muted=mix(radiance,vec3(luminance),dusk.mul(atlas?-.22:-.12).add(atlas?.34:.19))
       // The disc is already in the planar capture. Limit its contribution
       // under the explicit GGX lobe.
-      const reflection=muted.div(luminance.mul(.33).add(1)).mul(vec3(.77,.801,.714))
+      const reflection=muted.div(luminance.mul(atlas?.33:.27).add(1)).mul(atlas?vec3(.77,.801,.714):vec3(.845,.88,.85))
       const silver=smoothstep(.37,.84,luminance).mul(smoothstep(.043,.16,axes.y))
         .mul(alias.oneMinus()).mul(clear).mul(film)
       const plate=reflection.mul(fresnel.add(silver.mul(atlas?.48:.24)))

@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {Fn,If,Loop,Break,uniform,renderGroup,materialReference,vec2,vec3,vec4,float,int,positionWorld,cameraPosition,
   normalWorldGeometry,texture,texture3DLevel,screenSize,dFdx,dFdy,reflect,cross,
-  mix,dot,smoothstep,pow,abs,transpose} from 'three/tsl'
+  mix,dot,smoothstep,pow,abs,transpose,diffuseColor} from 'three/tsl'
 import {paintFill} from './vernis.js'
 import {impacts} from './shower.js'
 
@@ -95,7 +95,13 @@ export class WetStreet {
         const result=color.toVar()
         // Keep the rubber dark nearby. The tighter sky reflection only
         // emerges up the lane, then yields to the wet film.
-        if(street)result.rgb.addAssign(polish?dryRoad.mul(polish.mul(glancing.pow2()).mul(3.2).add(1)):dryRoad)
+        // Pale, traffic-polished stones carry the lobe and the binder breaks
+        // it. The mip-filtered pigment settles to its mean down the lane.
+        if(street){
+          const stones=smoothstep(.028,.135,diffuseColor.g).mul(.83).add(.63)
+          const lobe=dryRoad.mul(stones)
+          result.rgb.addAssign(polish?lobe.mul(polish.mul(glancing.pow2()).mul(3.2).add(1)):lobe)
+        }
         If(stage.optics.wetness.greaterThan(.0005),()=>{
           if(stage.backend==='WebGPU'){
             // Secondary finishes (utility covers, patch repairs) retain
@@ -145,8 +151,13 @@ export class WetStreet {
     const t=stage.water.time,xy=point.xz
     const coverage=alpha.negate().sub(.04).max(0)
     const damp=coverage.div(.30).clamp()
-    const pool=coverage.sub(.30).div(.65).clamp().toVar()
-    const film=damp.mul(.265).add(pool.mul(.735)).mul(wetness).mul(smoothstep(71,115,z).oneMinus())
+    // Pull the meniscus into a definite shoreline. Its width still follows
+    // the filtered coverage, so distant pools do not acquire a hard edge.
+    const pool=smoothstep(.05,.87,coverage.sub(.30).div(.65)).toVar()
+    const present=wetness.mul(smoothstep(71,115,z).oneMinus())
+    const film=damp.mul(.225).add(pool.mul(.775)).mul(present)
+    // Saturated pores around the free water trap the light they receive.
+    const soak=damp.mul(pool.oneMinus()).mul(present)
     const level=z.mul(.16).max(1).log2()
     const wide=texture(chop,xy.div(19.3)).level(level).rg.sub(.5)
     const fine=texture(chop,xy.div(3.78)).level(level.add(1.38)).rg.sub(.5)
@@ -158,13 +169,16 @@ export class WetStreet {
       const small=texture3DLevel(rings,vec3(xy.mul(.53),t.mul(1.11)),0).rg.sub(128/255)
       const hit=impacts(xy.add(fine.mul(.012)),t,footprint,this.eye.sub(point).normalize())
       const resolved=smoothstep(.008,.025,footprint).oneMinus()
-      ripple.assign(small.mul(.079).mul(resolved).add(hit.normal.mul(.035)).mul(active))
-      glint.assign(hit.crown.mul(.54).mul(active))
+      ripple.assign(small.mul(.071).mul(resolved).add(hit.normal.mul(.043)).mul(active))
+      // The far slope of each ring tilts a thin arc of sky to the eye.
+      const eye=this.eye.sub(point).normalize()
+      const ring=dot(hit.normal,eye.xz).negate().max(0).mul(resolved).mul(.16)
+      glint.assign(hit.crown.mul(.57).add(ring).mul(active))
     })
-    const wave=wide.mul(.014).add(fine.mul(pool.mul(-.071).add(.095))).add(ripple)
+    const wave=wide.mul(pool.mul(-.004).add(.014)).add(fine.mul(pool.mul(-.081).add(.099))).add(ripple)
     const slope=transpose(this.viewToWorld).mul(vec3(wave.x,0,wave.y))
-    const normal=mix(local,this.up,pool.mul(.72)).add(slope).normalize().toVar()
-    return {normal,pool,film,glint}
+    const normal=mix(local,this.up,pool.mul(.79)).add(slope).normalize().toVar()
+    return {normal,pool,film,glint,soak}
   }
 
   fallbackSurface(xy,z,alpha,local){
@@ -200,17 +214,19 @@ export class WetStreet {
       const point=viewToWorld.mul(p).add(eye).toVar()
       const alignment=dot(up,n)
       const local=mix(up,n.mul(alignment.sign()),smoothstep(.927,.995,abs(alignment))).normalize()
-      const {normal,pool,film,glint}=gpu?this.surface(point,z,pixel.a,local,footprint):
+      const {normal,pool,film,glint,soak}=gpu?this.surface(point,z,pixel.a,local,footprint):
         this.fallbackSurface(point.xz,z,pixel.a,local)
       const incoming=ray.normalize()
       const bounce=reflect(incoming,normal).toVar()
       const facing=dot(incoming.negate(),normal).clamp(0,1)
-      const fresnel=pow(facing.oneMinus(),4.3).mul(.74).add(.157)
+      const fresnel=gpu?pow(facing.oneMinus(),4.5).mul(.79).add(mix(.116,.168,pool)):
+        pow(facing.oneMinus(),4.3).mul(.74).add(.157)
+      if(gpu)pixel.rgb.mulAssign(soak.mul(-.135).add(1))
       const reflected=this.trace(at,z,p,bounce,color,sceneAt,pool,point,facing,data)
       if(gpu){
         // Off-screen rays continue in world space. Micro-rippled paving
         // sees a broader sky lobe than a pool between the same stones.
-        const rough=pool.mul(-.235).add(.38)
+        const rough=pool.mul(-.285).add(.40)
         const storm=stage.optics.overcast.mul(stage.optics.night.oneMinus())
         const sky=stage.skyIBL.specular(viewToWorld.mul(bounce),rough)
           .mul(mix(float(.34),float(.14),stage.optics.night).add(storm.mul(.072)))
