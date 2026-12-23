@@ -444,11 +444,15 @@ function carriageway(m,key,stage,surface,deck){
   const join=smoothstep(.005,.031,field.z.add(drift.mul(.22)).add(fleck.mul(.019))).oneMinus()
   const seam=join.mul(smoothstep(.41,.64,large.r)).mul(.62)
   const cracks=mix(grit.b,detail.b,smoothstep(.28,.62,large.g))
-  const tar=cracks.max(seam).mul(inside)
-  const polish=rut.mul(inside)
+  // A resurfaced patch keeps a broken bead of hot-poured seal at its rim.
+  const bead=patch.mul(patch.oneMinus()).mul(smoothstep(.4,.62,detail.r)).mul(1.5)
+  const tar=cracks.max(seam).max(bead).mul(inside)
+  // Traffic polishes the crowns unevenly, over decimetres.
+  const polish=rut.mul(inside).mul(detail.r.sub(.454).mul(.72).add(1))
   m.roadPolish=polish
+  m.tarmac=inside
   const shade=coarse.mul(.27).sub(patch.mul(.105)).add(fleck.mul(.25)).mul(inside)
-    .sub(polish.mul(.44)).sub(tar.mul(.64)).add(1.065).max(.22)
+    .sub(polish.mul(.47)).sub(tar.mul(.71)).add(1.065).max(.2)
   // The two set courses printed inside the Gambetta strip also need
   // a wandering seal, even where no triangle ends at the course.
   const gap=ruban?course.sub(1.49).abs().min(edge):edge
@@ -456,9 +460,9 @@ function carriageway(m,key,stage,surface,deck){
   const bank=smoothstep(.072,.44,wash).oneMinus().mul(smoothstep(.012,.091,gap))
   const fines=bank.mul(coarse.mul(.66).add(.86)).mul(fleck.mul(1.39).add(.95))
   const dust=fines.add(polish.oneMinus().mul(.084)).mul(pocket).mul(wet.mul(-.72).add(1)).mul(up)
-  const silt=bank.mul(pocket).mul(smoothstep(.32,.68,detail.r))
+  const silt=bank.mul(pocket.mul(.72).add(.28)).mul(smoothstep(.32,.68,detail.r))
   const shadow=smoothstep(.002,.071,gap.sub(surface.warp.mul(.43))).oneMinus().mul(.47)
-    .add(bank.mul(.23)).add(silt.mul(.21)).mul(up)
+    .add(bank.mul(.23)).add(silt.mul(.25)).mul(up)
   const chalk=mix(vec3(.137,.134,.127),vec3(.249,.19,.104),large.g)
   const aggregate=base.mul(surface.tint).mul(shade).add(chalk.mul(dust)).mul(shadow.oneMinus())
     .mul(cavity.mul(-.48).add(1))
@@ -468,7 +472,7 @@ function carriageway(m,key,stage,surface,deck){
   const steel=vec3(.195,.183,.16).mul(fleck.mul(.51).add(1))
   m.colorNode=mix(materialColor.rgb,mix(mix(paving,paving.mul(.34),deck.bed),steel,deck.steel),up)
   m.metalnessNode=deck.steel.mul(.73)
-  const worn=polish.mul(.255).add(tar.mul(.23)).add(patch.mul(.072).mul(inside)).sub(dust.mul(.13))
+  const worn=polish.mul(.255).add(tar.mul(.36)).add(patch.mul(.072).mul(inside)).sub(dust.mul(.13))
   // At low sun the tyre lanes otherwise read as two wet silver bands.
   // Gate the porous lobe before drainage so even damp roads keep their film.
   const grazing=smoothstep(.13,.5,view.y.abs().div(distance)).oneMinus()
@@ -657,6 +661,28 @@ function relief(depthMap,metres,sun,n,packed){
   })().toVar()
 }
 
+// Rain drags tyre dust down the upstand. Wheels bruise its arris, where
+// the ribbon turns from the face (v=.095) to the top bed (v=.099).
+function kerbWeather(m,grit,up){
+  const {x,y}=uv(),pixel=fwidth(y)
+  // One unit of either coordinate is four metres. Stains are round on the
+  // bed and drawn out into vertical runs on the face.
+  const run=grit.sample(vec2(x.mul(2.5),y.mul(up.mul(2.2).add(.3)))).rg
+  const face=smoothstep(.028,.05,y).mul(smoothstep(.09,.099,y).oneMinus()).mul(up.oneMinus())
+  const stain=smoothstep(.47,.7,run.g),streak=stain.mul(face)
+  const foot=smoothstep(.034,.074,y.add(run.r.sub(.454).mul(.034))).oneMinus()
+  // Average the narrow arris away before it is thinner than a pixel.
+  const arris=smoothstep(.083,.095,y).mul(smoothstep(.099,.111,y).oneMinus())
+    .mul(smoothstep(.007,.026,pixel).oneMinus())
+  const bruise=smoothstep(.43,.6,run.r.mul(.7).add(grit.a.mul(.3))).mul(arris)
+  const speck=grit.a.sub(.5).mul(.26)
+  const bloom=grit.r.sub(.454).mul(.4).sub(stain.mul(up).mul(.38))
+  m.colorNode=m.colorNode.mul(speck.add(bloom).sub(streak.mul(.38)).sub(foot.mul(.38))
+    .add(arris.mul(.2)).sub(bruise.mul(.56)).add(1.14).max(.2))
+  m.roughnessNode=m.roughnessNode.add(bruise.mul(.13)).sub(arris.mul(.07)).add(foot.mul(.045))
+    .add(speck.mul(.3)).clamp(.24,1)
+}
+
 // Kerb charts repeat every four metres and start on a cut. Keep the
 // colour and polish constant across the bevel of each individual block.
 function kerbstone(m,metres,toe,fleck){
@@ -667,6 +693,19 @@ function kerbstone(m,metres,toe,fleck){
   const scuff=smoothstep(.69,.85,age).mul(smoothstep(.11,.42,skip).oneMinus()).mul(toe)
   m.colorNode=m.colorNode.mul(tint).mul(age.mul(.18).add(.917).sub(scuff.mul(.59)))
   m.roughnessNode=m.roughnessNode.add(age.sub(.5).mul(.122)).sub(scuff.mul(.146)).clamp(.24,1)
+}
+
+// Linear means of the three sett charts, the neutral point of quarryTone.
+const quarries={setts:[.58,.429,.292],pavers:[.516,.415,.304],calade:[.607,.451,.312]}
+// Spread the individual blocks about their quarry's mean. A coarse mip
+// holds one colour per stone and settles to that mean with distance, so
+// the course neither shimmers nor changes tone. The slow wash varies the
+// spread, and no replacement stone stands out again in the next repeat.
+function quarryTone(m,st,lod,wash){
+  const mean=quarries[m.map.name]
+  if(!mean)return vec3(1)
+  const own=texture(m.map,st).level(lod.max(4.5)).rgb.div(vec3(...mean))
+  return own.sub(1).mul(wash.x.mul(.9).add(.62).clamp(.25,.95)).add(1).clamp(.5,1.55)
 }
 
 function stone(m,stage,height,surface,deck){
@@ -683,6 +722,9 @@ function stone(m,stage,height,surface,deck){
   const {grit,wash,field,warp,collar,binder}=surface
   const bank=smoothstep(.056,.444,field.y.sub(warp)).oneMinus()
   const low=smoothstep(.32,.566,arh.b).oneMinus()
+  // Give the stones their extra relief only while the joints resolve.
+  const lod=dot(dx,dx).max(dot(dy,dy)).mul(m.map.image.width**2).max(1).log2().mul(.5)
+  const near=kerb?float(0):smoothstep(2.8,5,lod).oneMinus()
   const joint=low.mul(.77).add(profile.b.mul(.34)).clamp().mul(up)
   const shelter=bank.max(smoothstep(.12,.59,stage.skylight.openness).oneMinus())
   const fill=wash.x.mul(.24).add(shelter.mul(.117)).add(.334)
@@ -692,24 +734,27 @@ function stone(m,stage,height,surface,deck){
   const sediment=mix(sand,vec3(.082,.104,.063),moss)
   const base=sample(m.map).rgb
   const tint=materialReference('color','color')
-  const filled=mix(base,sediment,bed.mul(.65)).mul(tint).mul(surface.tint)
-    .mul(joint.mul(-.41).add(1)).mul(arh.r)
+  const crystal=kerb?float(1):grit.a.sub(.5).mul(.17).mul(joint.oneMinus()).add(1)
+  const block=kerb?base:base.mul(quarryTone(m,hit.xy,lod,wash)).mul(crystal)
+  const filled=mix(block,sediment,bed.mul(.65)).mul(tint).mul(surface.tint)
+    .mul(joint.mul(near.mul(-.13).sub(.41)).add(1)).mul(arh.r)
   const dust=bank.mul(grit.a.mul(.48).add(.52)).mul(stage.optics.wetness.mul(-.7).add(1))
   const rim=kerb?smoothstep(.03,.065,uv().y).oneMinus().mul(.4):collar
   const dusty=mix(filled,vec3(.262,.212,.139),dust.mul(.192))
   m.colorNode=kerb?mix(dusty,binder,rim):flushJoin(surface,
     mix(dusty,binder,rim.mul(surface.flush.mul(up).oneMinus())),stage.optics.wetness,up,joint)
   const rough=materialReference('roughness','float')
-  const finish=rough.mul(arh.g).mul(joint.mul(.48).add(up.mul(-.139)).add(1))
+  const finish=rough.mul(arh.g).mul(joint.mul(near.mul(.13).add(.48)).add(up.mul(near.mul(-.03).sub(.139))).add(1))
   m.roughnessNode=finish.add(wash.y.mul(.109)).add(bed.mul(.076)).sub(rim.mul(.083)).clamp(.24,1)
   if(kerb){
     const rubber=smoothstep(.041,.062,uv().y).mul(smoothstep(.085,.108,uv().y.add(warp.mul(.058))).oneMinus())
     kerbstone(m,uv().x.mul(4),rubber,grit.a.sub(.5))
+    kerbWeather(m,grit,up)
   }
   const micro=sample(m.normalMap).rgb
-  const slope=profile.rg.sub(128/255).mul(up).mul(.88)
+  const slope=profile.rg.sub(128/255).mul(up).mul(near.mul(.3).add(.88))
   m.normalNode=normalMap(vec3(micro.xy.sub(.5).mul(.78).add(.5).add(slope),micro.z.max(.65)),vec2(m.normalScale.x))
-  m.aoNode=joint.mul(-.51).add(1).mul(arh.r)
+  m.aoNode=joint.mul(near.mul(-.12).sub(.51)).add(1).mul(arh.r)
   m.emissiveNode=lanternSheen(stage,joint.oneMinus().mul(up).mul(grit.r.add(.46)))
   m.setupLightingModel=()=>new StreetLight(stage.sun,hit.z.mul(-.74).add(1))
   drainage(m,stage,surface,deck,up,joint)
