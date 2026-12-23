@@ -6,6 +6,18 @@ import {townhouseWindows} from './artisan.js'
 import {satinLimit} from './commerce-craft.js'
 import {random} from './math.js'
 
+// Linear multipliers on the lime render. The two ends of the wash are
+// yellow ochre and dry chalk, and neither may lift blue above red. Shade
+// is lit by a blue sky, where a cool multiplier reads as a violet stain.
+export const limewash={limit:.18,base:[1.02,1,.955],ochre:[.34,.02,-.72],chalk:[-.33,-.35,-.36],
+  body:[.85,.765,.615],cover:.42}
+// Tone and warmth of a single ashlar, for lottery values from 0 to 1.
+export const ashlar={tone:[.115,.104,.086],ochre:[.024,0,-.105]}
+// Relief of a slate course, in fractions of its exposed height or width.
+// The mean replaces the drawn shadows once a course nears pixel size, so
+// that a roof keeps its tone as the car drives away from it.
+export const slating={overlap:.56,lap:.178,lip:.128,rise:.145,joint:.24,gap:.05,mean:.043}
+
 // The survey concatenates parts of each material in batch order. Supply
 // additional attributes in that order, shared by every camera, without
 // touching the position, index or colour streams used for visibility.
@@ -43,7 +55,7 @@ function casements(parts){
       const rx=Math.abs(dx)*.5+.39,rz=Math.abs(dz)*.5+.39
       for(let u=Math.floor((x-rx)/pitch);u<=(x+rx)/pitch;u++)
         for(let v=Math.floor((z-rz)/pitch);v<=(z+rz)/pitch;v++)
-          for(let j=Math.floor((y-h-.83)/pitch);j<=(y+h+.27)/pitch;j++){
+          for(let j=Math.floor((y-h-1.21)/pitch);j<=(y+h+.27)/pitch;j++){
             const bin=(u+v*2053+j*7919)&(slots-1)
             if(pass)ids[--offsets[bin]]=id
             else offsets[bin]++
@@ -58,7 +70,7 @@ function casements(parts){
   const cells=read(offsets,1,'uint'),list=read(ids,1,'uint'),rects=read(faces,4,'vec4')
   return Fn(()=>{
     const p=positionWorld
-    const weight=smoothstep(16,39,cameraPosition.sub(p).length()).oneMinus()
+    const weight=smoothstep(24,58,cameraPosition.sub(p).length()).oneMinus()
     const contact=vec2(0).toVar()
     If(weight.greaterThan(0),()=>{
       const k=p.div(pitch).floor()
@@ -76,12 +88,12 @@ function casements(parts){
         // Water leaves the two ends of the sill, never the head of the
         // window. Share the opening lookup with the short contact shadow.
         const drop=q.y.negate().sub(a.w)
-        const run=smoothstep(-.02,.04,drop).mul(smoothstep(.04,.79,drop).oneMinus())
+        const run=smoothstep(-.02,.04,drop).mul(smoothstep(.04,1.16,drop).oneMinus())
           .mul(smoothstep(.012,.139,along.add(.035).abs()).oneMinus())
         contact.assign(contact.max(vec2(shade,run).mul(mask)))
       })
     })
-    return contact.mul(weight).mul(vec2(.69,1))
+    return contact.mul(weight).mul(vec2(.81,1))
   })()
 }
 
@@ -177,8 +189,12 @@ function roof(source,parts,stage,clay){
   // The butt is much narrower than a slate. Fade its shadow first and
   // let the mip chain carry the full shingle contrast into the distance.
   const course=resolve.mul(smoothstep(.075,.35,width.y).oneMinus()).mul(r.x.mul(.5).add(.5))
-  const overlap=transition.mul(smoothstep(.014,aa.add(.178),joint).oneMinus()).mul(course)
-  const lip=transition.oneMinus().mul(smoothstep(aa.add(.145).negate(),0,joint)).mul(course)
+  const overlap=transition.mul(smoothstep(.014,aa.add(slating.lap),joint).oneMinus()).mul(course)
+  const lip=transition.oneMinus().mul(smoothstep(aa.add(slating.rise).negate(),0,joint)).mul(course)
+  const side=cell.x.fract().sub(.5).abs().oneMinus().sub(.5)
+  const cleft=smoothstep(0,width.x.mul(.5).add(slating.gap),side).oneMinus()
+    .mul(smoothstep(.06,.27,width.x).oneMinus()).mul(course)
+  const settled=resolve.mul(smoothstep(.075,.35,width.y).oneMinus()).oneMinus()
   const ageMap=stage.mats.render.map
   const area=p.xz.add(p.y.mul(vec2(.38,-.47)))
   const old=texture(ageMap,area.div(15.71)).g.sub(.81)
@@ -200,24 +216,34 @@ function roof(source,parts,stage,clay){
   const moss=smoothstep(.142,.269,patina.add(fines.mul(.13))).mul(clay?.43:.54)
   const stain=mix(vec3(.114,.112,.057),vec3(.267,.188,.087),fleck.mul(4).add(.45).clamp())
   const hue=r.z.sub(.5).mul(smoothstep(.42,1.35,footprint).oneMinus())
-  const base=tile.mul(vec3(.28,.18,.09).mul(hue).add(1))
-  const tone=base.mul(vec3(m.color.r,m.color.g,m.color.b)).mul(vec3(1.21,1,.72).mul(silver).add(1))
-  const edge=lip.mul(.101).sub(overlap.mul(.41)).sub(fold.mul(.13)).add(1)
+  const vein=r.y.sub(.5).mul(smoothstep(.42,1.35,footprint).oneMinus())
+  const base=tile.mul(vec3(.28,.18,.09).mul(hue).add(clay?vec3(0):vec3(-.09,.01,.12).mul(vein)).add(1))
+  const quarry=base.mul(vec3(m.color.r,m.color.g,m.color.b)).mul(vec3(1.21,1,.72).mul(silver).add(1))
+  // Angers slate is a grey stone with a little blue in it. The sky adds
+  // the rest. Settle the product with the dye of this roof, then divide
+  // that dye out again because the material still multiplies by it.
+  const dye=attribute('color','vec4').rgb.max(.02)
+  const lit=quarry.mul(dye),grey=dot(lit,vec3(.2126,.7152,.0722))
+  const tone=clay?quarry:mix(vec3(.965,1,1.075).mul(grey),lit,.42).div(dye)
+  const edge=lip.mul(slating.lip).sub(overlap.mul(slating.overlap)).sub(cleft.mul(slating.joint))
+    .sub(settled.mul(slating.mean)).sub(fold.mul(.13)).add(1)
   const dust=mix(tone,vec3(.29,.239,.167),fines.mul(.124))
   m.colorNode=mix(dust,stain,moss).mul(edge).mul(wetness.mul(-.26).add(1))
-  m.aoNode=overlap.mul(-.49).sub(fold.mul(.21)).add(1).mul(mix(1,arh.r,.77))
+  m.aoNode=overlap.mul(-.55).sub(cleft.mul(.2)).sub(fold.mul(.21)).add(1).mul(mix(1,arh.r,.77))
   // Fold unresolved cleavage into the roughness lobe instead of
   // continuing to steer highlights with sub-pixel normals.
   const tilt=r.yz.sub(.5).mul(clay?.042:.113).mul(resolve)
   const roll=clay?cell.x.fract().mul(Math.PI*2).sin().mul(.129).mul(resolve):float(0)
   const slope=face.mul(1.63).add(tilt).add(vec2(roll,lip.mul(.073)))
   const variance=dot(dFdx(slope),dFdx(slope)).add(dot(dFdy(slope),dFdy(slope))).min(.11)
-  const rough=grit.mul(.61).add(clay?.63:.385).add(moss.mul(.29)).add(fines.mul(.1)).sub(wetness.mul(.134))
-  m.roughnessNode=rough.pow2().add(variance).add(resolve.oneMinus().mul(.091)).sqrt().clamp(.24,.91)
+  const rough=grit.mul(.61).add(clay?.63:.47).add(moss.mul(.29)).add(fines.mul(.1)).sub(wetness.mul(.134))
+  m.roughnessNode=rough.pow2().add(variance).add(resolve.oneMinus().mul(clay?.12:.19)).sqrt().clamp(.31,.93)
   m.normalNode=normalMap(vec3(slope.mul(.5).add(.5),1))
   const eye=cameraPosition.sub(p).normalize()
   const grazing=dot(eye,n).abs().oneMinus().clamp().pow(3)
-  const sheen=grazing.mul(.34).add(clay?.018:.07).mul(clay?.39:1)
+  // Past the last resolved course the mirror facets no longer face one
+  // way. Hand their share of the sky back to the rough stone.
+  const sheen=grazing.mul(.19).add(clay?.018:.055).mul(clay?.39:1).mul(resolve.mul(.55).add(.45))
   const shine=tilt.y.mul(5.1).sub(grit.mul(.5)).add(silver.mul(.92)).add(1)
     .mul(overlap.oneMinus()).mul(moss.oneMinus())
   const vault=stage.skylight.openness.mul(shine).mul(sheen)
@@ -408,6 +434,23 @@ function dampFoot(h,grain,wet){
   return {damp,toe,shade}
 }
 
+// The atlas already carries the sash and its thin rebate. Its opening is
+// set back behind a stone lintel, which hides the sky from the upper
+// panes and shutter boards. Measure that shade in metres from the head.
+function recess(m,size){
+  const across=uv().x.mul(12),row=uv().y.oneMinus().mul(4096/384)
+  const head=row.fract().mul(size.y)
+  const jamb=across.fract().sub(.5).abs().oneMinus().sub(.5).mul(size.x)
+  const shop=row.greaterThanEqual(3)
+  const lintel=smoothstep(.015,.34,head).oneMinus()
+  const side=shop.select(0,smoothstep(.01,.13,jamb).oneMinus())
+  const shade=lintel.mul(.43).max(side.mul(.27)).oneMinus()
+  m.colorNode=m.colorNode.mul(shade)
+  m.aoNode=m.aoNode.mul(shade)
+  m.emissiveNode=m.emissiveNode.mul(lintel.mul(-.24).add(1))
+  return m
+}
+
 function plinthMaterial(source,above,stage){
   const m=standard(source),wet=stage.optics.wetness
   const p=positionWorld
@@ -421,7 +464,24 @@ function plinthMaterial(source,above,stage){
     })
     return finish
   })()
-  m.colorNode=vec3(profile.x)
+  // Pale, warm vertex dyes are the dressed stone of lintels, sills and
+  // string courses. Paint, iron and joinery fall outside of the window.
+  const dye=attribute('color','vec4').rgb
+  const stone=smoothstep(.24,.40,dye.g).mul(smoothstep(.045,.12,dye.r.sub(dye.b)))
+  const weather=Fn(()=>{
+    const tone=float(0).toVar()
+    If(stone.greaterThan(.01),()=>{
+      const along=vec2(p.x.add(p.z.mul(.82)),p.y)
+      tone.assign(texture(stage.mats.render.map,along.mul(vec2(.71,.23))).g.sub(.79).mul(stone))
+    })
+    return tone
+  })()
+  // Only the sky lights these thin returns. An underside sees the wall
+  // and the pavement, and is where soot stays out of reach of the rain.
+  const soffit=normalWorldGeometry.y.negate().clamp()
+  m.colorNode=vec3(profile.x).mul(vec3(.62,.80,1.06).mul(weather).add(1))
+    .mul(vec3(.27,.30,.34).mul(soffit).mul(stone).oneMinus())
+  m.aoNode=soffit.mul(stone.mul(.21).add(.31)).oneMinus()
   m.roughnessNode=profile.y
   return m
 }
@@ -489,9 +549,10 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
   const runs=texture(age,wall.mul(vec2(1.87,.107))).g
   const streak=smoothstep(.707,.827,runs.add(grain.mul(.22))).oneMinus()
   const lip=boundary?float(0):frames.x.mul(active)
+  const splash=boundary?float(0):smoothstep(.22,grain.mul(1.3).add(1.08).clamp(.75,1.4),h).oneMinus().mul(active)
   const drop=smoothstep(.02,boundary?.35:streak.mul(.68).add(.48),top).oneMinus()
   const runoff=boundary?drop:drop.max(frames.y)
-  const tracks=runoff.mul(streak.pow2().mul(boundary?.32:.21).add(.026)).mul(active)
+  const tracks=runoff.mul(streak.pow2().mul(boundary?.32:.34).add(.026)).mul(active)
   const chip=arris.x.max(arris.y).mul(smoothstep(.33,.72,arh.b.oneMinus().add(micro.y.mul(.54))))
   const worn=chip.mul(active)
   let pigment=base,bevel=vec2(0),tooth=vec2(0),mineral=float(0)
@@ -503,7 +564,7 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
     const fade=smoothstep(.13,.56,width.x.max(width.y)).oneMinus()
     const cut=cell.fract().sub(.5)
     const edge=smoothstep(vec2(.446,.406),vec2(.495),cut.abs())
-    const tint=vec3(.11,.077,.034).mul(blocks.x.sub(.5)).add(vec3(.017,0,-.093).mul(blocks.y.sub(.5)))
+    const tint=vec3(...ashlar.tone).mul(blocks.x.sub(.5)).add(vec3(...ashlar.ochre).mul(blocks.y))
     pigment=base.mul(tint.mul(fade).add(1))
     bevel=edge.mul(cut.sign()).mul(vec2(.089,-.107)).mul(fade)
   }else if(plaster){
@@ -511,9 +572,20 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
     const grit=sand.b.sub(.49)
     mineral=grit.mul(.31).add(sand.a.sub(.5).mul(.20))
     tooth=sand.rg.sub(.5).mul(1.42)
-    const chalk=wash.g.mul(1.7).add(grain.mul(.82)).clamp(-.18,.18)
-    const mineralTint=vec3(1.02,1.015,1).add(vec3(.61,.39,-.27).mul(chalk))
-    pigment=mix(base,vec3(.867,.814,.707),.35).mul(mineralTint)
+    const cast=wash.g.mul(1.7).add(grain.mul(.82)).clamp(-limewash.limit,limewash.limit)
+    const mineralTint=vec3(...limewash.base).add(vec3(...limewash.ochre).mul(cast.max(0)))
+      .add(vec3(...limewash.chalk).mul(cast.negate().max(0)))
+    // Where the coat has worn thin, the tuffeau courses beneath it show
+    // through as a shallow print. Never draw them below two pixels.
+    const bond=wall.mul(vec2(1.54,3.08))
+    const block=vec2(bond.x.add(bond.y.floor().mul(.5)),bond.y).fract().sub(.5)
+    const span=fwidth(bond)
+    const print=smoothstep(vec2(.468,.436),vec2(.497),block.abs())
+      .mul(smoothstep(vec2(.02,.04),vec2(.09,.19),span).oneMinus())
+      .mul(smoothstep(-.015,.075,wash.g.negate().add(grain.mul(.31)))).mul(boundary?0:1)
+    bevel=print.mul(block.sign()).mul(vec2(.11,-.13))
+    pigment=mix(base,vec3(...limewash.body),limewash.cover).mul(mineralTint)
+      .mul(print.x.max(print.y).mul(-.085).add(1))
       .mul(grit.mul(.22).add(grain.mul(.46)).add(arh.b.sub(.53).mul(.074)).add(1))
   }
   if(boundary)pigment=pigment.mul(vec3(.162,.121,.046).mul(location.w).add(1))
@@ -522,12 +594,12 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
   bevel=bevel.add(vec2(edge.mul(boundary?-.34:.28).mul(chip.mul(-.69).add(1)),
     smoothstep(0,.018,top).oneMinus().mul(.27))).add(micro.mul(chip).mul(1.36))
   const warmth=vec3(.97,.995,1.085).mul(shade).mul(active).oneMinus()
-  const carved=joint.mul(damp.mul(.31).add(.18)).add(eave.mul(.57)).mul(active).add(lip.mul(.32)).min(.84)
+  const carved=joint.mul(damp.mul(.31).add(.18)).add(eave.mul(.64)).mul(active).add(lip.mul(.41)).min(.84)
   const tint=vec3(m.color.r,m.color.g,m.color.b)
   m.colorNode=mix(base,pigment,active).mul(tint).mul(warmth).mul(carved.oneMinus())
-    .mul(vec3(.91,.99,1.16).mul(tracks).oneMinus()).mul(worn.mul(low.mul(-.35).add(.17)).add(1))
+    .mul(vec3(.91,.99,1.16).mul(tracks).oneMinus()).mul(vec3(.095,.115,.155).mul(splash).oneMinus()).mul(worn.mul(low.mul(-.35).add(.17)).add(1))
   m.aoNode=toe.mul(.52).add(damp.mul(.12)).add(joint.mul(.28)).add(eave.mul(.54)).mul(active)
-    .add(lip.mul(.46)).oneMinus().mul(mix(1,arh.r,active.mul(.78))).max(.18)
+    .add(lip.mul(.55)).oneMinus().mul(mix(1,arh.r,active.mul(.78))).max(.18)
   m.roughnessNode=(plaster?mineral.negate():grain.mul(.27)).sub(damp.mul(wet.mul(.27).add(.065)))
     .add(joint.mul(.081)).add(arh.g.sub(m.roughness).mul(.78)).mul(active).add(m.roughness)
     .sub(tracks.mul(wet).mul(.41)).add(worn.mul(.078)).clamp(.39,.98)
@@ -547,7 +619,7 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
     const contact=flashing.max(dripZone).max(corner.mul(.77)).mul(step)
     const patina=contact.mul(streak.mul(.182).add(.059).sub(grain.mul(.29)))
     const seam=smoothstep(.035,.14,foot).oneMinus().mul(step)
-    m.colorNode=m.colorNode.mul(vec3(.82,.99,1.21).mul(patina).add(seam.mul(.31)).oneMinus())
+    m.colorNode=m.colorNode.mul(vec3(.82,.99,1.21).mul(patina).add(seam.mul(.40)).oneMinus())
     m.roughnessNode=m.roughnessNode.sub(patina.mul(wet).mul(.45))
     slope=slope.add(micro.mul(contact).mul(1.47)).add(vec2(0,seam.mul(.19)))
     // The millstream coping also uses this material, on the street layer
@@ -575,7 +647,10 @@ export async function dressTown(stage,net,yieldFrame){
   }
   const frames=casements(batches.filter(t=>t.obj.material===mats.facades).map(t=>t.part))
   await yieldFrame()
-  replace('facades',(source,parts)=>townhouseWindows(source,stage,rooms,apertures(parts)))
+  replace('facades',(source,parts)=>{
+    const size=apertures(parts)
+    return recess(townhouseWindows(source,stage,rooms,size),size)
+  })
   for(const key of ['slate','tiles'])replace(key,(source,parts)=>roof(source,parts,stage,key==='tiles'))
   await yieldFrame()
   const pavement=new Pavement(net)
