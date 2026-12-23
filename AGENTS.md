@@ -32,6 +32,7 @@ Wrap **EVERY** Playwright / Chromium / WebGPU capture, bake, or QA run in the ho
 python C:/Users/OG/.t3/tooling/gpu_lock.py -- node qa/reference-views.mjs at335 at850
 ```
 - **WIP captures:** max **2 views** at **`1280x720`** (`QA_W=1280`, `QA_H=720`, `QA_OUT=qa/tmp/<slice>`, `QA_URL=http://127.0.0.1:<port>/` against a temporary `npx vite preview --host 127.0.0.1 --port <port>`).
+- **Single-boot visual + frame pacing (saves ~36 s GPU lock):** pass `--frames` (or `--frames=at335,at850`) to `qa/reference-views.mjs` to write both `<name>.png` + `report.json` and `frames.json` in one Chromium boot instead of launching `qa/frame-times.mjs` separately.
 - **Mandatory contact sheets:** Stitch ≥2 captures into **1 labeled WebP strictly `<400 KB`** before inspecting in LLM context:
   ```powershell
   python C:/Users/OG/.t3/tooling/contact_sheet.py qa/tmp/<slice>/sheet.webp qa/tmp/<slice>/*.png --cols 2 --width 640 --max-kb 400

@@ -87,6 +87,38 @@ export async function samplePresentedFrames({state,count,warm,variant='',timeout
     includesMSAA:stage.renderer.samples,ms:ms.map(round)}
 }
 
+export async function collectFrameTimes(page,states,{
+  width=1920,height=1080,params='',out='qa/tmp/frames',browserVersion='',
+  isolate='',count=96,warm=32,shots=false,strict=false,errors=[],warnings=[]
+}={}){
+  fs.mkdirSync(out,{recursive:true})
+  const evidence={width,height,params,budget:1000/60,states:[],errors,warnings,browser:browserVersion}
+  evidence.adapter=await page.evaluate(async()=>{
+    try{
+      const gpu=await navigator.gpu?.requestAdapter()
+      const gl=document.createElement('canvas').getContext('webgl2')
+      const renderer=gl.getExtension('WEBGL_debug_renderer_info')
+      return {webgpu:gpu?.info.description,webgl2:renderer&&gl.getParameter(renderer.UNMASKED_RENDERER_WEBGL)}
+    }catch{return {}}
+  })
+  console.log('GPU',evidence.adapter)
+  try{
+    for(const state of states){
+      const row=await page.evaluate(samplePresentedFrames,{state,variant:isolate,count,warm})
+      evidence.states.push(row)
+      console.log(row.renderer,row.quality,state,row.avgFps,'fps',row.medianMs,row.p95Ms,row.worstMs,'ms',row.overBudget+'/'+row.count,'late',row.cpu95Ms,'ms CPU p95',row.drawCalls,'draws',row.triangles,'tris',row.vramMB,'MB')
+      assert.equal(row.advancing,row.count)
+      if(shots)await page.screenshot({path:out+'/'+state+'.jpg',quality:94})
+    }
+  }finally{
+    fs.writeFileSync(out+'/frames.json',JSON.stringify(evidence,null,2)+'\n')
+  }
+  if(strict)for(const row of evidence.states){
+    assert.equal(row.overBudget,0,`${row.state} had ${row.overBudget} frame intervals beyond 16.67 ms`)
+  }
+  return evidence
+}
+
 async function main(){
   const {chromium}=await import('playwright')
   const env=process.env
@@ -101,42 +133,36 @@ async function main(){
   const browser=await chromium.launch({channel:'chromium',headless:true,args:[
    '--enable-gpu','--enable-unsafe-webgpu','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
   const page=await browser.newPage({viewport:{width,height}})
-  const evidence={width,height,params,budget:1000/60,states:[],errors:[],warnings:[],browser:browser.version()}
-  page.on('pageerror',e=>evidence.errors.push(e.stack?.slice(0,1000)))
-  page.on('response',r=>{if(r.status()>=400)evidence.errors.push([r.status(),r.url()])})
+  const errors=[],warnings=[]
+  page.on('pageerror',e=>errors.push(e.stack?.slice(0,1000)))
+  page.on('response',r=>{if(r.status()>=400)errors.push([r.status(),r.url()])})
   page.on('console',m=>{
-   if(m.type()==='error')evidence.errors.push(m.text().slice(0,1200))
-   if(m.type()==='warning')evidence.warnings.push(m.text().slice(0,600))
+   if(m.type()==='error')errors.push(m.text().slice(0,1200))
+   if(m.type()==='warning')warnings.push(m.text().slice(0,600))
   })
+  let evidence,wrote=false
   try {
    await page.goto(root+'?qa&'+params,{waitUntil:'domcontentloaded'})
    await page.waitForFunction(()=>window.langeais||window.loadError,null,{timeout:160000})
    const err=await page.evaluate(()=>window.loadError)
    if(err)throw Error(err)
-   evidence.adapter=await page.evaluate(async()=>{
-     try{
-       const gpu=await navigator.gpu?.requestAdapter()
-       const gl=document.createElement('canvas').getContext('webgl2')
-       const renderer=gl.getExtension('WEBGL_debug_renderer_info')
-       return {webgpu:gpu?.info.description,webgl2:renderer&&gl.getParameter(renderer.UNMASKED_RENDERER_WEBGL)}
-     }catch{return {}}
+   wrote=true
+   evidence=await collectFrameTimes(page,states,{
+     width,height,params,out,browserVersion:browser.version(),
+     isolate:env.QA_ISOLATE||'',count:+(env.QA_FRAMES||96),warm:+(env.QA_WARM||32),
+     shots:!!env.QA_SHOTS,strict:false,errors,warnings
    })
-   console.log('GPU',evidence.adapter)
-   for(const state of states){
-     const row=await page.evaluate(samplePresentedFrames,{state,variant:env.QA_ISOLATE||'',count:+(env.QA_FRAMES||96),warm:+(env.QA_WARM||32)})
-     evidence.states.push(row)
-     console.log(row.renderer,row.quality,state,row.avgFps,'fps',row.medianMs,row.p95Ms,row.worstMs,'ms',row.overBudget+'/'+row.count,'late',row.cpu95Ms,'ms CPU p95',row.drawCalls,'draws',row.triangles,'tris',row.vramMB,'MB')
-     assert.equal(row.advancing,row.count)
-     if(env.QA_SHOTS)await page.screenshot({path:out+'/'+state+'.jpg',quality:94})
-   }
   } finally {
-   fs.writeFileSync(out+'/frames.json',JSON.stringify(evidence,null,2)+'\n')
-   console.log(evidence.errors.length,'errors',evidence.warnings.length,'warnings')
-   if(evidence.errors.length)console.log(evidence.errors.slice(0,4))
-   if(evidence.warnings.length)console.log(evidence.warnings.slice(0,3))
+   if(!wrote){
+     evidence={width,height,params,budget:1000/60,states:[],errors,warnings,browser:browser.version()}
+     fs.writeFileSync(out+'/frames.json',JSON.stringify(evidence,null,2)+'\n')
+   }
+   console.log(errors.length,'errors',warnings.length,'warnings')
+   if(errors.length)console.log(errors.slice(0,4))
+   if(warnings.length)console.log(warnings.slice(0,3))
    await browser.close()
   }
-  assert.equal(evidence.errors.length,0)
+  assert.equal(errors.length,0)
   if(strict)for(const row of evidence.states){
     assert.equal(row.overBudget,0,`${row.state} had ${row.overBudget} frame intervals beyond 16.67 ms`)
   }

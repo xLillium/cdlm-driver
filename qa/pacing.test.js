@@ -1,7 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {FrameTimes,presentationLoop} from '../src/pacing.js'
-import {samplePresentedFrames} from './frame-times.mjs'
+import {samplePresentedFrames,collectFrameTimes} from './frame-times.mjs'
+import {parseReferenceArgs,DEFAULT_VIEWS} from './reference-views.mjs'
 
 test('a fast drive may fill one extra slot until the oldest GPU job is two ticks old',async()=>{
   const waits=[],ticks=[]
@@ -147,4 +151,46 @@ test('samplePresentedFrames anchors warm=0 without NaN and rejects cleanly on a 
   )
   assert.equal(game.loop,originalLoop)
   assert.deepEqual(pauseLog,[false,true])
+})
+
+test('parseReferenceArgs supports --diff, --frames, --frames=subset, and QA_WITH_FRAMES',()=>{
+  assert.deepEqual(parseReferenceArgs(['--diff','a','b'],{}),{mode:'diff',before:'a',after:'b'})
+  assert.deepEqual(parseReferenceArgs(['at850','mairie'],{}),{mode:'capture',names:['at850','mairie'],frameStates:null})
+  assert.deepEqual(parseReferenceArgs(['--frames','at850','mairie'],{}),{mode:'capture',names:['at850','mairie'],frameStates:['at850','mairie']})
+  assert.deepEqual(parseReferenceArgs(['--frames=at335,at1466dusk','at850','mairie'],{}),{mode:'capture',names:['at850','mairie'],frameStates:['at335','at1466dusk']})
+  assert.deepEqual(parseReferenceArgs(['at850'],{QA_WITH_FRAMES:'1'}),{mode:'capture',names:['at850'],frameStates:['at850']})
+  assert.deepEqual(parseReferenceArgs(['at850','mairie'],{QA_WITH_FRAMES:'at1466dusk'}),{mode:'capture',names:['at850','mairie'],frameStates:['at1466dusk']})
+  assert.deepEqual(parseReferenceArgs([],{}),{mode:'capture',names:DEFAULT_VIEWS,frameStates:null})
+  assert.throws(()=>parseReferenceArgs(['../bad'],{}))
+  assert.throws(()=>parseReferenceArgs(['--frames=../bad','at850'],{}))
+})
+
+test('collectFrameTimes writes frames.json schema and enforces advancing and strict checks',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'cdlm-ft-test-'))
+  try{
+    const fakePage={
+      async evaluate(fn,arg){
+        if(!arg)return {webgpu:'RTX 2080 Ti',webgl2:'ANGLE'}
+        return {
+          state:arg.state,width:1280,height:720,renderer:'WebGPU',quality:'high',fx:true,street:'Rue Gambetta',
+          frames:arg.warm+arg.count,warm:arg.warm,count:arg.count,advancing:arg.count,
+          avgFps:90,medianMs:11.1,p95Ms:13.9,p99Ms:14.2,worstMs:15.1,overBudget:arg.state==='late'?2:0,overTwoFrames:0,
+          cpuMs:1.5,cpu95Ms:2.2,cpuWorstMs:3.1,loadingMs:35000,textures:200,geometries:500,drawCalls:420,triangles:120000,vramMB:2900,includesMSAA:4,ms:[11.1]
+        }
+      }
+    }
+    const ev=await collectFrameTimes(fakePage,['at850','mairie'],{width:1280,height:720,out:dir,browserVersion:'Chromium-test',count:16,warm:4,strict:true})
+    assert.equal(ev.states.length,2)
+    assert.equal(ev.adapter.webgpu,'RTX 2080 Ti')
+    const written=JSON.parse(readFileSync(join(dir,'frames.json'),'utf8'))
+    assert.deepEqual(written.states.map(s=>s.state),['at850','mairie'])
+    assert.equal(written.browser,'Chromium-test')
+
+    await assert.rejects(
+      collectFrameTimes(fakePage,['late'],{width:1280,height:720,out:dir,count:16,warm:4,strict:true}),
+      /late had 2 frame intervals beyond 16\.67 ms/
+    )
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
 })
