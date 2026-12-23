@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {FrameTimes,presentationLoop} from '../src/pacing.js'
+import {samplePresentedFrames} from './frame-times.mjs'
 
 test('a fast drive may fill one extra slot until the oldest GPU job is two ticks old',async()=>{
   const waits=[],ticks=[]
@@ -55,4 +56,95 @@ test('frame rate is frames per elapsed second and preserves large stalls',()=>{
   meter.record(90520)
   assert.equal(meter.fps,50)
   assert.deepEqual(meter.summary(),{samples:2004,overBudget:3,overTwoFrames:1,worstMs:65})
+})
+
+function makeFakeGame(queue){
+  const stage={
+    backend:'WebGPU',
+    fastDrive:false,
+    stats:{tris:120000,calls:420},
+    optics:{fx:true,atmosphere:{update(){}}},
+    sun:{shadow:{autoUpdate:true}},
+    renderer:{samples:4,domElement:{width:1280,height:720},backend:{device:{queue}}}
+  }
+  const game={
+    state:'play',
+    hold:true,
+    frame:10,
+    stage,
+    async setShot(){this.hold=true},
+    diagnostics(){return {backend:'WebGPU',quality:'high',street:'Rue Gambetta',loadMs:1200,textures:200,geometries:500,vramMB:2900}},
+    loop(){if(this.hold)return;this.frame++}
+  }
+  return game
+}
+
+test('samplePresentedFrames measures true presented intervals when presentationLoop sheds 144 Hz slots',async()=>{
+  const waits=[]
+  const queue={onSubmittedWorkDone:()=>new Promise(resolve=>waits.push(resolve))}
+  const game=makeFakeGame(queue)
+  const originalLoop=game.loop
+  let now=0
+  const draw=presentationLoop(game,()=>now)
+  const pauseLog=[]
+  const sampling=samplePresentedFrames({
+    state:'at1466dusk',count:8,warm:6,timeoutMs:5000,game,
+    setPaused:p=>{pauseLog.push(p);game.hold=!!p}
+  })
+
+  // Drive at 144 Hz (6.944 ms vblanks) while GPU completes 1 frame every 2 vblanks (~13.89 ms = 72 fps).
+  const stepMs=1000/144
+  for(let tick=0;tick<50;tick++){
+    now=tick*stepMs
+    if(tick>0&&tick%2===0&&waits.length){
+      waits.shift()()
+      await Promise.resolve()
+    }
+    draw(now)
+    await Promise.resolve()
+    if(pauseLog.at(-1)===true)break
+  }
+
+  const row=await sampling
+  assert.equal(row.advancing,8)
+  assert.equal(row.count,8)
+  assert.equal(row.frames,14)
+  assert.equal(row.overBudget,0)
+  // Every measured interval reflects the actual ~13.89 ms presented cadence, not fake 6.94 ms rAF ticks.
+  assert.ok(row.ms.every(v=>v>=13.8&&v<=14.0),`expected ~13.89ms intervals, got ${row.ms}`)
+  assert.equal(row.medianMs,13.89)
+  assert.equal(row.avgFps,72)
+  assert.equal(game.loop,originalLoop)
+  assert.deepEqual(pauseLog,[false,true])
+})
+
+test('samplePresentedFrames anchors warm=0 without NaN and rejects cleanly on a stalled loop',async()=>{
+  const waits=[]
+  const queue={onSubmittedWorkDone:()=>new Promise(resolve=>waits.push(resolve))}
+  const game=makeFakeGame(queue)
+  const originalLoop=game.loop
+  const sampling=samplePresentedFrames({
+    state:'at335',count:3,warm:0,timeoutMs:2000,game,
+    setPaused:p=>{game.hold=!!p}
+  })
+  await Promise.resolve()
+  for(const t of [100,110,120,130])game.loop(t)
+  const row=await sampling
+  assert.equal(row.advancing,3)
+  assert.deepEqual(row.ms,[10,10,10])
+  assert.equal(row.avgFps,100)
+  assert.equal(game.loop,originalLoop)
+  assert.equal(game.hold,true)
+
+  // Stalled loop (never called) must reject with a clear error and restore state.
+  const pauseLog=[]
+  await assert.rejects(
+    samplePresentedFrames({
+      state:'stalled',count:4,warm:1,timeoutMs:60,game,
+      setPaused:p=>{pauseLog.push(p);game.hold=!!p}
+    }),
+    /Frame loop stalled on stalled: captured 0\/4 frames/
+  )
+  assert.equal(game.loop,originalLoop)
+  assert.deepEqual(pauseLog,[false,true])
 })
