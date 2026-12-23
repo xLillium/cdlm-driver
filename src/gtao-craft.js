@@ -91,7 +91,7 @@ fn gtaoHorizon(cell:vec2i,extent:vec2f,focal:vec2f,
 // obstruction at each scale, with no second multiplication of visibility.
 export const cavity=wgslFn(`
 fn gtaoCavity(broad:f32,local:f32)->f32{
-  return min(.82,max(.72*broad,1.34*local));
+  return min(.82,max(.84*broad,1.74*local));
 }`)
 
 const denoise=wgslFn(`
@@ -140,7 +140,7 @@ export function addGTAO(add,extent,focal,depth,guide,links,gi,dst){
 // along the street. A positive height above the tangent plane is required.
 export const microHorizon=wgslFn(`
 fn gtaoMicro(h:f32,r2:f32,dz:f32,z:f32,nv:f32)->f32{
-  let height=max(0.,h-.0007-z*.00006);
+  let height=max(0.,h-.00055-z*.00004);
   let thin=1.-smoothstep(.089,.31,abs(dz));
   let weight=thin*(1.-smoothstep(.0016,.1225,r2));
   let sine=height*inverseSqrt(max(r2,1e-9));
@@ -154,7 +154,7 @@ export function microContact(logDepth,msaa){
   return wgslFn(`
 fn gtaoContact(at:vec2f,z:f32,N:vec3f,edge:f32,extent:vec2f,focal:vec2f,clip:vec2f,
                depth:${msaa?'texture_depth_multisampled_2d':'texture_depth_2d'})->f32{
-  if(z>=65. || edge>.024*z){return 0.;}
+  if(z>=65. || edge>.030*z){return 0.;}
   let cell=vec2i(clamp(at*extent,vec2f(0),extent-1.));
   let pitch=vec2f(2,-2)/(extent*focal);
   let ray=vec3f((at-.5)*vec2f(2,-2)/focal,-1);
@@ -163,7 +163,7 @@ fn gtaoContact(at:vec2f,z:f32,N:vec3f,edge:f32,extent:vec2f,focal:vec2f,clip:vec
   var total=0.;
   for(var side=0;side<4;side++){
     var best=0.;
-    for(var i=1;i<=3;i+=2){
+    for(var i=1;i<=4;i+=3){
       let p=clamp(cell+dir*i,vec2i(0),vec2i(extent)-1);
       let raw=textureLoad(depth,p,0);
       let d=${logDepth?'clip.x*pow(clip.y/clip.x,raw)':'clip.x*clip.y/(clip.x+raw*(clip.y-clip.x))'};
@@ -173,7 +173,7 @@ fn gtaoContact(at:vec2f,z:f32,N:vec3f,edge:f32,extent:vec2f,focal:vec2f,clip:vec
     total+=best;
     dir=vec2i(-dir.y,dir.x);
   }
-  return min(.82,total*.39)*(1.-smoothstep(.009,.024,edge/z))*(1.-smoothstep(41.,65.,z));
+  return min(.82,total*.56)*(1.-smoothstep(.012,.030,edge/z))*(1.-smoothstep(41.,65.,z));
 }`,[microHorizon])
 }
 
