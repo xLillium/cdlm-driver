@@ -48,6 +48,7 @@ import {heritageCraft} from './heritage-craft.js'
 import {surveyCommerce,tailorCanvas} from './commerce-craft.js'
 import {kioskDisplay,surveyCivic,trainFinish} from './civic-craft.js'
 import {Optics} from './optics.js'
+import {applyPhotoreal} from './photoreal-registry.js'
 
 // The seeded sheets overlap model transfers. The other jobs receive only
 // measured strokes or bitmap inputs, never a clone of the road network.
@@ -161,6 +162,7 @@ export class Stage {
       this.scene.environment=sky
       this.scene.environmentNode=pmremTexture(sky).mul(this.ambientGain)
     }
+    applyPhotoreal('stage:init',{stage:this})
   }
   // The palette, secondary archives and lighting volumes used to wait for
   // vehicle decoding, network construction and every traffic rig. Only
@@ -381,6 +383,7 @@ export class Stage {
         this.canopy=canopyLight(this)
       }
     }
+    applyPhotoreal('stage:world',{stage:this,net})
   }
   async landmark({asset:name,position,yaw=0,range:distance=450},[high,low]){
     for(const obj of [high,low]){
@@ -532,6 +535,7 @@ export class Stage {
       if(l.low)l.low.visible=!l.high.visible && d<2000
     }
     this.tableService?.(this.camera.position)
+    applyPhotoreal('stage:update',{stage:this,dt})
   }
   draw(){
     if(!this.inFrame){

@@ -12,6 +12,7 @@ import {PhotoLens} from './photo-lens.js'
 import {Atmosphere} from './atmosphere.js'
 import {ao} from 'three/addons/tsl/display/GTAONode.js'
 import {bloom} from 'three/addons/tsl/display/BloomNode.js'
+import {applyPhotoreal} from './photoreal-registry.js'
 
 // Scene lighting and lens effects stay linear through the stills capture.
 // Both paths tone map once. WebGPU then sharpens and dithers display RGB.
@@ -168,6 +169,7 @@ export class Optics {
       photo.outputColorTransform=false
       photo.outputNode=craft.finish(renderOutput(photo.outputNode,toneMapping,outputColorSpace))
     }
+    applyPhotoreal('optics:setup',{stage:this.stage,optics:this})
   }
   visibility(at,z,worldZ){
     const obscurance=this.gtao.getTextureNode()
