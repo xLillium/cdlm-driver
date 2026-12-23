@@ -184,8 +184,10 @@ function stock(){
     // turn amber into lemon or erase the hue of saturated tail lights.
     const inset=x=>grey+(x-grey)*.78
     const shoulder=ramp((Math.log2(inset(peak)*.34+grey*.66+.01)+1.2)/4.6)
-    const chroma=1-.044*sky-.055*leaf
-    const outset=chroma*(1-.49*shoulder)/.78
+    const chroma=1-.044*sky-.118*leaf
+    // Warm stone and cloud rims keep their hue well into the shoulder.
+    // Only the last stops, where every dye layer is dense, go to white.
+    const outset=chroma*(1-.36*shoulder-.17*shoulder*shoulder)/.78
     const channel=x=>encode(grey+(inset(x)-grey)*outset)
     data[i++]=channel(red);data[i++]=channel(green);data[i++]=channel(blue);data[i++]=0
   }
@@ -208,10 +210,14 @@ fn expose(rgb: vec3f, field: vec4f, ev: f32, night: f32, dusk: f32, cover: f32,
   let base = l+diff*exp2(-.64*diff*diff);
   let sky = smoothstep(820.,1850.,z);
   let anchor = smoothstep(-8.1,-5.45,l);
-  let shadow = .48*(1.-smoothstep(-5.3,-2.36,base))*anchor;
+  // Under a clear sun, hold cast shadows near their metered zone and
+  // lift only the deepest tones. Low sun and night keep a longer toe.
+  let lift = mix(.25,.4,max(dusk,night));
+  let shadow = (lift*(1.-smoothstep(-5.3,-2.36,base))+.1*(1.-smoothstep(-6.6,-4.7,base)))*anchor;
   let bright = smoothstep(-1.96,.14,base);
-  let shoulder = .54*bright*(1.-smoothstep(.7,3.8,l));
-  let textureEV = .28*bright*(l-base);
+  let shoulder = .57*bright*(1.-smoothstep(.7,3.8,l));
+  // Return stone courses and cloud billows lost to the base shoulder.
+  let textureEV = clamp(.39*bright*(l-base),-.42,.3);
   let local = (shadow-shoulder+textureEV)*(1.-sky)*(1.-night*.91)*(1.-cover*.72);
   let global = ev*anchor*(1.-sky*.73)*(1.-.77*bright);
   let detail = smoothstep(32.,228.,z)*(1.-sky);
@@ -220,11 +226,17 @@ fn expose(rgb: vec3f, field: vec4f, ev: f32, night: f32, dusk: f32, cover: f32,
   // Preserve the key/fill relationship from ColourScript. Ease blue
   // spill on dark neutral stone and suppress rose haze at low sun.
   let split = mix(shade,key,smoothstep(.037,.593,y));
-  let wb = mix(split,vec3f(1.),.24-.12*dusk);
+  // The last sun reaches cloud after the ground has lost it. Part the
+  // lit rims from the clear upper sky without another tint on the street.
+  let dome = mix(vec3f(.87,.97,1.09),vec3f(1.12,1.,.77),smoothstep(.27,.61,y));
+  let wb = mix(split,vec3f(1.),.24-.12*dusk)*mix(vec3f(1.),dome,sky*dusk*(1.-cover));
   let violet = max(0.,min(chroma.r,chroma.b)-chroma.g);
   let gold = max(0.,chroma.r-chroma.b)*smoothstep(.15,.55,chroma.g/max(chroma.r,.001));
   let blue = max(0.,chroma.b-chroma.g);
-  let balance = vec3f(-.35*violet-.14*blue,.33*violet+.081*gold+.085*blue,-.032*gold)*dusk;
+  // On stone, rose haze falls back to skylight. In the clouds the same
+  // rose is beam light, so take the excess from blue and leave apricot.
+  let rose = violet*mix(vec3f(-.46,.39,0.),vec3f(.24,.13,-.78),sky);
+  let balance = (rose+vec3f(-.14*blue,.081*gold+.085*blue,-.032*gold))*dusk;
   let cos2 = 1./(1.+.068*dot(ray,ray));
   let light = (chroma+balance)*wb*exp2(global+local) + field.rgb;
   return clamp(light*(look.y*cos2*cos2),vec3f(0),vec3f(32));
@@ -250,7 +262,7 @@ fn cameraResolve(at: vec2f, size: vec2f, src: texture_2d<f32>, linearTap: sample
   let amp = sqrt(saturate(min(lo,1.-hi)/max(.001,hi)));
   // Recover the low-contrast detail attenuated by temporal integration.
   // Turn the lobe off earlier at bright sky and lettering boundaries.
-  let weight = -.174*amp*(1.-smoothstep(.143,.42,hi-lo));
+  let weight = -.158*amp*(1.-smoothstep(.118,.36,hi-lo));
   var result = clamp((c+(n+s+e+w)*weight)/(1.+4.*weight),low,high);
   let radius = at*2.-1.;
   let r2 = dot(radius,radius);

@@ -130,7 +130,7 @@ export class ValleyMist {
         const d=mu.mul(-1.32).add(1.4356)
         const mie=float(.5644).div(d.mul(d.sqrt()).add(.47))
         const sunlit=paths.y.div(paths.x.max(.001))
-        const fill=mix(vec3(.57,.65,.76),vec3(.207,.225,.305),dusk)
+        const fill=mix(vec3(.57,.65,.76),vec3(.182,.221,.336),dusk)
         const sky=mix(fill,vec3(.033,.061,.116),night)
         const key=vec3(.95,.56,.201).mul(sunlit).mul(mie.mul(.82).add(.109)).mul(dusk)
         const amber=vec3(1.02,.656,.30).mul(mie.mul(.42).add(.68))

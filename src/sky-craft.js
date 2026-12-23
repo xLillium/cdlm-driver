@@ -196,12 +196,12 @@ export function physicalSky(atmosphere,d,read,columns,visibility,radiance,sunCol
   const upper=smoothstep(.036,.443,d.y)
   // The diffusion LUT already integrates molecular Rayleigh, aerosol
   // Mie and ground return. Keep the low horizon joined to valley air.
-  const vault=mix(vec3(.49,.77,.977),vec3(.193,.527,.544),dusk)
-  const sunset=mix(vec3(1),vec3(1,.95,.56),dusk.mul(forward).mul(upper.oneMinus()))
+  const vault=mix(vec3(.49,.77,.977),vec3(.158,.462,.632),dusk)
+  const sunset=mix(vec3(1),vec3(1.05,.94,.52),dusk.mul(forward).mul(upper.oneMinus()))
   const clear=radiance.mul(mix(sunset,vault,upper))
   const beam=smoothstep(-.052,.105,sun.y)
   const ice=local.a.mul(visibility).mul(.46).mul(smoothstep(-.089,.115,sun.y))
-  const iceColor=mix(vec3(.95,1,1.08),vec3(1.14,.753,.369),dusk)
+  const iceColor=mix(vec3(.95,1,1.08),vec3(1.21,.748,.382),dusk)
   const aureole=forward.mul(.145).add(cosine.pow(140).mul(.32)).add(cosine.pow(1209).mul(1.1))
   const sky=mix(clear,iceColor,ice).add(sunColor.mul(aureole).mul(light.x))
   const a=columns.r,base=a.sub(local.g).max(0)
@@ -210,13 +210,14 @@ export function physicalSky(atmosphere,d,read,columns,visibility,radiance,sunCol
   // march picks out the rolls facing the current sun within those masses.
   const energy=local.r.mul(.82).add(baked.mul(.18))
   const scatter=energy.pow(1.48).mul(1.37).mul(forward.mul(1.26).add(.89))
-  const ambient=mix(vec3(.137,.217,.353),vec3(.135,.139,.196),dusk)
-  const ground=mix(vec3(.113,.088,.061),vec3(.123,.081,.052),dusk)
+  const ambient=mix(vec3(.137,.217,.353),vec3(.136,.135,.198),dusk)
+  const ground=mix(vec3(.113,.088,.061),vec3(.204,.112,.049),dusk)
   const fill=ambient.mul(a.mul(.56).add(local.g.mul(.95))).add(ground.mul(base))
-  const amber=mix(vec3(1.23,1.19,1.078),vec3(1.52,.793,.226),dusk)
+  const amber=mix(vec3(1.23,1.19,1.078),vec3(1.74,.93,.281),dusk)
     .mul(mix(vec3(1),vec3(1,.51,.38),light.z))
-  const rim=a.mul(a.oneMinus()).mul(forward).mul(1.67)
-  const silver=mix(amber,vec3(1.36,1.18,.859),forward.mul(.72))
+  const rim=a.mul(a.oneMinus()).mul(forward.mul(dusk.mul(.72).add(1.67)).add(dusk.mul(.38)))
+  // The evening beam has already lost its blue on the way to the cloud.
+  const silver=mix(amber,mix(vec3(1.36,1.18,.859),vec3(1.58,1.02,.473),dusk),forward.mul(.72))
   const lit=fill.mul(air.y).add(amber.mul(scatter).add(silver.mul(rim)).mul(beam))
   // Longer sightlines return progressively more skylight. Keep the
   // distance fade local to the sky so it cannot wash over the rooftops.

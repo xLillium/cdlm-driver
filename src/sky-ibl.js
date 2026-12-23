@@ -84,15 +84,15 @@ function capture(stage,source,atlas,fill,beam){
       const silver=mix(sky,vec3(dot(sky,vec3(.2126,.7152,.0722))),overcast.mul(.46))
       // Broad multiple scattering keeps the shaded face of a white wall
       // on the colour script's diffuse scale after removing the hemisphere.
-      const neutral=mix(vec3(.143,.205,.121),vec3(.143,.213,.269),overcast)
-      const scattering=mix(neutral,vec3(.108,.214,.337),golden)
+      const neutral=mix(vec3(.117,.178,.142),vec3(.143,.213,.269),overcast)
+      const scattering=mix(neutral,vec3(.082,.198,.368),golden)
       const diffusion=scattering.mul(fill).mul(night.oneMinus()).add(vec3(.031,.053,.081).mul(night))
       const aureole=vec3(.53,.246,.048).mul(sunward).mul(d.y.mul(-3.3).exp())
       // Short wavelengths dominate the zenith and the hemisphere facing
       // away from the sun. Leave the low western aureole and ground warm.
       const opposite=vec3(-.075,.088,.29).mul(bearing.negate().max(0).pow2())
       const zenith=smoothstep(.14,.79,d.y)
-      const high=vec3(-.027,.014,.112).mul(zenith).mul(sunward.oneMinus())
+      const high=vec3(-.034,.012,.134).mul(zenith).mul(sunward.oneMinus())
       const lunar=dot(d,air.celestial.moon).saturate().pow(14)
       const moon=vec3(-.005,.002,.033).mul(zenith.mul(.5).add(.5))
         .add(vec3(.031,.044,.081).mul(lunar)).mul(night).mul(clear)

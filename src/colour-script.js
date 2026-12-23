@@ -7,10 +7,10 @@ import {mix,smooth} from './math.js'
 // for the key, the reflected light and the way the lens records each one.
 const cues={
   overhead:[[.46,.695,1.08],[.57,.686,1.052],[.27,.45,1.07],[.334,.54,1],[.598,.81,1.014]],
-  underfoot:[[.52,.409,.324],[.681,.437,.313],[.42,.34,.47],[.289,.344,.431],[.503,.49,.489]],
+  underfoot:[[.52,.409,.324],[.664,.431,.322],[.42,.34,.47],[.289,.344,.431],[.503,.49,.489]],
   vault:[[.445,.59,.944],[.615,.661,.978],[.48,.65,1.118],[.54,.675,1],[.725,.834,.99]],
-  shade:[[.716,.952,1.17],[.813,.912,1.161],[.81,.92,1.17],[.94,.991,1.062],[.808,.979,1.082]],
-  key:[[1.111,1.013,.897],[1.128,1.005,.882],[1.119,1,.954],[1.03,1.007,.99],[1.046,1.024,.973]],
+  shade:[[.724,.948,1.176],[.694,.93,1.226],[.776,.92,1.206],[.94,.991,1.062],[.808,.979,1.082]],
+  key:[[1.152,1.012,.852],[1.142,1.003,.862],[1.119,1,.954],[1.03,1.007,.99],[1.046,1.024,.973]],
   asphalt:[[.0081,.011,.0149],[.0144,.0124,.0149],[.0042,.0061,.0093],[.0005,.0011,.0019],[.007,.009,.011]],
   shoulder:[[.177,.327,.402],[.363,.309,.338],[.187,.243,.39],[.118,.154,.257],[.173,.291,.331]],
   // A soft return across the RIVE's original peacock enamel. The
@@ -48,11 +48,13 @@ export class ColourScript {
     this.green=sky.lunar?.63:direct.y*mix(1.007,.856,warm)*scale
     this.blue=sky.lunar?1:direct.z*mix(.931,.723,warm)*scale
     this.red=sky.lunar?.39:1
-    this.fill=.171+(.425-.024*dusk+cover*.343)*fill
-    this.environment=.146+(.437+.021*dusk+cover*.121)*fill
+    // Clear air leaves the shade to the zenith alone. Return the energy
+    // under cloud, where the whole vault becomes the source.
+    this.fill=.158+.013*cover+(.383-.012*dusk+cover*.385)*fill
+    this.environment=.138+.008*cover+(.399+.03*dusk+cover*.159)*fill
     this.shoulder.multiplyScalar(.91-.211*cover-.519*hour)
     this.saturation=1.144-.054*warm-.084*cover-.025*hour
-    this.exposure=1.015+.092*dusk+.682*hour+.025*cover
+    this.exposure=1.046+.081*dusk+.682*hour+.025*cover
     return this
   }
   apply(sun,hemisphere,gain){

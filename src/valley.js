@@ -1,5 +1,5 @@
 import {DataUtils,Vector3,Vector4} from 'three'
-import {Fn,cameraPosition,dot,exp,fog,mix,positionWorld,renderGroup,smoothstep,uniform} from 'three/tsl'
+import {Fn,cameraPosition,dot,exp,mix,output,positionWorld,renderGroup,smoothstep,uniform,vec3,vec4} from 'three/tsl'
 import {smooth} from './math.js'
 import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
 
@@ -50,7 +50,7 @@ export class ValleyLight {
     forward.multiplyScalar(narrow**32/det).addScaledVector(flare,-(wide**32)/det)
     flare.multiplyScalar(wide**4/det).addScaledVector(shared,-(narrow**4)/det)
     // Keep twilight independent of the shadow atlas switching to the Moon.
-    sky.set(9.37+7.37*warm,10.05-.22*warm,13.8-2.36*warm)
+    sky.set(8.92+7.82*warm,9.94-.11*warm,14.3-2.86*warm)
       .multiplyScalar((1+.37*red)*smooth(-13,-5,altitude)*(1-cover)*.72)
     const check=!!access&&cover<1&&altitude> -13
     const light=this.opening=check?access.toward(eye,this.sun):1
@@ -100,11 +100,15 @@ export function valleyFog(stage,light){
     // length / ((1+h0/H)(1+h1/H)). No singularity for horizontal rays.
     const column=near.mul(1/LAYER).add(1).mul(far.max(0).mul(1/LAYER).add(1))
     const density=loss.x.add(loss.y.div(column)).add(loss.z.mul(path))
-    const opacity=exp(density.mul(path).mul(smoothstep(18,138,path)).negate()).oneMinus()
+    // Molecular air removes blue first and returns it over distance. The
+    // damp valley aerosol is almost neutral. Weight the three channels about
+    // the same mean, and leave the near street to the shorter light shafts.
+    const depth=density.mul(path).mul(smoothstep(24,196,path))
+    const opacity=exp(depth.mul(vec3(-.87,-.99,-1.19))).oneMinus()
     const mu=dot(ray,sun).div(length).clamp(-1,1)
     const lobe=mu.max(0).pow2().pow2()
     const color=tint.add(back.mul(mu.pow2())).add(forward.mul(lobe))
       .add(flare.mul(lobe.pow2().pow2().pow2()))
-    return fog(color,opacity)
+    return vec4(mix(output.rgb,color,opacity),output.a)
   })()
 }
