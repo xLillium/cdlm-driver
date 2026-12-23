@@ -4,8 +4,8 @@ import {createHash} from 'node:crypto'
 import {existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,unlinkSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,relative} from 'node:path'
-import {gzipSync} from 'node:zlib'
-import {landmarkDelivery} from '../pipeline/landmarks.mjs'
+import {gunzipSync,gzipSync} from 'node:zlib'
+import {CODEC_FILES,deliveryCodecKey,landmarkDelivery} from '../pipeline/landmarks.mjs'
 import {fittingSources} from '../pipeline/fittings.mjs'
 import {surveyFiles} from '../src/survey-codec.js'
 
@@ -110,6 +110,7 @@ test('delivery cache emits byte-for-byte identical outputs, hits on rebuild, and
 
   // Corrupting a cached manifest safely falls back to rebuilding.
   const sub=readdirSync(cache)[0]
+  assert.equal(sub,deliveryCodecKey())
   const glbDir=join(cache,sub,'glb')
   for(const f of readdirSync(glbDir)){
     if(f.endsWith('.json'))writeFileSync(join(glbDir,f),'{corrupt-json')
@@ -119,4 +120,134 @@ test('delivery cache emits byte-for-byte identical outputs, hits on rebuild, and
   assert.match(recLogs[0],/\(1 cached, 1 built\)/)
   assert.deepEqual(treeDigests(recoveredDir),edited)
   assert.ok(existsSync(join(recoveredDir,'textures','sample.webp')))
+})
+
+test('mutating delivered outputs never mutates public or shared cache, and reusing outDir cleanly replaces outputs',async t=>{
+  const root=mkdtempSync(join(tmpdir(),'langeais-delivery-isolation-'))
+  const cache=mkdtempSync(join(tmpdir(),'langeais-delivery-cache-'))
+  t.after(()=>{
+    rmSync(root,{recursive:true,force:true})
+    rmSync(cache,{recursive:true,force:true})
+  })
+  makeFixture(root)
+
+  const texSrc=join(root,'public','textures','sample.webp')
+  const vehSrc=join(root,'public','assets','vehicle_test.glb')
+  const marketSrc=join(root,'public','assets','market.glb')
+  const origTex=readFileSync(texSrc)
+  const origVeh=readFileSync(vehSrc)
+  const origMarket=readFileSync(marketSrc)
+
+  const distA=join(root,'dist-a')
+  const distB=join(root,'dist-b')
+  const distC=join(root,'dist-c')
+
+  await runPlugin(root,distA,cache)
+  await runPlugin(root,distB,cache)
+  const base=treeDigests(distA)
+  assert.deepEqual(treeDigests(distB),base)
+
+  // Mutate delivered texture, packed landmark GLB (+ shared map), raw GLB, and map archives in distB.
+  writeFileSync(join(distB,'textures','sample.webp'),Buffer.from('CORRUPTED-TEX'))
+  writeFileSync(join(distB,'assets','market.glb'),Buffer.from('CORRUPTED-PACKED-GLB'))
+  writeFileSync(join(distB,'assets','market.glb.gz'),Buffer.from('CORRUPTED-PACKED-GZ'))
+  writeFileSync(join(distB,'assets','vehicle_test.glb'),Buffer.from('CORRUPTED-RAW-GLB'))
+  writeFileSync(join(distB,'assets','vehicle_test.glb.gz'),Buffer.from('CORRUPTED-RAW-GZ'))
+  writeFileSync(join(distB,'map','world.trees.gz'),Buffer.from('CORRUPTED-WORLD'))
+  writeFileSync(join(distB,'map',surveyFiles[0]+'.bin.tiles.gz'),Buffer.from('CORRUPTED-SURVEY'))
+  writeFileSync(join(distB,'map','ground.bin.grid.gz'),Buffer.from('CORRUPTED-FIELD'))
+  for(const mapFile of readdirSync(join(distB,'assets','maps'))){
+    writeFileSync(join(distB,'assets','maps',mapFile),Buffer.from('CORRUPTED-SHARED-MAP'))
+  }
+
+  // Sources in public/ must remain untouched.
+  assert.deepEqual(readFileSync(texSrc),origTex)
+  assert.deepEqual(readFileSync(vehSrc),origVeh)
+  assert.deepEqual(readFileSync(marketSrc),origMarket)
+
+  // Subsequent warm cached build into a fresh directory must remain byte-for-byte uncorrupted.
+  const logsC=await runPlugin(root,distC,cache)
+  assert.match(logsC[0],/\(2 cached, 0 built\)/)
+  assert.deepEqual(treeDigests(distC),base)
+
+  // Reusing distB across a modify + restore cycle must always emit fresh matching bytes.
+  const updatedVeh=Buffer.from('vehicle-v2-reused-outdir')
+  writeFileSync(vehSrc,updatedVeh)
+  await runPlugin(root,distB,cache)
+  assert.deepEqual(readFileSync(join(distB,'assets','vehicle_test.glb')),updatedVeh)
+  assert.deepEqual(gunzipSync(readFileSync(join(distB,'assets','vehicle_test.glb.gz'))),updatedVeh)
+
+  writeFileSync(vehSrc,origVeh)
+  await runPlugin(root,distB,cache)
+  assert.deepEqual(readFileSync(join(distB,'assets','vehicle_test.glb')),origVeh)
+  assert.deepEqual(gunzipSync(readFileSync(join(distB,'assets','vehicle_test.glb.gz'))),origVeh)
+  assert.deepEqual(treeDigests(distB),base)
+})
+
+test('mutating inputs between config() and writeBundle() never poisons the shared cache',async t=>{
+  const root=mkdtempSync(join(tmpdir(),'langeais-delivery-toctou-'))
+  const cache=mkdtempSync(join(tmpdir(),'langeais-delivery-cache-'))
+  t.after(()=>{
+    rmSync(root,{recursive:true,force:true})
+    rmSync(cache,{recursive:true,force:true})
+  })
+  makeFixture(root)
+
+  const vehSrc=join(root,'public','assets','vehicle_test.glb')
+  const surveySrc=join(root,'public','map',surveyFiles[0]+'.bin.gz')
+  const worldSrc=join(root,'public','map','world.json.gz')
+  const origVeh=readFileSync(vehSrc)
+  const origSurvey=readFileSync(surveySrc)
+  const origWorld=readFileSync(worldSrc)
+
+  const uncachedDir=join(root,'dist-uncached')
+  const midDir=join(root,'dist-mid')
+  const restoredDir=join(root,'dist-restored')
+  await runPlugin(root,uncachedDir,false)
+  const base=treeDigests(uncachedDir)
+
+  // Run config() on original inputs, then mutate inputs before writeBundle().
+  const plugin=landmarkDelivery({cacheDir:cache})
+  plugin.config({root,publicDir:join(root,'public')},{command:'build'})
+  plugin.configResolved({publicDir:join(root,'public')})
+
+  const mutatedVeh=Buffer.from('mutated-between-config-and-writeBundle')
+  writeFileSync(vehSrc,mutatedVeh)
+  writeFileSync(surveySrc,tinySurvey(99))
+  writeFileSync(worldSrc,gzipSync(Buffer.from(JSON.stringify({extent:[0,0,4,4],trees:[[5,6,7,0,1,0]]}))))
+
+  await plugin.writeBundle.call({info(){}},{dir:midDir})
+  assert.deepEqual(readFileSync(join(midDir,'assets','vehicle_test.glb')),mutatedVeh)
+  assert.deepEqual(gunzipSync(readFileSync(join(midDir,'assets','vehicle_test.glb.gz'))),mutatedVeh)
+  assert.notEqual(treeDigests(midDir)['map/'+surveyFiles[0]+'.bin.tiles.gz'],base['map/'+surveyFiles[0]+'.bin.tiles.gz'])
+  assert.notEqual(treeDigests(midDir)['map/world.trees.gz'],base['map/world.trees.gz'])
+
+  // Restore original inputs and rebuild with the same shared cache: must emit clean original bytes.
+  writeFileSync(vehSrc,origVeh)
+  writeFileSync(surveySrc,origSurvey)
+  writeFileSync(worldSrc,origWorld)
+  await runPlugin(root,restoredDir,cache)
+  assert.deepEqual(readFileSync(join(restoredDir,'assets','vehicle_test.glb')),origVeh)
+  assert.deepEqual(gunzipSync(readFileSync(join(restoredDir,'assets','vehicle_test.glb.gz'))),origVeh)
+  assert.deepEqual(treeDigests(restoredDir),base)
+})
+
+test('deliveryCodecKey tracks src/contact.js and fails loudly on missing codec files or meshoptimizer metadata',t=>{
+  const tmp=mkdtempSync(join(tmpdir(),'langeais-codec-key-'))
+  t.after(()=>rmSync(tmp,{recursive:true,force:true}))
+
+  assert.ok(CODEC_FILES.some(([label])=>label==='src/contact.js'))
+  const baseKey=deliveryCodecKey()
+  assert.match(baseKey,/^[0-9a-f]{16}$/)
+
+  const contactEntry=CODEC_FILES.find(([label])=>label==='src/contact.js')
+  const altContact=join(tmp,'contact.js')
+  writeFileSync(altContact,readFileSync(contactEntry[1],'utf8')+'\n// codec change\n')
+  const mutatedFiles=CODEC_FILES.map(([label,file])=>label==='src/contact.js'?[label,altContact]:[label,file])
+  assert.notEqual(deliveryCodecKey(mutatedFiles),baseKey)
+
+  const missingFiles=CODEC_FILES.map(([label,file])=>label==='src/contact.js'?[label,join(tmp,'missing-contact.js')]:[label,file])
+  assert.throws(()=>deliveryCodecKey(missingFiles),{code:'ENOENT'})
+
+  assert.throws(()=>deliveryCodecKey(CODEC_FILES,join(tmp,'missing-meshopt-package.json')),{code:'ENOENT'})
 })
