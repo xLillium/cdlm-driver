@@ -408,15 +408,18 @@ export class StreetGI {
     const sky=stage.skylight.sky
     const diffuse=irradiance.div(sky.mul(.40).add(.009).add(y.mul(.71))).min(.82)
     const energy=dot(gi.rgb,luma)
-    const incident=gi.rgb.mul(diffuse).mul(mix(5.25,2.1,night)).div(energy.mul(16).add(1))
+    const incident=gi.rgb.mul(diffuse).mul(mix(6.7,2.1,night)).div(energy.mul(mix(14.5,16,night)).add(1))
     // Exchange a portion of the survey's fill for visible sources. When
     // they leave the frame their confidence and the debit both go to zero.
     const confidence=energy.div(energy.add(.035)).mul(night.oneMinus())
     const prior=irradiance.mul(sky.div(dot(sky,luma).max(.08))).mul(confidence).mul(.21)
     const micro=this.contact(at,z,normal,dx.z.abs().max(dy.z.abs()))
     const visibility=skyVisibility(gi.a,micro,material,z).toVar()
-    const exchange=incident.sub(prior).mul(shade).mul(visibility.pow2())
-    const loss=multiBounce(visibility,diffuse).oneMinus()
+    // A crevice sees less of the street, but light entering it scatters off
+    // its own stone. Tint one factor of the visibility by that pigment.
+    const interreflection=multiBounce(visibility,diffuse).toVar()
+    const exchange=incident.sub(prior).mul(shade).mul(visibility).mul(interreflection)
+    const loss=interreflection.oneMinus()
     const skyLoss=irradiance.min(color.sample(at).level(0).rgb.max(0)).mul(loss)
     const sheen=(sky,nv,rough,pool)=>cavitySheen(sky,nv,visibility,rough,pool)
     return {light:exchange.mul(gate).sub(skyLoss).toVar(),sheen}
