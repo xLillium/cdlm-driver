@@ -41,6 +41,28 @@ export function parseReferenceArgs(argv,env=process.env){
   return {mode:'capture',names:resolvedViews,frameStates:resolvedFrames}
 }
 
+export async function collectCombinedFrames(page,frameStates,{
+  savedWind,width,height,out,browserVersion='',env=process.env,log
+}){
+  const fx=await page.evaluate(()=>window.langeais.stage.optics.fx)
+  assert.ok(fx,'Post-processing fell back to the basic renderer')
+  await page.evaluate(windSpeed=>{
+    const g=window.langeais,{stage}=g
+    stage.wind.speed.value=windSpeed
+  },savedWind)
+  const evidence=await collectFrameTimes(page,frameStates,{
+    width,height,params:env.QA_PARAM||'',out:env.QA_FRAMES_OUT||out,
+    browserVersion,
+    isolate:env.QA_ISOLATE||'',count:+(env.QA_FRAMES||96),warm:+(env.QA_WARM||32),
+    shots:!!env.QA_SHOTS,strict:env.QA_STRICT==='1',
+    errors:log.errors,warnings:log.warnings
+  })
+  log.frames=evidence.states.map(({state,avgFps,medianMs,p95Ms,worstMs,overBudget,count})=>({
+    state,avgFps,medianMs,p95Ms,worstMs,overBudget,count
+  }))
+  return evidence
+}
+
 async function main(){
   const parsed=parseReferenceArgs(process.argv.slice(2),process.env)
   if(parsed.mode==='diff'){
@@ -103,21 +125,9 @@ async function main(){
     }
     console.log('Recorded',names.length)
     if(frameStates){
-      await page.evaluate(windSpeed=>{
-        const g=window.langeais,{stage}=g
-        stage.wind.speed.value=windSpeed
-      },savedWind)
-      const env=process.env
-      const evidence=await collectFrameTimes(page,frameStates,{
-        width,height,params:env.QA_PARAM||'',out:env.QA_FRAMES_OUT||out,
-        browserVersion:browser.version(),
-        isolate:env.QA_ISOLATE||'',count:+(env.QA_FRAMES||96),warm:+(env.QA_WARM||32),
-        shots:!!env.QA_SHOTS,strict:env.QA_STRICT==='1',
-        errors:log.errors,warnings:log.warnings
+      await collectCombinedFrames(page,frameStates,{
+        savedWind,width,height,out,browserVersion:browser.version(),env:process.env,log
       })
-      log.frames=evidence.states.map(({state,avgFps,medianMs,p95Ms,worstMs,overBudget,count})=>({
-        state,avgFps,medianMs,p95Ms,worstMs,overBudget,count
-      }))
     }
   })
 }
