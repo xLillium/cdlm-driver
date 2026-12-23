@@ -135,7 +135,7 @@ function environment(stage,probe){
     if(lobe.isConstNode)return distant
     const result=distant.toVar()
     If(gain.greaterThan(.0001).and(lobe.lessThan(.49)),()=>{
-      const width=lobe.mul(lobe).mul(.326).add(.0036)
+      const width=lobe.mul(lobe).mul(.326).add(.0027)
       const lookup=i=>{
         const delta=positionWorld.sub(origins[i])
         const sample=q=>cubeTexture(maps[i].texture,q).level(0)
@@ -171,7 +171,12 @@ function environment(stage,probe){
       const local=vec3(0).toVar()
       If(phase.lessThan(1),()=>{local.assign(lookup(0))})
       If(phase.greaterThan(0),()=>{local.assign(mix(local,lookup(1),phase))})
-      const amount=smoothstep(.04,.44,lobe).oneMinus().mul(.94)
+      // Lacquer separates the bright horizon from the dark street below it.
+      // Scale by luminance alone to keep the hue, tapering on broad lobes.
+      const light=dot(local,vec3(.213,.715,.072)).max(0)
+      const contrast=light.div(light.add(.21)).mul(.62).add(.66)
+      local.mulAssign(mix(contrast,1,smoothstep(.10,.34,lobe)))
+      const amount=smoothstep(.04,.44,lobe).oneMinus().mul(.97)
       result.assign(mix(result,stage.skyIBL?local:local.mul(gain),amount))
     })
     return result
@@ -211,7 +216,7 @@ export class Coachwork {
     // Close gaps below the horizon outside the captured pavement, e.g.
     // under grass, with a ground estimate instead of a second blue sky.
     const d=normalWorldGeometry.normalize()
-    const mask=smoothstep(-.17,.003,d.y)
+    const mask=smoothstep(-.105,.002,d.y)
     const floor=this.ambient.mul(vec3(.145,.147,.105)).add(this.light.mul(.047))
     const distance=d.y.negate().max(.0042).reciprocal()
     const ground=vec4(floor,distance.div(256))
