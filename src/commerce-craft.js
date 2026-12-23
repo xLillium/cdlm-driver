@@ -757,8 +757,11 @@ fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
         let run=min(gap.x,gap.y);
         let reach=max(.0065,pixel*.9);
         let depth=.0065/reach;
-        let bead=exp(-pow((run-.034)/reach,2.));
-        let quirk=exp(-pow((run-.034-reach*1.7)/reach,2.));
+        // Signed offsets. WGSL leaves pow() undefined below zero.
+        let crest=(run-.034)/reach;
+        let hollow=crest-1.7;
+        let bead=exp(-crest*crest);
+        let quirk=exp(-hollow*hollow);
         let upper=select(0.,1.,q.y>.5 && gap.y<gap.x);
         let lower=select(0.,1.,q.y<.5 && gap.y<gap.x);
         // The cornice shades the head of the board. The bead catches the
@@ -835,7 +838,7 @@ fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
     if(folded){
       let depth=bulk*(1.-smoothstep(.017,.061,pixel));
       tilt+=u*(sin(fold)*.12+.09*sin(fold*2.))*depth;
-      ao-=.37*depth*pow(.5-.5*cos(fold),2.);
+      ao-=.37*depth*pow(max(0.,.5-.5*cos(fold)),2.);
       rgb*=1.+.075*sin(fold+.45)*depth;
     }
     // The hanging skirt has a measured bottom. On unrectified canopy
@@ -868,11 +871,13 @@ fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
       rgb*=1.-.16*stitch-.083*foldShade+.026*pull;
       // A broad soft shade beside the taped seam, and the double cloth of
       // the scalloped valance, four lobes to the gore.
-      let tuck=exp(-pow(rib/(.045+footprint),2.))*tension;
+      let beside=rib/(.045+footprint);
+      let tuck=exp(-beside*beside)*tension;
       let scallop=.956+.006*abs(cos(phase*2.));
       let soft=.007+.6*footprint;
       let valance=smoothstep(scallop-soft,scallop+soft,span);
-      let line=exp(-pow((span-scallop)/soft,2.))*(.007/soft);
+      let offset=(span-scallop)/soft;
+      let line=exp(-offset*offset)*(.007/soft);
       ao-=.085*stitch+.10*tuck+.07*line+.05*valance;
       // Doubled cloth is denser in the direct beam as well.
       rgb*=1.-.105*tuck-.075*line-.045*valance;

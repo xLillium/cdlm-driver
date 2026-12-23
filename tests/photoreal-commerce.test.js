@@ -49,6 +49,36 @@ test('terrace chairs join the grade that grounds the joinery, without moving oth
   assert.ok(new Color().fromBufferAttribute(color,0).equals(new Color(1,1,1)))
 })
 
+// WGSL pow() is undefined for a negative base, and drivers may return NaN.
+const strictPow=(x,y)=>x<0?NaN:x**y
+function shipped(name,scope){
+  const body=code.match(new RegExp(`let ${name}=([^;]+);`))?.[1]
+  assert.ok(body,name)
+  const env={exp:Math.exp,pow:strictPow,...scope}
+  return Function(...Object.keys(env),`return ${body}`)(...Object.values(env))
+}
+
+test('mouldings and canopy seams stay finite on both sides of their centre lines',()=>{
+  for(const run of [0,.01,.033,.034,.035,.2])for(const reach of [.0065,.04]){
+    const crest=shipped('crest',{run,reach}),hollow=shipped('hollow',{crest})
+    for(const v of [shipped('bead',{crest}),shipped('quirk',{hollow})])assert.ok(v>=0&&v<=1)
+  }
+  for(const span of [0,.4,.95,.956,1]){
+    const offset=shipped('offset',{span,scallop:.956,soft:.02})
+    const line=shipped('line',{offset,soft:.02})
+    assert.ok(line>=0&&line<=.007/.02)
+  }
+  // The profile is even about its centre, as the squared distance requires.
+  assert.equal(shipped('bead',{crest:-.8}),shipped('bead',{crest:.8}))
+})
+
+test('every WGSL pow() has a base clamped to its domain',()=>{
+  const wgsl=[...code.matchAll(/wgslFn\(`([\s\S]*?)`\)/g)].map(m=>m[1]).join('\n').replace(/\/\/.*/g,'')
+  const bases=[...wgsl.matchAll(/\bpow\((.{0,12})/g)].map(m=>m[1])
+  assert.ok(bases.length)
+  for(const base of bases)assert.match(base,/^(?:max\(0\.,|abs\()/)
+})
+
 test('the commercial finish adds no texture binding',()=>{
   // Glass wipe, letter mask, label atlas and table contacts, as before.
   assert.equal([...code.matchAll(/\btexture\(/g)].length,4)
