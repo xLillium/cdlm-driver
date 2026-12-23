@@ -17,7 +17,7 @@ Run `npm run dev` in the game checkout, then [open the wet road at the château]
 | `source` | Green shows the screen-space contribution. Blue shows the fallback from ambient light, sky and distant colour. Teal mixes both. Even a perfect hit keeps 5% fallback. |
 | `confidence` | Black through white shows the product of depth agreement, screen-edge fade and hit eligibility, before the 95% limit. |
 | `surface` | Violet to yellow shows the final reflection blend weight from 0 to 0.89, including water coverage, grazing angle and weather. |
-| `roughness` | Cyan to coral shows the sky reflection roughness from 0.145 in pooled water to 0.38 over thin film. |
+| `roughness` | Cyan to coral shows the sky reflection roughness from 0.115 in pooled water to 0.40 over thin film. |
 | `rejection` | Blue means no candidate. Green means all three factors are at least 0.99. Otherwise the weakest factor sets the colour. Red marks depth, amber marks the screen edge and purple marks the sampled surface. Partial losses can still leave visible reflections. |
 
 Use `&wetSplit=0&bare` for full-frame evidence without the diagnostic controls. A split of 100 restores the normal picture for comparison. For a dry control, omit `rain`. Inspect the area below the sign and the windows at the bend separately. A stable hit with flickering brightness calls for a surface or lighting check. A colour change at a silhouette calls for checking rejection and the fallback first.

@@ -8,7 +8,7 @@ const legends={
   source:'Green · screen hit    Blue · fallback    Teal · mixed',
   confidence:'Black → white · confidence from 0 to 1',
   surface:'Violet → gold · final reflection weight from 0 to 0.89',
-  roughness:'Cyan → coral · sky roughness from 0.145 to 0.38',
+  roughness:'Cyan → coral · sky roughness from 0.115 to 0.40',
   rejection:'Green · retained    Blue · no hit    Red · depth    Gold · edge    Purple · surface'
 }
 export class WetInspector {
@@ -41,7 +41,7 @@ export class WetInspector {
         source:mix(blue,green,a.x.mul(.95)),
         confidence:vec3(a.x),
         surface:mix(vec3(.29,.12,.58),vec3(1,.83,.21),a.z.div(.89).clamp()),
-        roughness:mix(vec3(.05,.9,.95),vec3(1,.36,.25),a.y.sub(.145).div(.235).clamp()),
+        roughness:mix(vec3(.05,.9,.95),vec3(1,.36,.25),a.y.sub(.115).div(.285).clamp()),
         rejection:a.w.equal(0).select(blue,a.w.equal(1).select(green,
           a.w.equal(2).select(vec3(1,.15,.13),a.w.equal(3).select(vec3(1,.77,.07),vec3(.8,.3,1)))))
       }
