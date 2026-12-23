@@ -8,7 +8,7 @@ import {lawnSurvey,vergeSurvey} from './verges.js'
 import {heightNormal} from './road-craft.js'
 import {pathTufts} from './footpath.js'
 export {lawnSurvey}
-import {pasture,riverMargin,rotateField,sward} from './terrain.js'
+import {pasture,riverMargin,riverUV,rotateField,sward} from './terrain.js'
 import {Grid,TAU,project,random,smooth} from './math.js'
 import {shadeLeaves} from './foliage-shading.js'
 import {coverage,groundCoverage} from './coverage.js'
@@ -95,6 +95,49 @@ function marginField({starts,data,nx,nz,west,north,size,pad}){
   })().toVar()
 }
 
+// Garden walls stand on the soil without a contact edge of their own. Add
+// both of their faces to the survey as walk edges: only the ground reads
+// that channel, so the road and the paths keep their exact fields. Untouched
+// cells are copied in whole runs.
+export function wallFeet(field,segments,groundAt){
+  const {starts,data,nx,nz,west,north,size,pad}=field,rows=new Map()
+  for(const [x,z,a,b,radius,,,type] of segments){
+    if(type!==0)continue
+    const length=hypot(a-x,b-z)
+    if(length<.05)continue
+    const u=(a-x)/length,v=(b-z)/length,count=ceil(length/6),len=length/count
+    for(let k=0;k<count;k++)for(const side of [-radius,radius]){
+      const px=x+u*len*k-v*side,pz=z+v*len*k+u*side
+      const y=groundAt(px,pz),grade=(groundAt(px+u*len,pz+v*len)-y)/len
+      const row=[px,pz,u,v,len,y,grade,2]
+      const left=max(0,floor((px-west+min(0,u*len)-pad)/size)),right=min(nx-1,floor((px-west+max(0,u*len)+pad)/size))
+      const top=max(0,floor((pz-north+min(0,v*len)-pad)/size)),low=min(nz-1,floor((pz-north+max(0,v*len)+pad)/size))
+      for(let j=top;j<=low;j++)for(let i=left;i<=right;i++){
+        const key=j*nx+i,list=rows.get(key)
+        if(list)list.push(row)
+        else rows.set(key,[row])
+      }
+    }
+  }
+  if(!rows.size)return field
+  const cells=[...rows.keys()].sort((a,b)=>a-b)
+  let extra=0
+  for(const list of rows.values())extra+=list.length
+  const next=new Uint32Array(starts.length),packed=new Float32Array((starts.at(-1)+extra)*8)
+  let cell=0,added=0
+  const copy=end=>{
+    packed.set(data.subarray(starts[cell]*8,starts[end]*8),(starts[cell]+added)*8)
+    for(;cell<end;cell++)next[cell]=starts[cell]+added
+  }
+  for(const key of cells){
+    copy(key+1)
+    for(const row of rows.get(key))packed.set(row,(starts[key+1]+added++)*8)
+  }
+  copy(starts.length-1)
+  next[cell]=starts[cell]+added
+  return {...field,starts:next,data:packed}
+}
+
 function replace(stage,key,name){
   const source=stage.mats[key],mat=new T.MeshStandardNodeMaterial()
   T.MeshStandardMaterial.prototype.copy.call(mat,source)
@@ -114,6 +157,14 @@ function triplanar(map,q){
   const slope=vec3(0,centre(a.g),centre(a.r)).mul(k.x)
     .add(horizontal(centre(b.rg)).mul(k.y)).add(vec3(centre(c.rg),0).mul(k.z))
   return {field,slope}
+}
+
+// Sun-bleached straw on the drained crowns, deep clover where the hollows
+// hold their moisture. Both follow the fields that bend the sward itself.
+function meadow({flow,wash,breakup,hollow},cover){
+  const parched=smoothstep(-.02,.36,flow.sub(wash.mul(.46)).add(breakup.mul(.52)).sub(hollow.mul(.19))).mul(cover)
+  const lush=smoothstep(.01,.37,wash.sub(flow.mul(.41)).sub(breakup.mul(.37)).add(hollow.mul(.13))).mul(cover)
+  return mix(vec3(1),vec3(1.55,1.09,.75),parched).mul(mix(vec3(1),vec3(.53,.74,.59),lush))
 }
 
 function alluvium(stage,street,rock,edge){
@@ -177,16 +228,40 @@ function alluvium(stage,street,rock,edge){
   const earth=mix(vec3(.139,.086,.041),vec3(.066,.054,.032),hollow)
   const marl=mix(earth,chalk,smoothstep(.33,.68,scree.field.b.add(wash.mul(.38))))
   const bankGrass=mix(base,vec3(.238,.172,.062),talus.mul(.29))
-  const loam=mix(bankGrass,marl,bare)
+  const loam=mix(bankGrass.mul(meadow(turf,grass.mul(lawn.mul(-.55).add(1)))),marl,bare)
   const wind=stage.wind.speed
   const sheen=dot(p.xz,vec2(.73,-.34)).add(flow.mul(4)).sub(wind.mul(2.51)).sin().mul(.022).add(.974)
   const body=river.color(loam,turf.detail.mul(mix(1,sheen,grass)),shade)
-  soil.colorNode=mix(body,mix(gravel,soilLip,lip).mul(shade),verge)
-  const root=fade(.012,.148,edge.z.add(breakup.mul(.052))).mul(lawn)
-  soil.aoNode=bare.mul(fissure).mul(-.35).sub(gap.mul(verge).mul(.21)).sub(root.mul(.48)).add(1)
+  // Tipped stone holds the bank above the Loire. Its blocks average 35 cm,
+  // the same fracture bake at one more scale. Sand bars stay clear of it.
+  const basin=smoothstep(.015,.19,texture(fields.bars,riverUV(p.xz)).level(4).r.oneMinus())
+  const block=texture(rock,rotateField(p.xz,.904,.427).div(16.7)).depth(0)
+  const crest=fall.add(breakup.mul(1.7)).add(wash.mul(.8)).add(centre(block.b).mul(.5))
+  const rubble=fade(1.9,3.7,crest).mul(basin).mul(river.shore.mul(-.72).add(1)).mul(verge.oneMinus())
+  const crevice=fade(.09,.4,block.b)
+  const tipped=mix(vec3(.198,.176,.139),vec3(.29,.264,.215),block.a).mul(centre(fine.b).mul(.36).add(1))
+    .mul(crevice.mul(-.67).add(1))
+  // Splash and capillary water darken the last metre, stones and silt alike.
+  const soak=fade(.26,1.62,fall.add(breakup.mul(.8))).mul(basin).mul(river.film.mul(-.62).add(1))
+  // Trodden, damp earth and fallen chips where the mower cannot reach: at
+  // the foot of walls and kerbs, and between the ballast and the first roots.
+  const foot=fade(.05,.47,edge.z.add(breakup.mul(.31)).add(scatter.mul(.42)))
+  // The path mesh has no such joint. Release it before the shared edge.
+  const joint=verge.mul(verge.oneMinus()).mul(4).mul(upland.mul(.35).add(.65)).mul(smoothstep(.01,.17,edge.y))
+  const humus=mix(vec3(.149,.113,.073),vec3(.268,.222,.157),fade(.52,.86,grit.a.oneMinus().add(gap.mul(.4))))
+    .mul(chips.mul(.46).add(1).max(.4)).mul(dry)
+  const bedding=foot.mul(.71).max(joint.mul(.37)).mul(river.shore.oneMinus())
+  const margin=mix(mix(body,tipped.mul(shade),rubble.mul(.86)),mix(gravel,soilLip,lip).mul(shade),verge)
+  soil.colorNode=mix(margin,humus.mul(shade),bedding).mul(soak.mul(vec3(-.54,-.5,-.43)).add(1))
+  const root=fade(.012,.148,edge.z.add(breakup.mul(.052))).mul(lawn.max(.41))
+  soil.aoNode=bare.mul(fissure).mul(-.35).sub(gap.mul(verge).mul(.21)).sub(root.mul(.48))
+    .sub(talus.mul(bare.oneMinus()).mul(fissure).mul(.24)).sub(crevice.mul(rubble).mul(.46)).add(1).max(.2)
   const rough=materialRoughness.add(centre(fine.g).mul(.09)).sub(hollow.mul(.059)).sub(grass.mul(.044))
-  soil.roughnessNode=mix(mix(rough.min(1),river.sheen,river.film),limeRough,verge)
-  soil.normalNode=tilt(mix(mix(horizontal(fibres.mul(1.69)),scree.slope.mul(1.57),bare),gravelSlope,verge))
+    .sub(soak.mul(.29)).sub(rubble.mul(block.a).mul(.07))
+  soil.roughnessNode=mix(mix(rough.min(1),river.sheen,river.film),limeRough,verge).add(bedding.mul(.03)).clamp(.1,1)
+  const thatched=mix(horizontal(fibres.mul(1.69)),scree.slope.mul(1.57),bare)
+  const faceted=horizontal(rotateField(centre(block.rg),.904,-.427)).mul(1.62)
+  soil.normalNode=tilt(mix(mix(mix(thatched,faceted,rubble),gravelSlope,verge),gravelSlope.mul(.72),bedding))
 
   // Continue the dust feather across the joint. Edges shared with kerbs,
   // crossings and paved squares are absent from this distance field.
@@ -215,7 +290,7 @@ function alluvium(stage,street,rock,edge){
   // Path UVs still belong to the gravel survey. Never read them as lawn
   // weights, even when crossing a plot or connecting two pavements.
   const trail=sward(fields,p.xz,p.y)
-  const returnToSoil=trail.base.mul(trail.detail).mul(mix(1,sheen,trail.grass))
+  const returnToSoil=trail.base.mul(meadow(trail,trail.grass)).mul(trail.detail).mul(mix(1,sheen,trail.grass))
   const middle=fade(.03,.23,walk.add(scatter)).mul(trail.grass).mul(swept.oneMinus())
   const flake=texture(rock,rotateField(p.xz,.387,.922).div(.74)).depth(0)
   const pebble=centre(flake.a).mul(.84).add(centre(flake.b).mul(.47)).add(chip.mul(.42))
@@ -246,6 +321,33 @@ function alluvium(stage,street,rock,edge){
     .mul(mix(vec3(1.12,.93,.74),vec3(.64,1,.75),far.wash.add(.5).clamp())).mul(wet.mul(-.31).add(1))
   valley.normalMap=null
   valley.roughnessNode=materialRoughness.sub(wet.mul(.24))
+}
+
+// Lime, soot and lichen over the enclosure walls and the kerb stones. The
+// town and street passes already hold every texture read here, so neither
+// material gains a binding. Each term is centred on its own mean.
+function boundaries(stage,street){
+  const {mats}=stage,wet=stage.optics.wetness,age=mats.render.map
+  const cap=smoothstep(.55,.9,n.y),side=fade(.2,.7,n.y.abs())
+  const face=vec2(dot(p.xz,vec2(n.z,n.x.negate())),p.y),st=mix(p.xz,face,side)
+  const broad=texture(age,rotateField(st,.921,.389).div(6.3)).g.sub(.795)
+  const fleck=texture(age,rotateField(st,.454,-.891).div(1.27)).g.sub(.795)
+  const run=texture(age,face.mul(vec2(.94,.071))).g
+  const soot=fade(.715,.822,run.add(fleck.mul(.24))).mul(side)
+  const crust=smoothstep(.012,.081,fleck.add(broad.mul(.7))).mul(cap.mul(.62).add(.2))
+  const tone=broad.mul(1.35).add(fleck.mul(.92)).clamp(-.2,.16).add(1)
+  for(const key of ['gardenWall','rubble']){
+    const m=mats[key]
+    if(!m?.colorNode)continue
+    const strength=key==='rubble'?.72:1
+    const aged=m.colorNode.mul(mix(float(1),tone,strength)).mul(soot.mul(strength).mul(vec3(-.25,-.23,-.19)).add(1))
+    m.colorNode=mix(aged,vec3(.302,.297,.224).mul(tone),crust.mul(.52))
+    m.roughnessNode=m.roughnessNode.add(crust.mul(.06)).sub(soot.mul(wet).mul(.12)).clamp(.36,.99)
+  }
+  const {grit,detail}=street.surface,kerb=mats.kerb
+  const growth=smoothstep(.49,.68,detail.r.mul(.55).add(grit.g.mul(.45))).mul(smoothstep(.58,.93,n.y.abs()))
+  kerb.colorNode=kerb.colorNode.mul(mix(vec3(1),vec3(.71,.735,.62),growth.mul(.67)))
+  kerb.roughnessNode=kerb.roughnessNode.add(growth.mul(.05)).min(1)
 }
 
 // The civil export uses four distinct vertices per shutter face. Preserve
@@ -281,7 +383,7 @@ function surveyConcrete(part,net,railway){
   }
 }
 
-function concrete(stage,grain,surface){
+function concrete(stage,grain,surface,rock){
   const mat=stage.mats.concrete,wet=stage.optics.wetness
   mat.vertexColors=false
   mat.name='SNCF · béton banché'
@@ -311,7 +413,8 @@ function concrete(stage,grain,surface){
     arh=slice(mix(depth,next,.67)).toVar()
   }else arh=vec3(1,mat.roughness,.6).toVar()
   const pit=fade(.344,.55,arh.b)
-  const pin=texture(grain,st.div(.61)),grainLine=texture(grain,st.mul(vec2(.26,3.8)))
+  const read=(map,k)=>texture(map,chart.mul(k)).grad(dx.mul(k),dy.mul(k))
+  const pin=read(grain,3.02),grainLine=texture(grain,st.mul(vec2(.26,3.8)))
   const pores=smoothstep(.73,.92,pin.g.add(centre(pin.a).mul(.36)))
   const panel=vec2(2.46,1.14),cell=st.div(panel)
   const seam=centre(cell.add(.5).fract()).mul(panel)
@@ -323,7 +426,9 @@ function concrete(stage,grain,surface){
   const cone=centre(st.div(vec2(1.23,.57)).fract()).mul(vec2(1.23,.57))
   const hole=groove(cone.length(),.024,px.length()).mul(fade(.042,.15,px.length()))
   const seamAO=joint.mul(.45).add(lines.mul(.19)).add(hole.mul(.66)).mul(side)
-  const panelTint=centre(texture(grain,cell.floor().add(.5).div(1024)).level(0).a).mul(.098)
+  // The pours step at each joint. Let them go before a joint can alias.
+  const lot=centre(texture(grain,cell.floor().add(.5).div(1024)).level(0)).mul(fade(.17,.62,px.x.max(px.y)))
+  const panelTint=lot.a.mul(.23)
   const bead=fade(.004,.033,down.abs()).mul(side).mul(fade(.029,.11,px.y))
   const streak=texture(grain,st.mul(vec2(.53,.029)))
   const hair=texture(grain,st.mul(vec2(2.74,.103)))
@@ -331,21 +436,46 @@ function concrete(stage,grain,surface){
   const rain=smoothstep(.505,.74,streak.r.mul(.7).add(hair.g.mul(.3)).add(leak))
   const drip=rain.mul(fade(.027,streak.g.mul(1.13).add(.16),down)).mul(side)
     .mul(tunnel.oneMinus()).mul(bead.oneMinus())
-  const damp=fade(.055,.69,above.add(centre(streak.g).mul(.31)).add(centre(pin.r).mul(.12)))
-  const stain=damp.mul(.87).max(drip.mul(.68)).mul(pit.mul(.22).add(.91)).clamp()
-  const grey=vec3(.391,.379,.352).mul(tint.r.mul(.49).add(.66))
+  // Long runs reach well below the coping. The lime they dissolve dries out
+  // again as a pale fringe along each run.
+  const trail=smoothstep(.49,.71,hair.r.mul(.58).add(streak.g.mul(.42))).mul(fade(.16,2.9,down))
+    .mul(side).mul(tunnel.oneMinus()).mul(bead.oneMinus())
+  const lime=rain.mul(rain.oneMinus()).mul(4).mul(fade(.1,1.35,down)).mul(side).mul(tunnel.oneMinus())
+  // Piers standing in the Loire carry a tide mark above the moving plane.
+  const level=p.y.sub(p.x.mul(RIVER_SLOPE).add(RIVER_LEVEL)).add(centre(streak.g).mul(.52))
+  const tide=fade(.14,1.12,level)
+  const damp=fade(.055,.91,above.add(centre(streak.g).mul(.58)).add(centre(pin.r).mul(.17))).max(tide)
+  const stain=damp.mul(.87).max(drip.mul(.82)).max(trail.mul(.61)).mul(pit.mul(.22).add(.91)).clamp()
+  // Rain strips the laitance from caps, arrises and wet runs, and leaves the
+  // 12 mm Loire gravel standing proud. The mips settle on its mean colour.
+  const stones=read(rock,3.17).depth(0)
+  const cap=smoothstep(.62,.93,n.y)
+  const bare=smoothstep(.43,.64,pin.r.mul(.46).add(streak.a.mul(.54)).add(cap.mul(.13)).add(drip.mul(.09)))
+    .mul(.78).add(.12)
+  const pebble=mix(vec3(.83,.79,.73),vec3(1.2,1.15,1.05),stones.a)
+  const paste=fade(.1,.44,stones.b)
+  const aggregate=mix(vec3(1),pebble.mul(paste.mul(-.31).add(1.05)),bare)
+  const grey=vec3(.357,.343,.311).mul(tint.r.mul(.49).add(.66)).mul(aggregate)
+    .mul(vec3(1.05,1,.93).sub(1).mul(lot.r.mul(2)).mul(side).add(1))
   const algae=mix(vec3(.146,.145,.096),vec3(.071,.083,.045),smoothstep(.41,.78,streak.g))
-  const patina=mix(grey,algae,stain)
+  const moss=damp.mul(smoothstep(.44,.63,pin.g.mul(.6).add(streak.r.mul(.4)))).mul(pit.max(paste).mul(.45).add(.55))
+  const lichen=smoothstep(.5,.61,pin.g.mul(.5).add(pin.r.mul(.5))).mul(cap.mul(.64).add(fade(.02,.42,down).mul(side).mul(.31)))
+    .mul(tunnel.oneMinus())
+  const crusted=mix(mix(grey,algae,stain),vec3(.434,.418,.312),lichen.mul(.55))
+  const patina=mix(crusted,vec3(.056,.078,.026),moss.mul(.58)).mul(lime.mul(.13).add(1))
   const grainValue=centre(grainLine.r).mul(.27).add(panelTint).mul(side).add(centre(pin.a).mul(.173))
   const tone=grainValue.add(1).sub(seamAO).sub(pores.mul(.22)).add(bead.mul(.17)).sub(pit.mul(.17))
   mat.colorNode=patina.mul(surface.tint).mul(tone.max(.22)).mul(recess.mul(-.59).add(1)).mul(wet.mul(-.22).add(1))
-  mat.aoNode=recess.mul(-.8).sub(stain.mul(.18)).sub(seamAO.mul(.28)).add(1)
+  mat.aoNode=recess.mul(-.8).sub(stain.mul(.18)).sub(seamAO.mul(.42)).sub(paste.mul(bare).mul(.17)).add(1)
     .mul(arh.r).mul(pit.mul(-.19).add(1)).max(.16)
   const bevel=fade(.002,.028,seam.y.abs()).mul(seam.y.sign()).mul(fade(.023,.081,px.y))
-  const slope=vec3(0,bead.mul(.68).add(bevel.mul(side).mul(.33)),0)
+  const facet=centre(stones.rg).mul(bare).mul(.46)
+  const chipped=upright.select(vec3(tangent.x.mul(facet.x),facet.y,tangent.y.mul(facet.x)),horizontal(facet))
+  const slope=vec3(0,bead.mul(.68).add(bevel.mul(side).mul(.33)),0).add(chipped)
   mat.normalNode=(mat.roughnessMap?heightNormal(arh.b.mul(.0039)):normalViewGeometry).add(viewSlope(slope)).normalize()
   mat.roughnessNode=arh.g.add(surface.wash.y.mul(.109)).sub(bead.mul(.31))
-    .sub(stain.mul(.12)).sub(wet.mul(.277)).clamp(.24,1)
+    .sub(stain.mul(.12)).sub(tide.mul(.21)).sub(bare.mul(stones.b).mul(.13)).add(moss.add(lichen).mul(.09))
+    .sub(wet.mul(.277)).clamp(.24,1)
   mat.rainFilm=wet.mul(.18).mul(recess.oneMinus())
 }
 
@@ -486,7 +616,7 @@ function railway(stage,net,street,rock,stock){
     }
     else surveyConcrete(part,net,rail)
   }
-  concrete(stage,grain,street.surface)
+  concrete(stage,grain,street.surface,rock)
   ballast(stage,bed)
   const top=replace(stage,'railhead','SNCF · champignon')
   const zinc=replace(stage,'galvanised','SNCF · galvanisation')
@@ -914,7 +1044,8 @@ export async function dressLandscape(stage,net,street,yieldFrame,coverageJob){
   const {edges,field}=net.verges??vergeSurvey(net)
   net.verges=null
   const lawn=lawnSurvey(net,edges,false)
-  alluvium(stage,street,rock,marginField(field))
+  alluvium(stage,street,rock,marginField(wallFeet(field,net.map.enclosures?.segments??[],(x,z)=>net.groundAt(x,z))))
+  boundaries(stage,street)
   const blocked=await exclusion(stage,net,yieldFrame,coverageJob),stock=nursery(stage,rock,street.grain)
   railway(stage,net,street,rock,stock)
   await yieldFrame()
