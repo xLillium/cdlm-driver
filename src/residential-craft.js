@@ -107,8 +107,8 @@ function finish(stage,sheet,kind){
     const track=smoothstep(.12,.79,tarnish).oneMinus().mul(face)
     const oxide=track.mul(exposed)
     const drip=track.mul(lime).mul(normalWorldGeometry.y.max(0).mul(-.68).add(1))
-    tone=tone.mul(vec3(.126,.043,.009).mul(oxide).add(vec3(.117,.139,.149).mul(drip)).oneMinus())
-    ageing=oxide.mul(.138).add(drip.mul(.046)).sub(track.mul(wet).mul(.104).mul(exposed.add(lime)))
+    tone=tone.mul(vec3(.158,.071,.026).mul(oxide).add(vec3(.117,.139,.149).mul(drip)).oneMinus())
+    ageing=oxide.mul(.166).add(drip.mul(.046)).sub(track.mul(wet).mul(.104).mul(exposed.add(lime)))
   }
   m.colorNode=mix(vec3(1),mix(tone,vec3(1.46,1.31,1.12),mortar),active)
   m.aoNode=mix(float(1),b.a,active).mul(mortar.mul(-.27).add(1))

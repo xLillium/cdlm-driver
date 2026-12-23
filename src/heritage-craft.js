@@ -14,7 +14,7 @@ import {inQuad,sampleIf} from './shader-demand.js'
 // Peak-to-trough relief in metres. The UV Jacobian supplies the actual
 // scale of the cut, including the stretched blocks around tapered piers.
 const relief={
-  Tuffeau:.012,Soubassement:.014,Moellon:.018,Brique:.006,Enduit:.005,
+  Tuffeau:.014,Soubassement:.016,Moellon:.018,Brique:.006,Enduit:.005,
   Mineral:.003,Chene:.0025,Ardoise:.008,Tuile:.017,Crepi:.002,Muret:.003
 }
 const finishes=['Matte','Iron','Paint','Bronze','Tissu','Glass']
@@ -194,7 +194,7 @@ class HeritageLight extends T.PhysicalLightingModel {
   direct(data,builder){
     if(data.lightNode.light!==this.stage.sun)return super.direct(data,builder)
     const {lightColor,lightDirection,reflectedLight}=data
-    const light=this.shadow?lightColor.mul(this.shadow.mul(-.78).add(1)):lightColor
+    const light=this.shadow?lightColor.mul(this.shadow.mul(-.84).add(1)):lightColor
     super.direct({...data,lightColor:light},builder)
     if(this.cloth){
       const through=dot(normalView,lightDirection).negate().add(.19).clamp()
@@ -285,15 +285,20 @@ function facade(stage,above,base,cavity,ashlar,wood,grit,returns,plaster,on){
   const rain=trickle.mul(soffit.mul(.61).add(overhang.mul(.69)).add(upright.mul(shelter).mul(.23)))
   const mossZone=damp.mul(cavity).add(cap.mul(shelter).mul(.46)).clamp().mul(wood.oneMinus())
   const moss=smoothstep(-.095,.078,salt.add(fleck.mul(.78))).mul(mossZone)
-  const shade=damp.mul(wetness.mul(.14).add(.31)).add(toe.mul(.38))
-    .add(soffit.mul(.18)).add(rain.mul(.29)).clamp(0,.78)
+  // Traffic and roof water spatter the first half metre above the setts.
+  const splash=smoothstep(.06,.62,above.add(salt.mul(.9)).add(fleck.mul(.4))).oneMinus().mul(contact)
+  const shade=damp.mul(wetness.mul(.14).add(.31)).add(toe.mul(.38)).add(splash.mul(.13))
+    .add(soffit.mul(.18)).add(rain.mul(ashlar.mul(.11).add(.29))).clamp(0,.72)
   // Modulate the baked, irregular ashlar cuts by their own pigment.
   // Change the mix of honey and ivory over many courses without laying a
   // second, regular joint grid or a dark noise field over the limewash.
   const tone=base.g.sub(.548).mul(3.2).clamp(-.55,.55)
   const phase=dot(p,vec3(.431,.273,-.529)).sin()
   const warmth=tone.mul(phase.mul(.58).add(.57)).mul(ashlar)
-  const stone=base.mul(warmth.mul(vec3(.21,.105,-.095)).add(1))
+  // Paler beds lean to grey ivory where the honey beds deepen.
+  const cool=dot(p,vec3(-.117,.683,.171)).sin().mul(.5).add(.5).mul(tone.add(.55).clamp()).mul(ashlar)
+  const stone=base.mul(warmth.mul(vec3(.21,.105,-.095)).add(tone.mul(phase).mul(ashlar).mul(vec3(.17,.08,-.1)))
+    .add(cool.mul(vec3(-.12,-.05,.07))).add(tone.mul(ashlar).mul(.12)).add(1))
   const dust=mix(stone,vec3(.61,.53,.42),cap.mul(.106).mul(wood.oneMinus()))
   const pits=grit.length().mul(.48).min(.13)
   // Split hard normals have zero screen curvature inside each primitive.
@@ -303,8 +308,14 @@ function facade(stage,above,base,cavity,ashlar,wood,grit,returns,plaster,on){
   const flake=smoothstep(-.046,.058,fleck.add(grit.y.mul(.57)).sub(cavity.mul(.19)))
   const arris=cut.mul(flake.mul(.27).sub(.094).sub(cavity.mul(.19)))
   let pigment=mix(dust,vec3(.127,.17,.052),moss.mul(.77)).mul(arris.add(1))
-    .mul(shade.oneMinus()).mul(cavity.mul(-.28).add(1)).mul(pits.oneMinus())
-  const occlusion=toe.mul(.47).add(damp.mul(.14)).add(soffit.mul(.53)).add(cavity.mul(.46))
+    .mul(shade.oneMinus()).mul(cavity.mul(ashlar.mul(-.26).sub(.28)).add(1)).mul(pits.oneMinus())
+  const occlusion=toe.mul(.47).add(damp.mul(.14)).add(soffit.mul(.53)).add(cavity.mul(ashlar.mul(.12).add(.46)))
+  // Soot carried by the drips is cooler than the stone. Salts dry out in
+  // a pale, broken line along the upper limit of the rising damp.
+  pigment=pigment.mul(vec3(-.05,-.012,.045).mul(rain).add(1))
+  const bloom=smoothstep(.02,.16,above.sub(limit.mul(.92)).abs()).oneMinus().mul(contact)
+    .mul(smoothstep(-.02,.09,fleck)).mul(ashlar).mul(wetness.oneMinus())
+  pigment=mix(pigment,vec3(.68,.65,.58),bloom.mul(.15))
   // The cutwaters follow the sloping Loire plane, independent of the
   // active planar reflection (which can switch to a lake or millstream).
   const level=p.y.sub(p.x.mul(RIVER_SLOPE).add(RIVER_LEVEL))
@@ -348,7 +359,13 @@ function slates(stage,base,cavity,rough,clay,st,on){
   const patch=read(field.div(13.71)),patina=read(field.div(3.53))
   const old=patch.mul(1.8).add(patina).add(cavity.mul(.066))
   const lichen=smoothstep(.117,.298,old)
-  const shade=cavity.mul(-.44).add(1)
+  // Each butt drops a hard shadow on the slate below, then catches the
+  // light on its own dressed arris. Both go before they reach one pixel.
+  const v=row.fract(),fine=width.y.add(.035)
+  const fresh=clay.oneMinus().mul(resolve)
+  const drop=smoothstep(fine.mul(.6),fine.mul(1.6).add(.05),v).oneMinus().mul(fresh)
+  const arris=smoothstep(fine.mul(-1.4).add(.97),1,v).mul(fresh)
+  const shade=cavity.mul(-.44).add(1).mul(drop.mul(-.38).add(1)).mul(arris.mul(.2).add(1))
   const silver=patch.mul(1.42).add(tilt.x.mul(.34)).clamp(-.31,.41)
   const slate=base.mul(vec3(1.21,1,.76).mul(silver).add(1))
   const pigment=mix(slate,vec3(.191,.153,.063),lichen.mul(.52))
@@ -359,8 +376,9 @@ function slates(stage,base,cavity,rough,clay,st,on){
   const glare=smoothstep(.35,.76,n.y.abs()).mul(smoothstep(.78,.985,alignment))
   const gloss=rough.sub(mix(.147,.073,clay)).add(tilt.y.mul(.18)).add(lichen.mul(.24))
     .sub(stage.optics.wetness.mul(.115)).clamp(mix(.24,.59,glare),.91)
-  const sheen=stage.skylight.openness.mul(rim.pow(3).mul(.24).add(.072))
-    .mul(tilt.x.mul(.54).add(silver).add(1)).mul(cavity.oneMinus()).mul(lichen.oneMinus()).mul(clay.mul(-.73).add(1))
+  const mica=mix(vec3(.8,.95,1.17),vec3(1),clay)
+  const sheen=mica.mul(stage.skylight.openness).mul(rim.pow(3).mul(.27).add(.082))
+    .mul(tilt.x.mul(.54).add(silver).add(1)).mul(cavity.oneMinus()).mul(drop.oneMinus()).mul(arris.mul(.55).add(1)).mul(lichen.oneMinus()).mul(clay.mul(-.73).add(1))
   return {pigment,gloss,sheen,tilt:tilt.mul(.112)}
 }
 
@@ -371,7 +389,7 @@ function glazing(stage,glass){
     const result=vec3(0).toVar()
     If(glass.greaterThan(.002),()=>{
       const ray=reflect(eye.negate(),normalWorld)
-      const reflection=reflectedStreet(stage,ray,n,false)
+      const reflection=reflectedStreet(stage,ray,n,false,true)
       const f=dot(eye,normalWorld).clamp().oneMinus().pow(5).mul(.958).add(.042)
       const fresnel=f.mul(2).div(f.add(1))
       const back=p.sub(eye.mul(float(.39).div(dot(n,eye).abs().max(.31))))
@@ -552,7 +570,7 @@ function panels(stage,m,maps,response,above,loggia,returns){
   }
   let pigment=mix(base,stone.pigment,wall),ao=mix(float(1),stone.ao,wall)
   let rough=orm.g.add(stone.satin.mul(wall)),sheen
-  const strength=ashlar.mul(.54).add(active.mul(.29)).add(1).sub(crepi.mul(.44))
+  const strength=ashlar.mul(.74).add(active.mul(.29)).add(1).sub(crepi.mul(.44))
   let slope=finish.rg.sub(.5).mul(2).mul(strength)
   if(kinds.includes('Ardoise')||kinds.includes('Tuile')){
     const slate=slates(stage,base,cavity,orm.g,is('Tuile'),ray.st,style?roof.greaterThan(0):null)
@@ -768,7 +786,7 @@ function hardware(stage,m,panel,deck,survey,civic=false){
   m.normalNode=normalViewGeometry.mul(faceDirection).add(toView(slope)).normalize()
   const pigment=vec3(m.color.r,m.color.g,m.color.b)
   const oxide=mix(vec3(.81,1.04,1.17),vec3(.46,1.21,.86),is('Bronze'))
-  const patina=mix(vec3(1),oxide,zinc.mul(.63).mul(wear))
+  const patina=mix(vec3(1),oxide,zinc.mul(.63).mul(wear)).mul(facets.mul(.62).mul(metal).add(1))
   const linen=mix(vec3(1),vec3(1.13,.97,.78),cloth)
   const yarn=facets.mul(.7).mul(cloth).add(fibre.x.add(fibre.y).mul(.23)).add(fibre.x.mul(fibre.y).mul(1.37))
   m.colorNode=pigment.mul(patina).mul(wear.mul(.89).add(1)).mul(glass.mul(-.91).add(1))

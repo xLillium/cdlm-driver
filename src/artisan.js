@@ -77,10 +77,19 @@ function limestone(source){
   const st=q.add(grain.mul(vec2(2.4/4096,2.4/2048)))
   const base=texture(source.map,st).grad(dFdx(q),dFdy(q))
   const finish=texture(source.normalMap,q)
-  m.colorNode=vec4(base.rgb.mul(grain.x.mul(.89).add(1)).mul(m.color.r),1)
+  // Honey blocks beside grey-ivory ones. The bake supplies the block tone,
+  // two long world waves decide which way each part of a wall leans.
+  const tone=base.g.sub(.5).mul(2.1).clamp(-.5,.5)
+  const lean=dot(positionWorld,vec3(.431,.273,-.529)).sin().mul(.55)
+    .add(dot(positionWorld,vec3(-.117,.683,.171)).sin().mul(.45))
+  const hue=vec3(.105,.03,-.12).mul(lean.add(tone.mul(.8))).add(tone.mul(.34))
+  const crevice=smoothstep(.035,.21,finish.rg.sub(.5).length())
+  m.colorNode=vec4(base.rgb.mul(grain.x.mul(.89).add(1)).mul(hue.add(1))
+    .mul(crevice.mul(-.3).add(1)).mul(m.color.r),1)
+  m.aoNode=crevice.mul(-.42).add(1)
   m.roughnessNode=grit.g
   m.metalness=0
-  const porous=vec3(finish.rg.add(grain.mul(.397)),finish.b)
+  const porous=vec3(finish.rg.sub(.5).mul(1.24).add(.5).add(grain.mul(.397)),finish.b)
   m.normalNode=normalMap(porous,vec2(source.normalScale.x,source.normalScale.y))
   return m
 }
@@ -173,19 +182,39 @@ function throughGlass(stage,atlas,joinery,local,size,row,seed,style,eye){
   return roomLight.mul(reveal)
 }
 
+// The opposite frontage, on a plane across a 7.5 m street. Storeys and
+// bays give a pane something to reflect other than a flat tone. Filter by
+// the analytic footprint of the whole folded path, fading to the mean.
+function frontageRhythm(ray,n,facing){
+  const run=facing.reciprocal().mul(7.5)
+  const hit=positionWorld.add(ray.mul(run))
+  const width=positionWorld.sub(cameraPosition).length().add(run).mul(.0012).div(facing)
+  const q=vec2(dot(hit.xz,vec2(n.z,n.x.negate())).div(2.7),hit.y.div(3.1))
+  const cell=q.fract().sub(.5).abs(),soft=width.mul(.36).add(.012)
+  const opening=smoothstep(soft.negate(),soft,vec2(.19,.29).sub(cell))
+  const course=smoothstep(.455,.475,cell.y)
+  const tone=opening.x.mul(opening.y).mul(-.68).add(course.mul(.16)).add(1.04)
+  return mix(tone,.88,smoothstep(.3,1.1,width))
+}
+
 // Mirror the live cloud hemisphere above the local sky line. Below it,
 // a second irradiance probe estimates how much sunlight the opposite
 // frontage receives. All terms are scene linear, before the camera pass.
-export function reflectedStreet(stage,ray,n,localCapture=true){
+export function reflectedStreet(stage,ray,n,localCapture=true,pane=false){
   const {sunDir,atmosphere}=stage.optics
   const {openness,at,sky,sun}=stage.skylight
   const far=at(positionWorld.add(ray.mul(7.5)))
   const open=openness.mul(.58).add(far.r.mul(.42))
-  const horizon=open.oneMinus().mul(.48).sub(.09)
-  const visible=smoothstep(horizon.sub(.165),horizon.add(.14),ray.y)
+  let horizon=open.oneMinus().mul(.48).sub(.09)
+  // Flat glass holds a hard eaves line, 6 m above the pane in a closed
+  // street. Curved paint wants the soft, purely radiometric one.
+  const facing=dot(ray,n).abs().max(.16)
+  if(pane)horizon=horizon.max(facing.mul(.8).mul(smoothstep(.45,.85,open).oneMinus()))
+  const visible=smoothstep(horizon.sub(pane?.06:.165),horizon.add(pane?.05:.14),ray.y)
   const beam=dot(n,sunDir).negate().max(0).mul(atmosphere.clouds.light)
   const bounce=sky.mul(.42).add(sun.mul(beam).mul(far.r.mul(.73).add(.19)))
-  const limestone=bounce.mul(vec3(.79,.63,.45)).mul(smoothstep(-.4,.15,ray.y).mul(.64).add(.36))
+  let limestone=bounce.mul(vec3(.79,.63,.45)).mul(smoothstep(-.4,.15,ray.y).mul(.64).add(.36))
+  if(pane)limestone=limestone.mul(frontageRhythm(ray,n,facing))
   // Only the two live hemisphere buffers are needed here. Leave the
   // stars, cirrus volume and full scattering LUT to the background pass.
   const q=equirectUV(ray)
@@ -220,7 +249,8 @@ export function reflectedStreet(stage,ray,n,localCapture=true){
         return mix(reflection,hit.rgb,valid)
       }
       const local=mix(read(0),read(1),phase)
-      const weight=smoothstep(7,24,range).oneMinus().mul(.79)
+      // At one metre per texel the capture smears across a flat pane.
+      const weight=smoothstep(7,24,range).oneMinus().mul(pane?.3:.79)
       reflection.assign(mix(reflection,local,weight))
     })
   }
@@ -342,11 +372,15 @@ export function townhouseWindows(material,stage,atlas,size){
       const f=dot(eye,normalWorld).clamp(0,1).oneMinus().pow(5).mul(.958).add(.042)
       // Front and rear air/glass interfaces, including internal returns.
       const fresnel=f.mul(2).div(f.add(1))
-      const reflected=reflectedStreet(stage,ray,normalWorldGeometry)
+      const reflected=reflectedStreet(stage,ray,normalWorldGeometry,true,true)
       const day=stage.optics.night.oneMinus()
       const lamps=vec3(1,.773,.509).mul(stage.lamps.strength).mul(shop.select(.64,.092))
       const light=stage.skylight.sky.mul(.39).add(day.mul(.36)).add(lamps)
-      const display=mix(interior,ink.mul(light),front)
+      // Iron oxide in the plate takes more red over a longer slant path.
+      // Daylight only, so the lamplit rooms keep their colour at night.
+      const path=dot(eye,normalWorld).abs().max(.34).reciprocal()
+      const body=mix(vec3(1),vec3(.9,.965,.935).pow(vec3(path)),day)
+      const display=mix(interior.mul(day.mul(-.2).add(1)),ink.mul(light),front).mul(body)
       const haze=dust.add(smudge.mul(.073)).add(decal.mul(.17))
       const street=mix(reflected,stage.skylight.sky.mul(.48),haze)
       result.assign(mix(display,street,fresnel).mul(glass))

@@ -34,23 +34,27 @@ export function plateGlass(stage,m,edge){
     const bevel=smoothstep(vec4(.001),vec4(.014).add(fwidth(edge).mul(.48)),edge).oneMinus()
     const lip=bevel.xy.max(bevel.zw)
     const wipe=texture(stage.mats.render.normalMap,q.mul(vec2(.54,.18))).rg.sub(.5)
-    const slope=bevel.zw.sub(bevel.xy).mul(.118).add(wipe.mul(.026)).add(bead.mul(film).mul(2.4))
+    const slope=bevel.zw.sub(bevel.xy).mul(.118).add(wipe.mul(.008)).add(bead.mul(film).mul(2.4))
     const surface=n.add(across.mul(slope.x)).add(vec3(0,slope.y,0)).normalize()
     const mu=dot(eye,surface).abs().clamp()
     const f=mu.oneMinus().pow(5).mul(.955).add(.045)
     // Incoherent front + back reflections, including internal bounces.
     const fresnel=f.mul(2).div(f.add(1))
     const dust=smoothstep(.01,.136,edge.y).oneMinus().pow2().mul(wipe.x.add(.44).clamp())
-    const loss=lip.x.max(lip.y).mul(.26).add(dust.mul(.13)).add(film.mul(.17))
+    // Light crosses the plate twice before leaving the shop. The slant
+    // path darkens the room, so the reflection reads against depth.
+    // A lit window at dusk stays clear.
+    const body=mu.max(.4).reciprocal().mul(stage.optics.dusk.mul(-.094).add(.135))
+    const loss=lip.x.max(lip.y).mul(.26).add(dust.mul(.07)).add(film.mul(.17)).add(body)
     const alpha=fresnel.add(fresnel.oneMinus().mul(loss))
     const ray=reflect(eye.negate(),surface)
-    const rough=fwidth(surface).length().mul(.48).add(grazing.mul(.115)).add(.074).min(.59)
-    const light=reflectedStreet(stage,ray,n,true)
+    const rough=fwidth(surface).length().mul(.48).add(grazing.mul(.05)).add(.034).min(.59)
+    const light=reflectedStreet(stage,ray,n,true,true)
     const sky=stage.skylight.sky
-    const reflection=mix(light,sky.mul(.53),rough.pow2()).mul(vec3(.82,.962,.99))
-      .mul(mu.mul(-.34).add(1))
-    const green=vec3(.16,.36,.29).mul(lip.x.add(lip.y)).add(vec3(.66,.56,.43).mul(dust))
-    const returnLight=vec3(.085,.056,.031).mul(stage.skylight.openness.oneMinus())
+    const reflection=mix(light,sky.mul(.53),rough.pow2()).mul(vec3(.9,.98,.99))
+    const green=vec3(.12,.4,.3).mul(lip.x.add(lip.y)).add(vec3(.66,.56,.43).mul(dust))
+      .add(vec3(.004,.011,.009))
+    const returnLight=vec3(.03,.021,.012).mul(stage.skylight.openness.oneMinus())
     const rgb=reflection.mul(fresnel.div(alpha)).add(green).add(returnLight)
     return vec4(rgb.add(film.mul(.19)),alpha)
   })()
@@ -660,8 +664,8 @@ fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
     ao=(1.-.12*foot)*(1.-.19*valid*smoothstep(.35,1.3,dist)*(1.-smoothstep(1.3,2.4,dist))*near);
     rgb*=vec3f(1.04,1.014,.99)*(1.+brush*.083);
     if(frame){
-      tilt+=u*(.038*fibre);
-      rgb*=1.+.054*fibre;
+      tilt+=u*(.052*fibre);
+      rgb*=1.+.071*fibre;
       rough+=.093;
       metal=.047;
       ao*=1.-.24*foot*foot;
