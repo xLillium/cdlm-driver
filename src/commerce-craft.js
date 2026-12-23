@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {Fn,If,attribute,uniformArray,positionWorld,positionLocal,positionGeometry,cameraPosition,normalWorldGeometry,
   normalViewGeometry,faceDirection,output,texture,uv,vec2,vec3,vec4,float,reflect,
-  smoothstep,mix,dot,dFdx,dFdy,fwidth,wgslFn,diffuseColor} from 'three/tsl'
+  smoothstep,mix,dot,dFdx,dFdy,fwidth,wgslFn,diffuseColor,materialEmissive} from 'three/tsl'
 import {reflectedStreet} from './artisan.js'
 import {STREET_LAYER} from './survey.js'
 
@@ -72,7 +72,7 @@ export function plateGlass(stage,m,edge){
 // The atlas mask is still sampled by the stock alpha-test code. Recover
 // the slope on its INSIDE edge only. The derivative basis remains valid
 // for mirrored, rotated and very oblique lettering.
-function lettering(m){
+function lettering(stage,m){
   const a=texture(m.map,uv()).a
   const spread=fwidth(a).max(.015)
   const relief=smoothstep(.39,.90,a).oneMinus().mul(.32)
@@ -84,7 +84,14 @@ function lettering(m){
   m.clearcoat=.32
   m.clearcoatNormalNode=m.normalNode
   m.clearcoatRoughnessNode=m.roughnessNode.sub(.072)
-  m.metalness=.16
+  // Ochre and cream-gold pigments are leaf over size, rubbed thin at the
+  // shoulders. Red, white and black enamel keep the dielectric response.
+  const dye=diffuseColor.rgb,peak=dye.r.max(.02)
+  const leaf=smoothstep(.42,.62,dye.g.div(peak)).mul(smoothstep(.24,.52,dye.b.div(peak).oneMinus()))
+  m.metalnessNode=leaf.mul(.27).add(.16)
+  // The leaf returns the open street even where no lamp or sun reaches it.
+  const day=stage.optics.night.oneMinus()
+  m.emissiveNode=materialEmissive.add(dye.mul(stage.skylight.sky).mul(leaf.mul(.13).add(.035)).mul(day))
   satinLimit(m)
 }
 
@@ -108,6 +115,8 @@ function posters(family,{uv}){
   }
 }
 
+const roomBounce=.36
+
 // Piece also carries paper posters (including SPORT / LOTO), merchandise
 // and the illuminated shelves. Lift the actual pigment under the arcade
 // instead of putting a pale veil across the entire shop window.
@@ -119,7 +128,17 @@ export function displayFinish(stage,m,emission){
   const pixels=st.min(st.oneMinus()).div(width)
   const edge=smoothstep(0,1.4,pixels.x.min(pixels.y)).oneMinus().mul(enamel)
   const lift=stage.skylight.openness.oneMinus().mul(day).mul(.16)
-  m.emissiveNode=emission.add(diffuseColor.rgb.mul(vec3(1,.79,.55)).mul(lift))
+  // The pendants fill a room by way of its floor and counters. Shape that
+  // tungsten return by the facing of the goods, so that busts, shelves and
+  // the rear wall separate, and let it die away towards the ceiling.
+  const {dusk}=stage.optics
+  const n=normalWorldGeometry.mul(faceDirection)
+  const form=n.y.mul(.24).add(n.x.mul(.19)).add(n.z.mul(.11)).add(.62)
+  const bounce=vec3(1,.61,.31).mul(dusk.mul(day)).mul(stage.skylight.openness.oneMinus())
+    .mul(form).mul(roomBounce)
+  // Saturated stock loses its flat poster colour under a warm lamp.
+  const glow=mix(float(1),form.add(.24),dusk.mul(day).mul(enamel.oneMinus()))
+  m.emissiveNode=emission.mul(glow).add(diffuseColor.rgb.mul(vec3(1,.79,.55).mul(lift).add(bounce)))
     .add(stage.skylight.sky.mul(edge).mul(day).mul(.24))
   const satin=grazing.mul(.13).add(.34).add(width.length().min(.17))
   m.roughnessNode=mix(float(m.roughness),satin,enamel.mul(day))
@@ -412,7 +431,7 @@ const OCHRE=16,SCRIPT=17
 export function shopGrade(net,{position,color},tags){
   for(let i=0;i<position.count;i++){
     const tag=tags[4*i]
-    if(tag!==SIGN&&tag!==WOOD&&tag!==STEEL&&tag!==CANVAS)continue
+    if(tag!==SIGN&&tag!==WOOD&&tag!==STEEL&&tag!==CANVAS&&tag!==CHAIR)continue
     const floor=net.groundAt(position.getX(i),position.getZ(i))
     color.setW(i,T.MathUtils.clamp((position.getY(i)-floor+.5)/6,0,1))
   }
@@ -475,7 +494,7 @@ export function surveyCommerce(stage){
     })
   }
   stage.tableService=placeSettings(stage,tables)
-  return {parts,rectangles,atlas,contacts:tableContacts(tables),lettering,posters}
+  return {parts,rectangles,atlas,contacts:tableContacts(tables),lettering:m=>lettering(stage,m),posters}
 }
 
 function faceRole(name,key,colour,vertical,width,height,count,bottom){
@@ -619,12 +638,27 @@ export function markCommerce(survey,mesh,key,data,start,finish){
   }
 }
 
+// Single scattering through a woven sheet lit from the far side. The
+// diffuse lobe follows the irradiance on the hidden face; the narrower
+// forward lobe is direct light between the yarns, towards the sun.
+// boutique() is compiled from the same numbers. The sheen is weighted by
+// sky radiance downstream; sun is the ratio of the clear beam to that sky.
+export const duck={diffuse:.44,forward:.30,power:5,seam:.58,hem:.40,sun:1.9,
+  day:[1.02,.87,.62],low:[1.16,.72,.37]}
+export function canvasGlow(facing,towards,altitude,seam=0,hem=0){
+  const back=Math.max(0,-facing),beam=Math.max(0,towards)**duck.power
+  const up=T.MathUtils.smoothstep(altitude,-.02,.11)
+  return (duck.diffuse*back+duck.forward*beam*Math.min(1,back*4))*up*(1-duck.seam*seam)*(1-duck.hem*hem)
+}
+const triple=v=>`vec3f(${v.join(',')})`
+
 // One divergent material evaluation per pixel, with all derivative inputs
 // outside the branches. Columns hold albedo/metal, normal tilt/roughness,
 // reflected sky/coat, and cavity/cloth/rolling anisotropy.
 const shop=wgslFn(`
 fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
-            dye:vec3f,grain:vec3f,wet:f32,contact:f32,detail:f32,day:f32,above:f32)->mat4x4f {
+            dye:vec3f,grain:vec3f,wet:f32,contact:f32,detail:f32,day:f32,above:f32,
+            size:vec2f,sun:vec3f,low:f32,fair:f32)->mat4x4f {
   let tag=i32(round(panel.x*255.));
   let id=select(select(tag,${SIGN},tag==${OCHRE}),${TYPE},tag==${SCRIPT});
   if(id<${SIGN} || id>${SCRIPT}){return mat4x4f();}
@@ -670,6 +704,12 @@ fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
       metal=.047;
       ao*=1.-.24*foot*foot;
       coat=.23;
+      // Stiles and rails throw a soft line into the rebate below them.
+      if(valid>.5 && min(size.x,size.y)>.16){
+        let gap=min(q,1.-q)*size;
+        let blurred=max(.011,pixel*1.3);
+        ao*=1.-(.20*exp(-(1.-q.y)*size.y/blurred)+.11*exp(-gap.x/blurred))*near;
+      }
       // Hand polish at latch height, limited to narrow upright stiles.
       let stile=smoothstep(.15,.83,width.x/max(.0001,width.y));
       let hand=(1.-smoothstep(.028,.202,abs(above-1.047+.036*brush)))*stile*valid;
@@ -710,14 +750,63 @@ fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
         rgb*=mix(vec3f(1.),vec3f(1.32,1.03,.51),face);
         coat*=1.-.72*face*(1.-skim);
       }
+      // Planted bead 34 mm inside the perimeter of a fascia. Metric, so it
+      // has one section on every board, and filtered by the pixel footprint.
+      if(valid>.5 && size.y>.24 && size.x>.62){
+        let gap=min(q,1.-q)*size;
+        let run=min(gap.x,gap.y);
+        let reach=max(.0065,pixel*.9);
+        let depth=.0065/reach;
+        // Signed offsets. WGSL leaves pow() undefined below zero.
+        let crest=(run-.034)/reach;
+        let hollow=crest-1.7;
+        let bead=exp(-crest*crest);
+        let quirk=exp(-hollow*hollow);
+        let upper=select(0.,1.,q.y>.5 && gap.y<gap.x);
+        let lower=select(0.,1.,q.y<.5 && gap.y<gap.x);
+        // The cornice shades the head of the board. The bead catches the
+        // sky on its lower run and holds a dark quirk under the upper one.
+        let head=exp(-(1.-q.y)*size.y/.062);
+        ao*=1.-.27*head-(.25+.21*upper)*quirk*depth;
+        fill+=sqrt(dye)*bead*depth*(.055+.12*lower);
+        // Handling and ladders take the lacquer off the arrises first.
+        let worn=(1.-smoothstep(.002,.017+pixel,run))*smoothstep(-.05,.21,brush+.06*sin(23.*s+3.*p.y));
+        rgb=mix(rgb,mix(dye,vec3f(.40,.36,.30),.62),worn*.44*near);
+        // Chalking follows the rain down the face, breaking the satin.
+        let chalk=.5+.5*sin(3.1*s+1.7*sin(1.3*s)+.8*p.y);
+        rough+=.085*chalk*(1.-q.y*.5)+.11*worn;
+        coat*=1.-.34*chalk-.4*worn;
+        rgb*=1.+.045*(chalk-.5);
+      }
     }
-    if(letter){fill=sqrt(dye)*.13+dye*.19;}
+    if(letter){
+      let leaf=smoothstep(.42,.62,dye.g/max(.02,dye.r))*smoothstep(.24,.52,1.-dye.b/max(.02,dye.r));
+      fill=sqrt(dye)*.13+dye*(.19+.16*leaf);
+      metal+=.24*leaf;
+      rough+=.05*leaf*(.5+brush);
+    }
     if(tag==${SCRIPT}){
       // Warm satin return strongest on the upper strokes under the sconces.
       fill+=dye*vec3f(1.68,1.13,.77)*day*(.78+.38*detail);
     }
     if(id==${CHAIR}){
-      fill+=sqrt(dye)*(.055+.09*abs(2.*q.x-1.)*valid);
+      // Cane and bentwood are ochre; the enamelled frames are not. Woven
+      // rattan loses the varnish and shows a 13 mm over-and-under pitch.
+      let cane=smoothstep(.36,.58,dye.g/max(.02,dye.r));
+      let strand=vec2f(s,p.y)*483.3;
+      let plait=sin(strand.x)*sin(strand.y)*(1.-smoothstep(.0021,.0056,pixel))*cane;
+      tilt+=(u*cos(strand.x)*sin(strand.y)+v*sin(strand.x)*cos(strand.y))
+          *(.15*cane*(1.-smoothstep(.0021,.0056,pixel)));
+      rgb*=1.+.19*plait;
+      ao*=1.-.17*max(0.,-plait);
+      rough=mix(rough-.055,.63+.07*brush,cane);
+      metal=mix(.12,0.,cane);
+      coat=mix(.43,.07,cane);
+      fill+=sqrt(dye)*(.055+.09*abs(2.*q.x-1.)*valid)*mix(1.,.55,cane);
+      // Feet and stretchers close to the paving lose the sky.
+      let ground=1.-smoothstep(.0,.27,above);
+      ao*=1.-.46*ground*ground;
+      rgb*=1.-.24*ground*ground;
     }
     rgb*=1.-contact*.43;
     ao*=1.-contact*.56;
@@ -749,12 +838,16 @@ fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
     if(folded){
       let depth=bulk*(1.-smoothstep(.017,.061,pixel));
       tilt+=u*(sin(fold)*.12+.09*sin(fold*2.))*depth;
-      ao-=.37*depth*pow(.5-.5*cos(fold),2.);
+      ao-=.37*depth*pow(max(0.,.5-.5*cos(fold)),2.);
       rgb*=1.+.075*sin(fold+.45)*depth;
     }
     // The hanging skirt has a measured bottom. On unrectified canopy
     // gores use the break into the vertical valance to catch street dust.
     let vertical=1.-smoothstep(.15,.87,abs(n.y));
+    // Light the camera side of the sheet, whichever way it was wound.
+    let side=select(-1.,1.,dot(n,eye)>=0.);
+    let under=smoothstep(.04,.5,-n.y*side);
+    var seam=0.;
     var hem=select(vertical*(1.-smoothstep(2.24,2.77,above)),
         1.-smoothstep(.016,.23,q.y),folded || panel.w>0.);
     if(canopy){
@@ -770,12 +863,26 @@ fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
       let foldShade=(.5+.5*cos(phase))*tension;
       let pull=sin(phase*2.+span*2.7)*tension*span;
       let across=u/max(.18,length(u));
-      tilt+=across*(sin(phase)*.071*tension+.024*pull);
+      // Each gore bellies between its ribs. The slope is odd about both.
+      tilt+=across*(sin(phase)*.19*tension+.024*pull);
       let crown=1.-smoothstep(.17,.81,span);
       hem=smoothstep(.81,1.,span)*(.84+.16*brush);
       rgb*=vec3f(1.)+vec3f(.083,.059,.028)*crown;
       rgb*=1.-.16*stitch-.083*foldShade+.026*pull;
-      ao-=.085*stitch;
+      // A broad soft shade beside the taped seam, and the double cloth of
+      // the scalloped valance, four lobes to the gore.
+      let beside=rib/(.045+footprint);
+      let tuck=exp(-beside*beside)*tension;
+      let scallop=.956+.006*abs(cos(phase*2.));
+      let soft=.007+.6*footprint;
+      let valance=smoothstep(scallop-soft,scallop+soft,span);
+      let offset=(span-scallop)/soft;
+      let line=exp(-offset*offset)*(.007/soft);
+      ao-=.085*stitch+.10*tuck+.07*line+.05*valance;
+      // Doubled cloth is denser in the direct beam as well.
+      rgb*=1.-.105*tuck-.075*line-.045*valance;
+      seam=clamp(tuck*.7+stitch*.5,0.,1.);
+      hem=max(hem*.6,valance*.8);
     }
     let gather=sin(31.*s+1.9*p.y+.41*sin(11.*s))*near*vertical;
     rgb*=1.+.046*gather;
@@ -790,6 +897,26 @@ fn boutique(p:vec3f,n:vec3f,eye:vec3f,panel:vec4f,width:vec2f,pixel:f32,
     metal=0.;
     cloth=1.;
     fill=vec3f(1.,.79,.54)*sqrt(dye)*(.07+.22*rim*rim*rim)*ao;
+    if(!folded){
+      // Under the cloth the sky is gone; what remains arrives through it.
+      ao*=1.-.24*under;
+      let facing=dot(n,sun)*side;
+      let back=max(0.,-facing);
+      let beam=pow(max(0.,-dot(eye,sun)),${duck.power.toFixed(1)});
+      let glow=(${duck.diffuse}*back+${duck.forward}*beam*min(1.,back*4.))*smoothstep(-.02,.11,sun.y)
+          *(1.-${duck.seam}*seam)*(1.-${duck.hem}*clamp(hem,0.,1.))*(1.+.05*(yarn.x+yarn.y)+.12*brush);
+      let warm=mix(${triple(duck.day)},${triple(duck.low)},low);
+      fill+=dye*warm*max(0.,glow)*fair*${duck.sun};
+      // The lit face takes the low sun as a warm bloom across the weave.
+      fill+=dye*warm*(.17*low*fair*max(0.,facing)*(1.-.6*seam));
+      // The shared dusk linen tint is made for thick ecru. Acrylic keeps
+      // more of its own pigment, so the ivory does not turn to khaki.
+      cloth=1.-.17*low;
+      // At dusk the lit terrace and pale paving return through the sheet
+      // from below, strongest near the open rim and masked by each seam.
+      let spill=.095+.12*smoothstep(.25,.95,hem)+.05*under;
+      fill+=dye*warm*(spill*low*(1.-.55*seam));
+    }
   }else if(id==${TABLE}){
     let roundTop=detail>.5;
     let d=q-.5;
@@ -851,9 +978,14 @@ function contactInk({rectangles,atlas,contacts},panel){
 
 export function commercialFinish(stage,survey,panel,rgb,grain,finish){
   const n=normalWorldGeometry
-  const shopLayers=shop(world,n,eye,panel,fwidth(panel.yz),fwidth(world).length().mul(.58),
+  const {sunDir,dusk,night,overcast}=stage.optics
+  // Ratio of two linear fields on a planar board: its size in metres.
+  const run=fwidth(panel.yz)
+  const size=fwidth(vec2(world.x.mul(n.z).sub(world.z.mul(n.x)),world.y)).div(run.max(.00001))
+  const clear=overcast.oneMinus().mul(night.oneMinus())
+  const shopLayers=shop(world,n,eye,panel,run,fwidth(world).length().mul(.58),
     rgb,grain,stage.optics.wetness,finish?float(0):contactInk(survey,panel),attribute('siteFinish','vec2').y,
-    stage.optics.night.oneMinus(),attribute('color','vec4').a.mul(6).sub(.5))
+    night.oneMinus(),attribute('color','vec4').a.mul(6).sub(.5),size,sunDir,dusk.mul(clear),clear)
   const {layers,civic,optical}=finish?finish(stage,panel,rgb,shopLayers):
     {layers:shopLayers.toVar(),civic:float(0),optical:float(0)}
   const [base,micro,sky,light]=[layers[0],layers[1],layers[2],layers[3]]
