@@ -5,8 +5,9 @@ import {Fn,If,uniform,wgslFn,workgroupArray,workgroupBarrier,invocationLocalInde
   exp2,log2,rtt,uv,screenSize} from 'three/tsl'
 
 // RGB carries scattered light, alpha carries log2 scene luminance. Extract
-// energy BEFORE the first box filter, so a subpixel glint survives but
-// neither white paint nor the atmosphere's 1.09 shoulder can seed glare.
+// energy BEFORE the first box filter, so a subpixel glint survives. White
+// paint and the body of a cloud stay below the daylight threshold. Only
+// its sunward crests, the aureole and true specular glints seed glare.
 const negative=wgslFn(`
 fn negative(p: vec2i, extent: vec2f, night: f32, hdr: texture_2d<f32>,
             dst: texture_storage_2d<rgba16float, write>) -> void {
@@ -17,11 +18,12 @@ fn negative(p: vec2i, extent: vec2f, night: f32, hdr: texture_2d<f32>,
     let c = clamp(textureLoad(hdr,q,0).rgb,vec3f(0),vec3f(64));
     let y = dot(c,vec3f(.2126,.7152,.0722));
     // At night a hot tungsten filament can saturate the red photosites
-    // first. Keep the 1.35 threshold on linear sensor energy in either case.
+    // first. Threshold linear sensor energy in either case.
+    let onset = mix(1.7,1.35,night);
     let energy = max(y,night*.92*c.r*smoothstep(.72,1.14,y));
-    let excess = max(energy-1.35,0.);
+    let excess = max(energy-onset,0.);
     let scatter = excess * smoothstep(0.,mix(1.58,.53,night),excess) / (1.+excess*.10);
-    sum += vec4f(c * (scatter/max(1.35,energy)),log2(max(.001,y)));
+    sum += vec4f(c * (scatter/max(onset,energy)),log2(max(.001,y)));
   }
   textureStore(dst,p,sum*.0625);
 }`)
@@ -56,9 +58,9 @@ fn meter(lane: u32, extent: vec2f, source: texture_2d<f32>) -> vec2f {
 
 const adapt=wgslFn(`
 fn adapt(moments: vec2f, history: f32, dt: f32, night: f32, dusk: f32, cover: f32) -> f32 {
-  let grey = mix(.119-.033*dusk-.021*cover,.023,night);
+  let grey = mix(.084+.002*dusk+.014*cover,.023,night);
   let error = log2(grey)-moments.x/max(.0001,moments.y);
-  let limit = mix(.43-.16*cover,.105,night);
+  let limit = mix(.36-.09*cover,.105,night);
   // Quantize the target, never the integrator. A few half-float roundoff
   // differences in moving glass cannot perturb the whole display ramp.
   let targetEV = limit*tanh(error*.69)*smoothstep(0.,1.,moments.y);
@@ -151,7 +153,7 @@ fn cameraPrint(p: vec2i, extent: vec2f, night: f32, line: texture_2d<f32>, star:
   }
   let field = textureLoad(base,p,0);
   let rays = textureLoad(star,p,0).rgb*.21 + streak*.041;
-  let glow = field.rgb*vec3f(.078,.071,.061) + rays*(1.-night*.71);
+  let glow = field.rgb*mix(vec3f(.112,.1,.083),vec3f(.078,.071,.061),night) + rays*(1.-night*.71);
   textureStore(dst,p,vec4f(glow,field.a));
 }`)
 
@@ -159,6 +161,20 @@ fn cameraPrint(p: vec2i, extent: vec2f, night: f32, line: texture_2d<f32>, star:
 // then reproduces a neutral ramp without the convex bias of linear RGB
 // outputs on an exponentially spaced lattice. Black has its own vertex.
 const span=Math.log2(1+64*32)
+
+// The print. A straight section steeper than the negative, a long toe that
+// settles on the base fog, and extra density range above diffuse white so
+// ACES receives enough energy to leave paper white on a cloud rim. This is
+// the only highlight rolloff in the chain. Linear in, linear out.
+export const GREY=.23
+export function filmCurve(y){
+  const stops=Math.log2(Math.max(y,1e-6)/GREY)
+  const white=Math.max(0,Math.min((stops-.9)/1.75,1))
+  const push=stops<0?-.62*(1-Math.exp(.34*stops)):
+    Math.min(.19*stops,.6)+.95*white*white*(3-2*white)
+  const dense=y*2**push
+  return dense+.008*Math.exp(-dense/.012)
+}
 function stock(){
   const data=new Uint16Array(32**3*4)
   const axis=Array.from({length:32},(_,i)=>(2**(span*i/31)-1)/64)
@@ -178,17 +194,20 @@ function stock(){
     const red=r+leaf*.062*g+sky*.014*b
     const green=g*(1-.038*leaf+.032*sky-.016*enamel)
     const blue=b*(1-.125*sky+.044*enamel)+leaf*.025*g
-    const grey=.2126*red+.7152*green+.0722*blue
+    const negative=.2126*red+.7152*green+.0722*blue
+    const grey=filmCurve(negative)
+    const print=grey/Math.max(negative,.0001)
     // AgX-inspired inset and outset around the neutral axis. Fade the
     // outset with exposure, avoiding independent channel shoulders that
     // turn amber into lemon or erase the hue of saturated tail lights.
     const inset=x=>grey+(x-grey)*.78
-    const shoulder=ramp((Math.log2(inset(peak)*.34+grey*.66+.01)+1.2)/4.6)
+    const shoulder=ramp((Math.log2(inset(peak*print)*.34+grey*.66+.01)+1.2)/4.6)
     const chroma=1-.044*sky-.118*leaf
     // Warm stone and cloud rims keep their hue well into the shoulder.
     // Only the last stops, where every dye layer is dense, go to white.
-    const outset=chroma*(1-.36*shoulder-.17*shoulder*shoulder)/.78
-    const channel=x=>encode(grey+(inset(x)-grey)*outset)
+    const paper=ramp((Math.log2(grey+.01)-.2)/2.4)
+    const outset=chroma*(1-.36*shoulder-.17*shoulder*shoulder)*(1-.62*paper)/.78
+    const channel=x=>encode(grey+(inset(x*print)-grey)*outset)
     data[i++]=channel(red);data[i++]=channel(green);data[i++]=channel(blue);data[i++]=0
   }
   const lut=new Data3DTexture(data,32,32,32)
@@ -210,16 +229,21 @@ fn expose(rgb: vec3f, field: vec4f, ev: f32, night: f32, dusk: f32, cover: f32,
   let base = l+diff*exp2(-.64*diff*diff);
   let sky = smoothstep(820.,1850.,z);
   let anchor = smoothstep(-8.1,-5.45,l);
-  // Under a clear sun, hold cast shadows near their metered zone and
-  // lift only the deepest tones. Low sun and night keep a longer toe.
-  let lift = mix(.25,.4,max(dusk,night));
+  // Under a clear sun, let cast shadows fall where the light leaves them
+  // and open only the deepest tones. Low sun and night keep a longer toe.
+  let lift = mix(.12,.34,max(dusk,night));
   let shadow = (lift*(1.-smoothstep(-5.3,-2.36,base))+.1*(1.-smoothstep(-6.6,-4.7,base)))*anchor;
   let bright = smoothstep(-1.96,.14,base);
-  let shoulder = .57*bright*(1.-smoothstep(.7,3.8,l));
+  // Print the open shade of a sunlit street down a third of a stop. The
+  // window closes before the deep tones, so it can never crush the toe.
+  let fall = .32*smoothstep(-4.3,-3.,base)*(1.-smoothstep(-2.3,-1.,base))*(1.-dusk);
+  let shoulder = mix(.27,.42,dusk)*bright*(1.-smoothstep(.7,3.8,l));
   // Return stone courses and cloud billows lost to the base shoulder.
   let textureEV = clamp(.39*bright*(l-base),-.42,.3);
-  let local = (shadow-shoulder+textureEV)*(1.-sky)*(1.-night*.91)*(1.-cover*.72);
-  let global = ev*anchor*(1.-sky*.73)*(1.-.77*bright);
+  let local = (shadow-shoulder-fall+textureEV)*(1.-sky)*(1.-night*.91)*(1.-cover*.72);
+  // Hold the evening sky back like a graduated filter, so its cobalt
+  // stays on the straight part of the print above the warm horizon.
+  let global = ev*anchor*(1.-sky*.73)*(1.-.77*bright)-.55*sky*dusk*(1.-cover);
   let detail = smoothstep(32.,228.,z)*(1.-sky);
   let sat = min(look.x-detail*.25,y/max(y-min(min(rgb.r,rgb.g),rgb.b),.00001));
   let chroma = mix(vec3f(y),rgb,sat);

@@ -155,12 +155,15 @@ function phase(mu,g){
   return float(1-g*g).div(d.mul(d.sqrt()))
 }
 
-// A hue-preserving shoulder for atmospheric scatter, including the aureole.
-// Only the astronomical disc itself is allowed into the scene bloom pass.
+// A hue-preserving bound for atmospheric scatter, including the aureole.
+// Leave more than two stops above a lit wall for cloud crests and the halo.
+// The camera's film stock owns the visible rolloff, this only stops the
+// forward lobe from growing without limit. Slope is one at the knee.
+export const SKY_KNEE=.9,SKY_PEAK=4.2
 function shoulder(rgb){
   const peak=rgb.r.max(rgb.g).max(rgb.b).max(.001)
-  const excess=peak.sub(.72).max(0)
-  const mapped=peak.min(.72).add(excess.mul(.37).div(excess.add(.37)))
+  const excess=peak.sub(SKY_KNEE).max(0),room=SKY_PEAK-SKY_KNEE
+  const mapped=peak.min(SKY_KNEE).add(excess.mul(room).div(excess.add(room)))
   return rgb.mul(mapped.div(peak))
 }
 
@@ -196,26 +199,32 @@ export function physicalSky(atmosphere,d,read,columns,visibility,radiance,sunCol
   const upper=smoothstep(.036,.443,d.y)
   // The diffusion LUT already integrates molecular Rayleigh, aerosol
   // Mie and ground return. Keep the low horizon joined to valley air.
-  const vault=mix(vec3(.49,.77,.977),vec3(.158,.462,.632),dusk)
+  const vault=mix(vec3(.72,.87,1),vec3(.15,.4,.7),dusk)
   const sunset=mix(vec3(1),vec3(1.05,.94,.52),dusk.mul(forward).mul(upper.oneMinus()))
   const clear=radiance.mul(mix(sunset,vault,upper))
   const beam=smoothstep(-.052,.105,sun.y)
   const ice=local.a.mul(visibility).mul(.46).mul(smoothstep(-.089,.115,sun.y))
   const iceColor=mix(vec3(.95,1,1.08),vec3(1.21,.748,.382),dusk)
-  const aureole=forward.mul(.145).add(cosine.pow(140).mul(.32)).add(cosine.pow(1209).mul(1.1))
-  const sky=mix(clear,iceColor,ice).add(sunColor.mul(aureole).mul(light.x))
-  const a=columns.r,base=a.sub(local.g).max(0)
+  const aureole=forward.mul(.2).add(cosine.pow(24).mul(.16)).add(cosine.pow(140).mul(.62)).add(cosine.pow(1209).mul(2.3))
+  // Low sun already reddens the vault. Keep the wide skirt narrow there.
+  const sky=mix(clear,iceColor,ice).add(sunColor.mul(aureole).mul(light.x).mul(dusk.mul(-.42).add(1)))
+  // Thin vapour clears before the dense core, so a billow frays into the
+  // blue. All premultiplied light below carries the same thinning.
+  const fray=columns.r.mul(.42).add(.58)
+  const a=columns.r.mul(fray).toVar(),base=columns.r.sub(local.g).max(0).mul(fray)
   const baked=mix(columns.g,columns.b,dusk)
   // Long paths in the bake give broad shadow masses. The short live
   // march picks out the rolls facing the current sun within those masses.
-  const energy=local.r.mul(.82).add(baked.mul(.18))
-  const scatter=energy.pow(1.48).mul(1.37).mul(forward.mul(1.26).add(.89))
-  const ambient=mix(vec3(.137,.217,.353),vec3(.136,.135,.198),dusk)
-  const ground=mix(vec3(.113,.088,.061),vec3(.204,.112,.049),dusk)
-  const fill=ambient.mul(a.mul(.56).add(local.g.mul(.95))).add(ground.mul(base))
+  const energy=local.r.mul(.86).add(baked.mul(.14))
+  // Separate the crests from the body. Droplets scatter strongly forward,
+  // so the same crest is several times brighter on the sunward side.
+  const scatter=energy.pow(dusk.mul(-.4).add(2.1)).mul(dusk.mul(-.9).add(2.8)).mul(forward.mul(2.3).add(.86)).mul(fray)
+  const ambient=mix(vec3(.225,.272,.345),vec3(.136,.135,.198),dusk)
+  const ground=mix(vec3(.082,.078,.07),vec3(.204,.112,.049),dusk)
+  const fill=ambient.mul(a.mul(.56).add(local.g.mul(fray).mul(.95))).add(ground.mul(base))
   const amber=mix(vec3(1.23,1.19,1.078),vec3(1.74,.93,.281),dusk)
     .mul(mix(vec3(1),vec3(1,.51,.38),light.z))
-  const rim=a.mul(a.oneMinus()).mul(forward.mul(dusk.mul(.72).add(1.67)).add(dusk.mul(.38)))
+  const rim=a.mul(a.oneMinus()).mul(forward.mul(dusk.mul(-.6).add(4.6)).add(dusk.mul(.18)).add(.2))
   // The evening beam has already lost its blue on the way to the cloud.
   const silver=mix(amber,mix(vec3(1.36,1.18,.859),vec3(1.58,1.02,.473),dusk),forward.mul(.72))
   const lit=fill.mul(air.y).add(amber.mul(scatter).add(silver.mul(rim)).mul(beam))
