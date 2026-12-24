@@ -166,13 +166,21 @@ function collectConfiguredOutDirs(rootDir,buildCfg){
   if(ro){
     const list=Array.isArray(ro)?ro:[ro]
     for(const item of list){
-      if(item?.dir)dirs.add(resolve(rootDir,item.dir))
-      else if(item?.file)dirs.add(dirname(resolve(rootDir,item.file)))
+      // Rollup resolves relative output.dir/output.file against process.cwd(), not projectRoot.
+      if(item?.dir)dirs.add(resolve(item.dir))
+      else if(item?.file)dirs.add(dirname(resolve(item.file)))
       else dirs.add(baseOut)
     }
   }
   if(!dirs.size)dirs.add(baseOut)
   return [...dirs]
+}
+function normalizeRollupOutputDirs(buildCfg){
+  const ro=buildCfg?.rollupOptions?.output
+  if(!ro)return
+  for(const item of Array.isArray(ro)?ro:[ro]){
+    if(item?.dir)item.dir=resolve(item.dir)
+  }
 }
 function assertSafeOutDir(rootDir,outDir,pubDir,cacheDir){
   if(!rootDir)throw Error('Cannot validate outDir without project root: '+outDir)
@@ -239,10 +247,10 @@ function isAuthorizedOutDir(rootDir,outDir,outReal,pubDir,cacheDir,userEmpty){
   const expectedReal=resolve(rootReal,relative(rootDir,outDir))
   return normFsPath(outReal)===normFsPath(expectedReal)
 }
-function validateExistingOutDir(outDir,pubDir,sourceDir,checkWholeTree){
+function validateExistingOutDir(outDir,pubDir,sourceDir){
   if(!existsSync(outDir))return
   const outReal=realpathSync(outDir)
-  if(checkWholeTree)assertNoEscapingSymlinksInTree(outReal)
+  assertNoEscapingSymlinksInTree(outReal)
   assertPathNotEscapingSymlink(outDir,outReal,join(resolve(outDir,'assets'),'maps'))
   assertPathNotEscapingSymlink(outDir,outReal,resolve(outDir,'map'))
   if(pubDir&&existsSync(pubDir)){
@@ -631,7 +639,7 @@ export function landmarkDelivery(options={}){
     const cacheDir=resolveCacheDir(options.cacheDir)
     for(const outDir of dirs){
       assertSafeOutDir(projectRoot,outDir,publicRoot,cacheDir)
-      validateExistingOutDir(outDir,publicRoot,source,userEmptyOutDir!==false)
+      validateExistingOutDir(outDir,publicRoot,source)
     }
   }
   return {
@@ -691,6 +699,7 @@ export function landmarkDelivery(options={}){
       if(isBuild&&projectRoot){
         resolvedOutDirs=collectConfiguredOutDirs(projectRoot,config.build)
         validateConfiguredOutDirs(resolvedOutDirs)
+        normalizeRollupOutputDirs(config.build)
       }
     },
     buildStart(){
@@ -737,7 +746,7 @@ export function landmarkDelivery(options={}){
       mkdirSync(outDir,{recursive:true})
       const outReal=realpathSync(outDir)
       const authorizedOutDir=isAuthorizedOutDir(projectRoot,outDir,outReal,publicRoot,cacheDir,userEmptyOutDir)
-      if(authorizedOutDir)assertNoEscapingSymlinksInTree(outReal)
+      assertNoEscapingSymlinksInTree(outReal)
       const outManifestPath=cacheDir&&authorizedOutDir?join(cacheDir,'outdirs',sha256(outReal)+'.json'):null
       const prevManifest=outManifestPath?loadManifest(outManifestPath):null
       const nextManifest={}

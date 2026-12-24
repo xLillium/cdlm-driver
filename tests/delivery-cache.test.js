@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {existsSync,lstatSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,renameSync,rmSync,symlinkSync,unlinkSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {dirname,join,relative,resolve} from 'node:path'
+import {dirname,isAbsolute,join,relative,resolve} from 'node:path'
 import {gunzipSync,gzipSync} from 'node:zlib'
 import {build as viteBuild} from 'vite'
 import {CODEC_FILES,deliveryCodecKey,landmarkDelivery} from '../pipeline/landmarks.mjs'
@@ -534,6 +534,85 @@ test('Vite build lifecycle rejects unsafe outDirs, escaping links, and internal 
   await runVite({outDir:'dist-ok'})
   assert.ok(existsSync(join(root,'dist-ok','index.html')))
   assert.deepEqual(readFileSync(join(root,'dist-ok','textures','sample.webp')),Buffer.from('fake-webp'))
+})
+
+test('Vite build with emptyOutDir:false rejects escaping file symlink (dist/index.html -> src/keep.js) before Rollup writes',async t=>{
+  const baseTmp=mkdtempSync(join(tmpdir(),'langeais-empty-false-sym-'))
+  const root=join(baseTmp,'project')
+  const cache=mkdtempSync(join(tmpdir(),'langeais-empty-false-cache-'))
+  t.after(()=>{
+    rmSync(baseTmp,{recursive:true,force:true})
+    rmSync(cache,{recursive:true,force:true})
+  })
+  makeFixture(root)
+  writeFileSync(join(root,'index.html'),'<!doctype html><script type="module" src="/src/main.js"></script>\n')
+  writeFileSync(join(root,'src','main.js'),'console.log("ok")\n')
+  const keepFile=join(root,'src','keep.js')
+  const keepContent='export const keep = "untouched"\n'
+  writeFileSync(keepFile,keepContent)
+
+  const outDir=join(root,'dist-no-empty-escape')
+  mkdirSync(outDir,{recursive:true})
+  symlinkSync(keepFile,join(outDir,'index.html'),'file')
+
+  await assert.rejects(
+    ()=>viteBuild({
+      root,
+      configFile:false,
+      logLevel:'silent',
+      plugins:[landmarkDelivery({cacheDir:cache,racyWindowMs:0})],
+      build:{outDir:'dist-no-empty-escape',emptyOutDir:false},
+    }),
+    /escaping symlink or junction/i
+  )
+  assert.equal(readFileSync(keepFile,'utf8'),keepContent,'src/keep.js must remain untouched')
+  assert.ok(!existsSync(join(outDir,'assets')),'Rollup must not write bundle assets after rejection')
+})
+
+test('relative rollupOptions.output.dir resolves consistently with Rollup when cwd !== projectRoot',async t=>{
+  const baseTmp=mkdtempSync(join(tmpdir(),'langeais-rollup-rel-dir-'))
+  const root=join(baseTmp,'project')
+  const cache=mkdtempSync(join(tmpdir(),'langeais-rollup-rel-cache-'))
+  t.after(()=>{
+    rmSync(baseTmp,{recursive:true,force:true})
+    rmSync(cache,{recursive:true,force:true})
+  })
+  makeFixture(root)
+  writeFileSync(join(root,'index.html'),'<!doctype html><script type="module" src="/src/main.js"></script>\n')
+  writeFileSync(join(root,'src','main.js'),'console.log("ok")\n')
+
+  assert.notEqual(resolve(process.cwd()),resolve(root),'test requires cwd !== projectRoot')
+
+  // A relative output.dir that Rollup would resolve into process.cwd() (outside projectRoot) MUST be rejected before writing.
+  const outsideRelName='dist-rollup-cwd-escape-probe'
+  const outsideResolved=resolve(outsideRelName)
+  t.after(()=>rmSync(outsideResolved,{recursive:true,force:true}))
+  await assert.rejects(
+    ()=>viteBuild({
+      root,
+      configFile:false,
+      logLevel:'silent',
+      plugins:[landmarkDelivery({cacheDir:cache,racyWindowMs:0})],
+      build:{rollupOptions:{output:{dir:outsideRelName}}},
+    }),
+    /outside project root/i
+  )
+  assert.ok(!existsSync(outsideResolved),'unsafe cwd-relative output.dir must not be created')
+
+  // A relative output.dir resolving from process.cwd() into a safe directory inside projectRoot must succeed and write to that exact path.
+  const safeTarget=join(root,'dist-rollup-rel-ok')
+  const relToSafe=relative(process.cwd(),safeTarget)
+  if(!isAbsolute(relToSafe)){
+    await viteBuild({
+      root,
+      configFile:false,
+      logLevel:'silent',
+      plugins:[landmarkDelivery({cacheDir:cache,racyWindowMs:0})],
+      build:{rollupOptions:{output:{dir:relToSafe}}},
+    })
+    assert.ok(existsSync(join(safeTarget,'index.html')),'Rollup output must land at the validated cwd-resolved path')
+    assert.deepEqual(readFileSync(join(safeTarget,'textures','sample.webp')),Buffer.from('fake-webp'))
+  }
 })
 
 test('concurrent raw GLB mutation during writeBundle never emits mismatched raw vs gz or poisons manifest/cache',async t=>{
