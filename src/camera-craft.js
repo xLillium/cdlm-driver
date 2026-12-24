@@ -184,7 +184,8 @@ export function filmCurve(y){
 export function stock(){
   const data=new Uint16Array(32**3*4)
   const axis=Array.from({length:32},(_,i)=>(2**(span*i/31)-1)/64)
-  const encode=x=>DataUtils.toHalfFloat(Math.log2(1+64*Math.max(x,0)))
+  const code=x=>Math.log2(1+64*Math.max(x,0))
+  const encode=x=>DataUtils.toHalfFloat(code(x))
   const ramp=x=>{
     const t=Math.max(0,Math.min(x,1))
     return t*t*(3-2*t)
@@ -218,7 +219,10 @@ export function stock(){
     const paper=ramp((Math.log2(grey+.01)-.2)/2.4)
     const outset=chroma*(1-.36*shoulder-.17*shoulder*shoulder)*(1-.62*paper)/.78
     const channel=x=>encode(grey+(inset(x)-grey)*outset*dye)
-    data[i++]=channel(red);data[i++]=channel(green);data[i++]=channel(blue);data[i++]=0
+    data[i++]=channel(red);data[i++]=channel(green);data[i++]=channel(blue)
+    // Alpha holds the base fog alone, in the same log domain. Taking it out
+    // after dark restores the neutral, monotone ramp of the dense print.
+    data[i++]=DataUtils.toHalfFloat(code(grey)-code(dense))
   }
   const lut=new Data3DTexture(data,32,32,32)
   lut.name='Touraine 35 mm'
@@ -271,8 +275,17 @@ fn expose(rgb: vec3f, field: vec4f, ev: f32, night: f32, dusk: f32, cover: f32,
   // rose is beam light, so take the excess from blue and leave apricot.
   let rose = violet*mix(vec3f(-.46,.39,0.),vec3f(.24,.13,-.78),sky);
   let balance = (rose+vec3f(-.14*blue,.081*gold+.085*blue,-.032*gold))*dusk;
+  // Pale stone in open shade answers to the sky, not to the lit street it
+  // faces. Take back the yellow of that bounce in the middle tones only.
+  // Timber, brick and leather are too saturated to be stone, and asphalt
+  // is too dark, so both keep the light they have.
+  let yellow = (chroma.r-chroma.b)/max(chroma.r,.001);
+  let stone = smoothstep(.02,.2,yellow)*(1.-smoothstep(.62,.88,yellow));
+  let shaded = smoothstep(-4.5,-3.3,base)*(1.-smoothstep(-2.,-1.,base));
+  let open = stone*shaded*(1.-dusk)*(1.-night)*(1.-cover)*(1.-sky);
+  let skylit = mix(vec3f(1.),vec3f(.86,1.01,1.32),open);
   let cos2 = 1./(1.+.068*dot(ray,ray));
-  let light = (chroma+balance)*wb*exp2(global+local) + field.rgb;
+  let light = (chroma+balance)*wb*skylit*exp2(global+local) + field.rgb;
   return clamp(light*(look.y*cos2*cos2),vec3f(0),vec3f(32));
 }`)
 
@@ -446,7 +459,9 @@ export class CameraCraft {
     const linear=expose(sample.rgb,field,this.ev,night,dusk,overcast,sample.a,shade,key,look,ray)
     const coord=log2(linear.mul(64).add(1)).mul(31/span).add(.5).div(32)
     const film=texture3DLevel(this.lut,coord,0)
-    return vec4(exp2(film.rgb).sub(1).div(64),sample.a)
+    // A night street needs its blacks. Fade the fog, never the dyes.
+    const dense=film.rgb.sub(film.a.mul(night)).max(0)
+    return vec4(exp2(dense).sub(1).div(64),sample.a)
   }
   finish(display){
     const pre=rtt(display,null,null,{depthBuffer:false})

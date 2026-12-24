@@ -9,8 +9,8 @@ const cues={
   overhead:[[.56,.74,1.02],[.57,.686,1.052],[.27,.45,1.07],[.334,.54,1],[.598,.81,1.014]],
   underfoot:[[.52,.409,.324],[.664,.431,.322],[.42,.34,.47],[.289,.344,.431],[.503,.49,.489]],
   vault:[[.445,.59,.944],[.615,.661,.978],[.48,.65,1.118],[.54,.675,1],[.725,.834,.99]],
-  // The dome already colours the shade. The lens only records a trace more.
-  shade:[[.925,.982,1.058],[.86,.965,1.13],[.776,.92,1.206],[.94,.991,1.062],[.88,.985,1.055]],
+  // Skylit stone must never record warmer than the same stone in the sun.
+  shade:[[.83,.965,1.11],[.82,.955,1.145],[.776,.92,1.206],[.94,.991,1.062],[.88,.985,1.055]],
   key:[[1.152,1.012,.852],[1.142,1.003,.862],[1.119,1,.954],[1.03,1.007,.99],[1.046,1.024,.973]],
   asphalt:[[.0081,.011,.0149],[.0144,.0124,.0149],[.0042,.0061,.0093],[.0005,.0011,.0019],[.007,.009,.011]],
   shoulder:[[.177,.327,.402],[.363,.309,.338],[.187,.243,.39],[.118,.154,.257],[.173,.291,.331]],
@@ -56,7 +56,9 @@ export class ColourScript {
     this.shoulder.multiplyScalar(.91-.211*cover-.519*hour)
     this.saturation=1.144-.054*warm-.084*cover-.025*hour
     // Expose for the sunlit stone. The open shade falls more than two stops.
-    this.exposure=1.046+.27*high+.081*dusk+.682*hour+.025*cover
+    // After dark, print up for the lamps. The film has no base fog there, so
+    // unlit asphalt stays black.
+    this.exposure=1.046+.27*high+.081*dusk+.682*hour+.45*night+.025*cover
     return this
   }
   apply(sun,hemisphere,gain){

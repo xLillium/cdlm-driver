@@ -74,10 +74,10 @@ function drops(data,water,flow,cycle,wet){
       const w=w6.div(w6.x.add(w6.y).add(w6.z).max(.001))
       // Mip-filter the premultiplied nucleation order with the covered
       // area. Sub-pixel droplets gradually merge into the continuous film.
-      const sample=(map,coord,x,y,offset,scale)=>{
+      const sample=(map,coord,x,y,offset,scale,load=wet)=>{
         const value=texture(map,coord.div(scale).add(offset)).grad(x.div(scale),y.div(scale))
         const birth=value.a.div(value.b.max(.004)).mul(.77)
-        let amount=smoothstep(birth,birth.add(.245),wet)
+        let amount=smoothstep(birth,birth.add(.245),load)
         if(map===caps){
           // A pinned drop thins slowly and refills quickly on impact.
           // Vary the time across tiles. Only resolved caps need animation.
@@ -104,14 +104,16 @@ function drops(data,water,flow,cycle,wet){
       })
       // From the road the millimetre beads fuse into a sheen. Coalesced
       // drops and the heavier rivulets stay legible at chase distance.
-      const broad=spacing*3.3,long=stride*2.1
-      top.addAssign(sample(caps,q.xz,dx.xz,dy.xz,.19,broad).mul(w.y).mul(.92))
-      side.addAssign(sample(caps,q.xy,dx.xy,dy.xy,.53,broad).mul(w.z).mul(.62))
-      end.addAssign(sample(caps,q.zy,dx.zy,dy.zy,.87,broad).mul(w.x).mul(.62))
+      // Only the first sites to nucleate grow this large, fewer still on the
+      // flanks, where the weight of a drop soon draws it into a run.
+      const broad=spacing*1.7,long=stride*2.1
+      top.addAssign(sample(caps,q.xz,dx.xz,dy.xz,.19,broad,wet.mul(.62)).mul(w.y).mul(.72))
+      side.addAssign(sample(caps,q.xy,dx.xy,dy.xy,.53,broad,wet.mul(.5)).mul(w.z).mul(.45))
+      end.addAssign(sample(caps,q.zy,dx.zy,dy.zy,.87,broad,wet.mul(.5)).mul(w.x).mul(.45))
       // Whole tiles per cycle, or the wrapped phase would make them jump.
       const drip=water.y
-      side.addAssign(sample(tracks,q.xy,dx.xy,dy.xy,vec2(.17,drip),long).mul(w.z).mul(flow.mul(.7).add(.6)))
-      end.addAssign(sample(tracks,q.zy,dx.zy,dy.zy,vec2(.43,drip),long).mul(w.x).mul(flow.mul(.7).add(.6)))
+      side.addAssign(sample(tracks,q.xy,dx.xy,dy.xy,vec2(.17,drip),long).mul(w.z).mul(flow.mul(.7).add(1.1)))
+      end.addAssign(sample(tracks,q.zy,dx.zy,dy.zy,vec2(.43,drip),long).mul(w.x).mul(flow.mul(.7).add(1.1)))
       const slope=vec3(top.x.add(side.x),side.y.add(end.y),top.y.add(end.x))
       const area=top.z.add(side.z).add(end.z).min(1)
       result.assign(vec4(slope,area))
@@ -123,12 +125,14 @@ function drops(data,water,flow,cycle,wet){
 // A drop is a small lens. Its upper meniscus gathers the sky, while the
 // opposite wall turns away to the dark ground. Return that pair relative
 // to the panel, in the car's frame, so that it survives a pixel footprint.
+// The clear coat already reflects the vault, so add only the lens's share.
+export const BEAD_LIGHT=.3
 function beadLight(field,sky){
   const eye=transpose(mat3(highpModelViewMatrix)).mul(positionViewDirection)
   const tilt=dot(field.xyz,vec3(.42,1,.42).sub(eye.mul(vec3(.72,0,.72))))
   const crown=smoothstep(.10,.62,tilt).mul(field.w)
   const hollow=smoothstep(.06,.55,tilt.negate()).mul(field.w)
-  return {add:sky.mul(crown),keep:hollow.mul(.46).oneMinus()}
+  return {add:sky.mul(crown).mul(BEAD_LIGHT),keep:hollow.mul(.46).oneMinus()}
 }
 
 // A broad sky reflection sweeps up the flanks. Resolve it in

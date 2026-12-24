@@ -1,19 +1,23 @@
 import * as T from 'three/webgpu'
 import {Fn,If,attribute,uniformArray,positionWorld,positionLocal,positionGeometry,cameraPosition,normalWorldGeometry,
   normalViewGeometry,faceDirection,output,texture,uv,vec2,vec3,vec4,float,reflect,
-  smoothstep,mix,dot,dFdx,dFdy,fwidth,wgslFn,diffuseColor,materialEmissive} from 'three/tsl'
+  smoothstep,mix,dot,dFdx,dFdy,fwidth,wgslFn,diffuseColor,materialEmissive,roughness} from 'three/tsl'
 import {reflectedStreet} from './artisan.js'
 import {STREET_LAYER} from './survey.js'
 
 const world=positionWorld,eye=cameraPosition.sub(world).normalize()
 const grazing=dot(normalWorldGeometry,eye).abs().clamp().oneMinus()
 
-// Scene-linear, before bloom. Preserve hue, unit slope at the knee,
-// and headroom for half-float rounding. Never touch the alpha attachment.
+// Scene-linear, before bloom. Preserve hue and unit slope at the knee.
+// Lacquer, brass, enamel and glass may carry a highlight into the print's
+// shoulder. Matte stone, asphalt and cloth stay just above paper white.
+// Never touch the alpha attachment.
+export const SATIN_KNEE=.78,SATIN_MATTE=.305,SATIN_POLISHED=1.9
 export function satinLimit(m,mask=float(1)){
-  const peak=output.r.max(output.g).max(output.b).max(.78)
-  const excess=peak.sub(.78)
-  const gain=excess.pow2().div(excess.add(.305).mul(peak))
+  const peak=output.r.max(output.g).max(output.b).max(SATIN_KNEE)
+  const excess=peak.sub(SATIN_KNEE)
+  const room=mix(SATIN_POLISHED,SATIN_MATTE,smoothstep(.3,.62,roughness))
+  const gain=excess.mul(excess).div(excess.add(room).mul(peak))
   m.outputNode=vec4(output.rgb.mul(gain.mul(mask).oneMinus()),output.a)
 }
 

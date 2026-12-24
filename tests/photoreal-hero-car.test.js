@@ -5,7 +5,7 @@ import {BufferAttribute,BufferGeometry,Mesh,MeshPhysicalNodeMaterial,Raycaster,V
 import {float} from 'three/tsl'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {groundOcclusion,vehicleAsset,vehicleFactory} from '../src/vehicles.js'
-import {PaintRain,paintExposure,wetCoat} from '../src/vernis.js'
+import {BEAD_LIGHT,PaintRain,paintExposure,wetCoat} from '../src/vernis.js'
 import {batchRive} from '../src/vehicle_finish.js'
 import {openRearCorners} from '../src/rive-craft.js'
 
@@ -141,6 +141,8 @@ function value(node){
 }
 
 test('wet beads never push the clear coat past full coverage',()=>{
+  // More of the vault than this and a drop reads as a chip in the paint.
+  assert.ok(BEAD_LIGHT>=.25&&BEAD_LIGHT<=.35)
   let peak=0
   for(let coat=0;coat<=1;coat+=.25)for(let wet=0;wet<=1;wet+=.125)for(let bead=0;bead<=1;bead+=.25){
     const weight=value(wetCoat(float(coat),float(wet),float(bead)))
@@ -156,15 +158,16 @@ test('wet beads never push the clear coat past full coverage',()=>{
   assert.equal(player.material.clearcoatNode.method,'clamp')
 })
 
-test('the contact shadow has a near-black core and lets go within a hand of the sills',()=>{
+test('the contact shadow has a near-black core and lets go within ten centimetres of the sills',()=>{
   const at=(x,z)=>groundOcclusion(car.spec,car.wheels,x,z)
   assert.ok(at(0,0)>=.88&&at(0,0)<=.94)
   for(const w of car.wheels){
     const patch=at(w.right,-w.forward)
     assert.ok(patch>=.94&&patch<=.98,String(patch))
   }
-  assert.ok(at(car.width/2+.3,0)<.01)
-  assert.ok(at(0,car.length/2+.3)<.01)
+  assert.ok(at(car.width/2+.1,0)<.01)
+  assert.ok(at(0,car.length/2+.1)<.01)
+  assert.ok(at(car.width/2-.2,0)>.8)
   let last=1
   for(let x=0;x<1.4;x+=.05){const v=at(x,0);assert.ok(v<=last+1e-9);last=v}
 })
