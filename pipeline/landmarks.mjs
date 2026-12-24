@@ -159,63 +159,99 @@ function isPathStrictlyInside(parent,child){
 function hasGitSegment(rel){
   return rel.split(/[\\/]+/).some(seg=>seg.toLowerCase()==='.git')
 }
-function assertNoEscapingOutDir(rootDir,outDir){
-  if(!rootDir||!existsSync(rootDir))return
-  if(!isPathInsideOrEqual(rootDir,outDir))return
-  const rootReal=realpathSync(rootDir)
+function collectConfiguredOutDirs(rootDir,buildCfg){
+  const dirs=new Set()
+  const baseOut=resolve(rootDir,buildCfg?.outDir??'dist')
+  const ro=buildCfg?.rollupOptions?.output
+  if(ro){
+    const list=Array.isArray(ro)?ro:[ro]
+    for(const item of list){
+      if(item?.dir)dirs.add(resolve(rootDir,item.dir))
+      else if(item?.file)dirs.add(dirname(resolve(rootDir,item.file)))
+      else dirs.add(baseOut)
+    }
+  }
+  if(!dirs.size)dirs.add(baseOut)
+  return [...dirs]
+}
+function assertSafeOutDir(rootDir,outDir,pubDir,cacheDir){
+  if(!rootDir)throw Error('Cannot validate outDir without project root: '+outDir)
+  if(!isPathStrictlyInside(rootDir,outDir)){
+    throw Error('Refusing unsafe outDir outside project root: '+outDir)
+  }
   const rel=relative(rootDir,outDir)
-  if(!rel||rel==='.')return
+  if(hasGitSegment(rel)){
+    throw Error('Refusing unsafe .git outDir: '+outDir)
+  }
+  if(pubDir&&(isPathInsideOrEqual(outDir,pubDir)||isPathInsideOrEqual(pubDir,outDir))){
+    throw Error('Refusing unsafe outDir overlapping publicDir: '+outDir)
+  }
+  if(cacheDir&&(isPathInsideOrEqual(outDir,cacheDir)||isPathInsideOrEqual(cacheDir,outDir))){
+    throw Error('Refusing unsafe outDir overlapping cacheDir: '+outDir)
+  }
   const parts=rel.split(/[\\/]+/).filter(Boolean)
   let cur=rootDir
   for(const seg of parts){
     cur=join(cur,seg)
     let st
-    try{st=lstatSync(cur)}catch(err){if(err.code==='ENOENT')return;throw err}
+    try{st=lstatSync(cur)}catch(err){if(err.code==='ENOENT')break;throw err}
     if(st.isSymbolicLink()){
-      let targetReal=null
-      try{targetReal=realpathSync(cur)}catch{}
-      if(!targetReal||!isPathInsideOrEqual(rootReal,targetReal)){
-        throw Error('Refusing to traverse escaping symlink or junction in outDir: '+cur)
+      throw Error('Refusing symlinked or junctioned outDir: '+cur)
+    }
+    if(!st.isDirectory()){
+      throw Error('Refusing non-directory path in outDir: '+cur)
+    }
+  }
+  if(existsSync(rootDir)){
+    const rootReal=realpathSync(rootDir)
+    if(existsSync(outDir)){
+      const outReal=realpathSync(outDir)
+      const expectedReal=resolve(rootReal,rel)
+      if(normFsPath(outReal)!==normFsPath(expectedReal)){
+        throw Error('Refusing redirected outDir: '+outDir)
+      }
+      if(!isPathStrictlyInside(rootReal,outReal)){
+        throw Error('Refusing unsafe outDir outside project root: '+outDir)
+      }
+      if(hasGitSegment(relative(rootReal,outReal))){
+        throw Error('Refusing unsafe .git outDir: '+outDir)
+      }
+      const pubReal=pubDir&&existsSync(pubDir)?realpathSync(pubDir):null
+      const cacheReal=cacheDir&&existsSync(cacheDir)?realpathSync(cacheDir):null
+      if(pubReal&&(isPathInsideOrEqual(outReal,pubReal)||isPathInsideOrEqual(pubReal,outReal))){
+        throw Error('Refusing unsafe outDir overlapping publicDir: '+outDir)
+      }
+      if(cacheReal&&(isPathInsideOrEqual(outReal,cacheReal)||isPathInsideOrEqual(cacheReal,outReal))){
+        throw Error('Refusing unsafe outDir overlapping cacheDir: '+outDir)
       }
     }
   }
 }
-function isConfigOutDirSafeToManage(rootDir,outDir,pubDir,cacheDir){
-  if(!rootDir)return false
-  if(!isPathStrictlyInside(rootDir,outDir))return false
-  if(hasGitSegment(relative(rootDir,outDir)))return false
-  if(pubDir&&(isPathInsideOrEqual(outDir,pubDir)||isPathInsideOrEqual(pubDir,outDir)))return false
-  if(cacheDir&&(isPathInsideOrEqual(outDir,cacheDir)||isPathInsideOrEqual(cacheDir,outDir)))return false
-  if(existsSync(rootDir)){
-    const rootReal=realpathSync(rootDir)
-    try{
-      assertNoEscapingOutDir(rootDir,outDir)
-    }catch{
-      return false
-    }
-    if(existsSync(outDir)){
-      const outReal=realpathSync(outDir)
-      if(!isPathStrictlyInside(rootReal,outReal))return false
-      if(hasGitSegment(relative(rootReal,outReal)))return false
-      const pubReal=pubDir&&existsSync(pubDir)?realpathSync(pubDir):null
-      const cacheReal=cacheDir&&existsSync(cacheDir)?realpathSync(cacheDir):null
-      if(pubReal&&(isPathInsideOrEqual(outReal,pubReal)||isPathInsideOrEqual(pubReal,outReal)))return false
-      if(cacheReal&&(isPathInsideOrEqual(outReal,cacheReal)||isPathInsideOrEqual(cacheReal,outReal)))return false
-    }
-  }
-  return true
-}
 function isAuthorizedOutDir(rootDir,outDir,outReal,pubDir,cacheDir,userEmpty){
   if(userEmpty===false)return false
   if(!rootDir||!existsSync(rootDir))return false
+  try{
+    assertSafeOutDir(rootDir,outDir,pubDir,cacheDir)
+  }catch{
+    return false
+  }
   const rootReal=realpathSync(rootDir)
-  if(!isPathStrictlyInside(rootDir,outDir)||!isPathStrictlyInside(rootReal,outReal))return false
-  if(hasGitSegment(relative(rootDir,outDir))||hasGitSegment(relative(rootReal,outReal)))return false
-  const pubReal=pubDir&&existsSync(pubDir)?realpathSync(pubDir):null
-  const cacheReal=cacheDir&&existsSync(cacheDir)?realpathSync(cacheDir):null
-  if(pubReal&&(isPathInsideOrEqual(outReal,pubReal)||isPathInsideOrEqual(pubReal,outReal)))return false
-  if(cacheReal&&(isPathInsideOrEqual(outReal,cacheReal)||isPathInsideOrEqual(cacheReal,outReal)))return false
-  return true
+  const expectedReal=resolve(rootReal,relative(rootDir,outDir))
+  return normFsPath(outReal)===normFsPath(expectedReal)
+}
+function validateExistingOutDir(outDir,pubDir,sourceDir,checkWholeTree){
+  if(!existsSync(outDir))return
+  const outReal=realpathSync(outDir)
+  if(checkWholeTree)assertNoEscapingSymlinksInTree(outReal)
+  assertPathNotEscapingSymlink(outDir,outReal,join(resolve(outDir,'assets'),'maps'))
+  assertPathNotEscapingSymlink(outDir,outReal,resolve(outDir,'map'))
+  if(pubDir&&existsSync(pubDir)){
+    const srcAssets=sourceDir?resolve(sourceDir):resolve(pubDir,'assets')
+    const skip=p=>normFsPath(dirname(p))===normFsPath(srcAssets)&&basename(p).endsWith('.glb')
+    for(const entry of collectPublicFiles(pubDir,pubDir,skip)){
+      assertPathNotEscapingSymlink(outDir,outReal,join(outDir,entry.rel))
+    }
+  }
 }
 function assertNoEscapingSymlinksInTree(outReal){
   function walk(dir){
@@ -583,13 +619,20 @@ export function packLandmark(bytes,images,wire=false){
 }
 
 export function landmarkDelivery(options={}){
-  let source,publicRoot,projectRoot,userEmptyOutDir,overrodeEmptyOutDir=false
+  let source,publicRoot,projectRoot,userEmptyOutDir,overrodeEmptyOutDir=false,isBuild=false,resolvedOutDirs=[]
   const racyNs=BigInt(Math.max(0,options.racyWindowMs??2000))*1_000_000n
   const srcHashManifestPath=(cacheDir,pubDir)=>{
     if(!cacheDir||!pubDir)return null
     let keyRoot=resolve(pubDir)
     try{keyRoot=realpathSync(keyRoot)}catch{}
     return join(cacheDir,'src-hashes',sha256(keyRoot)+'.json')
+  }
+  const validateConfiguredOutDirs=(dirs)=>{
+    const cacheDir=resolveCacheDir(options.cacheDir)
+    for(const outDir of dirs){
+      assertSafeOutDir(projectRoot,outDir,publicRoot,cacheDir)
+      validateExistingOutDir(outDir,publicRoot,source,userEmptyOutDir!==false)
+    }
   }
   return {
     name:'langeais-landmarks',
@@ -599,12 +642,18 @@ export function landmarkDelivery(options={}){
       // can silently remove whole districts even if the new models are live.
       // Version each input independently so unchanged files stay reusable.
       // Shared Blender images already carry their own digest in the filename.
+      isBuild=true
       projectRoot=resolve(config.root??'.')
       const root=resolve(projectRoot,config.publicDir??'public')
       publicRoot=root
+      source=join(root,'assets')
       userEmptyOutDir=config.build?.emptyOutDir
       overrodeEmptyOutDir=false
       const cacheDir=resolveCacheDir(options.cacheDir)
+      resolvedOutDirs=collectConfiguredOutDirs(projectRoot,config.build)
+      // Validate unsafe or symlinked/junctioned output targets BEFORE Vite
+      // schedules emptyOutDir cleanup or bundle writes.
+      validateConfiguredOutDirs(resolvedOutDirs)
       const hashManifestPath=srcHashManifestPath(cacheDir,root)
       const srcHashCache=hashManifestPath?loadHashCache(hashManifestPath):null
       const nowNs=nowWallNs()
@@ -619,8 +668,7 @@ export function landmarkDelivery(options={}){
       }
       if(hashManifestPath&&srcHashCache)writeManifestAtomic(hashManifestPath,srcHashCache)
       const buildCfg={copyPublicDir:false}
-      const cfgOutDir=resolve(projectRoot,config.build?.outDir??'dist')
-      if(cacheDir&&config.build?.emptyOutDir===undefined&&isConfigOutDirSafeToManage(projectRoot,cfgOutDir,root,cacheDir)){
+      if(cacheDir&&config.build?.emptyOutDir===undefined){
         buildCfg.emptyOutDir=false
         overrodeEmptyOutDir=true
       }
@@ -631,6 +679,7 @@ export function landmarkDelivery(options={}){
       }
     },
     configResolved(config){
+      if(config.command!==undefined)isBuild=config.command==='build'
       if(config.root)projectRoot=resolve(config.root)
       if(config.publicDir)publicRoot=resolve(config.publicDir)
       source=join(publicRoot,'assets')
@@ -638,6 +687,15 @@ export function landmarkDelivery(options={}){
         userEmptyOutDir=true
       }else if(!overrodeEmptyOutDir&&config.build?.emptyOutDir!==undefined){
         userEmptyOutDir=config.build.emptyOutDir
+      }
+      if(isBuild&&projectRoot){
+        resolvedOutDirs=collectConfiguredOutDirs(projectRoot,config.build)
+        validateConfiguredOutDirs(resolvedOutDirs)
+      }
+    },
+    buildStart(){
+      if(isBuild&&projectRoot&&resolvedOutDirs.length){
+        validateConfiguredOutDirs(resolvedOutDirs)
       }
     },
     async configureServer(server){
@@ -674,10 +732,10 @@ export function landmarkDelivery(options={}){
       const outDir=resolve(dir)
       const dest=resolve(outDir,'assets')
       if(normFsPath(dest)===normFsPath(source))throw Error('Refusing to overwrite Blender exports')
-      assertNoEscapingOutDir(projectRoot,outDir)
+      const cacheDir=resolveCacheDir(options.cacheDir)
+      assertSafeOutDir(projectRoot,outDir,publicRoot,cacheDir)
       mkdirSync(outDir,{recursive:true})
       const outReal=realpathSync(outDir)
-      const cacheDir=resolveCacheDir(options.cacheDir)
       const authorizedOutDir=isAuthorizedOutDir(projectRoot,outDir,outReal,publicRoot,cacheDir,userEmptyOutDir)
       if(authorizedOutDir)assertNoEscapingSymlinksInTree(outReal)
       const outManifestPath=cacheDir&&authorizedOutDir?join(cacheDir,'outdirs',sha256(outReal)+'.json'):null

@@ -5,6 +5,7 @@ import {existsSync,lstatSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rena
 import {tmpdir} from 'node:os'
 import {dirname,join,relative,resolve} from 'node:path'
 import {gunzipSync,gzipSync} from 'node:zlib'
+import {build as viteBuild} from 'vite'
 import {CODEC_FILES,deliveryCodecKey,landmarkDelivery} from '../pipeline/landmarks.mjs'
 import {fittingSources} from '../pipeline/fittings.mjs'
 import {surveyFiles} from '../src/survey-codec.js'
@@ -322,7 +323,7 @@ test('incremental dist sync reuses unchanged files, prunes stale chunks/assets, 
   assert.deepEqual(readFileSync(sampleOut),origSample)
 })
 
-test('preserves emptyOutDir:false, external/root/ancestor/.git protections, and rejects escaping symlinks/junctions',async t=>{
+test('preserves emptyOutDir:false and .git in managed outDir, and rejects unsafe/redirected outDirs before cleanup or writes',async t=>{
   const baseTmp=mkdtempSync(join(tmpdir(),'langeais-safety-'))
   const root=join(baseTmp,'project')
   const externalOut=join(baseTmp,'external-out')
@@ -336,10 +337,11 @@ test('preserves emptyOutDir:false, external/root/ancestor/.git protections, and 
   mkdirSync(externalOut,{recursive:true})
   mkdirSync(victimDir,{recursive:true})
   writeFileSync(join(victimDir,'keep.txt'),'victim-intact')
+  writeFileSync(join(root,'src','sentinel.js'),'export const sentinel = true\n')
 
   const linkType=process.platform==='win32'?'junction':'dir'
 
-  // 1a. Explicit build.emptyOutDir:false must NEVER prune unmanaged files or .git/HEAD even inside root/dist.
+  // 1a. Explicit build.emptyOutDir:false on a safe outDir must NEVER prune unmanaged files or .git/HEAD.
   const distNoEmpty=join(root,'dist-no-empty')
   mkdirSync(join(distNoEmpty,'.git'),{recursive:true})
   writeFileSync(join(distNoEmpty,'.git','HEAD'),'ref: refs/heads/main\n')
@@ -350,6 +352,7 @@ test('preserves emptyOutDir:false, external/root/ancestor/.git protections, and 
     const cfg=plugin.config({root,publicDir:join(root,'public'),build:{outDir:'dist-no-empty',emptyOutDir:false}},{command:'build'})
     assert.equal(cfg.build.emptyOutDir,undefined)
     plugin.configResolved({root,publicDir:join(root,'public'),build:{outDir:'dist-no-empty',emptyOutDir:false}})
+    plugin.buildStart()
     await plugin.writeBundle.call({info:msg=>logs.push(msg)},{dir:distNoEmpty})
     assert.match(logs.at(-1),/0 pruned/)
   }
@@ -357,39 +360,7 @@ test('preserves emptyOutDir:false, external/root/ancestor/.git protections, and 
   assert.equal(readFileSync(join(distNoEmpty,'.git','HEAD'),'utf8'),'ref: refs/heads/main\n')
   assert.ok(existsSync(join(distNoEmpty,'textures','sample.webp')))
 
-  // 1b. External outDir outside project root must NEVER be pruned (preserves Vite external-dir & .git protections).
-  mkdirSync(join(externalOut,'.git'),{recursive:true})
-  writeFileSync(join(externalOut,'.git','HEAD'),'ref: refs/heads/ext\n')
-  writeFileSync(join(externalOut,'unrelated.txt'),'external-keep')
-  {
-    const logs=[]
-    const plugin=landmarkDelivery({cacheDir:cache,racyWindowMs:0})
-    const cfg=plugin.config({root,publicDir:join(root,'public'),build:{outDir:externalOut}},{command:'build'})
-    assert.equal(cfg.build.emptyOutDir,undefined)
-    plugin.configResolved({root,publicDir:join(root,'public'),build:{outDir:externalOut}})
-    await plugin.writeBundle.call({info:msg=>logs.push(msg)},{dir:externalOut})
-    assert.match(logs.at(-1),/0 pruned/)
-  }
-  assert.equal(readFileSync(join(externalOut,'unrelated.txt'),'utf8'),'external-keep')
-  assert.equal(readFileSync(join(externalOut,'.git','HEAD'),'utf8'),'ref: refs/heads/ext\n')
-
-  // 1c. outDir equal to project root or ancestor of project root must NEVER be pruned.
-  mkdirSync(join(root,'.git'),{recursive:true})
-  writeFileSync(join(root,'.git','HEAD'),'ref: refs/heads/root\n')
-  writeFileSync(join(baseTmp,'ancestor-keep.txt'),'ancestor-keep')
-  {
-    const logs=[]
-    const plugin=landmarkDelivery({cacheDir:cache,racyWindowMs:0})
-    const cfg=plugin.config({root,publicDir:join(root,'public'),build:{outDir:'..'}},{command:'build'})
-    assert.equal(cfg.build.emptyOutDir,undefined)
-    plugin.configResolved({root,publicDir:join(root,'public'),build:{outDir:'..'}})
-    await plugin.writeBundle.call({info:msg=>logs.push(msg)},{dir:baseTmp})
-    assert.match(logs.at(-1),/0 pruned/)
-  }
-  assert.equal(readFileSync(join(baseTmp,'ancestor-keep.txt'),'utf8'),'ancestor-keep')
-  assert.equal(readFileSync(join(root,'.git','HEAD'),'utf8'),'ref: refs/heads/root\n')
-
-  // 1d. Managed outDir inside root DOES prune stale build files while still protecting .git/HEAD.
+  // 1b. Managed outDir inside root DOES prune stale build files while still protecting .git/HEAD.
   const distManaged=join(root,'dist-managed')
   mkdirSync(join(distManaged,'.git'),{recursive:true})
   writeFileSync(join(distManaged,'.git','HEAD'),'ref: refs/heads/managed\n')
@@ -398,68 +369,171 @@ test('preserves emptyOutDir:false, external/root/ancestor/.git protections, and 
     const plugin=landmarkDelivery({cacheDir:cache,racyWindowMs:0})
     plugin.config({root,publicDir:join(root,'public'),build:{outDir:'dist-managed'}},{command:'build'})
     plugin.configResolved({root,publicDir:join(root,'public'),build:{outDir:'dist-managed'}})
+    plugin.buildStart()
     await plugin.writeBundle.call({info(){}},{dir:distManaged})
   }
   assert.ok(!existsSync(join(distManaged,'stale.txt')),'stale file in managed outDir should be pruned')
   assert.equal(readFileSync(join(distManaged,'.git','HEAD'),'utf8'),'ref: refs/heads/managed\n')
 
-  // 1e. outDir itself being a .git directory must NEVER prune .git/HEAD.
-  {
-    const logs=[]
+  // 1c. Unsafe destinations (.git, public, project root, ancestor, external) are rejected in config() BEFORE cleanup/writes.
+  mkdirSync(join(root,'.git'),{recursive:true})
+  writeFileSync(join(root,'.git','HEAD'),'ref: refs/heads/root\n')
+  writeFileSync(join(externalOut,'unrelated.txt'),'external-keep')
+  for(const [label,outDirVal,pattern] of [
+    ['external',externalOut,/outside project root/i],
+    ['project root','.',/outside project root/i],
+    ['ancestor','..',/outside project root/i],
+    ['.git','.git',/unsafe \.git outDir/i],
+    ['public','public',/overlapping publicDir/i],
+  ]){
     const plugin=landmarkDelivery({cacheDir:cache,racyWindowMs:0})
-    const cfg=plugin.config({root,publicDir:join(root,'public'),build:{outDir:'.git'}},{command:'build'})
-    assert.equal(cfg.build.emptyOutDir,undefined)
-    plugin.configResolved({root,publicDir:join(root,'public'),build:{outDir:'.git'}})
-    await plugin.writeBundle.call({info:msg=>logs.push(msg)},{dir:join(root,'.git')})
-    assert.match(logs.at(-1),/0 pruned/)
-  }
-  assert.equal(readFileSync(join(root,'.git','HEAD'),'utf8'),'ref: refs/heads/root\n')
-
-  // 1f. Escaping directory symlink/junction as outDir inside root is rejected before writing or pruning.
-  const outLink=join(root,'dist-escape-link')
-  symlinkSync(victimDir,outLink,linkType)
-  {
-    const plugin=landmarkDelivery({cacheDir:cache,racyWindowMs:0})
-    plugin.config({root,publicDir:join(root,'public'),build:{outDir:'dist-escape-link'}},{command:'build'})
-    plugin.configResolved({root,publicDir:join(root,'public'),build:{outDir:'dist-escape-link'}})
-    await assert.rejects(
-      ()=>plugin.writeBundle.call({info(){}},{dir:outLink}),
-      /escaping symlink or junction/i
+    assert.throws(
+      ()=>plugin.config({root,publicDir:join(root,'public'),build:{outDir:outDirVal}},{command:'build'}),
+      pattern,
+      `config() must reject unsafe outDir (${label}) before Vite cleanup`
     )
   }
+
+  // 1d. Escaping AND internal redirecting symlinks/junctions as outDir are rejected in config()/buildStart()/writeBundle().
+  const outEscapeLink=join(root,'dist-escape-link')
+  symlinkSync(victimDir,outEscapeLink,linkType)
+  {
+    const plugin=landmarkDelivery({cacheDir:cache,racyWindowMs:0})
+    assert.throws(
+      ()=>plugin.config({root,publicDir:join(root,'public'),build:{outDir:'dist-escape-link'}},{command:'build'}),
+      /symlinked or junctioned outDir/i
+    )
+  }
+  const outInternalSrcLink=join(root,'dist-src-link')
+  symlinkSync(join(root,'src'),outInternalSrcLink,linkType)
+  {
+    const plugin=landmarkDelivery({cacheDir:cache,racyWindowMs:0})
+    assert.throws(
+      ()=>plugin.config({root,publicDir:join(root,'public'),build:{outDir:'dist-src-link'}},{command:'build'}),
+      /symlinked or junctioned outDir/i
+    )
+    // Even if invoked directly at writeBundle() without config() seeing the link, writeBundle() rejects it before pruning.
+    const latePlugin=landmarkDelivery({cacheDir:cache,racyWindowMs:0})
+    latePlugin.config({root,publicDir:join(root,'public'),build:{outDir:'dist-managed'}},{command:'build'})
+    latePlugin.configResolved({root,publicDir:join(root,'public'),build:{outDir:'dist-managed'}})
+    await assert.rejects(
+      ()=>latePlugin.writeBundle.call({info(){}},{dir:outInternalSrcLink}),
+      /symlinked or junctioned outDir/i
+    )
+  }
+  assert.equal(readFileSync(join(root,'src','sentinel.js'),'utf8'),'export const sentinel = true\n')
   assert.equal(readFileSync(join(victimDir,'keep.txt'),'utf8'),'victim-intact')
   assert.ok(!existsSync(join(victimDir,'textures')))
 
-  // 1g. Escaping directory symlink/junction inside outDir along a write path is rejected (even with emptyOutDir:false).
+  // 1e. Escaping directory symlink/junction inside outDir along a write path is rejected in config() (even with emptyOutDir:false).
   const distSubLink=join(root,'dist-sub-link')
   mkdirSync(distSubLink,{recursive:true})
   symlinkSync(victimDir,join(distSubLink,'textures'),linkType)
   {
     const plugin=landmarkDelivery({cacheDir:cache,racyWindowMs:0})
-    plugin.config({root,publicDir:join(root,'public'),build:{outDir:'dist-sub-link',emptyOutDir:false}},{command:'build'})
-    plugin.configResolved({root,publicDir:join(root,'public'),build:{outDir:'dist-sub-link',emptyOutDir:false}})
-    await assert.rejects(
-      ()=>plugin.writeBundle.call({info(){}},{dir:distSubLink}),
+    assert.throws(
+      ()=>plugin.config({root,publicDir:join(root,'public'),build:{outDir:'dist-sub-link',emptyOutDir:false}},{command:'build'}),
       /escaping symlink or junction/i
     )
   }
   assert.equal(readFileSync(join(victimDir,'keep.txt'),'utf8'),'victim-intact')
   assert.ok(!existsSync(join(victimDir,'sample.webp')))
 
-  // 1h. Escaping directory symlink/junction anywhere in a managed outDir is rejected before writing or pruning.
+  // 1f. Escaping directory symlink/junction anywhere in a managed outDir is rejected in config() before cleanup/writes.
   const distPruneLink=join(root,'dist-prune-link')
   mkdirSync(distPruneLink,{recursive:true})
   symlinkSync(victimDir,join(distPruneLink,'orphan-escape'),linkType)
   {
     const plugin=landmarkDelivery({cacheDir:cache,racyWindowMs:0})
-    plugin.config({root,publicDir:join(root,'public'),build:{outDir:'dist-prune-link'}},{command:'build'})
-    plugin.configResolved({root,publicDir:join(root,'public'),build:{outDir:'dist-prune-link'}})
-    await assert.rejects(
-      ()=>plugin.writeBundle.call({info(){}},{dir:distPruneLink}),
+    assert.throws(
+      ()=>plugin.config({root,publicDir:join(root,'public'),build:{outDir:'dist-prune-link'}},{command:'build'}),
       /escaping symlink or junction/i
     )
   }
   assert.equal(readFileSync(join(victimDir,'keep.txt'),'utf8'),'victim-intact')
+})
+
+test('Vite build lifecycle rejects unsafe outDirs, escaping links, and internal dist->src junctions BEFORE Vite cleanup or bundle writes',async t=>{
+  const baseTmp=mkdtempSync(join(tmpdir(),'langeais-vite-lifecycle-'))
+  const root=join(baseTmp,'project')
+  const externalOut=join(baseTmp,'external-out')
+  const victimDir=join(baseTmp,'victim')
+  const cache=mkdtempSync(join(tmpdir(),'langeais-vite-lifecycle-cache-'))
+  t.after(()=>{
+    rmSync(baseTmp,{recursive:true,force:true})
+    rmSync(cache,{recursive:true,force:true})
+  })
+  makeFixture(root)
+  writeFileSync(join(root,'index.html'),'<!doctype html><script type="module" src="/src/main.js"></script>\n')
+  writeFileSync(join(root,'src','main.js'),'console.log("ok")\n')
+  writeFileSync(join(root,'src','sentinel.js'),'export const sentinel = "keep-source"\n')
+  mkdirSync(join(root,'.git'),{recursive:true})
+  writeFileSync(join(root,'.git','HEAD'),'ref: refs/heads/main\n')
+  mkdirSync(externalOut,{recursive:true})
+  writeFileSync(join(externalOut,'keep.txt'),'external-intact')
+  mkdirSync(victimDir,{recursive:true})
+  writeFileSync(join(victimDir,'keep.txt'),'victim-intact')
+
+  const linkType=process.platform==='win32'?'junction':'dir'
+  symlinkSync(victimDir,join(root,'dist-escape-link'),linkType)
+  symlinkSync(join(root,'src'),join(root,'dist-src-link'),linkType)
+
+  const runVite=(buildOpts,extraPlugins=[])=>viteBuild({
+    root,
+    configFile:false,
+    logLevel:'silent',
+    plugins:[landmarkDelivery({cacheDir:cache,racyWindowMs:0}),...extraPlugins],
+    build:buildOpts,
+  })
+
+  // Unsafe destinations must fail BEFORE Vite pre-bundle cleanup (emptyOutDir) or Rollup writes.
+  await assert.rejects(()=>runVite({outDir:'.git'}),/unsafe \.git outDir/i)
+  assert.equal(readFileSync(join(root,'.git','HEAD'),'utf8'),'ref: refs/heads/main\n')
+
+  await assert.rejects(()=>runVite({outDir:'public'}),/overlapping publicDir/i)
+  assert.deepEqual(readFileSync(join(root,'public','textures','sample.webp')),Buffer.from('fake-webp'))
+  assert.deepEqual(readFileSync(join(root,'public','assets','market.glb')),marketGlb)
+
+  await assert.rejects(()=>runVite({outDir:'.'}),/outside project root/i)
+  await assert.rejects(()=>runVite({outDir:'..'}),/outside project root/i)
+  await assert.rejects(()=>runVite({outDir:externalOut,emptyOutDir:true}),/outside project root/i)
+  assert.equal(readFileSync(join(externalOut,'keep.txt'),'utf8'),'external-intact')
+
+  // External escaping junction must fail BEFORE Vite cleanup and leave victim untouched.
+  await assert.rejects(()=>runVite({outDir:'dist-escape-link'}),/symlinked or junctioned outDir/i)
+  assert.equal(readFileSync(join(victimDir,'keep.txt'),'utf8'),'victim-intact')
+  assert.deepEqual(readdirSync(victimDir),['keep.txt'])
+
+  // Internal junction dist -> project/src must fail BEFORE Vite cleanup or pruning and leave src/ untouched.
+  await assert.rejects(()=>runVite({outDir:'dist-src-link'}),/symlinked or junctioned outDir/i)
+  assert.equal(readFileSync(join(root,'src','sentinel.js'),'utf8'),'export const sentinel = "keep-source"\n')
+  assert.equal(readFileSync(join(root,'src','main.js'),'utf8'),'console.log("ok")\n')
+
+  // A later plugin mutating outDir to .git after our config() hook is still caught in configResolved() BEFORE Vite cleanup.
+  await assert.rejects(
+    ()=>runVite({outDir:'dist-safe'},[{name:'late-unsafe-outdir',config(){return {build:{outDir:'.git'}}}}]),
+    /unsafe \.git outDir/i
+  )
+  assert.equal(readFileSync(join(root,'.git','HEAD'),'utf8'),'ref: refs/heads/main\n')
+
+  // A junction created after configResolved() (before buildStart()) is caught in buildStart() BEFORE Vite cleanup.
+  const lateLinkPath=join(root,'dist-late-src-link')
+  await assert.rejects(
+    ()=>runVite({outDir:'dist-late-src-link'},[{
+      name:'create-late-junction',
+      enforce:'pre',
+      buildStart(){
+        if(!existsSync(lateLinkPath))symlinkSync(join(root,'src'),lateLinkPath,linkType)
+      }
+    }]),
+    /symlinked or junctioned outDir/i
+  )
+  assert.equal(readFileSync(join(root,'src','sentinel.js'),'utf8'),'export const sentinel = "keep-source"\n')
+
+  // A safe in-root real outDir succeeds end-to-end under Vite build.
+  await runVite({outDir:'dist-ok'})
+  assert.ok(existsSync(join(root,'dist-ok','index.html')))
+  assert.deepEqual(readFileSync(join(root,'dist-ok','textures','sample.webp')),Buffer.from('fake-webp'))
 })
 
 test('concurrent raw GLB mutation during writeBundle never emits mismatched raw vs gz or poisons manifest/cache',async t=>{
