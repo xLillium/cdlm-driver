@@ -6,6 +6,7 @@ import {random,project,smooth} from './math.js'
 import {shadeLeaves} from './foliage-shading.js'
 import {copyPositions} from './landmark-streams.js'
 import {SUN_LAYER} from './shadows.js'
+import {boundaryEdges,splitterAt} from './verges.js'
 
 const V=T.Vector3,up=new V(0,1,0),tau=Math.PI*2
 const {sin,cos,hypot,min,max,abs,floor}=Math
@@ -497,6 +498,53 @@ function blade(k,p,a,rise,reach,w,c,tip,fold=.36){
   k.vertex(tipPoint,n,c,1.04,tip)
   k.idx.push(i,i+2,i+1,i+1,i+2,i+4,i,i+3,i+2,i+2,i+3,i+4)
 }
+// Stitch small rosettes into the existing double-sided detail stream.
+// The back of the real granite bed sits 154 mm inside the sidewalk.
+// Probe both sides to reject internal cuts and the neighbouring garden.
+export function splitterGrowth(stage,net){
+  const rng=random(371809),kits=new Map()
+  for(const part of net.contact.tiles){
+    if(part.g.m!=='sidewalk'||part.g.finish)continue
+    const p=part.pos
+    boundaryEdges(part,(a,b)=>{
+      const x=p[a*3],z=p[a*3+2],frame=splitterAt(x,z)
+      if(!frame||frame!==splitterAt(p[b*3],p[b*3+2]))return
+      const dx=p[b*3]-x,dz=p[b*3+2]-z,len=hypot(dx,dz)
+      if(len<.04||rng()>min(.84,.19+len*.49))return
+      const t=.1+.8*rng(),u=x+dx*t,v=z+dz*t
+      for(const sign of [-1,1]){
+        const nx=-dz*sign/len,nz=dx*sign/len
+        if(net.contact.lookup(u-nx*.09,v-nz*.09)?.code!==2)continue
+        const x=u+nx*.167,z=v+nz*.167,h=net.contact.lookup(x,z)
+        if(h?.code!==4)continue
+        if(!kits.has(frame))kits.set(frame,new Kit())
+        const k=kits.get(frame),size=.54+rng()*.66
+        const root=new V(x,h.y-.006,z)
+        for(let j=0;j<9;j++){
+          const c=new T.Color(rng()<.24?0x968044:0x687433)
+          blade(k,root,j*2.4+rng(),size*(.026+.074*rng()),size*(.02+.063*rng()),
+            .004+.008*rng(),c,0)
+        }
+        break
+      }
+    })
+  }
+  for(const k of kits.values()){
+    const pos=new Float32Array(k.p),v=pos.length/3,normal=new Int8Array(v*4),color=new Uint8Array(v*4)
+    for(let i=0;i<v;i++){
+      for(let j=0;j<3;j++){
+        normal[4*i+j]=Math.round(127*k.n[3*i+j])
+        color[4*i+j]=Math.round(255*k.colors[3*i+j])
+      }
+      color[4*i+3]=255
+    }
+    const box=new T.Box3().setFromArray(pos),{center:c,radius:r}=box.getBoundingSphere(new T.Sphere())
+    const index=new Uint16Array(k.idx),g={m:'detail',l:'edge',v,i:index.length,d:34,c:c.toArray(),r}
+    const obj={name:'land / detail',material:stage.mats.detail,visible:true,castShadow:false}
+    stage.batches.push({obj,box,c,r,d:g.d,layer:g.l,part:{g,pos,index,normal,color,uv:new Float32Array(v*2)}})
+  }
+}
+
 function stem(k,p,q,w,c,tip){
   const i=k.p.length/3
   for(let j=0;j<3;j++){
@@ -1135,6 +1183,7 @@ export async function dressStreetscape(stage,net,yieldFrame){
   windows(batch,garden,rng,stage,probe)
   await yieldFrame()
   drainage(batch,net,index,sites)
+  splitterGrowth(stage,net)
   const enamel=plaques(wall,batch,stage)
   return batch.install(enamel)
 }

@@ -3,6 +3,24 @@ import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
 
 const {min,max,ceil,floor,hypot}=Math
 
+// Nose and tail of each disconnected sidewalk pour at the approaches
+// to the two junctions. The diagonal excludes the adjoining footway.
+const splitters=[
+  [2.64,306.78,4.32,302.18],[9.5,307.28,4.38,310.02],
+  [20.5,279.48,21.1,287.88],[23.64,293.52,61.38,271.98],
+  [-247.16,392.22,-234.36,384.8],[-212.12,396.26,-216,388.14],[-192.02,367,-209,372]
+]
+export function splitterAt(x,z){
+  if(z<271||z>397||x< -248||x>62)return
+  if(z>302&&z<307&&x>2&&x<5.4)return splitters[0]
+  if(z>307&&z<311&&x>4&&x<10)return splitters[1]
+  if(z>279&&z<288&&x>19.6&&x<23)return splitters[2]
+  if(z>271.5&&z<295&&x>23.4&&z>302-.56*x)return splitters[3]
+  if(z>382&&z<393&&x< -233)return splitters[4]
+  if(z>388&&x> -219&&x< -212)return splitters[5]
+  if(z>366&&z<375&&x> -211&&x< -191)return splitters[6]
+}
+
 export function boundaryEdges({index,g},visit){
   const rim=new Set()
   for(let i=0;i<index.length;i+=3)for(let k=0;k<3;k++){
