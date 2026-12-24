@@ -162,20 +162,26 @@ fn cameraPrint(p: vec2i, extent: vec2f, night: f32, line: texture_2d<f32>, star:
 // outputs on an exponentially spaced lattice. Black has its own vertex.
 const span=Math.log2(1+64*32)
 
-// The print. A straight section steeper than the negative, a long toe that
-// settles on the base fog, and extra density range above diffuse white so
-// ACES receives enough energy to leave paper white on a cloud rim. This is
-// the only highlight rolloff in the chain. Linear in, linear out.
+// The print. A straight section steeper than the negative, a long toe, and
+// extra density range above diffuse white so ACES receives enough energy to
+// leave paper white on a cloud rim. This is the only highlight rolloff in
+// the chain. Linear in, linear out.
 export const GREY=.23
-export function filmCurve(y){
+function density(y){
   const stops=Math.log2(Math.max(y,1e-6)/GREY)
   const white=Math.max(0,Math.min((stops-.9)/1.75,1))
   const push=stops<0?-.62*(1-Math.exp(.34*stops)):
     Math.min(.19*stops,.6)+.95*white*white*(3-2*white)
-  const dense=y*2**push
-  return dense+.008*Math.exp(-dense/.012)
+  return y*2**push
 }
-function stock(){
+// Base fog opens the deepest tones. It is light added equally to all three
+// dye layers, never a gain on their colour. Unexposed black stays black.
+const fog=dense=>.008*Math.exp(-dense/.012)*(1-Math.exp(-dense/.0008))
+export function filmCurve(y){
+  const dense=density(y)
+  return dense+fog(dense)
+}
+export function stock(){
   const data=new Uint16Array(32**3*4)
   const axis=Array.from({length:32},(_,i)=>(2**(span*i/31)-1)/64)
   const encode=x=>DataUtils.toHalfFloat(Math.log2(1+64*Math.max(x,0)))
@@ -195,19 +201,23 @@ function stock(){
     const green=g*(1-.038*leaf+.032*sky-.016*enamel)
     const blue=b*(1-.125*sky+.044*enamel)+leaf*.025*g
     const negative=.2126*red+.7152*green+.0722*blue
-    const grey=filmCurve(negative)
-    const print=grey/Math.max(negative,.0001)
+    const dense=density(negative),grey=dense+fog(dense)
+    // Scale colour by the density alone. A neutral sample in the first cell
+    // also reads its tinted corners, so those vertices carry no dye and
+    // interpolation brings the colour in across the second cell.
+    const print=negative>0?dense/negative:0
+    const dye=peak>axis[1]?1:0
     // AgX-inspired inset and outset around the neutral axis. Fade the
     // outset with exposure, avoiding independent channel shoulders that
     // turn amber into lemon or erase the hue of saturated tail lights.
-    const inset=x=>grey+(x-grey)*.78
-    const shoulder=ramp((Math.log2(inset(peak*print)*.34+grey*.66+.01)+1.2)/4.6)
+    const inset=x=>grey+(x*print-dense)*.78
+    const shoulder=ramp((Math.log2(inset(peak)*.34+grey*.66+.01)+1.2)/4.6)
     const chroma=1-.044*sky-.118*leaf
     // Warm stone and cloud rims keep their hue well into the shoulder.
     // Only the last stops, where every dye layer is dense, go to white.
     const paper=ramp((Math.log2(grey+.01)-.2)/2.4)
     const outset=chroma*(1-.36*shoulder-.17*shoulder*shoulder)*(1-.62*paper)/.78
-    const channel=x=>encode(grey+(inset(x*print)-grey)*outset)
+    const channel=x=>encode(grey+(inset(x)-grey)*outset*dye)
     data[i++]=channel(red);data[i++]=channel(green);data[i++]=channel(blue);data[i++]=0
   }
   const lut=new Data3DTexture(data,32,32,32)

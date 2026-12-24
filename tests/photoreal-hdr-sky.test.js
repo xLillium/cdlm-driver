@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Daylight,DAY,GOLD,NIGHT} from '../src/daylight.js'
+import {DataUtils} from 'three'
 import {ColourScript} from '../src/colour-script.js'
-import {filmCurve,GREY} from '../src/camera-craft.js'
+import {filmCurve,GREY,stock} from '../src/camera-craft.js'
+import {balance} from '../src/photography.js'
 import {SKY_KNEE,SKY_PEAK} from '../src/sky-craft.js'
 import {SPECULAR_PEAK,DIFFUSE_PEAK,OPEN_SHADE,lobePeak,skyLevels} from '../src/sky-ibl.js'
 
@@ -13,6 +15,38 @@ const display=y=>{
   return 255*(t<=.0031308?12.92*t:1.055*t**(1/2.4)-.055)
 }
 const print=y=>display(filmCurve(y))
+
+// Read the shipped half-float lattice as the sampler does, then apply the
+// still lens and Three's full ACES transform, including its colour matrices.
+const lut=stock().image
+const span=Math.log2(1+64*32)
+const develop=rgb=>{
+  const n=lut.width,{data}=lut
+  const at=rgb.map(x=>Math.min(Math.log2(1+64*x)/span,1)*(n-1))
+  const cell=at.map(x=>Math.min(Math.floor(x),n-2))
+  return [0,1,2].map(channel=>{
+    let sum=0
+    for(let corner=0;corner<8;corner++){
+      const step=[corner&1,corner>>1&1,corner>>2]
+      const weight=step.reduce((w,s,j)=>w*(s?at[j]-cell[j]:1-at[j]+cell[j]),1)
+      const [r,g,b]=cell.map((c,j)=>c+step[j])
+      sum+=weight*DataUtils.fromHalfFloat(data[4*(r+n*(g+n*b))+channel])
+    }
+    return (2**sum-1)/64
+  })
+}
+const input=[[.59719,.35458,.04823],[.076,.90834,.01566],[.0284,.13383,.83777]]
+const output=[[1.60475,-.53108,-.07367],[-.10208,1.10813,-.00605],[-.00327,-.07276,1.07602]]
+const apply=(m,v)=>m.map(row=>row.reduce((sum,x,j)=>sum+x*v[j],0))
+const still=(rgb,ev=0)=>{
+  const tint=balance(5500,ev)
+  const lit=apply(input,develop(rgb).map((x,j)=>x*tint[j]*1.04/.6))
+  const fit=lit.map(v=>(v*(v+.0245786)-.000090537)/(v*(.983729*v+.432951)+.238081))
+  return apply(output,fit).map(x=>{
+    const t=Math.max(0,Math.min(x,1))
+    return 255*(t<=.0031308?12.92*t:1.055*t**(1/2.4)-.055)
+  })
+}
 
 test('the sky keeps two stops above a lit wall and the print carries them to paper white',()=>{
   assert.ok(SKY_KNEE<1&&SKY_PEAK>=3.5&&SKY_PEAK<=4.5)
@@ -31,11 +65,27 @@ test('the print is monotone, steeper than the negative, and never crushes the to
     assert.ok(Number.isFinite(y)&&y>previous,'density reversed at '+stops)
     previous=y
   }
-  assert.ok(filmCurve(0)>0)
+  assert.equal(filmCurve(0),0)
   assert.ok(print(.006)>8)
   assert.ok(print(0)<8)
   const gamma=Math.log2(filmCurve(GREY*Math.SQRT2)/filmCurve(GREY/Math.SQRT2))
   assert.ok(gamma>1.08&&gamma<1.4)
+})
+
+test('the sampled lattice keeps near black neutral and monotone, even pushed two stops',()=>{
+  for(const ev of [0,2]){
+    let previous=[-1,-1,-1]
+    for(let y=.0005;y<=.0101;y+=.00005){
+      const linear=develop([y,y,y]),code=still([y,y,y],ev)
+      assert.ok(Math.max(...code)-Math.min(...code)<=1,`cast at ${y}, ${ev} EV: ${code}`)
+      for(let j=0;j<3;j++)assert.ok(linear[j]>previous[j],`channel ${j} dips at ${y}`)
+      previous=linear
+    }
+  }
+  // The neutral toe must not bleach a dim tail light or the night vault.
+  const [red,green]=still([.03,.003,.002]),night=still([.004,.007,.016])
+  assert.ok(red>2*green)
+  assert.ok(night[2]>night[1]&&night[1]>night[0]&&night[2]>1.3*night[0])
 })
 
 test('polished lobes receive HDR while masonry and irradiance keep the diffuse bound',()=>{
