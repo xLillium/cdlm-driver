@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {tex} from './assets.js'
 import {Upstairs,roomTint} from './interiors.js'
 import {shellHit} from './vehicle-reflections.js'
+import {SKY_PEAK} from './sky-craft.js'
 import {Fn,If,vec2,vec3,vec4,texture,uniformArray,normalMap,dFdx,dFdy,fwidth,positionWorld,cameraPosition,normalWorldGeometry,
   dot,uv,attribute,diffuseColor,smoothstep,mix,normalWorld,reflect,equirectUV,cubeTexture} from 'three/tsl'
 
@@ -185,16 +186,60 @@ function throughGlass(stage,atlas,joinery,local,size,row,seed,style,eye){
 // The opposite frontage, on a plane across a 7.5 m street. Storeys and
 // bays give a pane something to reflect other than a flat tone. Filter by
 // the analytic footprint of the whole folded path, fading to the mean.
+// X scales the stone. Y is the share of lamplit rooms and shop bays.
 function frontageRhythm(ray,n,facing){
   const run=facing.reciprocal().mul(7.5)
   const hit=positionWorld.add(ray.mul(run))
   const width=positionWorld.sub(cameraPosition).length().add(run).mul(.0012).div(facing)
   const q=vec2(dot(hit.xz,vec2(n.z,n.x.negate())).div(2.7),hit.y.div(3.1))
+  const lot=dot(q.floor(),vec2(.7549,.5698)).fract()
   const cell=q.fract().sub(.5).abs(),soft=width.mul(.36).add(.012)
   const opening=smoothstep(soft.negate(),soft,vec2(.19,.29).sub(cell))
   const course=smoothstep(.455,.475,cell.y)
   const tone=opening.x.mul(opening.y).mul(-.68).add(course.mul(.16)).add(1.04)
-  return mix(tone,.88,smoothstep(.3,1.1,width))
+  const blur=smoothstep(.3,1.1,width)
+  // Lamplight pools below the lintel, split by the meeting stile.
+  const stile=smoothstep(soft.negate(),soft,cell.x.sub(.018)),fall=q.y.fract().mul(1.5).sub(.2).clamp(.12,1)
+  const lit=opening.x.mul(opening.y).mul(stile).mul(fall).mul(smoothstep(.44,.5,lot)).mul(lot.mul(.9).add(.35))
+  return vec2(mix(tone,.88,blur),mix(lit,.045,blur))
+}
+
+// Sine of the skyline seen in a flat pane. The far eaves stand 6 m above
+// it across the street, uneven from one house to the next. A raking ray
+// runs further along the street and meets them lower down.
+export function eavesLine(facing,along){
+  const crown=along.mul(.37).sin().mul(.09).add(along.mul(.131).add(1.7).sin().mul(.12)).add(1)
+  return facing.max(.05).mul(.8).mul(crown)
+}
+
+// Hue-preserving rolloff for mirrored light. Unit slope up to the knee,
+// then an asymptote at the peak, so a cloud keeps its stops over a wall
+// and one solar texel can never flood the bloom.
+export function highlight(rgb,knee,peak){
+  const light=rgb.max(0),room=peak-knee
+  const top=light.r.max(light.g).max(light.b).max(knee)
+  const excess=top.sub(knee)
+  return light.mul(excess.mul(room).div(excess.add(room)).add(knee).div(top))
+}
+
+// The palette of physicalSky, without its scattering tables. The cloud
+// buffers are premultiplied. Squared energy separates sunlit crests from
+// their grey bases and the forward lobe lights the rims towards the sun.
+export function streetSky(cloud,ray,sunDir,{dusk,overcast},cover){
+  const high=smoothstep(.02,.48,ray.y)
+  const forward=dot(sunDir,ray).clamp(0,1).pow(8).mul(.72).add(.09)
+  const sunward=smoothstep(-.35,.85,dot(ray.xz,sunDir.xz))
+  const clear=mix(vec3(.91,1.31,1.72),vec3(.118,.53,1.27),high)
+  const golden=mix(mix(vec3(.5,.36,.4),vec3(2.1,1.05,.42),sunward),vec3(.13,.21,.46),high)
+  const vault=mix(clear,golden,dusk.mul(.86))
+  const energy=mix(cloud.g,cloud.b,dusk).max(0)
+  const crest=energy.mul(energy).mul(dusk.mul(-.8).add(2.5)).mul(forward.mul(2.3).add(.86))
+  const lit=mix(vec3(1.23,1.19,1.078),vec3(1.74,.93,.281),dusk).mul(crest)
+    .add(mix(vec3(.3,.352,.435),vec3(.19,.17,.23),dusk).mul(cloud.r))
+  const opacity=cover.mul(smoothstep(.03,.20,ray.y))
+  const dome=vault.mul(cloud.r.mul(opacity).oneMinus()).add(lit.mul(opacity))
+  const storm=vec3(.56,.68,.85).mul(mix(vec3(1),vec3(.87,.64,.59),dusk)).mul(cloud.a.mul(.68).add(.33))
+  return mix(dome,storm,overcast)
 }
 
 // Mirror the live cloud hemisphere above the local sky line. Below it,
@@ -209,29 +254,30 @@ export function reflectedStreet(stage,ray,n,localCapture=true,pane=false){
   // Flat glass holds a hard eaves line, 6 m above the pane in a closed
   // street. Curved paint wants the soft, purely radiometric one.
   const facing=dot(ray,n).abs().max(.16)
-  if(pane)horizon=horizon.max(facing.mul(.8).mul(smoothstep(.45,.85,open).oneMinus()))
+  if(pane){
+    const sine=dot(ray,n).abs()
+    const reach=positionWorld.add(ray.mul(facing.reciprocal().mul(7.5)))
+    const eaves=eavesLine(sine,dot(reach.xz,vec2(n.z,n.x.negate())))
+    horizon=mix(eaves,horizon,smoothstep(.45,.85,open))
+  }
   const visible=smoothstep(horizon.sub(pane?.06:.165),horizon.add(pane?.05:.14),ray.y)
   const beam=dot(n,sunDir).negate().max(0).mul(atmosphere.clouds.light)
   const bounce=sky.mul(.42).add(sun.mul(beam).mul(far.r.mul(.73).add(.19)))
   let limestone=bounce.mul(vec3(.79,.63,.45)).mul(smoothstep(-.4,.15,ray.y).mul(.64).add(.36))
-  if(pane)limestone=limestone.mul(frontageRhythm(ray,n,facing))
+  if(pane){
+    const front=frontageRhythm(ray,n,facing).toVar()
+    limestone=limestone.mul(front.x).add(vec3(1,.49,.18).mul(stage.lamps.strength.min(.35)).mul(front.y).mul(3.4))
+  }
   // Only the two live hemisphere buffers are needed here. Leave the
   // stars, cirrus volume and full scattering LUT to the background pass.
   const q=equirectUV(ray)
   const st=vec2(q.x,q.y.oneMinus().mul(2).clamp(0,1))
   const {older,newer,phase,cover}=atmosphere
   const cloud=mix(older.sample(st).level(0),newer.sample(st).level(0),phase)
-  const {night,dusk,overcast}=stage.optics
-  const day=night.oneMinus()
-  const high=smoothstep(.02,.48,ray.y)
-  const zenith=mix(vec3(.91,1.31,1.72),vec3(.118,.53,1.27),high)
-  const vault=mix(zenith,vec3(1,.52,.36),dusk.mul(high.oneMinus()).mul(.78))
-  const cloudLight=mix(cloud.g,cloud.b,dusk).mul(1.86)
-  const opacity=cover.mul(smoothstep(.03,.20,ray.y))
-  const dome=vault.mul(cloud.r.mul(opacity).oneMinus()).add(cloudLight.mul(opacity))
+  const day=stage.optics.night.oneMinus()
+  const dome=streetSky(cloud,ray,sunDir,stage.optics,cover)
   const glare=dot(sunDir,ray).clamp(0,1).pow(192).mul(cloud.r.oneMinus())
-  const storm=vec3(.56,.68,.85).mul(cloud.a.mul(.68).add(.33))
-  const air=mix(dome,storm,overcast).mul(day).add(sun.mul(glare)).add(sky.mul(.15))
+  const air=highlight(dome.mul(day).add(sun.mul(glare)).add(sky.mul(.15)),.9,SKY_PEAK)
   const reflection=mix(limestone,air,visible).toVar()
   // Near the car the existing radial captures resolve actual trees,
   // windows and cornices. Reproject both exposures from the glass and
@@ -380,7 +426,9 @@ export function townhouseWindows(material,stage,atlas,size){
       // Daylight only, so the lamplit rooms keep their colour at night.
       const path=dot(eye,normalWorld).abs().max(.34).reciprocal()
       const body=mix(vec3(1),vec3(.9,.965,.935).pow(vec3(path)),day)
-      const display=mix(interior.mul(day.mul(-.2).add(1)),ink.mul(light),front).mul(body)
+      // The eye exposes for the street at noon and for the room at dusk.
+      const shade=day.mul(stage.optics.dusk.mul(-.19).add(.34))
+      const display=mix(interior.mul(shade.oneMinus()),ink.mul(light),front).mul(body)
       const haze=dust.add(smudge.mul(.073)).add(decal.mul(.17))
       const street=mix(reflected,stage.skylight.sky.mul(.48),haze)
       result.assign(mix(display,street,fresnel).mul(glass))
