@@ -193,7 +193,7 @@ export async function inspect(name,check,options={}) {
     console.log(start.backend,start.depth,width+'x'+height,Math.round(start.loadMs)+' ms to start')
     if(new URL(targetUrl).searchParams.has('webgl'))assert.equal(start.backend,'WebGL2')
     const shot=async n=>page.evaluate(n=>window.langeais.setShot(n),n)
-    await check({page,start,shot,log,out,width,height,browser})
+    await check({page,start,shot,log,out,width,height,browser,baseUrl:rawBase,url:targetUrl})
     const fx=await page.evaluate(()=>window.langeais.stage.optics.fx)
     assert.ok(fx,'Post-processing fell back to the basic renderer')
     assert.deepEqual(errors,[])
