@@ -4,6 +4,7 @@ import {Fn,attribute,cameraViewMatrix,dot,mix,normalViewGeometry,positionGeometr
 import {GrassLight} from './foliage-shading.js'
 import {Grid,TAU,project,smooth} from './math.js'
 import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
+import {SUN_LAYER} from './shadows.js'
 import {sward} from './terrain.js'
 
 // Geometry is in metres horizontally and fractions of culm height vertically.
@@ -208,8 +209,13 @@ function material(stage,focus,car,elevation){
     const lawn=form.x.sub(1).max(0)
     const {base,detail,green,shade,canopy}=sward(fields,root.xz,root.y,lawn)
     const fresh=green.mul(.61).add(form.x.min(1).mul(.25)).add(form.y.mul(.31)).clamp()
-    const blade=mix(vec3(.246,.197,.047),vec3(.057,.147,.033),fresh)
-    const straw=smoothstep(.62,1,tip).mul(smoothstep(.63,1,form.y)).mul(form.x.min(1).mul(-.81).add(1))
+    const wild=mix(vec3(.246,.197,.047),vec3(.057,.147,.033),fresh)
+    // Mown rye is a warmer, thinner leaf than the meadow. Individual
+    // tufts run from clover through olive to the odd scorched crown.
+    const rye=mix(mix(vec3(.158,.196,.043),vec3(.087,.178,.031),fresh),vec3(.272,.231,.081),
+      smoothstep(.79,.99,form.y).mul(.66))
+    const blade=mix(wild,rye,form.x.min(1))
+    const straw=smoothstep(.62,1,tip).mul(smoothstep(.63,1,form.y)).mul(form.x.min(1).mul(-.58).add(1))
     const top=mix(blade,vec3(.435,.326,.091),straw.mul(.72))
     const stem=mix(base.mul(detail).mul(lawn.mul(.24).add(.68)),top.mul(form.y.mul(.66).add(.79)),smoothstep(0,.91,tip))
     return mix(mix(stem,canopy.mul(detail),far.mul(.91)),floret.rgb,floret.r.greaterThan(0)).mul(shade)
@@ -300,6 +306,8 @@ const bands=[
 function capacity({size,grid,radius}){
   return Math.ceil(Math.PI*((radius+2+Math.SQRT2*size)*grid/size)**2)
 }
+// The dense skirt and the middle band share one set of instances.
+export const tuftSlots=capacity(bands[0])+capacity(bands[1])
 
 function gridAny(grid,x0,z0,x1,z1){
   if(!grid?.buckets)return true
@@ -488,7 +496,7 @@ function soilAt(net,blocked,managed,x,z,hit,plot,flags,tri,surf){
     radius=.24-vergeTrim*plot
     if(blocked(x,z,radius-.007))return
   }
-  let slope=0
+  let slope=0,gx=0,gz=0
   for(let i=0;i<probes.length;i++){
     const dx=probes[i][0],dz=probes[i][1]
     const a=x+dx*radius,b=z+dz*radius
@@ -509,6 +517,7 @@ function soilAt(net,blocked,managed,x,z,hit,plot,flags,tri,surf){
     const diff=Math.abs(py-y)
     if(diff>.21||py<RIVER_LEVEL+a*RIVER_SLOPE+.65||(hasFloor&&net.floorAt(a,b,py)>py+.02))return
     if(diff>slope)slope=diff
+    gx+=dx*py;gz+=dz*py
   }
   // A car-park aisle or a short service drive can be the nearest way
   // around a square. Keep the adjacent street's maintenance regime there.
@@ -530,15 +539,23 @@ function soilAt(net,blocked,managed,x,z,hit,plot,flags,tri,surf){
   hit.plaza=plaza
   hit.lawn=town||garden&&(!road||road.way.kind==='service'&&edge>3)
   hit.edge=edge
+  hit.radius=radius;hit.gx=gx/(2*radius);hit.gz=gz/(2*radius)
   return true
 }
 
 // A cached root needs just its centre, growth data and three non-zero
 // rotation/scale coefficients. Expand into the three GPU streams only
 // when acquiring a new slot. Reuse blocks by power-of-two capacity.
-const stride=11,maxRoots=Math.max(...bands.map(b=>b.grid**2))
-function workBuffer(){
-  return {count:0,data:new Float32Array(maxRoots*stride)}
+const stride=11,probeRoots=Math.max(...bands.map(b=>b.grid**2))
+// A mown probe stands for one or three more tufts, up to the middle band. The raised beds
+// have their own lattice, so a cell can hold both without a reallocation.
+const tillers=[1,3,0],lattice=[.075,.14,.5]
+// The shader takes 7 m to raise a tuft, and the dense skirt sinks between
+// 6.6 and 13 m. Start the middle band here so it stands before that is gone.
+const handover=1.5
+const maxRoots=Math.max(...bands.map((b,i)=>b.grid**2*(1+tillers[i])+Math.round(b.size/lattice[i])**2))
+function workBuffer(size=probeRoots){
+  return {count:0,data:new Float32Array(size*stride)}
 }
 function sow(rows,x,y,z,height,width,yaw,lawn,tone,start,end){
   const i=rows.count++*stride,a=rows.data
@@ -584,16 +601,167 @@ class ScatterRandom {
   }
 }
 
-function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand,tri,surf},cell){
+// Broad drifts, hand-sized clumps and thin worn patches in a mown sward.
+// Shared by the open lawns and the raised beds of the squares.
+export function swardForm(x,z,out={}){
+  const drift=Math.sin(x*.71-z*.38)+Math.sin(z*.83+x*.29+1.7)
+  const clump=.5+.24*Math.sin(x*1.95+z*.83)+.19*Math.sin(z*3.1-x*.46)
+  const fine=.5+.29*Math.sin(x*9.7+z*4.1+drift)+.21*Math.sin(z*12.3-x*6.7)
+  out.clump=clump
+  out.fine=fine
+  out.worn=smooth(.94,1.72,drift+.52*(fine-.5))
+  return out
+}
+
+// The surveyed lawns inside a kerb belong to the squares, above the ground
+// TIN. Keep their height on a 10 cm raster, in sparse six-metre tiles, and
+// cut out every plinth, pole and mulched bed standing on them.
+const TILE=60,CELL=.1
+export class Turf {
+  tiles=new Map()
+  key(i,j){return Math.floor(i/TILE)+65536*Math.floor(j/TILE)}
+  slot(i,j){return (i-Math.floor(i/TILE)*TILE)+TILE*(j-Math.floor(j/TILE)*TILE)}
+  at(x,z){
+    const i=Math.floor(x/CELL),j=Math.floor(z/CELL),tile=this.tiles.get(this.key(i,j))
+    return tile?tile[this.slot(i,j)]:NaN
+  }
+  // Visit the cell centres inside a triangle, with the height there.
+  raster(p,a,b,c,visit){
+    const x=p[a],z=p[a+2],u=p[b]-x,v=p[b+2]-z,r=p[c]-x,s=p[c+2]-z,den=u*s-r*v
+    if(Math.abs(den)<1e-9)return
+    const y=p[a+1],dy=p[b+1]-y,dw=p[c+1]-y
+    const x0=Math.floor(Math.min(p[a],p[b],p[c])/CELL),x1=Math.floor(Math.max(p[a],p[b],p[c])/CELL)
+    const z0=Math.floor(Math.min(p[a+2],p[b+2],p[c+2])/CELL),z1=Math.floor(Math.max(p[a+2],p[b+2],p[c+2])/CELL)
+    for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
+      const dx=(i+.5)*CELL-x,dz=(j+.5)*CELL-z
+      const m=(dx*s-r*dz)/den,n=(u*dz-dx*v)/den
+      if(m>=-1e-6&&n>=-1e-6&&m+n<=1.000001)visit(i,j,y+m*dy+n*dw)
+    }
+  }
+  lay(p,index){
+    for(let k=0;k<index.length;k+=3)this.raster(p,3*index[k],3*index[k+1],3*index[k+2],(i,j,y)=>{
+      const key=this.key(i,j)
+      let tile=this.tiles.get(key)
+      if(!tile)this.tiles.set(key,tile=new Float32Array(TILE*TILE).fill(NaN))
+      tile[this.slot(i,j)]=y
+    })
+  }
+  // Anything between the soil and shin height displaces the grass. Small
+  // facets can fall between the centres, so clear their corners too.
+  cut(p,index){
+    const clear=(i,j,lo,hi)=>{
+      const tile=this.tiles.get(this.key(i,j))
+      if(!tile)return
+      const slot=this.slot(i,j),y=tile[slot]
+      if(lo<y+.3&&hi>y-.004)tile[slot]=NaN
+    }
+    for(let k=0;k<index.length;k+=3){
+      const a=3*index[k],b=3*index[k+1],c=3*index[k+2]
+      const x0=Math.min(p[a],p[b],p[c]),x1=Math.max(p[a],p[b],p[c])
+      const z0=Math.min(p[a+2],p[b+2],p[c+2]),z1=Math.max(p[a+2],p[b+2],p[c+2])
+      if(!this.near(x0,z0,x1,z1))continue
+      const lo=Math.min(p[a+1],p[b+1],p[c+1]),hi=Math.max(p[a+1],p[b+1],p[c+1])
+      for(const q of [a,b,c])clear(Math.floor(p[q]/CELL),Math.floor(p[q+2]/CELL),lo,hi)
+      this.raster(p,a,b,c,(i,j,y)=>clear(i,j,y,y))
+    }
+  }
+  near(x0,z0,x1,z1){
+    const size=TILE*CELL
+    for(let j=Math.floor(z0/size);j<=Math.floor(z1/size);j++)for(let i=Math.floor(x0/size);i<=Math.floor(x1/size);i++)
+      if(this.tiles.has(i+65536*j))return true
+    return false
+  }
+  // One at the kerb or a planting, falling to zero 35 cm into the lawn.
+  rim(x,z){
+    let n=0
+    for(let i=0;i<8;i++){
+      const a=i*TAU/8,d=i%2?.33:.15
+      if(!(this.at(x+d*Math.cos(a),z+d*Math.sin(a))>-1000))n+=i%2?1:2
+    }
+    return Math.min(1,n/4)
+  }
+}
+export function surveyTurf(stage){
+  const turf=new Turf(),v=new T.Vector3(),other=[]
+  const world=(mesh,matrix)=>{
+    const {position}=mesh.geometry.attributes,p=new Float32Array(position.count*3)
+    for(let i=0;i<position.count;i++)v.fromBufferAttribute(position,i).applyMatrix4(matrix).toArray(p,i*3)
+    return p
+  }
+  for(const {name,high} of stage.landmarks??[])if(civicLawns.has(name))high.traverse(mesh=>{
+    if(!mesh.isMesh||mesh.layers.mask===(1<<SUN_LAYER)||!mesh.geometry.index)return
+    const key=mesh.material.name.split(' | ').at(-1)
+    if(key==='Pelouse')turf.lay(world(mesh,mesh.matrixWorld),mesh.geometry.index.array)
+    else if(key!=='Rameaux')other.push(mesh)
+  })
+  if(!turf.tiles.size)return null
+  for(const mesh of other)turf.cut(world(mesh,mesh.matrixWorld),mesh.geometry.index.array)
+  const m=new T.Matrix4()
+  for(const mesh of stage.streetscape?.meshes??[])if(mesh.name.endsWith(' / Paillis'))
+    for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,m)
+      turf.cut(world(mesh,m),mesh.geometry.index.array)
+    }
+  return turf
+}
+const civicLawns=new Set(['juillet'])
+
+const form={},extent={min:0,max:0}
+function sowTurf({turf,scratch,rand},{x:x0,z:z0,level}){
+  const {size,radius}=bands[level]
+  if(!turf?.near(x0,z0,x0+size-.001,z0+size-.001))return
+  rand.seed=Math.imul(x0,83492791)^Math.imul(z0,73856093)^Math.imul(level+1,19349663)
+  const n=Math.round(size/lattice[level]),step=size/n,out=scratch[level===2?1:0]
+  for(let j=0;j<n;j++)for(let k=0;k<n;k++){
+    const x=Math.fround(x0+(k+rand.next())*step),z=Math.fround(z0+(j+rand.next())*step)
+    const y=turf.at(x,z),pick=rand.next(),grow=rand.next(),tone=rand.next(),turn=rand.next(),reach=rand.next(),bloom=rand.next()
+    if(!(y>-1000))continue
+    const {clump,fine,worn}=swardForm(x,z,form),rim=turf.rim(x,z)
+    // Feet and the edging iron thin the margin. A few taller tufts escape
+    // the mower there and lean over the kerb.
+    if(pick<.62*worn+.42*rim*(1.2-fine))continue
+    const growth=.45*grow+.33*clump+.22*fine
+    const height=(.031+.046*growth)*(1-.38*worn)+(rim>.4&&grow>.6?.022+.034*tone:0)
+    const width=(.44+.34*reach)*(.83+.34*clump)*(level===2?2.1:level===1?1.23:1)
+    const start=level===2?16+reach*6:level===1?handover+reach*3:-8
+    const end=radius-reach*(level===2?22:level===1?5:3)
+    const dry=Math.min(1,.66*tone+.22*(1-clump)+.31*worn)
+    sow(out,x,y,z,height,width,TAU*turn,2,dry,start,end)
+    if(level===1&&bloom<.004+.022*clump*clump*(1-worn))
+      sow(scratch[6],x,y,z,height*1.38,.72,TAU*turn,2,tone,-8,end)
+    extent.min=Math.min(extent.min,y);extent.max=Math.max(extent.max,y)
+  }
+}
+function scatter(region,cell){
+  const {scratch,pool}=region,{x:x0,z:z0,level}=cell,{size,radius}=bands[level]
+  extent.min=Infinity;extent.max=-Infinity
+  sowTurf(region,cell)
+  sowGround(region,cell)
+  for(let i=0;i<scratch.length;i++){
+    const {count,data}=scratch[i]
+    if(!count)continue
+    const block=cell.blocks[i]=reserve(pool,count)
+    block.data.set(data.subarray(0,count*stride))
+    boundRoots(block)
+    scratch[i].count=0
+  }
+  cell.ready=true
+  const {min,max}=extent
+  if(min===Infinity)return
+  const margin=(radius+10)*.044+.25
+  cell.box.min.set(x0-margin,min-margin,z0-margin)
+  cell.box.max.set(x0+size+margin,max+1.1+margin,z0+size+margin)
+}
+function sowGround({net,blocked,cover,bars,scratch,managed,hit,rand,tri,surf},cell){
   const {x:x0,z:z0,level}=cell
   const {grid,radius,size}=bands[level],step=size/grid
   // Each cell has its own seed. An entirely sealed, all-water, or groundless
   // cell cannot contribute a root and skipping it never changes another cell's sequence.
-  if(blocked.sealed?.(x0,z0,size)){cell.ready=true;return}
+  if(blocked.sealed?.(x0,z0,size))return
   const wState=cellWater(net,x0,z0,size)
-  if(wState===2){cell.ready=true;return}
+  if(wState===2)return
   const sState=cellSurface(net.contact,x0,z0,size,surf)
-  if(sState===0){cell.ready=true;return}
+  if(sState===0)return
   const flags=(wState?1:0)
     |(deckNear(net,x0-.26,z0-.26,x0+size+.26,z0+size+.26)?2:0)
     |(gridAny(net.floors,x0-.26,z0-.26,x0+size+.26,z0+size+.26)?4:0)
@@ -607,7 +775,7 @@ function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand,tri,surf}
   let bu=Infinity,bv=Infinity,bdata=null
   rand.seed=Math.imul(x0,73856093)^Math.imul(z0,19349663)^Math.imul(level+1,83492791)
   const turf=scratch[level===2?1:0]
-  let min=Infinity,max=-Infinity
+  let {min,max}=extent
   for(let j=0;j<grid;j++)for(let k=0;k<grid;k++){
     // Survey the same single-precision XZ that will reach the GPU.
     const x=Math.fround(x0+(k+.04+.92*rand.next())*step),z=Math.fround(z0+(j+.04+.92*rand.next())*step)
@@ -643,7 +811,9 @@ function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand,tri,surf}
     const {y,edge}=hit
     const lawn=plot?1+plot:hit.lawn
     if(hit.plaza){
-      density=smooth(.38,.66,vegetation)
+      // The metre mask erodes the small lawns of a square. The ground
+      // below them is already drawn as mown turf, so root it as well.
+      density=Math.max(smooth(.38,.66,vegetation),plot?.62+.3*vegDensity:0)
       if(density<.2)continue
     }
     const fall=y-RIVER_LEVEL-x*RIVER_SLOPE
@@ -662,7 +832,7 @@ function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand,tri,surf}
     }
     min=Math.min(min,y);max=Math.max(max,y)
     const shade=sample(data,i+1,dx,dz)
-    const clump=.5+.24*Math.sin(x*1.95+z*.83)+.19*Math.sin(z*3.1-x*.46)
+    const {clump,fine,worn}=swardForm(x,z,form)
     const fringe=blocked(x,z,.62,true)
     const wild=lawn||fringe?0:smooth(1.19,2.1,edge+.68*(clump-.5))
     const growth=.49*rand.next()+.51*clump
@@ -670,7 +840,9 @@ function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand,tri,surf}
     // The mower misses steep, shaded margins next to a riser or wall.
     // Use the existing four soil probes and the same clipped root span.
     const bank=hit.bank*(fringe?1:.59)
-    const height=(cut+wild*(.126+growth*.549-cut))*smooth(0,.9,density)*(fringe?.41+clump*.55:1)
+    // Feet wear the open lawns thin. The bare soil below already varies.
+    const tread=lawn&&!fringe?1-worn*(.34+.29*fine):1
+    const height=tread*(cut+wild*(.126+growth*.549-cut))*smooth(0,.9,density)*(fringe?.41+clump*.55:1)
       +bank*(.069+.106*growth)
     const width=(.7+rand.next()*.49)*(lawn?.8+plot*(.19+.23*clump):1)*(.78+.22*density)
     const yaw=TAU*rand.next(),tone=.72*rand.next()+.28*clump
@@ -679,8 +851,20 @@ function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand,tri,surf}
     // Keep fine mown turf legible once individual blades become subpixel.
     // Wider fans in the persistent layer fill the spaces between fine
     // tufts, especially across a lawn seen over a footpath.
-    const span=level===1?width*(lawn?1.87-.46*plot:1.41):level===2?width*1.76:width
+    const span=level===1?width*(lawn?1.22-.21*plot:1.41):level===2?width*1.76:width
     sow(turf,x,y,z,height,span*(1+.36*bank),yaw,lawn,tone,start,end)
+    // Mown turf tillers sideways. Shorter shoots share the diamond of
+    // ground already surveyed around this root, on its measured gradient.
+    // The middle band only thickens as the dense skirt under the lens sinks.
+    // There they retire in turn, the shortest first. Running all of them to
+    // the edge of the band would overflow the shared slots on a wide park.
+    if(lawn)for(let i=0;i<tillers[level];i++){
+      const a=yaw+(i+.29+.42*rand.next())*TAU/tillers[level],d=hit.radius*(.68+.31*rand.next())
+      const dx=d*Math.cos(a),dz=d*Math.sin(a),size=.63+.4*rand.next()
+      if(rand.next()<.64*worn)continue
+      sow(turf,Math.fround(x+dx),y+dx*hit.gx+dz*hit.gz,Math.fround(z+dz),height*size,span*(.71+.29*size),
+        a,lawn,Math.min(1,tone*.6+.42*rand.next()),level?handover+3*rand.next():-8,level===1?12.4+3.5*i+3.75*(size-.63):end)
+    }
     if(level!==1||density<.68)continue
     // Open, unmown banks carry little colonies of flowers above the
     // grass. In the shade the seed stalks persist far longer than blooms.
@@ -697,19 +881,7 @@ function scatter({net,blocked,cover,bars,scratch,managed,hit,pool,rand,tri,surf}
       }
     }
   }
-  for(let i=0;i<scratch.length;i++){
-    const {count,data}=scratch[i]
-    if(!count)continue
-    const block=cell.blocks[i]=reserve(pool,count)
-    block.data.set(data.subarray(0,count*stride))
-    boundRoots(block)
-    scratch[i].count=0
-  }
-  cell.ready=true
-  if(min===Infinity)return
-  const margin=(radius+10)*.044+.25
-  cell.box.min.set(x0-margin,min-margin,z0-margin)
-  cell.box.max.set(x0+size+margin,max+1.1+margin,z0+size+margin)
+  extent.min=min;extent.max=max
 }
 
 // InstancedMesh keeps the standard matrix path and version stamp used by
@@ -916,8 +1088,9 @@ export class GrassRegion {
   cache=new Map()
   queue=[]
   cells=[]
-  scratch=Array.from({length:7},workBuffer)
-  constructor(net,landscape,cover,bars){
+  scratch=Array.from({length:7},(_,i)=>workBuffer(i<2?maxRoots:probeRoots))
+  constructor(net,landscape,cover,bars,turf=null){
+    this.turf=turf
     this.net=net
     this.blocked=landscape.blocked
     this.managed=landscape.lawn
@@ -1040,12 +1213,12 @@ export class Grass extends GrassRegion {
   matrix=new T.Matrix4()
   constructor(stage,net){
     const {cover,bars}=stage.mats.ground.sward
-    super(net,stage.landscape,new CoverMap(cover),new CoverMap(bars))
+    super(net,stage.landscape,new CoverMap(cover),new CoverMap(bars),surveyTurf(stage))
     this.stage=stage
     const mat=material(stage,this.focus,stage.landscape.car,stage.landscape.elevation)
     const add=(...args)=>patch(stage,mat,...args)
     this.parts=[
-      add(tuft(true),capacity(bands[0])+capacity(bands[1]),'Talus · brins'),
+      add(tuft(true),tuftSlots,'Talus · brins'),
       add(tuft(false),capacity(bands[2]),'Prairie · graminées'),
       add(fescue(),14000,'Fétuque'),
       add(flowers(ivory,6,.019,true),1600,'Carotte sauvage'),

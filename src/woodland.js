@@ -5,13 +5,16 @@ import {clamp} from './math.js'
 import {brushHeight,crownTiles,FADE,GroundLayer,MARGIN,sprays,treeForm} from './thicket.js'
 import {PlantLight,canopyNormals,shadeLeaves} from './foliage-shading.js'
 import {bakeImpostors,brushQuad,octahedralImpostor} from './impostor-craft.js'
-import {Topiary,dressTree,shadeBark,needleAtlas} from './foliage-craft.js'
+import {Topiary,dressTree,shadeBark,needleAtlas,softCuticle} from './foliage-craft.js'
 import {Grass} from './grass.js'
+import {dressCivicPlanting} from './planting.js'
 import {STREET_LAYER} from './survey.js'
 
 const palette=[[.944,.98,.916],[.86,.94,.87],[.832,.894,.938],[.947,.965,.76],[.712,.813,.795]]
 // Estimated summer pigments for spreading oak, poplar, willow, ash and pine.
-export const summer=[[.918,.94,.67],[.91,1,1.01],[.78,.965,1.16],[.88,.925,.76],[.67,.82,.86]]
+// Keep blue below green throughout: the skylight already cools the shade,
+// and a glaucous willow on top of it reads as chalk against the oaks.
+export const summer=[[.918,.94,.67],[.91,.985,.79],[.86,.965,.79],[.88,.925,.70],[.70,.83,.72]]
 const barkTint=[1,1,1]
 const bladeTint=[[.93,.908,.749],[.882,.936,.914],[.997,1.006,.913],[.789,.947,.786]]
 const brushTint=[[.85,.888,.66],[.688,.781,.71],[1.036,.947,.608]]
@@ -224,8 +227,8 @@ export class Woodland {
       stage.rasters=await stage.rasterJob
       shadeBark(stage,trunks)
       trunks.setupLightingModel=()=>new PlantLight()
-      shadeLeaves(stage,foliage,shell,.072,true)
-      shadeLeaves(stage,thorns)
+      softCuticle(shadeLeaves(stage,foliage,shell,.072,true),.62,.30)
+      softCuticle(shadeLeaves(stage,thorns),.7,.45)
       for(const m of [foliage,trunks,thorns,imp])this.far.fadeDetail(m,m===foliage||m===thorns)
     }else{
       const grassMat=this.grassMat=new T.MeshLambertNodeMaterial({...alpha(blade),alphaTest:.273,
@@ -266,6 +269,7 @@ export class Woodland {
     this.district=this.parts.slice()
   }
   groundCover(){
+    this.civic=dressCivicPlanting(this.stage)
     // Both nurseries have finished loading before the reflection and
     // instance-view lists are frozen. Reuse the boxwood atlas if present.
     const shoots=this.stage.plants?.whorls??shadeLeaves(this.stage,new T.MeshStandardNodeMaterial({
