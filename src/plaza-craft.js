@@ -1,11 +1,12 @@
 import {surveySteps} from './survey-steps.js'
 import * as T from 'three/webgpu'
 import {attribute,cameraPosition,cameraViewMatrix,dFdx,dFdy,dot,float,fwidth,materialColor,materialReference,mix,normalMap,normalViewGeometry,
-  normalWorldGeometry,output,positionWorld,smoothstep,texture,uv,vec2,vec3,vec4} from 'three/tsl'
+  normalWorldGeometry,output,positionWorld,roughness,smoothstep,texture,uv,vec2,vec3,vec4} from 'three/tsl'
 import {Grid,clamp,random,smooth} from './math.js'
 import {stoneLight} from './stone-light.js'
 import {copyPositions} from './landmark-streams.js'
 import {boundaryEdges,kerbEdges} from './road-craft.js'
+import {splitterAt} from './verges.js'
 import {SUN_LAYER} from './shadows.js'
 import {trafficSpecs} from './vehicles.js'
 
@@ -185,8 +186,12 @@ function aggregate(map,grain){
 // Only compress the shoulder of the already-lit colour. The street output
 // hook can still encode its negative rain film and add passing headlights.
 function limitMineral(m){
-  const peak=output.r.max(output.g).max(output.b).max(.84),d=peak.sub(.84)
-  m.outputNode=vec4(output.rgb.mul(d.mul(.25).div(d.add(.25)).add(.84).div(peak)),output.a)
+  // Use the finished GGX roughness (including wetness and normal variance).
+  // Leave matte chalk near the old shoulder, but let a polished facet
+  // approach the sky's 4.2 scene-linear ceiling before the print curve.
+  const width=fall(.29,.76,roughness).mul(2.94).add(.39)
+  const peak=output.r.max(output.g).max(output.b).max(.87),d=peak.sub(.87)
+  m.outputNode=vec4(output.rgb.mul(d.mul(width).div(d.add(width)).add(.87).div(peak)),output.a)
 }
 
 function matte(m,stage,rough,slope,film){
@@ -237,6 +242,59 @@ function stationFootway(part){
     uv[2*i]=along
     uv[2*i+1]=across
   }
+}
+
+// Raised splitters are disconnected pieces of sidewalk in the land TIN.
+// The projected 'island' markings are flat limestone, including at the mairie.
+// Unroll each pour from its nose. Keep the two approach slips separate from
+// the long footways flanking the junction and the north bridge landing.
+// Outside all ordinary planar UVs. U is metres along the pour and V is
+// transverse distance. These UVs are otherwise unused by the WebGPU walk.
+const pourOrigin=2048
+export function splitterCharts({pos,uv}){
+  for(let i=0;i<pos.length/3;i++){
+    const x=pos[3*i],z=pos[3*i+2]
+    const frame=splitterAt(x,z)
+    if(!frame)continue
+    const [u,v,a,c]=frame,dx=a-u,dz=c-v,len=hypot(dx,dz)
+    uv[2*i]=pourOrigin+((x-u)*dx+(z-v)*dz)/len
+    uv[2*i+1]=((z-v)*dx-(x-u)*dz)/len
+  }
+}
+
+function refuge(m,stage,{surface},{chip,slope,dust,fines,px}){
+  const {field,warp,wash,grit,detail}=surface,wet=stage.optics.wetness
+  const here=uv().x.greaterThan(pourOrigin-1).select(1,0)
+  const along=uv().x.sub(pourOrigin),nose=fall(.32,1.92,along)
+  const inset=field.y.sub(.154),bank=fall(.012,.39,inset.sub(warp.mul(.64)))
+  const sand=fall(.017,.144,inset.sub(warp.mul(.32))).mul(smoothstep(.22,.62,fines.r.add(dust.mul(.42))))
+  const stain=fall(.01,.079,inset.add(dust.mul(.038)).abs())
+  // Slightly skewed transverse saw cuts. Preserve coverage at grazing
+  // angles, and let an irregular fracture propagate away from the slot.
+  const line=along.add(uv().y.mul(.084)).add(wash.y.mul(.051)).add(dust.mul(.023))
+  const gap=centred(line.div(3.26).fract()).abs().mul(3.26)
+  const width=fwidth(along).max(.006)
+  const joint=gap.sub(.008).div(width).add(.5).clamp().oneMinus().min(float(.016).div(width))
+  const crack=joint.max(grit.b.mul(.86)).max(detail.b.mul(.52))
+  // A tyre clips the corner obliquely, leaving two torn rubber ribs.
+  const sweep=inset.sub(along.mul(.141)).add(wash.x.mul(.12)).add(.036).abs()
+  const rib=fall(.022,.061,sweep.sub(.063).abs().add(dust.mul(.038)))
+  const scuff=nose.mul(rib.mul(.56).add(fall(.035,.18,sweep).mul(.38)))
+    .max(bank.mul(smoothstep(.52,.75,fines.g.add(dust.mul(.36)))).mul(.65))
+  const gritTone=chip.sub(chipMeans.chip).mul(1.13).add(dust.mul(.52)).mul(fall(.026,.132,px))
+  const age=wash.x.mul(.68).add(centred(fines.g).mul(.58)).add(gritTone)
+  const base=mix(vec3(.156,.148,.135),vec3(.368,.327,.258),smoothstep(.24,.74,grit.r))
+  const cast=base.mul(age.add(1).sub(bank.mul(.28)).max(.24))
+  const bed=mix(cast,vec3(.36,.271,.157).mul(gritTone.add(1).max(.35)),sand.mul(.75))
+  const colour=bed.mul(stain.mul(-.53).add(1)).mul(scuff.mul(-.73).add(1))
+    .mul(crack.mul(-.69).add(1)).mul(wet.mul(-.42).add(1))
+  const normal=normalViewGeometry.add(worldSlope(slope.mul(.82))).normalize()
+  m.colorNode=mix(m.colorNode,colour,here)
+  m.aoNode=mix(m.aoNode,stain.mul(-.28).sub(crack.mul(.26)).add(1),here)
+  m.normalNode=mix(m.normalNode,normal,here)
+  m.roughnessNode=mix(m.roughnessNode,scuff.mul(-.19).add(.91).sub(wet.mul(.36)).add(chip.mul(.11)).clamp(.3,.99),here)
+  m.rainFilm=mix(m.rainFilm,bank.mul(.14).add(.27).add(crack.mul(.18)).mul(stage.skylight.openness),here)
+  m.emissiveNode=m.emissiveNode.mul(here.oneMinus())
 }
 
 function dalles(m,stage,street,detail,site,axis,kind){
@@ -412,6 +470,7 @@ function paving(stage,net,street,detail){
       m.userData.slabTint=walk?new T.Vector3(.406,.374,.321):new T.Vector3(.49,.173,.155)
     }
     dalles(m,stage,street,detail,site,town,key==='concrete'?'concrete':'walk')
+    if(key==='sidewalk')refuge(m,stage,street,detail)
   }
   const lot=material('repair','Place Léon Boyer · grave calcaire',true)
   lot.roughnessMap=mats.gravel.roughnessMap
@@ -422,6 +481,7 @@ function paving(stage,net,street,detail){
   for(const {part,obj} of batches){
     const {g}=part
     if(replace.has(obj.material))obj.material=replace.get(obj.material)
+    if(obj.material===mats.sidewalk)splitterCharts(part)
     // An override is a finish, not a change to the TIN contact class.
     // Roadwork repairs and the bus depot keep their bituminous material.
     if(g.finish==='repair'){
@@ -478,13 +538,20 @@ function paving(stage,net,street,detail){
   // dividers (stored as island in the marking projection).
   for(const m of [mats.stripe,paint,mats.island]){
     limitMineral(m)
-    const worn=smoothstep(.094,.315,chip.add(dust.mul(.47)).add(centred(fines.g).mul(.29)))
+    // Let high aggregate break through the resin in irregular groups,
+    // retaining a faint broad stain after the chips disappear into a mip.
+    const abrasion=centred(fines.g).mul(.36).add(centred(grain.r).mul(.43))
+    const loss=chip.add(dust.mul(.49)).add(abrasion)
+    const worn=smoothstep(.093,.31,loss)
     const pigment=m.colorNode??materialColor.rgb
     m.colorNode=mix(pigment,vec3(.178,.143,.099),worn.mul(m===mats.island?.39:.67))
       .mul(chip.mul(.35).add(.97))
     const floor=m===island?wet.mul(-.32).add(.56):wet.mul(-.39).add(.74)
     m.roughnessNode=(m.roughnessNode??float(.83).sub(wet.mul(.33))).max(floor)
-    if(m===mats.stripe)m.maskNode=m.maskNode.and(worn.lessThan(.97))
+    if(m===mats.stripe){
+      m.maskNode=m.maskNode.and(worn.lessThan(.955))
+      m.colorNode=m.colorNode.mul(smoothstep(-.037,.19,abrasion).mul(-.28).add(.96))
+    }
     if(m===paint)m.rainFilm=float(.24)
   }
 
@@ -922,6 +989,13 @@ function proposals(stage,net){
         if(net.contact.lookup(m,n)?.code===2)windrow(x,z,u,v,'gutter',sign,corner)
       }
     })
+  }
+  // Tucked leaves and pea gravel in the existing civic scatter cells.
+  // Finish the original sequence first so no other district is reseeded.
+  for(const {x,z,u,v,i,j} of rimsByArea){
+    if(!(x>178&&x<222&&z> -36&&z< -2||x>30&&x<147&&z> -54&&z< -18))continue
+    if(!corners.has(i)&&!corners.has(j)&&rand()>.21)continue
+    for(const side of [-1,1])windrow(x,z,u,v,'gutter',side,true)
   }
   return requests
 }

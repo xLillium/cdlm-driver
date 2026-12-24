@@ -154,10 +154,11 @@ function fieldSample({starts,data,nx,nz,west,north},tracks){
       const off=dot(q,vec2(s.w,s.z.negate())).abs()
       // Height separates the deck, lower towpath, embankments and subways.
       const dy=p.y.sub(meta.y.add(t.mul(meta.z))).abs().sub(.65).max(0)
-      const end=along.sub(t).pow2().add(dy.pow2())
+      const overrun=along.sub(t)
+      const end=overrun.mul(overrun).add(dy.pow2())
       If(meta.w.lessThan(0),()=>{
         If(meta.x.equal(0),()=>{
-          const r=dot(q,q).add(dy.pow2()).div(meta.w.pow2())
+          const r=dot(q,q).add(dy.pow2()).div(meta.w.mul(meta.w))
           distances.w.assign(distances.w.min(smoothstep(.43,1.34,r)))
         }).Else(()=>{
           const d=off.pow2().add(end)
@@ -167,7 +168,7 @@ function fieldSample({starts,data,nx,nz,west,north},tracks){
       }).Else(()=>{
         const lane=off.sub(meta.w).abs()
         const wheel=lane.sub(.762).add(wander)
-        distances.x.assign(distances.x.min(wheel.pow2().add(end)))
+        distances.x.assign(distances.x.min(wheel.mul(wheel).add(end)))
         distances.z.assign(distances.z.min(off.pow2().add(end)))
       })
     })
@@ -342,7 +343,7 @@ function lanternSheen(stage,grain){
   const grazing=dot(eye,n).abs().oneMinus().clamp().pow2()
   const along=dot(axis,sample.xyz).clamp()
   const across=axis.x.mul(sample.z).sub(axis.z.mul(sample.x))
-  const lobe=along.pow(7).div(across.pow2().mul(64).add(1))
+  const lobe=along.pow(7).div(across.mul(across).mul(64).add(1))
   const flux=sample.w.div(sample.w.mul(.29).add(1))
   return color.mul(flux).mul(lobe).mul(grazing).mul(grain).mul(.126)
     .mul(stage.optics.night).mul(stage.optics.wetness.oneMinus())
@@ -468,7 +469,22 @@ function carriageway(m,key,stage,surface,deck){
     .mul(cavity.mul(-.48).add(1))
   const seal=ruban?surface.collar.max(smoothstep(.008,.113,wash).oneMinus().mul(.63)):surface.collar
   const collar=seal.mul(surface.flush.mul(inside).oneMinus())
-  const paving=flushJoin(surface,mix(aggregate,surface.binder,collar),wet,inside)
+  // A tide mark and a broken band of fines on the *road* side of the
+  // gutter. Keep them off flush aprons, the bridge and printed courses.
+  const toe=gap.sub(surface.warp.mul(.43)).add(fleck.mul(.043))
+  const line=smoothstep(.011,.064,toe.sub(.069).abs()).oneMinus()
+  const drifted=smoothstep(.115,.312,toe).oneMinus().mul(smoothstep(.027,.096,gap))
+    .mul(smoothstep(.36,.71,grit.r.add(fleck.mul(.65)).add(surface.wash.y)))
+  const margin=surface.flush.oneMinus().mul(inside).mul(deck.bed.oneMinus())
+  const gritBed=mix(surface.binder,vec3(.317,.244,.157),grit.g.mul(.69).add(.24))
+  const gutter=mix(mix(aggregate,surface.binder,collar),gritBed,
+    drifted.mul(margin).mul(wet.mul(-.53).add(.72))).mul(line.mul(margin).mul(-.36).add(1))
+  // Gambetta's two outer courses are baked into the asphalt chart.
+  // Bring their sand up to the lip without lightening the road itself.
+  const fill=ruban?smoothstep(.19,.46,arh.b).oneMinus().mul(inside.oneMinus())
+    .mul(smoothstep(.17,.48,detail.r.add(surface.wash.x))):null
+  const paved=ruban?mix(gutter,vec3(.373,.293,.207).mul(fleck.mul(.45).add(1)),fill.mul(.84)):gutter
+  const paving=flushJoin(surface,paved,wet,inside)
   const steel=vec3(.195,.183,.16).mul(fleck.mul(.51).add(1))
   m.colorNode=mix(materialColor.rgb,mix(mix(paving,paving.mul(.34),deck.bed),steel,deck.steel),up)
   m.metalnessNode=deck.steel.mul(.73)
@@ -482,7 +498,8 @@ function carriageway(m,key,stage,surface,deck){
     .add(surface.wash.y.mul(.087)).add(arh.b.sub(.49).mul(.085)).sub(seal.mul(.089))
   m.roughnessNode=mix(rough.add(matte.mul(.13)).clamp(.19,.97),.38,deck.steel)
   m.normalNode=normalMap(texture(m.normalMap,uv()),vec2(m.normalScale.x).mul(polish.mul(-.21).add(1)))
-  m.aoNode=shadow.mul(.64).oneMinus().mul(arh.r)
+  const occlusion=shadow.mul(.64).oneMinus().mul(arh.r)
+  m.aoNode=ruban?mix(occlusion,.89,fill):occlusion
   // Only resolvable chips in direct light. Filtering the random grain
   // before the threshold removes the glints as the footprint expands.
   const sun=stage.optics.sunDir
@@ -571,14 +588,21 @@ function reinstatement(stage,surface,deck){
   const arh=road.roughnessMap?texture(road.roughnessMap,alternate.div(2.81)).toVar():vec3(1,road.roughness,.55).toVar()
   const pocket=pockets(arh,surface.wash.x)
   const aggregate=grain.mul(.47).add(stress.mul(.42)).add(binder.mul(.39)).add(large.g.mul(.32))
+  // The compactor leaves a cooler strip inside the cut and an oxidised
+  // shoulder. Fade out short repairs where the roller did not fit.
+  const across=paint.g.lessThan(paint.b).select(uv().x,uv().y)
+  const trench=smoothstep(.23,.52,paint.g.sub(paint.b).abs().mul(2.55))
+  const rolled=smoothstep(.48,.83,across.add(fracture.x.mul(.21)).abs()).oneMinus().mul(trench)
   const dye=paint.r.mul(2.35).add(.325).add(aggregate.mul(.84)).add(fracture.y.mul(.59)).max(.22)
+    .mul(rolled.mul(-.24).add(1))
   // Burst holes along chipped arrises expose the real underlying aggregate.
   m.maskNode=depth.add(grain.mul(.055)).greaterThan(.012)
   const fines=pocket.mul(worn).mul(tar.oneMinus()).mul(wet.oneMinus())
   m.colorNode=chips.mul(surface.tint).mul(dye).mul(tar.mul(-.57).add(worn.mul(.17)).add(1))
     .add(vec3(.083,.066,.044).mul(fines))
   m.normalNode=road.roughnessMap?heightNormal(arh.b.mul(.0028).mul(tar.mul(-.56).add(1))):normalViewGeometry
-  m.roughnessNode=arh.g.mul(1.13).add(grain.mul(.117)).sub(tar.mul(.28)).add(surface.wash.y.mul(.095)).clamp(.3,.99)
+  m.roughnessNode=arh.g.mul(1.13).add(grain.mul(.117)).sub(tar.mul(.28)).sub(rolled.mul(.107))
+    .add(surface.wash.y.mul(.095)).clamp(.3,.99)
   m.aoNode=tar.mul(-.41).add(1).mul(arh.r)
   const powder=tar.oneMinus().mul(.48).mul(wet.oneMinus())
   m.setupLightingModel=()=>new StreetLight(stage.sun,float(.87),null,powder)
@@ -661,6 +685,28 @@ function relief(depthMap,metres,sun,n,packed){
   })().toVar()
 }
 
+// The upstand, chamfer and bed have duplicated corners. Sample wear
+// from XZ alone so the two copies of a lip always move together. Leave
+// the contact edge and the footway seat fixed, even on dropped kerbs.
+export function easeKerbs({pos,uv,normal}){
+  for(let i=0;i<pos.length/3;i++){
+    const v=uv[i*2+1]
+    if(v<.094||v>.1)continue
+    const k=3*i,x=pos[k],z=pos[k+2],top=v>.097
+    const wear=.5+.3*Math.sin(x*3.4+z*2.7)+.2*Math.sin(z*13.7-x*8.9)
+    pos[k+1]-=(top?.0058:.0016)*wear
+    // Round only the chamfer normals. Rolling the whole upright or bed
+    // would tilt the rain film and turn the shaded foot towards the sky.
+    const j=4*i,ny=normal[j+1]
+    if(Math.abs(ny)<52||Math.abs(ny)>123)continue
+    const y=top?.986:.54+wear*.17
+    const scale=127*Math.sqrt(1-y*y)/Math.max(1,Math.hypot(normal[j],normal[j+2]))
+    normal[j]=Math.round(normal[j]*scale)
+    normal[j+1]=Math.round(Math.sign(ny)*127*y)
+    normal[j+2]=Math.round(normal[j+2]*scale)
+  }
+}
+
 // Rain drags tyre dust down the upstand. Wheels bruise its arris, where
 // the ribbon turns from the face (v=.095) to the top bed (v=.099).
 function kerbWeather(m,grit,up){
@@ -675,12 +721,16 @@ function kerbWeather(m,grit,up){
   const arris=smoothstep(.083,.095,y).mul(smoothstep(.099,.111,y).oneMinus())
     .mul(smoothstep(.007,.026,pixel).oneMinus())
   const bruise=smoothstep(.43,.6,run.r.mul(.7).add(grit.a.mul(.3))).mul(arris)
+  const spall=smoothstep(.59,.79,grit.r.add(grit.a.sub(.5).mul(.61))).mul(arris)
+  const scar=y.sub(.086).add(run.r.sub(.5).mul(.045)).add(grit.a.sub(.5).mul(.008))
+  const scrape=smoothstep(.003,.012,scar.abs()).oneMinus().mul(smoothstep(.49,.69,grit.g))
+    .mul(smoothstep(.009,.027,pixel).oneMinus())
   const speck=grit.a.sub(.5).mul(.26)
   const bloom=grit.r.sub(.454).mul(.4).sub(stain.mul(up).mul(.38))
   m.colorNode=m.colorNode.mul(speck.add(bloom).sub(streak.mul(.38)).sub(foot.mul(.38))
-    .add(arris.mul(.2)).sub(bruise.mul(.56)).add(1.14).max(.2))
+    .add(arris.mul(.2)).sub(bruise.mul(.46)).sub(spall.mul(.45)).sub(scrape.mul(.66)).add(1.14).max(.18))
   m.roughnessNode=m.roughnessNode.add(bruise.mul(.13)).sub(arris.mul(.07)).add(foot.mul(.045))
-    .add(speck.mul(.3)).clamp(.24,1)
+    .add(speck.mul(.3)).add(spall.mul(.19)).sub(scrape.mul(.18)).clamp(.24,1)
 }
 
 // Kerb charts repeat every four metres and start on a cut. Keep the
@@ -705,7 +755,7 @@ function quarryTone(m,st,lod,wash){
   const mean=quarries[m.map.name]
   if(!mean)return vec3(1)
   const own=texture(m.map,st).level(lod.max(4.5)).rgb.div(vec3(...mean))
-  return own.sub(1).mul(wash.x.mul(.9).add(.62).clamp(.25,.95)).add(1).clamp(.5,1.55)
+  return own.sub(1).mul(wash.x.mul(.97).add(.87).clamp(.42,1.19)).add(1).clamp(.47,1.62)
 }
 
 function stone(m,stage,height,surface,deck){
@@ -713,7 +763,7 @@ function stone(m,stage,height,surface,deck){
   // The double-sided kerb ribbon has downward winding on its top lip.
   const n=negateOnBackSide(normalWorldGeometry)
   const packed=m.userData.arhPacked&&m.roughnessMap
-  const hit=relief(packed||height,kerb?.007:.014,stage.optics.sunDir,n,packed)
+  const hit=relief(packed||height,kerb?.007:.008,stage.optics.sunDir,n,packed)
   const dx=dFdx(uv()),dy=dFdy(uv())
   const sample=map=>texture(map,hit.xy).grad(dx,dy)
   const profile=sample(height)
@@ -727,17 +777,24 @@ function stone(m,stage,height,surface,deck){
   const near=kerb?float(0):smoothstep(2.8,5,lod).oneMinus()
   const joint=low.mul(.77).add(profile.b.mul(.34)).clamp().mul(up)
   const shelter=bank.max(smoothstep(.12,.59,stage.skylight.openness).oneMinus())
-  const fill=wash.x.mul(.24).add(shelter.mul(.117)).add(.334)
-  const bed=smoothstep(-.082,.071,fill.sub(arh.b)).mul(low)
-  const sand=mix(vec3(.34,.253,.149),vec3(.079,.067,.053),smoothstep(.24,.86,shelter.add(wash.y)))
-  const moss=smoothstep(.42,.75,grit.g.add(wash.x)).mul(shelter)
-  const sediment=mix(sand,vec3(.082,.104,.063),moss)
+  // The packed height and the dark joint in the colour chart coincide.
+  // Cover both, including their baked AO and steep normals. Downwash
+  // exposes isolated deep seams. The shaded margins retain moss.
+  const washout=smoothstep(.59,.82,grit.r.add(wash.y).add(grit.a.sub(.5).mul(.31)))
+  const fill=wash.x.mul(.21).add(shelter.mul(.047)).add(.505).sub(washout.mul(.26))
+  const deposit=smoothstep(-.124,.083,fill.sub(arh.b)).max(profile.b.mul(.8))
+  const bed=kerb?float(0):deposit.mul(up).mul(washout.mul(-.87).add(.97))
+  const moss=smoothstep(.48,.81,grit.g.add(wash.x)).mul(shelter).mul(smoothstep(.23,.61,field.x))
+  const sand=mix(vec3(.342,.249,.157),vec3(.547,.449,.309),grit.g)
+  const sediment=mix(sand,vec3(.135,.153,.066),moss.mul(.84)).mul(grit.a.mul(.41).add(.795))
   const base=sample(m.map).rgb
   const tint=materialReference('color','color')
   const crystal=kerb?float(1):grit.a.sub(.5).mul(.17).mul(joint.oneMinus()).add(1)
-  const block=kerb?base:base.mul(quarryTone(m,hit.xy,lod,wash)).mul(crystal)
-  const filled=mix(block,sediment,bed.mul(.65)).mul(tint).mul(surface.tint)
-    .mul(joint.mul(near.mul(-.13).sub(.41)).add(1)).mul(arh.r)
+  const lot=kerb?null:quarryTone(m,hit.xy,lod,wash)
+  const block=kerb?base:base.mul(lot).mul(crystal)
+  const hollow=joint.mul(bed.oneMinus())
+  const filled=mix(block,sediment,bed).mul(tint).mul(surface.tint)
+    .mul(hollow.mul(near.mul(-.13).sub(.41)).add(1)).mul(mix(arh.r,1,bed))
   const dust=bank.mul(grit.a.mul(.48).add(.52)).mul(stage.optics.wetness.mul(-.7).add(1))
   const rim=kerb?smoothstep(.03,.065,uv().y).oneMinus().mul(.4):collar
   const dusty=mix(filled,vec3(.262,.212,.139),dust.mul(.192))
@@ -752,12 +809,22 @@ function stone(m,stage,height,surface,deck){
     kerbWeather(m,grit,up)
   }
   const micro=sample(m.normalMap).rgb
-  const slope=profile.rg.sub(128/255).mul(up).mul(near.mul(.3).add(.88))
-  m.normalNode=normalMap(vec3(micro.xy.sub(.5).mul(.78).add(.5).add(slope),micro.z.max(.65)),vec2(m.normalScale.x))
-  m.aoNode=joint.mul(near.mul(-.12).sub(.51)).add(1).mul(arh.r)
+  let slope=profile.rg.sub(128/255).mul(up).mul(near.mul(.3).add(.88)).add(micro.xy.sub(.5).mul(.78))
+  if(!kerb){
+    // The coarse albedo follows even the irregular, fanned calade. Use
+    // its hue and brightness for two independent, mip-filtered slopes.
+    const crown=joint.oneMinus().mul(near).mul(up)
+    const tilt=vec2(lot.r.sub(lot.b),lot.g.sub(1)).clamp(-.36,.36)
+    slope=slope.mul(bed.mul(-.84).add(1)).add(tilt.mul(crown).mul(.072))
+    const polish=lot.g.sub(.81).mul(.39).clamp(0,.21).mul(crown)
+    m.roughnessNode=m.roughnessNode.sub(polish).clamp(.37,1)
+  }
+  m.normalNode=normalMap(vec3(slope.add(.5),micro.z.max(.65)),vec2(m.normalScale.x))
+  m.aoNode=hollow.mul(near.mul(-.12).sub(.51)).add(1).mul(mix(arh.r,.97,bed))
   m.emissiveNode=lanternSheen(stage,joint.oneMinus().mul(up).mul(grit.r.add(.46)))
-  m.setupLightingModel=()=>new StreetLight(stage.sun,hit.z.mul(-.74).add(1))
-  drainage(m,stage,surface,deck,up,joint)
+  const visibility=hit.z.mul(bed.mul(-.82).add(1)).mul(-.74).add(1)
+  m.setupLightingModel=()=>new StreetLight(stage.sun,visibility)
+  drainage(m,stage,surface,deck,up,joint.mul(bed.mul(-.59).add(1)))
 }
 
 // The atlas pads each cell by 16 of 448 texels. The three round covers
@@ -839,6 +906,7 @@ export async function dressStreets(stage,net,yieldFrame){
   const repair=reinstatement(stage,surface,deck)
   for(const {obj,part} of batches){
     if(replacements.has(obj.material))obj.material=replacements.get(obj.material)
+    if(part.g.m==='kerb')easeKerbs(part)
     if(obj.name==='roadwork / repair'){
       repairCharts(part)
       obj.material=repair
