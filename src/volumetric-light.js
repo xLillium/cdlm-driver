@@ -16,8 +16,8 @@ const steps=28,reach=155,ratio=1.084
 //   dim     share of the extinction applied to the scene behind
 export const air={
   damp:{lift:1/12,thin:.028,dust:0,veil:.62,beam:19,knee:26,dim:.54},
-  clear:{lift:1/19,thin:.021,dust:.0012,veil:.16,beam:150,knee:8,dim:.4},
-  gold:{lift:1/30,thin:.0145,dust:.0062,veil:.46,beam:13,knee:6.5,dim:.8}
+  clear:{lift:1/12,thin:.028,dust:0,veil:.12,beam:19,knee:26,dim:.54},
+  gold:{lift:1/30,thin:.0145,dust:.0062,veil:.46,beam:13,knee:14,dim:.8}
 }
 
 // Cloud, rain and night each retire the authored sunlight completely.

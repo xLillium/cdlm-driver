@@ -158,7 +158,7 @@ export class ValleyMist {
         // light. Ease only the near inversion there so the ripples survive
         // under the bridge. Leave the far bank and valley aerosol intact.
         const shelter=fade(45,155,depth).mul(sunlit.oneMinus()).mul(dusk)
-        const vapour=paths.x.mul(.0071).mul(shelter.mul(-.32).add(1)).mul(day.mul(1.2).add(1))
+        const vapour=paths.x.mul(.0071).mul(shelter.mul(-.32).add(1)).mul(day.mul(.4).add(1))
         const column=veil(vapour,haze,recession(z)).toVar()
         const light=airlight(mix(sky.add(key),amber,column.x))
         const opacity=exp(column.y.mul(amount).negate()).oneMinus().mul(smoothstep(clear,full,z))

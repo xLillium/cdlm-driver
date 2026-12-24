@@ -38,9 +38,10 @@ test('a beam separates from even air, blocked air stays black and the shoulder b
   }
 })
 
-test('sunlit states are brighter than the damp column without a heavier even veil',()=>{
+test('gold-hour shafts brighten over the damp column while clear-day shafts stay restrained',()=>{
+  assert.ok(shaft(.03,.018,air.gold)>shaft(.03,.018,air.damp)*1.4)
+  assert.ok(shaft(.03,.018,air.clear)<=shaft(.03,.018,air.damp))
   for(const key of ['clear','gold']){
-    assert.ok(shaft(.03,.018,air[key])>shaft(.03,.018,air.damp)*1.4)
     assert.ok(air[key].veil<air.damp.veil)
     // Never remove more of the scene than the air column really absorbs.
     assert.ok(air[key].dim>0&&air[key].dim<=1)
