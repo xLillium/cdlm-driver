@@ -5,17 +5,34 @@ import {clamp} from './math.js'
 import {brushHeight,crownTiles,FADE,GroundLayer,MARGIN,sprays,treeForm} from './thicket.js'
 import {PlantLight,canopyNormals,shadeLeaves} from './foliage-shading.js'
 import {bakeImpostors,brushQuad,octahedralImpostor} from './impostor-craft.js'
-import {Topiary,shadeBark,needleAtlas} from './foliage-craft.js'
+import {Topiary,dressTree,shadeBark,needleAtlas} from './foliage-craft.js'
 import {Grass} from './grass.js'
 import {STREET_LAYER} from './survey.js'
 
 const palette=[[.944,.98,.916],[.86,.94,.87],[.832,.894,.938],[.947,.965,.76],[.712,.813,.795]]
 // Estimated summer pigments for spreading oak, poplar, willow, ash and pine.
-const summer=[[.83,.91,.68],[1,.99,.69],[.76,.94,1.06],[.82,.95,.7],[.61,.78,.79]]
+export const summer=[[.918,.94,.67],[.91,1,1.01],[.78,.965,1.16],[.88,.925,.76],[.67,.82,.86]]
+const barkTint=[1,1,1]
 const bladeTint=[[.93,.908,.749],[.882,.936,.914],[.997,1.006,.913],[.789,.947,.786]]
 const brushTint=[[.85,.888,.66],[.688,.781,.71],[1.036,.947,.608]]
 const form={}
 const byDistance=(a,b)=>a.d-b.d
+
+// Keep survey IDs, roots, collision and acoustic radii intact. Pass the
+// same adjusted dimensions to tile culling, the atlas and both mesh tiers.
+export function treeSizes(trees){
+  return {length:trees.length,at(id,out=[]){
+    const row=trees.at(id,out)
+    if(row!==out)for(let i=0;i<6;i++)out[i]=row[i]
+    const [x,z]=out
+    const stand=Math.sin(.047*x+.031*z)
+    const leader=Math.sin(x*2.37-z*5.19+id*.43)
+    const crown=Math.cos(z*3.13+x*4.79)
+    out[3]*=1+.113*leader+.049*stand
+    out[4]*=1+.132*crown-.057*leader
+    return out
+  }}
+}
 
 // Pivot Painter. Blender writes point attributes in nursery metres. Combine
 // both joints with their flex and the existing UV/shell in one vertex slot.
@@ -100,8 +117,11 @@ function bounds(geometry){
 }
 function plantTree(tree,row,id,paint,start,end){
   const {x,z,base,yaw,w,sy,depth,shade,warmth}=treeForm(row,id,tree,form)
-  write(tree.stem,x,base,z,yaw,w,sy,depth,paint,shade,start,end)
-  write(tree.leaves,x,base,z,yaw,w,sy,depth,paint,shade,start,end,tree.leaves.geometry.attributes.leafShell?warmth:0)
+  const lit=!!tree.leaves.geometry.attributes.leafShell
+  // Match the root-dependent rotation in octahedralImpostor.
+  const spin=lit?yaw+.86*Math.sin(x*.71+z*1.77):yaw
+  write(tree.stem,x,base,z,spin,w,sy,depth,lit?barkTint:paint,lit?.82+.21*shade:shade,start,end)
+  write(tree.leaves,x,base,z,spin,w,sy,depth,paint,shade,start,end,lit?warmth:0)
 }
 
 // Keep both tiers resident throughout the blend, even when the focus moves
@@ -149,7 +169,7 @@ export class Woodland {
     this.tones=lit?summer:palette
     const atlasMap=lit?needleAtlas(leaves.map):leaves.map
     const foliage=this.foliage=new T.MeshStandardNodeMaterial({...alpha(atlasMap),roughness:.89,
-      ...(lit?{color:0xe5f2e3}:{emissive:0x10160c,emissiveIntensity:.57,color:0xdfebdb})})
+      ...(lit?{color:0xf0f7ec,alphaTest:.485}:{emissive:0x10160c,emissiveIntensity:.57,color:0xdfebdb})})
     const trunks=new T.MeshStandardNodeMaterial({map:bark.map,normalMap:barkN,roughness:.97,
       normalScale:new T.Vector2(.47,.47),vertexColors:true})
     const shell=lit?attribute('leafShell','float'):null
@@ -171,8 +191,10 @@ export class Woodland {
       })
       const species=[]
       for(let i=0;i<5;i++){
-        const crown=canopyNormals(library.getObjectByName('Tree'+i+'Crown').geometry)
+        const crown=library.getObjectByName('Tree'+i+'Crown').geometry
         const bole=library.getObjectByName('Tree'+i+'Bole').geometry
+        dressTree(crown,bole,i)
+        canopyNormals(crown)
         species.push({meshes:[crown,bole],tint:foliage.color,...bounds(crown)})
       }
       for(let i=0;i<3;i++){
@@ -190,7 +212,8 @@ export class Woodland {
       }
       this.atlas=bakeImpostors(stage.renderer,species,atlasMap,bark.map)
     }
-    this.far=crownTiles(stage,this.net.map.trees,crown,this.tones,this.atlas)
+    const rows=this.rows=lit?treeSizes(this.net.map.trees):this.net.map.trees
+    this.far=crownTiles(stage,rows,crown,this.tones,this.atlas)
     const imp=this.imp=lit?octahedralImpostor(stage,this.atlas,null,true)
       :new T.MeshBasicNodeMaterial({...alpha(crown),alphaTest:.30})
     if(lit){
@@ -201,7 +224,7 @@ export class Woodland {
       stage.rasters=await stage.rasterJob
       shadeBark(stage,trunks)
       trunks.setupLightingModel=()=>new PlantLight()
-      shadeLeaves(stage,foliage)
+      shadeLeaves(stage,foliage,shell,.072,true)
       shadeLeaves(stage,thorns)
       for(const m of [foliage,trunks,thorns,imp])this.far.fadeDetail(m,m===foliage||m===thorns)
     }else{
@@ -215,7 +238,10 @@ export class Woodland {
       const branch=(prefix,suffix)=>library.getObjectByName(prefix+i+suffix).geometry
       const tier=(name,count,cast)=>{
         const crown=branch(name,'Crown'),bole=branch(name,'Bole')
-        if(lit&&name==='Grove')canopyNormals(crown,false,true)
+        if(lit&&name==='Grove'){
+          dressTree(crown,bole,i,true)
+          canopyNormals(crown,false,true)
+        }
         if(lit){packJoints(crown);packJoints(bole)}
         return {stem:this.batch(bole,trunks,count,cast),leaves:this.batch(crown,foliage,count,cast),...bounds(crown)}
       }
@@ -229,7 +255,6 @@ export class Woodland {
       }
     }
     const {cells}=this
-    const rows=this.net.map.trees
     for(let i=0;i<rows.length;i++){
       const a=rows.at(i,this.treeRow)
       const key=Math.floor(a[0]/48)+Math.floor(a[1]/48)*512
@@ -274,7 +299,7 @@ export class Woodland {
     this.lastX=x;this.lastZ=z;this.quality=quality
     for(const obj of this.district)obj.count=0
     this.topiary?.update(focus)
-    const reach=Math.ceil(mid/48),trees=this.net.map.trees
+    const reach=Math.ceil(mid/48),trees=this.rows
     const u=Math.floor(x/48),v=Math.floor(z/48),lots=this.lots
     let used=0
     for(let j=-reach;j<=reach;j++)for(let i=-reach;i<=reach;i++){
