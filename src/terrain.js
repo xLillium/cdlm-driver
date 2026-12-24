@@ -82,7 +82,7 @@ export function sward({cover,turf,wet,grain},p,y,lawn=null){
   const detail=fibre.sub(.49).mul(.98).add(1).mul(flow.mul(.52).add(clump.x.mul(.49)).add(.96))
     .mul(litter.mul(.34).add(1))
   const shade=site.g.mul(.59).oneMinus().mul(wet.mul(.31).oneMinus())
-  return {fibres,base,detail,green,shade,canopy,grass,fall,breakup,flow,wash,fine,hollow}
+  return {fibres,base,soil,detail,green,shade,canopy,grass,fall,breakup,flow,wash,fine,hollow}
 }
 
 // Height over the waterline sorts a shelving beach into three zones. A

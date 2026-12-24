@@ -281,31 +281,74 @@ function refuge(m,stage,{surface},{chip,slope,dust,fines,px}){
   const gap=centred(line.div(3.26).fract()).abs().mul(3.26)
   const width=fwidth(line).max(.006)
   const joint=gap.sub(.011).div(width).add(.5).clamp().oneMinus().min(float(.022).div(width))
-  const crack=joint.max(grit.b.mul(.86)).max(detail.b.mul(.52))
+  const crack=joint.max(grit.b.mul(.63)).max(detail.b.mul(.39))
   // A tyre clips the corner obliquely, leaving two torn rubber ribs.
   const sweep=inset.sub(along.mul(.141)).add(wash.x.mul(.12)).add(.036).abs()
   const rib=fall(.022,.061,sweep.sub(.063).abs().add(dust.mul(.038)))
-  const scuff=nose.mul(rib.mul(.56).add(fall(.035,.18,sweep).mul(.38))).mul(loss.mul(.55).add(.61)).clamp()
-    .max(bank.mul(smoothstep(.52,.75,fines.g.add(dust.mul(.36)))).mul(.65))
+  const scuff=nose.mul(rib.mul(.57).add(fall(.035,.18,sweep).mul(.32))).mul(loss.mul(.63).add(.41)).clamp()
   const grease=fall(.12,.49,vec2(along.sub(.81),uv().y.mul(1.6)).length().add(warp.mul(1.41)).add(dust.mul(.14)))
   const gritTone=chip.sub(chipMeans.chip).mul(1.13).add(dust.mul(.52)).mul(fall(.026,.132,px))
-  const age=wash.x.mul(.68).add(centred(fines.g).mul(.58)).add(gritTone)
-  const base=mix(vec3(.156,.148,.135),vec3(.368,.327,.258),smoothstep(.24,.74,grit.r))
-  const cast=base.mul(age.add(1).sub(bank.mul(.28)).max(.24))
-  const sediment=mix(vec3(.39,.304,.194),vec3(.084,.102,.039),moss)
-  const bed=mix(cast,sediment.mul(gritTone.add(1).max(.35)),sand.mul(.84).max(moss.mul(.78)))
-  const colour=bed.mul(stain.mul(-.53).add(1)).mul(scuff.mul(-.73).add(1))
-    .mul(crack.mul(-.69).add(1)).mul(wet.mul(-.42).add(1)).mul(grease.mul(-.48).add(1))
-    .mul(pits.mul(-.46).sub(spall.mul(.31)).add(1))
+  // Pale cement paste survives in patches between exposed flint and
+  // limestone. Only sheltered pockets keep the windblown fines and moss.
+  const exposed=smoothstep(.32,.68,fines.r.add(wash.y.mul(.65)))
+  const age=wash.x.mul(.49).add(centred(fines.g).mul(.39)).add(gritTone.mul(exposed.mul(.62).add(.66)))
+  const base=mix(vec3(.313,.316,.311),vec3(.545,.516,.461),smoothstep(.26,.69,grit.r))
+  const cast=base.mul(age.add(1).sub(bank.mul(.085)).max(.28))
+  const sediment=mix(vec3(.42,.348,.242),vec3(.132,.14,.064),moss.mul(.82))
+  const bed=mix(cast,sediment.mul(gritTone.add(1).max(.35)),sand.mul(.79).max(moss.mul(.49)))
+  const colour=bed.mul(stain.mul(-.37).add(1)).mul(scuff.mul(-.62).add(1))
+    .mul(crack.mul(-.57).add(1)).mul(wet.mul(-.42).add(1)).mul(grease.mul(-.31).add(1))
+    .mul(pits.mul(-.39).sub(spall.mul(.24)).add(1))
   const depth=joint.mul(.004).add(spall.mul(.005)).add(pits.mul(.0018))
-  const normal=heightNormal(depth.negate()).add(worldSlope(slope.mul(.82))).normalize()
+  const normal=heightNormal(depth.negate()).add(worldSlope(slope.mul(exposed.mul(.55).add(.58)))).normalize()
   m.colorNode=mix(m.colorNode,colour.clamp(),here)
-  m.aoNode=mix(m.aoNode,stain.mul(-.28).sub(crack.mul(.26)).sub(spall.mul(.23)).add(1),here)
+  m.aoNode=mix(m.aoNode,stain.mul(-.22).sub(crack.mul(.26)).sub(spall.mul(.19)).sub(pits.mul(.14)).add(1).clamp(),here)
   m.normalNode=mix(m.normalNode,normal,here)
   m.roughnessNode=mix(m.roughnessNode,scuff.mul(-.19).add(.91).sub(wet.mul(.36)).sub(grease.mul(.24))
     .add(chip.mul(.11)).clamp(.3,.99),here)
   m.rainFilm=mix(m.rainFilm,bank.mul(.14).add(.27).add(crack.mul(.18)).mul(stage.skylight.openness),here)
   m.emissiveNode=m.emissiveNode.mul(here.oneMinus())
+}
+
+// The opaque kerb stream has a spare alpha byte. Tag whole ribbons using
+// the same seven pours as the walk, retaining the survey's RGB shading.
+// Duplicate lip vertices must settle together, independent of UV resets.
+export function splitterKerbs({pos,uv,color}){
+  for(let i=0;i<pos.length/3;i++){
+    const x=pos[3*i],z=pos[3*i+2],v=uv[2*i+1]
+    if(!splitterAt(x,z))continue
+    color[4*i+3]=0
+    // The eased face already meets the slab with as little as 0.4 mm
+    // to spare. Chip only the inset top, which clears it by >=3.75 mm.
+    if(v<.097||v>.1)continue
+    const chip=smooth(-.23,.89,sin(x*7.7+z*4.3)+.53*cos(z*11.3-x*6.9))
+    pos[3*i+1]-=chip*.0035
+  }
+}
+
+function refugeKerb(m,wet,{chip,dust,fines}){
+  const tint=attribute('color','vec4'),here=tint.a.oneMinus()
+  const run=uv().x.mul(4),v=uv().y
+  const grit=chip.add(dust.mul(.46)),width=fwidth(run).max(.004)
+  const gap=run.sub(run.round()).abs()
+  const cut=gap.add(grit.mul(.018)).sub(.009).div(width).add(.5).clamp().oneMinus()
+    .min(float(.018).div(width))
+  const end=fall(.011,.091,gap).mul(fall(.04,.18,width))
+  const lip=fall(.003,.016,v.sub(.097).add(grit.mul(.012)).abs())
+  const spall=smoothstep(.118,.33,grit.add(end.mul(.142))).mul(lip.max(end.mul(.55)))
+  const seat=smoothstep(.115,.135,v.add(grit.mul(.019))).max(fall(.031,.057,v))
+  const moss=smoothstep(.47,.69,fines.g.add(dust.mul(.53))).mul(seat.max(end.mul(.66)))
+  const batch=run.floor().mul(2.39).add(1.7).sin()
+  const stone=m.colorNode.mul(vec3(.91,.929,.945).add(batch.mul(vec3(.164,.127,.082))))
+    .mul(chip.mul(.53).sub(spall.mul(.66)).add(1))
+  const joint=mix(vec3(.251,.202,.145),vec3(.071,.084,.033),moss)
+  const worn=mix(stone,joint.mul(wet.mul(-.38).add(1)),seat.mul(.43).max(moss.mul(.77)))
+  m.vertexColors=false
+  m.colorNode=mix(m.colorNode,worn.mul(cut.mul(-.74).add(1)),here).mul(tint.rgb).clamp()
+  const recess=cut.mul(.005).add(spall.mul(.006)).mul(here)
+  m.normalNode=m.normalNode.add(heightNormal(recess.negate()).sub(normalViewGeometry)).normalize()
+  m.aoNode=m.aoNode.mul(cut.mul(.37).add(spall.mul(.24)).mul(here).oneMinus()).clamp()
+  m.roughnessNode=m.roughnessNode.add(cut.mul(.16).add(spall.mul(.092)).mul(here)).clamp(.24,1)
 }
 
 function dalles(m,stage,street,detail,site,axis,kind){
@@ -493,6 +536,7 @@ function paving(stage,net,street,detail){
     const {g}=part
     if(replace.has(obj.material))obj.material=replace.get(obj.material)
     if(obj.material===mats.sidewalk)splitterCharts(part)
+    if(obj.material===mats.kerb)splitterKerbs(part)
     // An override is a finish, not a change to the TIN contact class.
     // Roadwork repairs and the bus depot keep their bituminous material.
     if(g.finish==='repair'){
@@ -536,6 +580,7 @@ function paving(stage,net,street,detail){
   const toe=fall(.036,.103,uv().y)
   kerb.colorNode=kerb.colorNode.mul(chip.mul(.3).sub(toe.mul(.23)).add(1)).clamp()
   kerb.roughnessNode=kerb.roughnessNode.max(wet.mul(-.35).add(.57))
+  refugeKerb(kerb,wet,detail)
 
   const island=mats.island
   const rim=fall(.016,.203,field.y.sub(street.surface.warp))
