@@ -1,12 +1,37 @@
 import * as T from 'three/webgpu'
 import {Fn,If,Loop,uniform,uniformArray,renderGroup,sharedUniformGroup,positionWorld,normalWorldGeometry,cameraPosition,
   normalWorld,cameraViewMatrix,clearcoatNormalView,clearcoatRoughness,clearcoat,
-  roughness,struct,texture,dot,mix,smoothstep,pow,reflect,vec2,vec3,float,int,abs} from 'three/tsl'
+  roughness,diffuseColor,struct,texture,dot,mix,smoothstep,pow,reflect,vec2,vec3,float,int,abs} from 'three/tsl'
 import {smooth} from './math.js'
 import {BeamFan,SAMPLES,HEAD,TAIL,RIVE} from './beam-visibility.js'
 
 const CAPACITY=6,ROWS=CAPACITY+1
 const Surface=struct({diffuse:'vec3',reflection:'vec3'})
+
+// One photometric description of both reflectors, for right-hand traffic.
+// `x` and `y` are slopes from the lamps (tangents, +x right, +y up). Nothing
+// downstream cuts the beam a second time. attach() below only adds what stands
+// in its way and how each kind of receiver returns it.
+export const BEAM={angle:.505,penumbra:.36,dip:-.0105,kick:.268,crest:.058,peak:4.5,pool:.95,near:330,
+  tint:vec3(1,.815,.584)}
+export function dippedBeam(x,y){
+  // Level edge 1 % below the horizon on the oncoming side. To the right of
+  // the axis it climbs at 15 degrees, up to the shopfronts and the kerb.
+  const shoulder=float(x).sub(.006).max(0).mul(BEAM.kick).min(BEAM.crest)
+  const below=shoulder.add(BEAM.dip).sub(y)
+  const edge=smoothstep(-.007,.005,below)
+  const depth=below.max(0)
+  // The filament image sits just under the edge, a little to the right. It
+  // meets the road between 15 and 45 m. A wide, softer pool fills the lane
+  // in front of the bumper and spreads over both kerbs.
+  const lane=float(x).sub(.022).div(.15)
+  const sink=float(BEAM.dip).sub(y).max(0)
+  const core=lane.mul(lane).negate().exp().mul(sink.div(-.034).exp())
+  const wide=float(x).div(.40)
+  const pool=wide.mul(wide).negate().exp().mul(depth.div(-.15).exp())
+  // Prismatic glass scatters about one percent above the edge.
+  return edge.mul(core.mul(BEAM.peak-BEAM.pool).add(pool.mul(BEAM.pool))).add(pool.mul(.009))
+}
 
 // Independent of the opaque draw list. All nearby emitters share a single
 // constant buffer and one 160 x 7 dual-channel visibility texture. The loop
@@ -168,54 +193,91 @@ export class PassingLights {
     depth.name='Langeais · feux de croisement'
     depth.minFilter=depth.magFilter=T.LinearFilter
     depth.needsUpdate=true
+    this.emitter=uniform(new T.Vector3()).setGroup(renderGroup)
+    this.direction=uniform(new T.Vector4()).setGroup(renderGroup)
+    this.power=uniform(0).setGroup(renderGroup)
     this.solid=incident(this,'stone')
     const enamel=incident(this,'enamel').toVar()
     this.body=enamel.get('diffuse')
     this.gloss=enamel.get('reflection')
     const street=incident(this,'paving').toVar()
-    this.paving=street.get('diffuse')
-    this.reflection=street.get('reflection')
+    const own=this.tarmac().toVar()
+    this.paving=street.get('diffuse').add(own.get('diffuse'))
+    this.reflection=street.get('reflection').add(own.get('reflection'))
   }
-  // Keep the RIVE's existing spot (including its physical speculars).
+  // Fan coordinates of a fragment in front of the player's own lamps, and
+  // the share of light which passes the cars and walls in between.
+  own(){
+    const {emitter,direction}=this
+    const delta=positionWorld.sub(emitter)
+    const d=dot(delta.xz,direction.xy)
+    const x=delta.z.mul(direction.x).sub(delta.x.mul(direction.y))
+    const halfWidth=d.add(RIVE.setback).mul(RIVE.spread)
+    const inside=direction.w.greaterThan(0).and(d.greaterThan(.03)).and(abs(x).lessThan(halfWidth))
+    const visible=()=>{
+      const u=x.mul(.5).div(halfWidth).add(.5)
+      const hit=texture(this.depth,vec2(u,(CAPACITY+.5)/ROWS)).level(0).r
+      const occupied=smoothstep(.991,1,hit).oneMinus()
+      return smoothstep(.22,.85,d.sub(hit.mul(RIVE.range))).mul(occupied).mul(-.974).add(1)
+    }
+    return {delta,d,x,inside,visible}
+  }
+  // At one or two degrees of incidence a Lambert plane is nearly black, but
+  // real tarmac is a field of upright stones that face the lamps. Add their
+  // return with the irradiance of the passing cars, before the pigment. The
+  // wet film above them draws two long, broken lines towards the bumper.
+  tarmac(){
+    const {power,wetness}=this
+    return Fn(()=>{
+      const light=vec3(0).toVar(),glint=vec3(0).toVar()
+      const {delta,d,x,inside,visible}=this.own()
+      // Settle the mapped normal and its derivatives outside the branch.
+      const ripple=normalWorld.xz.sub(normalWorldGeometry.xz).toVar()
+      const polish=smoothstep(.22,.72,roughness).oneMinus().toVar()
+      If(inside.and(power.greaterThan(0)).and(d.lessThan(70)),()=>{
+        const along=d.max(.6)
+        const slope=delta.y.sub(d.mul(this.direction.z)).div(along)
+        const reach=smoothstep(44,70,d).oneMinus()
+        const lamp=power.mul(reach).mul(visible()).div(dot(delta,delta).add(BEAM.near)).toVar()
+        const beam=dippedBeam(x.div(along),slope).mul(lamp)
+        // Dark binder hides between proud stones. Pale slabs are smooth.
+        const stones=smoothstep(.04,.24,diffuseColor.g).mul(-.35).add(.52)
+        light.assign(BEAM.tint.mul(beam).mul(stones))
+        If(wetness.greaterThan(.0005),()=>{
+          // Wavelets leaning back to the lamps carry the highlight. It is
+          // widest where the film is smooth, and dies out on dry stones.
+          const lean=dot(ripple,this.direction.xy).negate()
+          const facet=smoothstep(-.035,.10,lean).mul(1.5).add(.25)
+          const width=d.mul(.010).add(.13)
+          const left=x.add(.70).div(width),right=x.sub(.70).div(width)
+          const lines=left.mul(left).negate().exp().add(right.mul(right).negate().exp())
+          const far=smoothstep(1,8,d)
+          // The film mirrors the lit lane further ahead, so the lines run on
+          // towards the car well inside the bright part of the beam.
+          const film=dippedBeam(x.div(along),slope.max(-.031)).mul(lamp)
+          glint.assign(BEAM.tint.mul(film).mul(lines.mul(.92).add(.08)).mul(facet)
+            .mul(polish.mul(.8).add(.2)).mul(far).mul(.032))
+        })
+      })
+      return Surface(light,glint)
+    })()
+  }
+  // Keep the car's existing spot (including its physical speculars).
   // Its own shadow fan occupies the last row, outside the traffic budget.
   attach(car){
     const spot=car.headlights,project=spot.colorNode
-    const lens=this.emitter=uniform(new T.Vector3()).setGroup(renderGroup)
-    const forward=this.direction=uniform(new T.Vector4()).setGroup(renderGroup)
     this.car=car
     this.zero=new T.Vector2()
-    const {spread,setback,range}=RIVE
     spot.colorNode=Fn(([uv])=>{
       const amount=float(1).toVar()
-      const delta=positionWorld.sub(lens)
-      const d=dot(delta.xz,forward.xy)
-      const x=delta.z.mul(forward.x).sub(delta.x.mul(forward.y))
-      const halfWidth=d.add(setback).mul(spread)
-      If(forward.w.greaterThan(0).and(d.greaterThan(.03)).and(abs(x).lessThan(halfWidth)),()=>{
-        const u=x.mul(.5).div(halfWidth).add(.5)
-        const hit=texture(this.depth,vec2(u,(CAPACITY+.5)/ROWS)).level(0).r
-        const occupied=smoothstep(.991,1,hit).oneMinus()
-        const hidden=smoothstep(.22,.85,d.sub(hit.mul(range))).mul(occupied)
-        // The beam cuts off below a level rear window. Retain the upward
-        // kick to the right for the kerb and the façades at a bend.
-        const altitude=delta.y.sub(d.mul(forward.z)).div(d.add(.62))
-        const rise=smoothstep(.51,.73,u).mul(.036)
-        const above=smoothstep(-.044,.015,altitude.sub(rise))
-        const centre=smoothstep(0,.15,u.sub(.5).abs()).oneMinus()
-        const hot=above.mul(.3).add(.67).mul(centre)
-        amount.assign(hidden.mul(-.974).add(1).mul(above.mul(-.57).add(1))
-          .mul(hot.mul(-.51).add(1)))
-      })
-      if(this.stage.backend==='WebGPU'){
-        // The inverse-square spot is already aperture limited. Add a
-        // longer shoulder on upright receivers, where both lamps return
-        // almost straight into the eye. Keep the road cutoff unchanged.
-        const upright=smoothstep(.18,.75,normalWorldGeometry.y.abs()).oneMinus()
-        const close=smoothstep(5,24,d).oneMinus()
-        const shoulder=close.mul(upright).mul(this.stage.optics.night)
-        amount.mulAssign(shoulder.mul(-.81).add(1))
-      }
-      return project(uv).mul(amount)
+      const {d,inside,visible}=this.own()
+      If(inside,()=>{amount.assign(visible())})
+      // An upright wall meets the beam square on and returns thirty times
+      // more than the road at its foot. Hold it within the film's shoulder,
+      // closest to the bumper most of all. The cutoff itself is untouched.
+      const upright=smoothstep(.18,.75,normalWorldGeometry.y.abs()).oneMinus()
+      const held=smoothstep(5,30,d).mul(.26).add(.12)
+      return project(uv).mul(amount).mul(mix(1,held,upright))
     })
   }
   block(cars,skip){
@@ -233,7 +295,8 @@ export class PassingLights {
     if(!car)return false
     const axis=direction.value
     if(this.rig)this.rig[2].w=this.rig[3].w=0
-    if(!this.enabled||!car.headlights.intensity){axis.w=0;return false}
+    if(!this.enabled||!car.headlights.intensity){axis.w=this.power.value=0;return false}
+    this.power.value=car.headlights.intensity
     car.body.updateWorldMatrix(true,false)
     const basis=car.body.matrixWorld
     const origin=emitter.value.copy(car.headlights.position).applyMatrix4(basis)
@@ -246,7 +309,7 @@ export class PassingLights {
       const [base,forward,head,tail]=this.rig
       base.set(m[12],m[13],m[14],1)
       forward.copy(axis).w=.57
-      head.set(Math.hypot(origin.x-base.x,origin.z-base.z),origin.y-base.y,lamps[0],1)
+      head.set(Math.hypot(origin.x-base.x,origin.z-base.z),origin.y-base.y,lamps[0],1.45)
       const back=this.rear.set(0,tails[1],tails[2]).applyMatrix4(basis)
       tail.set(Math.hypot(back.x-base.x,back.z-base.z),back.y-base.y,tails[0],.58)
       fan.begin(this.bytes,CAPACITY,true,back,axis,this.zero)

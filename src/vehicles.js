@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { Fn, lightPosition, positionWorld, smoothstep, vec3, dot } from 'three/tsl'
+import { Fn, lightPosition, positionWorld, vec3, dot } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js'
 import { separateRiveWheel, cockpitRig, mountMirrors } from './vehicle_driver.js'
@@ -15,6 +15,7 @@ import { tyreContact } from './vehicle_contact.js'
 import { CARS, DEFAULT_CAR } from './driving.js'
 import { kerbContact } from './kerb-contact.js'
 import { loadGlb } from './asset-url.js'
+import { BEAM, dippedBeam } from './passing-lights.js'
 
 const V = THREE.Vector3
 const { clamp } = THREE.MathUtils
@@ -264,18 +265,18 @@ function lampRig(body, spec, mats, halo, resources, low) {
     for (const name of ['Headlamp','Brake','Lens','Smoke']) mats[name].emissive.setHex(0xffffff)
   }
   if (!low) {
-    spot = new THREE.SpotLight(0xffefd7, 0, 74, .505, .57, 2)
+    spot = new THREE.SpotLight(0xffe9c9, 0, 74, BEAM.angle, BEAM.penumbra, 2)
     spot.name = 'Passing beam'
-    // Project the dipped-beam edge just below the horizon. Soften near
-    // falloff to approximate both reflectors illuminating the same patch.
+    const aim = [.085, -.41 - spec.lamps[1], -21.2 + .5 * spec.length + (CARS[spec.id].offset ?? 0) + .04]
+    const reach = Math.tan(BEAM.angle), pitch = aim[1] / -aim[2], yaw = aim[0] / -aim[2]
     spot.colorNode = Fn(([uv]) => {
       const beam = positionWorld.sub(lightPosition(spot))
       const q = dot(beam, beam)
-      const rise = smoothstep(.47, .698, uv.x).mul(.021)
-      const line = smoothstep(.504, .549, uv.y.sub(rise)).oneMinus()
-      const pool = smoothstep(.214, .479, uv.y)
-      const lens = q.div(q.add(161))
-      return vec3(line.mul(.926).add(.074).mul(pool.mul(.791).add(.209)).mul(lens))
+      // Projected coordinates run from edge to edge of the cone. Soften the
+      // near field, where two separate reflectors light the same patch.
+      const x = uv.x.sub(.5).mul(2 * reach).add(yaw)
+      const y = uv.y.sub(.5).mul(2 * reach).add(pitch)
+      return vec3(dippedBeam(x, y).mul(q.div(q.add(BEAM.near))))
     })
     // Keep the source in front of the bumper on asymmetric overhangs.
     spot.position.set(0, spec.lamps[1], -.5 * spec.length - (CARS[spec.id].offset ?? 0) - .04)
@@ -345,7 +346,8 @@ function lampRig(body, spec, mats, halo, resources, low) {
       }
       if (!spot) return
       spot.visible = !!mount || state.lights
-      spot.intensity = state.lights ? 497 + state.night * 1962 : 0
+      // Candela-like peak. By day the lamps only mark the car's presence.
+      spot.intensity = state.lights ? 240 + state.night * 8260 : 0
       fronts.group.visible = state.lights && !state.cockpit
       const soft = masked || mats.Headlamp?.userData.opticalLens
       fronts.material.opacity = state.lights ? (soft ? .105 : .26) : 0
@@ -404,6 +406,8 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
   }
   const rig = low ? null : cockpitRig(body, native, driver, spec, resources)
   const dash = low ? null : instruments(body, spec.id, spec, mats.Dashboard_Print?.map?.image)
+  // Read by the upholstery and by the reflection in the windscreen.
+  if (dash) root.userData.dialLight = { glow: dash.glow, frame: body.matrixWorld }
   const mechanical = clio ? clioControls(native, resources) : null
   const glass = !low && playerSpecs[spec.id] ? wetWindscreen(native, resources, spec.id) : null
   const { mirrors = [], setMirrorTexture = () => {} } = low ? {} : mountMirrors(body, spec, resources)
