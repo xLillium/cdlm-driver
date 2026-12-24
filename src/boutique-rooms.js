@@ -51,6 +51,28 @@ function bulb(color,strength){
   return new T.MeshBasicMaterial({color:new T.Color(color).multiplyScalar(strength)})
 }
 
+// The fan of a small downlight on the wall below it. Additive, unlit and
+// shared by every shelf in the shop, so a whole display costs one draw.
+// The falloff is held in vertex colours, so it needs no texture binding.
+function scallops(color,strength){
+  const fan=new T.PlaneGeometry(1,1,16,12),{uv}=fan.attributes
+  const light=new Float32Array(uv.count*3)
+  for(let i=0;i<uv.count;i++){
+    const u=uv.getX(i)*2-1,d=1-uv.getY(i)
+    const across=u/(.3+.62*Math.sqrt(d))
+    const down=Math.min(1,d*12)*(1-smooth(.2,1,d))
+    const edge=1-smooth(.74,1,Math.abs(u))
+    light.fill(Math.exp(-1.9*across*across)*down*edge,3*i,3*i+3)
+  }
+  fan.setAttribute('color',new T.BufferAttribute(light,3))
+  const material=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,
+    blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-1})
+  const tint=new T.Color(color)
+  const dim=level=>material.color.copy(tint).multiplyScalar(strength*level)
+  dim(1)
+  return {dim,at(p,x,y,z,w,h){place(p,new T.Mesh(fan,material),x,y,z).scale.set(w,h,1)}}
+}
+
 // Diffusing glass. The street-facing side remains frosted. A dark, broken
 // slate roofline silhouettes against the changing light above the transom.
 function frostedGlass(){
@@ -176,13 +198,22 @@ function envelope(room,bakery){
   const sky=new T.HemisphereLight(0xfff6ea,0xddb994,1.27)
   const sun=place(scene,new T.DirectionalLight(0xffe6bf,1.13),1.6,3,d)
   scene.add(sky)
-  const day=new T.Color(0xfff6ed).multiplyScalar(2.45),blue=new T.Color(0x415679)
-  tick.push((_,{night=0,rain=0,door=0})=>{
+  const day=new T.Color(0xfff6ed).multiplyScalar(2.45),blue=new T.Color(0x34486f)
+  const amber=new T.Color(0xffa352).multiplyScalar(2.1),noon=new T.Color(0xffe6bf),low=new T.Color(0xff9d4a)
+  const pendants=[]
+  // Late sun colours the shopfront while the lamps take over the room. The
+  // ambient level drops with it, leaving pools of light between the shelves.
+  tick.push((_,{night=0,rain=0,door=0,utc})=>{
     const shade=(1-night)*(1-rain*.37)
+    const evening=Math.max(night,Number.isFinite(utc)?smooth(16.2,17.9,utc):0)
+    const golden=evening*(1-night)*(1-rain)
     hinge.rotation.y=Math.PI+door*1.12
-    glass.color.copy(blue).lerp(day,shade)
-    sky.intensity=.93+.48*shade
-    sun.intensity=shade*1.17
+    glass.color.copy(blue).lerp(day,shade).lerp(amber,golden*.72)
+    sky.intensity=.72+.69*shade-.3*golden
+    sun.color.copy(noon).lerp(low,golden)
+    sun.intensity=shade*(1.17+.75*golden)
+    for(const [lamp,level] of pendants)lamp.intensity=level*(1+.55*evening)
+    room.wash.dim(.62+.68*evening)
   })
   for(const x of [-1.77,0,1.77]){
     const z=bakery?-.94:-.43
@@ -199,7 +230,9 @@ function envelope(room,bakery){
       orb(p,light,x,2.19,z,.276,.276,.276,22)
       cyl(p,brass,x,2.321,z,.055,.041)
     }
-    place(scene,new T.PointLight(bakery?0xffcf95:0xffe8cb,bakery?3.4:2.55,4.4,2),x,2.018+rise,z)
+    const lamp=place(scene,new T.PointLight(bakery?0xffbf7c:0xffdcb0,bakery?3.7:2.85,5.2,2),x,2.018+rise,z)
+    lamp.name='Pendant'
+    pendants.push([lamp,lamp.intensity])
   }
   // The door opens outward. Leave a generous clear turning circle at entry.
   obstacle(0,d-.086,1.43,.176)
@@ -276,7 +309,10 @@ function bakeryShelves(room,bread){
     for(const y of [.68,1.402,2.135]){
       box(rack,oak,x,y,.254,2.63,.068,.482,.011)
       box(rack,brass,x,y+.015,.497,2.63,.008,.008)
-      if(y>.7)box(rack,light,x,y-.038,.394,2.49,.008,.052)
+      if(y>.7){
+        box(rack,light,x,y-.038,.394,2.49,.008,.052)
+        for(let i=-1;i<=1;i++)room.wash.at(rack,x+i*.83,y-.35,.029,.98,.62)
+      }
     }
     for(let i=0;i<9;i++){
       const u=x+(i-4)*.272
@@ -552,7 +588,10 @@ function frameWall(room,paints,cx,z,angle,n){
       const h=.779+row*.324
       box(shelf,oak,q,h,.17,.895,.038,.34)
       box(shelf,brass,q,h+.005,.342,.895,.009,.006)
-      if(row)box(shelf,light,q,h-.024,.253,.789,.012,.031)
+      if(row){
+        box(shelf,light,q,h-.024,.253,.789,.012,.031)
+        room.wash.at(shelf,q,h-.166,.082,.84,.28)
+      }
       if(row===3)continue
       for(let j=0;j<3;j++){
         const x=q+(j-1)*.243,variant=(i*2+j+row)%paints.frames.length
@@ -755,7 +794,8 @@ export function boutiqueRoom(id){
   const obstacles=[],objects=[],tick=[]
   const room={scene,fixed,finish,objects,tick,wear:wearStrips(),width:bakery?6.56:5.72,depth:bakery?5.74:6.16,
     oak:finish('oak',bakery?0x9c5e33:0x72442b),brass:finish('brass',0xe8b365),
-    ink:enamel(0x27231f),light:bulb(bakery?0xffdb9e:0xffefcf,3.8),
+    ink:enamel(0x27231f),light:bulb(bakery?0xffd089:0xffe6bd,4.6),
+    wash:scallops(bakery?0xffa94f:0xffcf94,bakery?.62:.5),
     obstacle:(x,z,w,d)=>obstacles.push({x,z,w,d})}
   envelope(room,bakery)
   if(bakery)bakeryRoom(room)
