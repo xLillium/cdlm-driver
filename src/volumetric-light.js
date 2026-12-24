@@ -17,7 +17,7 @@ const steps=28,reach=155,ratio=1.084
 export const air={
   damp:{lift:1/12,thin:.028,dust:0,veil:.62,beam:19,knee:26,dim:.54},
   clear:{lift:1/12,thin:.028,dust:0,veil:.12,beam:19,knee:26,dim:.54},
-  gold:{lift:1/30,thin:.0145,dust:.0062,veil:.46,beam:13,knee:14,dim:.8}
+  gold:{lift:1/30,thin:.0145,dust:.0062,veil:.36,beam:13,knee:15,dim:.8}
 }
 
 // Cloud, rain and night each retire the authored sunlight completely.
@@ -198,9 +198,12 @@ export function volumetricLight(stage,noise,depthAt){
     // contrast where a sunlit path cuts through a locally occluded column.
     // Apply the shoulder after denoising so a single open tap cannot bloom.
     const scattered=shaftRadiance(light.x,light.z,state('veil'),state('beam'),state('knee'))
+    // The full golden column belongs in distant gaps. Shorter paths
+    // ending on a roof receive less forward scatter, even at the knee.
+    const column=mix(float(1),smoothstep(reach*.7,reach*1.6,z).mul(.56).add(.44),sky.gold)
     // Apply the full-resolution receiver fade after compression, so even
     // a bright shaft behind a thin foreground bar cannot lift its black.
-    return mix(surface,surface.mul(light.y.mul(state('dim')).oneMinus()).add(beam.mul(scattered)),fade)
+    return mix(surface,surface.mul(light.y.mul(state('dim')).oneMinus()).add(beam.mul(scattered).mul(column)),fade)
   }
   // The moon also illuminates this column. Even with a black beam its
   // transmittance still attenuates the scene, including practical lights.
