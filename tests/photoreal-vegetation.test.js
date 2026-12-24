@@ -5,7 +5,10 @@ import {MeshStandardMaterial,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {prepareLandmark,SUN_LAYER} from '../src/shadows.js'
 import {dressCivicPlanting,islands,plazaForms,pollard} from '../src/planting.js'
-import {GrassRegion,Turf,surveyTurf,swardForm} from '../src/grass.js'
+import {loadMap} from '../qa/map.mjs'
+import {GrassRegion,Turf,footprints,selectRoots,surveyTurf,swardForm,tuftSlots} from '../src/grass.js'
+import {smooth} from '../src/math.js'
+import {lawnSurvey,vergeSurvey} from '../src/verges.js'
 import {summer} from '../src/woodland.js'
 
 const site=new Vector3(232,41.8,5)
@@ -99,6 +102,27 @@ test('the rebuilt square keeps its roots, streams and joined shadow hull',async(
   for(let i=heart.count-400;i<heart.count;i++)assert.ok(used.has(key(crown.fromBufferAttribute(heart,i))),'new hearts cast')
 })
 
+test('every new limb is wound outwards, like the timber it grows from',async()=>{
+  const {high,before}=await square
+  const spot=(a,i)=>[a.getX(i),a.getY(i),a.getZ(i)].join()
+  const old=new Set(),{position:q}=before.Chene.attributes
+  for(let i=0;i<q.count;i++)old.add(spot(q,i))
+  const {attributes:{position,normal},index}=part(high,'Chene').geometry
+  const [a,b,c,n,m]=Array.from({length:5},()=>new Vector3())
+  let fresh=0,kept=0,inverted=0
+  for(let i=0;i<index.count;i+=3){
+    const ids=[0,1,2].map(j=>index.getX(i+j))
+    a.fromBufferAttribute(position,ids[0]);b.fromBufferAttribute(position,ids[1]).sub(a);c.fromBufferAttribute(position,ids[2]).sub(a)
+    n.crossVectors(b,c);a.set(0,0,0)
+    for(const id of ids)a.add(m.fromBufferAttribute(normal,id))
+    if(ids.some(id=>old.has(spot(position,id))))kept++
+    else fresh++
+    if(!(n.dot(a)>0))inverted++
+  }
+  assert.ok(fresh>15000&&kept>1000,`${fresh} new and ${kept} surveyed triangles`)
+  assert.equal(inverted,0,`${inverted} faces oppose their shading normals`)
+})
+
 test('leaf pigments stay botanical and bounded',async()=>{
   const {high}=await square
   for(const [r,g,b] of summer)assert.ok(b<g&&r<=g&&g<=1,'no blue broadleaf stand')
@@ -147,6 +171,59 @@ test('raised lawns grow turf at their own height, clear of beds and trunks',asyn
     roots++
   }
   assert.ok(roots>5000,`${roots} roots on the beds`)
+})
+
+test('turf thins steadily between the near and middle bands, within its slots',async()=>{
+  const {stage}=await square,turf=surveyTurf(stage),net=loadMap()
+  const flat=value=>{
+    const data=new Uint8ClampedArray(130*130*4).fill(value)
+    return {at:(x,z)=>({u:Math.floor(x/128)*128,v:Math.floor(z/128)*128,data})}
+  }
+  const inside=footprints(net.map),lawn=lawnSurvey(net,vergeSurvey(net).edges,false)
+  const grow=(ground,x,z)=>{
+    const field=new GrassRegion(net,ground?{blocked:(x,z)=>inside(x,z),lawn}:{blocked:Object.assign(()=>true,{sealed:()=>true}),lawn:()=>0},
+      flat(ground?255:0),flat(0),turf)
+    field.populate(new Vector3(x,net.groundAt(x,z),z),false,1000)
+    return field.cells
+  }
+  // Standing tufts and leaf area on one patch while the car backs away,
+  // faded exactly like positionNode.
+  const survey=(ground,cx,cz,wide)=>{
+    const out=[]
+    for(let d=6;d<=20;d++){
+      let tufts=0,area=0
+      for(const {blocks} of grow(ground,cx+d,cz)){
+        const block=blocks[0]
+        if(block)for(let i=0,o=0;i<block.count;i++,o+=11){
+          const a=block.data,x=a[o]-cx,z=a[o+2]-cz
+          if(x*x+z*z>wide*wide)continue
+          const r=Math.hypot(x-d,z),fade=smooth(a[o+6],a[o+6]+7,r)*(1-smooth(a[o+7]*.66,a[o+7],r)),h=a[o+3]*fade
+          area+=h*fade*a[o+10]
+          if(h>.015)tufts++
+        }
+      }
+      out.push({d,tufts,area})
+    }
+    return out
+  }
+  for(const [name,...patch] of [['raised lawn',false,202,-13,1],['open lawn',true,756,-504,1.5]]){
+    const steps=survey(...patch),settled=steps.find(s=>s.d===18)
+    assert.ok(settled.tufts>30&&settled.area>0,`${name}: ${settled.tufts} tufts at 18 m`)
+    for(const {d,tufts,area} of steps)if(d<18){
+      assert.ok(tufts>=settled.tufts*.94,`${name}: ${tufts} tufts at ${d} m, ${settled.tufts} at 18 m`)
+      assert.ok(area>=settled.area*.94,`${name}: bald at ${d} m, ${area} of ${settled.area}`)
+    }
+    for(let i=2;i<steps.length;i++)
+      assert.ok(steps[i].area<=steps[i-1].area*1.06,`${name}: regrows at ${steps[i].d} m`)
+  }
+  // Fully planted and seen all round: beside the raised lawns, then in the
+  // park that needs the most slots of a 12 m survey of the whole map.
+  for(const [x,z] of [[189,-15],[1151,-751]]){
+    let used=0
+    const eye=new Vector3(x,net.groundAt(x,z),z)
+    for(const {blocks} of grow(true,x,z))if(blocks[0])used+=selectRoots(blocks[0],eye,1)
+    assert.ok(used>20000&&used<tuftSlots*.97,`${used} of ${tuftSlots} slots at ${x}, ${z}`)
+  }
 })
 
 test('worn drifts are a minority of a mown sward',()=>{

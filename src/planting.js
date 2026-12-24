@@ -306,7 +306,7 @@ class Growth {
         const phi=j*TAU/sides
         n.copy(u).multiplyScalar(Math.cos(phi)).addScaledVector(v,Math.sin(phi))
         const i=this.vertex(p.copy(a).addScaledVector(n,radii[k]),n,j/sides*.5,run*.7,tint.map(c=>c*(.78+.22*n.y)))
-        if(k&&j)this.index.push(i-sides-2,i-1,i-sides-1,i-sides-1,i-1,i)
+        if(k&&j)this.index.push(i-sides-2,i-sides-1,i-1,i-sides-1,i,i-1)
       }
     })
   }

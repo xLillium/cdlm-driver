@@ -306,6 +306,8 @@ const bands=[
 function capacity({size,grid,radius}){
   return Math.ceil(Math.PI*((radius+2+Math.SQRT2*size)*grid/size)**2)
 }
+// The dense skirt and the middle band share one set of instances.
+export const tuftSlots=capacity(bands[0])+capacity(bands[1])
 
 function gridAny(grid,x0,z0,x1,z1){
   if(!grid?.buckets)return true
@@ -548,6 +550,9 @@ const stride=11,probeRoots=Math.max(...bands.map(b=>b.grid**2))
 // A mown probe stands for one or three more tufts, up to the middle band. The raised beds
 // have their own lattice, so a cell can hold both without a reallocation.
 const tillers=[1,3,0],lattice=[.075,.14,.5]
+// The shader takes 7 m to raise a tuft, and the dense skirt sinks between
+// 6.6 and 13 m. Start the middle band here so it stands before that is gone.
+const handover=1.5
 const maxRoots=Math.max(...bands.map((b,i)=>b.grid**2*(1+tillers[i])+Math.round(b.size/lattice[i])**2))
 function workBuffer(size=probeRoots){
   return {count:0,data:new Float32Array(size*stride)}
@@ -718,7 +723,7 @@ function sowTurf({turf,scratch,rand},{x:x0,z:z0,level}){
     const growth=.45*grow+.33*clump+.22*fine
     const height=(.031+.046*growth)*(1-.38*worn)+(rim>.4&&grow>.6?.022+.034*tone:0)
     const width=(.44+.34*reach)*(.83+.34*clump)*(level===2?2.1:level===1?1.23:1)
-    const start=level===2?16+reach*6:level===1?8.5+reach*3:-8
+    const start=level===2?16+reach*6:level===1?handover+reach*3:-8
     const end=radius-reach*(level===2?22:level===1?5:3)
     const dry=Math.min(1,.66*tone+.22*(1-clump)+.31*worn)
     sow(out,x,y,z,height,width,TAU*turn,2,dry,start,end)
@@ -850,13 +855,15 @@ function sowGround({net,blocked,cover,bars,scratch,managed,hit,rand,tri,surf},ce
     sow(turf,x,y,z,height,span*(1+.36*bank),yaw,lawn,tone,start,end)
     // Mown turf tillers sideways. Shorter shoots share the diamond of
     // ground already surveyed around this root, on its measured gradient.
-    // The middle band only thickens beyond the dense skirt under the lens.
+    // The middle band only thickens as the dense skirt under the lens sinks.
+    // There they retire in turn, the shortest first. Running all of them to
+    // the edge of the band would overflow the shared slots on a wide park.
     if(lawn)for(let i=0;i<tillers[level];i++){
       const a=yaw+(i+.29+.42*rand.next())*TAU/tillers[level],d=hit.radius*(.68+.31*rand.next())
       const dx=d*Math.cos(a),dz=d*Math.sin(a),size=.63+.4*rand.next()
       if(rand.next()<.64*worn)continue
       sow(turf,Math.fround(x+dx),y+dx*hit.gx+dz*hit.gz,Math.fround(z+dz),height*size,span*(.71+.29*size),
-        a,lawn,Math.min(1,tone*.6+.42*rand.next()),level?8.5+3*rand.next():-8,end)
+        a,lawn,Math.min(1,tone*.6+.42*rand.next()),level?handover+3*rand.next():-8,level===1?12.4+3.5*i+3.75*(size-.63):end)
     }
     if(level!==1||density<.68)continue
     // Open, unmown banks carry little colonies of flowers above the
@@ -1211,7 +1218,7 @@ export class Grass extends GrassRegion {
     const mat=material(stage,this.focus,stage.landscape.car,stage.landscape.elevation)
     const add=(...args)=>patch(stage,mat,...args)
     this.parts=[
-      add(tuft(true),capacity(bands[0])+capacity(bands[1]),'Talus · brins'),
+      add(tuft(true),tuftSlots,'Talus · brins'),
       add(tuft(false),capacity(bands[2]),'Prairie · graminées'),
       add(fescue(),14000,'Fétuque'),
       add(flowers(ivory,6,.019,true),1600,'Carotte sauvage'),
