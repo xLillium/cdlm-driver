@@ -583,21 +583,23 @@ test('relative rollupOptions.output.dir resolves consistently with Rollup when c
 
   assert.notEqual(resolve(process.cwd()),resolve(root),'test requires cwd !== projectRoot')
 
-  // A relative output.dir that Rollup would resolve into process.cwd() (outside projectRoot) MUST be rejected before writing.
-  const outsideRelName='dist-rollup-cwd-escape-probe'
-  const outsideResolved=resolve(outsideRelName)
-  t.after(()=>rmSync(outsideResolved,{recursive:true,force:true}))
-  await assert.rejects(
-    ()=>viteBuild({
-      root,
-      configFile:false,
-      logLevel:'silent',
-      plugins:[landmarkDelivery({cacheDir:cache,racyWindowMs:0})],
-      build:{rollupOptions:{output:{dir:outsideRelName}}},
-    }),
-    /outside project root/i
-  )
-  assert.ok(!existsSync(outsideResolved),'unsafe cwd-relative output.dir must not be created')
+  // A relative output.dir that Rollup would resolve outside projectRoot MUST be rejected before writing.
+  // Keep the target inside the uniquely allocated baseTmp fixture so cleanup can never touch process.cwd().
+  const outsideResolved=join(baseTmp,'dist-rollup-cwd-escape-probe')
+  const outsideRelName=relative(process.cwd(),outsideResolved)
+  if(!isAbsolute(outsideRelName)){
+    await assert.rejects(
+      ()=>viteBuild({
+        root,
+        configFile:false,
+        logLevel:'silent',
+        plugins:[landmarkDelivery({cacheDir:cache,racyWindowMs:0})],
+        build:{rollupOptions:{output:{dir:outsideRelName}}},
+      }),
+      /outside project root/i
+    )
+    assert.ok(!existsSync(outsideResolved),'unsafe cwd-relative output.dir must not be created')
+  }
 
   // A relative output.dir resolving from process.cwd() into a safe directory inside projectRoot must succeed and write to that exact path.
   const safeTarget=join(root,'dist-rollup-rel-ok')
