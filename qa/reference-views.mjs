@@ -1,8 +1,8 @@
 import {inspect,validateDistDir} from './session.mjs'
 import {collectFrameTimes} from './frame-times.mjs'
 import {execFileSync} from 'node:child_process'
-import {existsSync,readFileSync,statSync,unlinkSync,writeFileSync} from 'node:fs'
-import {join,resolve} from 'node:path'
+import {existsSync,readFileSync,realpathSync,statSync,unlinkSync,writeFileSync} from 'node:fs'
+import {basename,dirname,join,resolve,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {PNG} from 'pngjs'
 import assert from 'node:assert/strict'
@@ -68,9 +68,7 @@ export function parseReferenceArgs(argv,env=process.env){
     }else if(arg.startsWith('--size=')){
       Object.assign(extra,parseSize(arg.slice('--size='.length)))
     }else if(arg==='--param'){
-      const val=argv[i+1]
-      assert.ok(val!==undefined,'Missing value for --param')
-      extra.params=val;i++
+      extra.params=takeValue(i,'--param');i++
     }else if(arg.startsWith('--param=')){
       extra.params=arg.slice('--param='.length)
     }else if(arg==='--baseline'){
@@ -278,15 +276,85 @@ q_str = f"q={final_q}" if final_q is not None else "lossless"
 print(f"Wrote {out_path} ({final_size[0]}x{final_size[1]}, {len(loaded)} tiles, {cols}x{rows}, {len(data)/1024:.1f} KB, {fmt} {q_str})")
 `
 
-export function buildContactSheet(tiles,outPath,{cols=2,tileWidth=640,maxKb=390,pythonBin=process.env.QA_PYTHON||'python'}={}){
+export function normalizeComparePath(p,platform=process.platform){
+  const abs=resolve(p)
+  const parts=[]
+  let cur=abs
+  while(!existsSync(cur)){
+    const parent=dirname(cur)
+    if(parent===cur)break
+    parts.unshift(basename(cur))
+    cur=parent
+  }
+  const base=existsSync(cur)?realpathSync(cur):cur
+  const full=parts.length?join(base,...parts):base
+  return platform==='win32'?full.toLowerCase():full
+}
+
+function isSameOrInside(candidate,dir){
+  if(candidate===dir)return true
+  const prefix=dir.endsWith(sep)?dir:dir+sep
+  return candidate.startsWith(prefix)
+}
+
+export function validateCapturePaths({names,out,baseline=null,sheet=null,framesOut=null,platform=process.platform}){
+  assert.ok(typeof out==='string'&&out.trim(),'Expected a non-empty output directory path')
+  const outDir=resolve(out)
+  const sheetPath=sheet?(sheet===true?join(outDir,'sheet.webp'):resolve(sheet)):null
+  const baselineDir=baseline?resolve(baseline):null
+  if(!baselineDir)return {outDir,baselineDir:null,sheetPath}
+
+  const baseNorm=normalizeComparePath(baselineDir,platform)
+  const outNorm=normalizeComparePath(outDir,platform)
+  assert.ok(!isSameOrInside(outNorm,baseNorm),
+    `Output directory (${outDir}) overlaps baseline directory (${baselineDir}); pass a separate --out directory`)
+
+  const checkNotInBaseline=(targetPath,label)=>{
+    const absTarget=resolve(targetPath)
+    const norm=normalizeComparePath(absTarget,platform)
+    assert.ok(!isSameOrInside(norm,baseNorm),
+      `${label} (${targetPath}) overlaps baseline directory (${baselineDir}); pass a separate path`)
+    const parentNorm=normalizeComparePath(dirname(absTarget),platform)
+    const leaf=platform==='win32'?basename(absTarget).toLowerCase():basename(absTarget)
+    const linkNorm=join(parentNorm,leaf)
+    assert.ok(!isSameOrInside(linkNorm,baseNorm),
+      `${label} (${targetPath}) overlaps baseline directory (${baselineDir}); pass a separate path`)
+  }
+
+  checkNotInBaseline(join(outDir,'report.json'),'Report path')
+  if(sheetPath)checkNotInBaseline(sheetPath,'Contact sheet path')
+  if(framesOut)checkNotInBaseline(join(resolve(framesOut),'frames.json'),'Frame timing report path')
+
+  assert.ok(existsSync(baselineDir)&&statSync(baselineDir).isDirectory(),`Baseline directory not found: ${baselineDir}`)
+  for(const name of names){
+    const basePng=join(baselineDir,name+'.png')
+    assert.ok(existsSync(basePng)&&statSync(basePng).isFile(),`Baseline capture missing: ${basePng}`)
+    checkNotInBaseline(join(outDir,name+'.png'),`Output capture ${name}.png`)
+  }
+  return {outDir,baselineDir,sheetPath}
+}
+
+export function prepareCaptureOutput(opts){
+  const paths=validateCapturePaths(opts)
+  if(paths.sheetPath&&existsSync(paths.sheetPath)){
+    unlinkSync(paths.sheetPath)
+  }
+  return paths
+}
+
+export function buildContactSheet(tiles,outPath,{
+  cols=2,tileWidth=640,maxKb=390,pythonBin=process.env.QA_PYTHON||'python',runner=execFileSync
+}={}){
   assert.ok(Array.isArray(tiles)&&tiles.length>0,'Expected at least one tile for contact sheet')
   for(const t of tiles){
     assert.ok(existsSync(t.path)&&statSync(t.path).isFile(),`Contact sheet input missing: ${t.path}`)
   }
-  const summary=execFileSync(pythonBin,['-c',SHEET_PY,outPath,String(cols),String(tileWidth),String(maxKb),JSON.stringify(tiles)],{
+  const args=['-c',SHEET_PY,outPath,String(cols),String(tileWidth),String(maxKb),JSON.stringify(tiles)]
+  const summary=String(runner(pythonBin,args,{
     encoding:'utf8',
     stdio:['ignore','pipe','pipe'],
-  }).trim()
+  })).trim()
+  assert.ok(existsSync(outPath)&&statSync(outPath).isFile(),`Contact sheet output missing: ${outPath}`)
   const bytes=statSync(outPath).size
   assert.ok(maxKb<=0||bytes<=maxKb*1024,`Contact sheet exceeded ${maxKb} KB (${bytes} bytes)`)
   return {path:outPath,bytes,tiles:tiles.length,summary}
@@ -349,29 +417,21 @@ async function main(){
     if(process.env.QA_MAX_DELTA)assert.ok(data.peak<=Number(process.env.QA_MAX_DELTA))
   }else{
     const {names,frameStates,dist,out:optOut,width:optW,height:optH,params:optParams,baseline,sheet,sheetCols,sheetWidth,sheetMaxKb,stats}=parsed
-    // Validate dist and baseline inputs up front so missing files fail in milliseconds instead of after a 40s GPU boot.
+    // Validate dist and baseline/output paths up front so missing or overlapping paths fail in milliseconds before any unlink or GPU boot.
     if(dist)validateDistDir(dist)
-    const baselineDir=baseline?resolve(baseline):null
-    if(baselineDir){
-      for(const name of names){
-        const p=join(baselineDir,name+'.png')
-        assert.ok(existsSync(p)&&statSync(p).isFile(),`Baseline capture missing: ${p}`)
-      }
-    }
     const targetOut=optOut||process.env.QA_OUT||'qa/tmp/compare'
-    const sheetPath=sheet?(sheet===true?join(targetOut,'sheet.webp'):sheet):null
-    if(sheetPath&&existsSync(sheetPath)){
-      unlinkSync(sheetPath)
-    }
-    const inspectOptions={}
+    const framesOut=frameStates?(process.env.QA_FRAMES_OUT||targetOut):null
+    const {outDir,baselineDir,sheetPath}=prepareCaptureOutput({
+      names,out:targetOut,baseline,sheet,framesOut
+    })
+    const inspectOptions={out:outDir}
     if(dist)inspectOptions.dist=dist
-    if(optOut)inspectOptions.out=optOut
     if(optW)inspectOptions.width=optW
     if(optH)inspectOptions.height=optH
     if(optParams!==undefined)inspectOptions.params=optParams
     const runEnv=optParams!==undefined?{...process.env,QA_PARAM:optParams}:process.env
     const wantStats=Boolean(stats||baselineDir)
-    let resolvedOut=targetOut
+    let resolvedOut=outDir
     await inspect('compare',async({shot,page,log,out,width,height,browser})=>{
       resolvedOut=out
       log.names=names

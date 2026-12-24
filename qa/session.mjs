@@ -1,5 +1,6 @@
 import {chromium} from 'playwright'
 import http from 'node:http'
+import {pipeline} from 'node:stream'
 import {createReadStream,existsSync,mkdirSync,realpathSync,statSync,writeFileSync} from 'node:fs'
 import {extname,join,resolve,sep} from 'node:path'
 import assert from 'node:assert/strict'
@@ -33,9 +34,10 @@ export function validateDistDir(dir){
   return realpathSync(rootAbs)
 }
 
-export async function serveDist(dir){
+export async function serveDist(dir,{openReadStream=createReadStream}={}){
   const rootReal=validateDistDir(dir)
   const rootPrefix=rootReal.endsWith(sep)?rootReal:rootReal+sep
+  const activeStreams=new Set()
   const server=http.createServer((req,res)=>{
     if(req.method!=='GET'&&req.method!=='HEAD'){
       res.writeHead(405,{'Allow':'GET, HEAD','Cache-Control':'no-store'})
@@ -99,9 +101,22 @@ export async function serveDist(dir){
       res.end()
       return
     }
-    const stream=createReadStream(fileReal)
-    stream.on('error',()=>{if(!res.headersSent)res.writeHead(500);res.end()})
-    stream.pipe(res)
+    const stream=openReadStream(fileReal)
+    activeStreams.add(stream)
+    const cleanup=()=>{
+      activeStreams.delete(stream)
+      if(!stream.destroyed)stream.destroy()
+    }
+    stream.once('close',()=>activeStreams.delete(stream))
+    if(res.destroyed){
+      cleanup()
+      return
+    }
+    res.once('close',cleanup)
+    pipeline(stream,res,err=>{
+      if(err&&!res.destroyed)res.destroy()
+      cleanup()
+    })
   })
   await new Promise((ok,fail)=>{
     server.once('error',fail)
@@ -113,10 +128,28 @@ export async function serveDist(dir){
   const close=()=>new Promise(ok=>{
     if(closed)return ok()
     closed=true
+    for(const stream of activeStreams){
+      if(!stream.destroyed)stream.destroy()
+    }
+    activeStreams.clear()
     server.closeAllConnections?.()
     server.close(()=>ok())
   })
   return {url:`http://127.0.0.1:${port}/`,port,root:rootReal,close}
+}
+
+export function buildQaUrl(rawBase,params=''){
+  const url=new URL(rawBase)
+  const existing=url.search.replace(/^\?/,'').replace(/&+$/,'')
+  const extra=String(params||'').replace(/^[?&]+/,'').replace(/&+$/,'')
+  const existingParams=new URLSearchParams(existing)
+  const extraParams=new URLSearchParams(extra)
+  const parts=[]
+  if(!existingParams.has('qa')&&!extraParams.has('qa'))parts.push('qa')
+  if(existing)parts.push(existing)
+  if(extra)parts.push(extra)
+  url.search=parts.length?'?'+parts.join('&'):''
+  return url.toString()
 }
 
 export function attachPageMonitors(page,errors,warnings){
@@ -139,9 +172,9 @@ export async function inspect(name,check,options={}) {
   const distDir=options.dist||(!options.url&&!env.QA_URL?env.QA_DIST:null)
   const staticServer=distDir?await serveDist(distDir):null
   const rawBase=staticServer?staticServer.url:(options.url||env.QA_URL||'http://127.0.0.1:5188/')
-  const baseUrl=rawBase.endsWith('/')?rawBase:rawBase+'/'
   const width=+(options.width||env.QA_W||1920),height=+(options.height||env.QA_H||1080)
   const errors=[],warnings=[],params=options.params??env.QA_PARAM??''
+  const targetUrl=buildQaUrl(rawBase,params)
   const log={width,height,params,errors,warnings}
   if(staticServer)log.dist=staticServer.root
   let browser=null
@@ -150,7 +183,7 @@ export async function inspect(name,check,options={}) {
       '--enable-gpu','--enable-unsafe-webgpu','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
     const page=await browser.newPage({viewport:{width,height},hasTouch:env.QA_TOUCH==='1'})
     attachPageMonitors(page,errors,warnings)
-    await page.goto(baseUrl+'?qa&'+params,{waitUntil:'domcontentloaded'})
+    await page.goto(targetUrl,{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>window.langeais||window.loadError,null,{timeout:160000})
     const error=await page.evaluate(()=>window.loadError)
     if(error)throw Error(error)
@@ -158,7 +191,7 @@ export async function inspect(name,check,options={}) {
     log.backend=start.backend
     log.depth=start.depth
     console.log(start.backend,start.depth,width+'x'+height,Math.round(start.loadMs)+' ms to start')
-    if(new URLSearchParams(params).has('webgl'))assert.equal(start.backend,'WebGL2')
+    if(new URL(targetUrl).searchParams.has('webgl'))assert.equal(start.backend,'WebGL2')
     const shot=async n=>page.evaluate(n=>window.langeais.setShot(n),n)
     await check({page,start,shot,log,out,width,height,browser})
     const fx=await page.evaluate(()=>window.langeais.stage.optics.fx)
@@ -172,6 +205,6 @@ export async function inspect(name,check,options={}) {
       try{await staticServer.close()}catch{}
     }
     if(errors.length||warnings.length)console.log(errors.slice(0,3),warnings.slice(0,3))
-    writeFileSync(out+'/report.json',JSON.stringify(log,null,2))
+    writeFileSync(join(out,'report.json'),JSON.stringify(log,null,2))
   }
 }
