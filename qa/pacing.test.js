@@ -717,12 +717,15 @@ test('computePhotometry and buildContactSheet compute metrics and validate runne
       }
     })
     assert.equal(seenCall.bin,'fake-python')
+    assert.equal(seenCall.args.length,6)
     assert.equal(seenCall.args[0],'-c')
     assert.equal(seenCall.args[2],sheet)
     assert.equal(seenCall.args[3],'2')
     assert.equal(seenCall.args[4],'120')
     assert.equal(seenCall.args[5],'100')
-    assert.deepEqual(JSON.parse(seenCall.args[6]),tiles)
+    assert.deepEqual(seenCall.opts.stdio,['pipe','pipe','pipe'])
+    assert.ok(seenCall.opts.maxBuffer>=16*1024*1024)
+    assert.deepEqual(JSON.parse(seenCall.opts.input),tiles)
     assert.equal(info.tiles,2)
     assert.equal(info.bytes,1024)
     assert.match(info.summary,/Wrote .*sheet\.webp.*2 tiles/)
@@ -953,8 +956,8 @@ test('buildVisualEvidence validates inputs, invokes runner cleanly, and catches 
     let seen=null
     const res=buildVisualEvidence(items,{
       cropLossless:true,pythonBin:'fake-python',
-      runner:(bin,args)=>{
-        seen={bin,payload:JSON.parse(args[2])}
+      runner:(bin,args,opts)=>{
+        seen={bin,args,opts,payload:JSON.parse(opts.input)}
         writeFileSync(hero,Buffer.alloc(200,0x41))
         writeFileSync(crop,Buffer.alloc(120,0x42))
         return JSON.stringify({
@@ -964,6 +967,10 @@ test('buildVisualEvidence validates inputs, invokes runner cleanly, and catches 
       }
     })
     assert.equal(seen.bin,'fake-python')
+    assert.equal(seen.args.length,2)
+    assert.equal(seen.args[0],'-c')
+    assert.deepEqual(seen.opts.stdio,['pipe','pipe','pipe'])
+    assert.ok(seen.opts.maxBuffer>=16*1024*1024)
     assert.equal(seen.payload.cropLossless,true)
     assert.equal(res.heroes.length,1)
     assert.equal(res.crops.length,1)
@@ -1990,4 +1997,218 @@ test('runWebglFallbackCheck verifies WebGL2 backend, renders shots, records diag
   assert.equal(closeStarted,true)
   assert.ok(Date.now()-t1<1500)
   assert.ok(stuckCloseLog.webgl.errors.some(e=>e.includes('timed out after 60 ms')))
+})
+
+test('buildVisualEvidence validates WebP method option and forwards default method=4 without Python',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'cdlm-ev-method-'))
+  try{
+    const src=join(dir,'v1.png')
+    const hero=join(dir,'hero-v1.webp')
+    writeFileSync(src,'fake-png')
+    const items=[{name:'v1',path:src,heroPath:hero,crops:[]}]
+    let seenPayload=null
+    let seenArgs=null
+    buildVisualEvidence(items,{
+      runner:(_bin,args,opts)=>{
+        seenArgs=args
+        seenPayload=JSON.parse(opts.input)
+        writeFileSync(hero,Buffer.alloc(64,0x57))
+        return JSON.stringify({heroes:[{name:'v1',path:hero,width:1920,height:1080,bytes:64}],crops:[]})
+      }
+    })
+    assert.equal(seenArgs.length,2)
+    assert.equal(seenPayload.method,4)
+
+    for(const bad of [-1,7,4.5,'4',NaN]){
+      assert.throws(
+        ()=>buildVisualEvidence(items,{method:bad,runner:()=>{throw new Error('should not run')}}),
+        /Invalid WebP method/
+      )
+    }
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
+
+test('parallel buildVisualEvidence and buildContactSheet preserve exact order, 0-pixel lossless fidelity, and fail-fast atomicity',{skip:!hasPythonPillowWebp()},()=>{
+  const dir=mkdtempSync(join(tmpdir(),'cdlm-par-ev-'))
+  try{
+    const makePatternPng=(seed)=>{
+      const png=new PNG({width:1920,height:1080})
+      for(let y=0;y<1080;y++){
+        for(let x=0;x<1920;x++){
+          const i=(y*1920+x)*4
+          png.data[i]=(x*3+seed*37)&255
+          png.data[i+1]=(y*5+seed*71)&255
+          png.data[i+2]=((x^y)+seed*19)&255
+          png.data[i+3]=255
+        }
+      }
+      return png
+    }
+    const views=['v1','v2','v3']
+    const pngPaths=views.map((name,idx)=>{
+      const p=join(dir,`${name}.png`)
+      writeFileSync(p,PNG.sync.write(makePatternPng(idx+1)))
+      return p
+    })
+    const cropsDir=join(dir,'crops')
+    const items=views.map((name,idx)=>{
+      const boxes=resolveCropBoxes(1920,1080,{cropSize:256})
+      return {
+        name,
+        path:pngPaths[idx],
+        heroPath:join(dir,`hero-${name}.webp`),
+        crops:boxes.map((b,bIdx)=>({
+          label:b.label,
+          box:b.box,
+          path:join(cropsDir,`${name}_crop${bIdx+1}_${b.label}.webp`),
+        })),
+      }
+    })
+
+    // 1. Parallel multi-item run (3 heroes + 12 lossless crops = 15 concurrent jobs).
+    const ev=buildVisualEvidence(items,{cropLossless:true})
+    assert.deepEqual(ev.heroes.map(h=>h.name),['v1','v2','v3'])
+    assert.equal(ev.crops.length,12)
+    assert.deepEqual(
+      ev.crops.map(c=>`${c.name}:${c.label}`),
+      views.flatMap(v=>['upper_left','center','lower_center','mid_right'].map(l=>`${v}:${l}`))
+    )
+
+    // Verify 0-pixel lossless round-trip equality for every emitted crop + zero leftover .tmp files.
+    const pythonBin=process.env.QA_PYTHON||'python'
+    const verifyScript=`
+import json, os, sys
+from PIL import Image, ImageChops
+items = json.loads(sys.argv[1])
+for item in items:
+    with Image.open(item["path"]) as raw:
+        src = raw.convert("RGB")
+    for crop in item["crops"]:
+        x, y, w, h = crop["box"]
+        expected = src.crop((x, y, x + w, y + h))
+        with Image.open(crop["path"]) as raw_c:
+            actual = raw_c.convert("RGB")
+        assert actual.size == (w, h), f"size mismatch {actual.size} != {(w, h)}"
+        diff = ImageChops.difference(expected, actual)
+        assert diff.getbbox() is None, f"lossless pixel diff on {crop['path']}"
+print("OK")
+`
+    const check=spawnSync(pythonBin,['-c',verifyScript,JSON.stringify(items)],{encoding:'utf8'})
+    assert.equal(check.status,0,`Lossless crop verification failed: ${check.stderr||check.stdout}`)
+    assert.equal(check.stdout.trim(),'OK')
+
+    // Verify zero leftover .tmp files in output and crop directories.
+    const tmpLeftovers=[
+      ...spawnSync(pythonBin,['-c',`import os,sys; print(sum(1 for r,_,fs in os.walk(sys.argv[1]) for f in fs if f.endswith('.tmp')))`,dir],{encoding:'utf8'}).stdout.trim()
+    ].join('')
+    assert.equal(tmpLeftovers,'0')
+
+    // 2. Fail-fast all-or-nothing validation: bad crop box on item 2 must prevent item 1 writes.
+    const failDir=join(dir,'fail-atomic')
+    const failHero1=join(failDir,'hero-v1.webp')
+    const failCrop1=join(failDir,'v1_crop.webp')
+    assert.throws(
+      ()=>buildVisualEvidence([
+        {name:'v1',path:pngPaths[0],heroPath:failHero1,crops:[{label:'c',box:[0,0,256,256],path:failCrop1}]},
+        {name:'v2',path:pngPaths[1],heroPath:join(failDir,'hero-v2.webp'),crops:[{label:'bad',box:[1800,0,256,256],path:join(failDir,'v2_bad.webp')}]},
+      ],{cropLossless:true}),
+      /out of bounds/
+    )
+    assert.equal(existsSync(failHero1),false)
+    assert.equal(existsSync(failCrop1),false)
+
+    // 3. Duplicate output path rejected before any write.
+    const dupHero=join(dir,'dup-out','same.webp')
+    assert.throws(
+      ()=>buildVisualEvidence([
+        {name:'v1',path:pngPaths[0],heroPath:dupHero,crops:[]},
+        {name:'v2',path:pngPaths[1],heroPath:dupHero,crops:[]},
+      ]),
+      /duplicate output path/
+    )
+    assert.equal(existsSync(dupHero),false)
+
+    // 4. Parallel multi-tile contact sheet (6 tiles) respects maxKb budget and leaves zero .tmp files.
+    const sheetPath=join(dir,'sheet-par.webp')
+    const tiles=views.flatMap((name,idx)=>[
+      {path:pngPaths[idx],label:`BASE ${name}`},
+      {path:pngPaths[idx],label:`NEW ${name}`},
+    ])
+    const sInfo=buildContactSheet(tiles,sheetPath,{cols:2,tileWidth:480,maxKb:250})
+    assert.equal(sInfo.tiles,6)
+    assert.ok(sInfo.bytes>0&&sInfo.bytes<=250*1024)
+    assert.match(sInfo.summary,/6 tiles, 2x3/)
+    const tmpAfterSheet=spawnSync(pythonBin,['-c',`import os,sys; print(sum(1 for r,_,fs in os.walk(sys.argv[1]) for f in fs if f.endswith('.tmp')))`,dir],{encoding:'utf8'}).stdout.trim()
+    assert.equal(tmpAfterSheet,'0')
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
+
+test('large-batch buildVisualEvidence and buildContactSheet stream JSON via stdin without Windows ENAMETOOLONG',{skip:!hasPythonPillowWebp()},()=>{
+  const dir=mkdtempSync(join(tmpdir(),'cdlm-big-batch-'))
+  try{
+    // Pad subdirectory so every output path is >=148 chars while staying safely under Windows MAX_PATH (260).
+    const padLen=Math.max(0,120-dir.length)
+    const nestedDir=padLen>0?join(dir,'s'.repeat(padLen)):dir
+    const cropsDir=join(nestedDir,'crops')
+    mkdirSync(nestedDir,{recursive:true})
+
+    const png=new PNG({width:32,height:32})
+    for(let y=0;y<32;y++){
+      for(let x=0;x<32;x++){
+        const i=(y*32+x)*4
+        png.data[i]=(x*7)&255
+        png.data[i+1]=(y*9)&255
+        png.data[i+2]=((x+y)*5)&255
+        png.data[i+3]=255
+      }
+    }
+    const srcPng=join(nestedDir,'shared_source_capture_frame.png')
+    writeFileSync(srcPng,PNG.sync.write(png))
+
+    // 1. 28 views x (1 hero + 4 crops) = 140 jobs with >=148-char output paths (>33 KB raw JSON payload).
+    const cropDefs=[
+      {label:'upper_left',box:[0,0,16,16]},
+      {label:'center',box:[8,8,16,16]},
+      {label:'lower_center',box:[8,16,16,16]},
+      {label:'mid_right',box:[16,8,16,16]},
+    ]
+    const items=Array.from({length:28},(_,idx)=>{
+      const name=`view_${String(idx+1).padStart(2,'0')}`
+      const heroPath=join(nestedDir,`hero_${name}_capture_output.webp`)
+      const crops=cropDefs.map((c,cIdx)=>({
+        label:cIdx===0&&idx===0?'château_é':c.label,
+        box:c.box,
+        path:join(cropsDir,`${name}_crop${cIdx+1}_${c.label}.webp`),
+      }))
+      return {name,path:srcPng,heroPath,crops}
+    })
+    assert.ok(items[0].heroPath.length>=148,`Expected >=148-char hero path, got ${items[0].heroPath.length}`)
+    assert.ok(items[0].crops[0].path.length>=148,`Expected >=148-char crop path, got ${items[0].crops[0].path.length}`)
+    assert.ok(JSON.stringify({items}).length>33000,'Expected payload to exceed Windows 32 KB CreateProcess limit')
+
+    const ev=buildVisualEvidence(items,{minWidth:32,minHeight:32,cropLossless:true})
+    assert.equal(ev.heroes.length,28)
+    assert.equal(ev.crops.length,112)
+    assert.equal(ev.heroes[0].name,'view_01')
+    assert.equal(ev.heroes[27].name,'view_28')
+    assert.equal(ev.crops[0].label,'château_é')
+
+    // 2. Large contact sheet tile list (>35 KB JSON payload) also avoids Windows ENAMETOOLONG.
+    const tiles=Array.from({length:200},(_,idx)=>({
+      path:srcPng,
+      label:`Château tile ${String(idx+1).padStart(3,'0')}`,
+    }))
+    assert.ok(JSON.stringify(tiles).length>35000,'Expected tiles payload to exceed Windows 32 KB CreateProcess limit')
+    const sheetPath=join(nestedDir,'large_batch_sheet.webp')
+    const sInfo=buildContactSheet(tiles,sheetPath,{cols:20,tileWidth:16,maxKb:390})
+    assert.equal(sInfo.tiles,200)
+    assert.ok(sInfo.bytes>0&&sInfo.bytes<=390*1024)
+    assert.match(sInfo.summary,/200 tiles, 20x10/)
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
 })
