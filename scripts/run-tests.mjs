@@ -31,20 +31,35 @@ import { fileURLToPath } from 'node:url'
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.git'])
 
-// Match Node's default test file discovery conventions.
+// Match Node 22's default test file discovery conventions:
+// - test.{c,m,}js, *.test.{c,m,}js, *-test.{c,m,}js, *_test.{c,m,}js, test-*.{c,m,}js
+// - any .{c,m,}js file inside any `test/` directory
 const TEST_FILE_RE = /^(?:test|.+[._-]test|test-.+)\.[cm]?js$/
+const JS_EXT_RE = /\.[cm]?js$/
 
-// Conservative static classifier: any match forces strict process isolation.
+// Conservative static classifier: any match forces dedicated process isolation.
+// Covers simple & compound assignments (=, ??=, ||=, &&=, +=, etc.), bracket
+// property access, `delete`, Object/Reflect mutators, process controls,
+// prototypes, timers, and module/timer mocks.
+const PROP_ACCESS = String.raw`(?:\s*\.\s*[$\w]+|\s*\[\s*[^\]\n]+\])`
+const ASSIGN_OP = String.raw`(?:[+\-*/%&|^]|<<|>>|>>>|\*\*|&&|\|\||\?\?)?=(?![=>])`
+const GLOBAL_OBJ = String.raw`(?:globalThis|global|window|self)`
+const PROCESS_ENV = String.raw`process(?:\s*\.\s*env|\s*\[\s*['"\x60]env['"\x60]\s*\])`
 const ISOLATION_PATTERNS = [
-  /\b(?:globalThis|global|window|self)\s*\.\s*\w+\s*=/,
-  /\bObject\.(?:defineProperty|defineProperties|assign)\s*\(\s*(?:globalThis|global|window|self)\b/,
-  /\bdelete\s+(?:globalThis|global|window|self)\s*\./,
-  /\bprocess\.(?:chdir|exit|umask)\b/,
-  /\bprocess\.env(?:\.\w+|\[\s*['"`])[^=]*=/,
-  /\b(?:console|Date|Math)\.\w+\s*=/,
-  /\b(?:fetch|setTimeout|setInterval|clearTimeout|clearInterval)\s*=/,
-  /\.prototype\.\w+\s*=/,
-  /\bmock\.module\b/,
+  new RegExp(String.raw`\b${GLOBAL_OBJ}(?:${PROP_ACCESS})+\s*${ASSIGN_OP}`),
+  new RegExp(String.raw`\b${GLOBAL_OBJ}(?:${PROP_ACCESS})+\s*(?:\+\+|--)`),
+  new RegExp(String.raw`(?:\+\+|--)\s*${GLOBAL_OBJ}(?:${PROP_ACCESS})+`),
+  new RegExp(String.raw`\b(?:Object\.(?:defineProperty|defineProperties|assign|setPrototypeOf)|Reflect\.(?:set|defineProperty|deleteProperty))\s*\(\s*(?:${GLOBAL_OBJ}|${PROCESS_ENV}|console|Date|Math)(?![$\w])`),
+  new RegExp(String.raw`\bdelete\s+(?:${GLOBAL_OBJ}|${PROCESS_ENV})(?:${PROP_ACCESS})+`),
+  /\bprocess(?:\s*\.\s*(?:chdir|exit|umask)\b|\s*\[\s*['"`](?:chdir|exit|umask)['"`]\s*\])/,
+  new RegExp(String.raw`\b${PROCESS_ENV}(?:${PROP_ACCESS})+\s*${ASSIGN_OP}`),
+  new RegExp(String.raw`\b(?:console|Date|Math)(?:${PROP_ACCESS})+\s*${ASSIGN_OP}`),
+  new RegExp(String.raw`\bdelete\s+(?:console|Date|Math)(?:${PROP_ACCESS})+`),
+  new RegExp(String.raw`\b(?:fetch|setTimeout|setInterval|clearTimeout|clearInterval)\s*${ASSIGN_OP}`),
+  new RegExp(String.raw`(?:\.prototype|\[\s*['"\x60]prototype['"\x60]\s*\])(?:${PROP_ACCESS})+\s*${ASSIGN_OP}`),
+  new RegExp(String.raw`\bdelete\s+[$\w.\[\]'"]+(?:\.prototype|\[\s*['"\x60]prototype['"\x60]\s*\])(?:${PROP_ACCESS})+`),
+  /\b(?:Object\.(?:defineProperty|defineProperties|assign|setPrototypeOf)|Reflect\.(?:set|defineProperty|deleteProperty))\s*\(\s*[$\w.]+\.prototype\b/,
+  /\bmock\.(?:module|timers)\b/,
 ]
 
 const LOAD_MAP_RE = /from\s+['"][^'"]*qa\/map\.mjs['"]|\bloadMap\s*\(/
@@ -80,20 +95,20 @@ export function isolationNoneFlag(nodeVersion = process.versions.node) {
 
 export function discoverTestFiles(rootDir = ROOT) {
   const out = []
-  const walk = (dir) => {
+  const walk = (dir, inTestDir) => {
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
       if (ent.name.startsWith('.')) continue
       const full = join(dir, ent.name)
       const rel = relative(rootDir, full).replace(/\\/g, '/')
       if (ent.isDirectory()) {
         if (SKIP_DIRS.has(ent.name) || rel === 'qa/tmp') continue
-        walk(full)
-      } else if (ent.isFile() && TEST_FILE_RE.test(ent.name)) {
+        walk(full, inTestDir || ent.name === 'test')
+      } else if (ent.isFile() && (TEST_FILE_RE.test(ent.name) || (inTestDir && JS_EXT_RE.test(ent.name)))) {
         out.push(rel)
       }
     }
   }
-  walk(rootDir)
+  walk(rootDir, false)
   return out.sort()
 }
 
@@ -170,6 +185,45 @@ export function parseTapSummary(stdout) {
   }
 }
 
+function normalizeTapPath(name, rootDir) {
+  const unescaped = name.replace(/\\\\/g, '\\').replace(/\\/g, '/').replace(/^\.\//, '')
+  const rootNorm = rootDir.replace(/\\/g, '/').replace(/\/+$/, '') + '/'
+  return unescaped.startsWith(rootNorm) ? unescaped.slice(rootNorm.length) : unescaped
+}
+
+// Detect files for which Node synthesized a top-level passing file subtest
+// because the file executed without registering any node:test cases.
+export function detectZeroTestFiles(stdout, files, rootDir = ROOT) {
+  const fileSet = new Set(files.map((f) => f.replace(/\\/g, '/').replace(/^\.\//, '')))
+  const matched = new Set()
+  const lines = stdout.split(/\r?\n/)
+  let activeSubtest = null
+  let sawNested = false
+  for (const line of lines) {
+    if (line.startsWith('    ') || line.startsWith('\t')) {
+      if (activeSubtest !== null) sawNested = true
+      continue
+    }
+    const sub = /^# Subtest: (.+)$/.exec(line)
+    if (sub) {
+      activeSubtest = sub[1].trim()
+      sawNested = false
+      continue
+    }
+    const ok = /^ok \d+ - (.+)$/.exec(line)
+    if (ok) {
+      const rawName = ok[1].replace(/\s+#\s*(?:SKIP|TODO)\b.*$/i, '').trim()
+      const norm = normalizeTapPath(rawName, rootDir)
+      if (!sawNested && fileSet.has(norm)) {
+        matched.add(norm)
+      }
+      activeSubtest = null
+      sawNested = false
+    }
+  }
+  return [...matched].sort()
+}
+
 export function extractTapFailures(stdout) {
   const lines = stdout.split(/\r?\n/)
   const out = []
@@ -239,19 +293,44 @@ function cleanChildEnv() {
 
 function spawnNode(args, cwd) {
   return new Promise((resolve) => {
-    const t0 = performance.now()
+    const startMs = performance.now()
     const child = spawn(process.execPath, args, { cwd, env: cleanChildEnv(), stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     let stderr = ''
     child.stdout.on('data', (chunk) => { stdout += chunk })
     child.stderr.on('data', (chunk) => { stderr += chunk })
     child.on('error', (err) => {
-      resolve({ code: 1, signal: null, stdout, stderr: `${stderr}\n${err.stack || err.message}`, ms: performance.now() - t0 })
+      const endMs = performance.now()
+      resolve({
+        code: 1,
+        signal: null,
+        stdout,
+        stderr: `${stderr}\n${err.stack || err.message}`,
+        startMs,
+        endMs,
+        ms: endMs - startMs,
+      })
     })
     child.on('close', (code, signal) => {
-      resolve({ code, signal, stdout, stderr, ms: performance.now() - t0 })
+      const endMs = performance.now()
+      resolve({ code, signal, stdout, stderr, startMs, endMs, ms: endMs - startMs })
     })
   })
+}
+
+async function runWithPool(tasks, maxConcurrent) {
+  const limit = Math.max(1, Math.min(maxConcurrent, tasks.length))
+  const results = new Array(tasks.length)
+  let nextIdx = 0
+  const worker = async () => {
+    while (true) {
+      const idx = nextIdx++
+      if (idx >= tasks.length) return
+      results[idx] = await tasks[idx]()
+    }
+  }
+  await Promise.all(Array.from({ length: limit }, worker))
+  return results
 }
 
 export async function runHybridSuite({ rootDir = ROOT, workers = defaultWorkerBudget(), files = null } = {}) {
@@ -268,16 +347,20 @@ export async function runHybridSuite({ rootDir = ROOT, workers = defaultWorkerBu
 
   const { isolated, shareable, usesMap } = classifyFiles(discovered, rootDir)
   const totalBudget = Math.max(1, workers)
-  const isoConcurrency = isolated.length > 0 ? Math.min(isolated.length, totalBudget >= 4 ? 2 : 1) : 0
-  const shardBudget = shareable.length > 0 ? Math.max(1, totalBudget - isoConcurrency) : 0
+  const isoReserve = isolated.length > 0 && totalBudget >= 2 ? Math.min(isolated.length, totalBudget >= 4 ? 2 : 1) : 0
+  const shardBudget = shareable.length > 0 ? Math.max(1, totalBudget - isoReserve) : 0
   const shards = packShards(shareable, shardBudget, usesMap)
+  const weightOf = (f) => WEIGHT_HINTS.get(f) ?? (usesMap.has(f) ? 2.5 : 0.4)
+  const orderedIsolated = [...isolated].sort((a, b) => weightOf(b) - weightOf(a) || a.localeCompare(b))
   const isoFlag = isolationNoneFlag()
 
-  const jobs = []
-  const t0 = performance.now()
+  // Single global worker pool across BOTH shared shards and dedicated
+  // single-file isolated workers so active child processes never exceed
+  // `totalBudget` (strictly serialized when `--workers=1`).
+  const tasks = []
   for (let i = 0; i < shards.length; i++) {
     const batch = shards[i]
-    jobs.push(
+    tasks.push(() =>
       spawnNode(['--test', isoFlag, '--test-reporter=tap', ...batch], rootDir).then((res) => ({
         label: `shard-${i + 1}`,
         files: batch,
@@ -285,20 +368,19 @@ export async function runHybridSuite({ rootDir = ROOT, workers = defaultWorkerBu
       }))
     )
   }
-  if (isolated.length > 0) {
-    jobs.push(
-      spawnNode(
-        ['--test', `--test-concurrency=${isoConcurrency}`, '--test-reporter=tap', ...isolated],
-        rootDir
-      ).then((res) => ({
-        label: 'isolated',
-        files: isolated,
+  for (let i = 0; i < orderedIsolated.length; i++) {
+    const file = orderedIsolated[i]
+    tasks.push(() =>
+      spawnNode(['--test', isoFlag, '--test-reporter=tap', file], rootDir).then((res) => ({
+        label: `isolated-${i + 1}`,
+        files: [file],
         ...res,
       }))
     )
   }
 
-  const results = await Promise.all(jobs)
+  const t0 = performance.now()
+  const results = await runWithPool(tasks, totalBudget)
   const durationMs = performance.now() - t0
   const summary = { tests: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 }
   const failures = []
@@ -313,17 +395,22 @@ export async function runHybridSuite({ rootDir = ROOT, workers = defaultWorkerBu
     summary.skipped += tap.skipped
     summary.todo += tap.todo
 
-    const shardFailed =
-      r.code !== 0 ||
-      r.signal !== null ||
-      !tap.parsed ||
-      tap.tests === 0 ||
-      tap.fail > 0 ||
-      tap.cancelled > 0
+    const zeroTestFiles = detectZeroTestFiles(r.stdout, r.files, rootDir)
+    const reasons = []
+    if (r.code !== 0) reasons.push(`exit=${r.code}`)
+    if (r.signal !== null) reasons.push(`signal=${r.signal}`)
+    if (!tap.parsed) reasons.push('missing-tap-summary')
+    if (tap.parsed && tap.tests === 0) reasons.push('zero-tests')
+    if (tap.parsed && tap.pass === 0) reasons.push(`zero-pass(skipped=${tap.skipped},todo=${tap.todo})`)
+    if (tap.fail > 0) reasons.push(`fail=${tap.fail}`)
+    if (tap.cancelled > 0) reasons.push(`cancelled=${tap.cancelled}`)
+    if (zeroTestFiles.length > 0) reasons.push(`zero-test-files=${zeroTestFiles.join(',')}`)
 
-    if (shardFailed) {
+    if (reasons.length > 0) {
       ok = false
-      const parts = [`[${r.label}] exit=${r.code} signal=${r.signal ?? 'none'} files=${r.files.length}`]
+      const parts = [
+        `[${r.label}] ${reasons.join(' ')} files=${r.files.length}`,
+      ]
       const failBlocks = extractTapFailures(r.stdout)
       if (failBlocks) parts.push(failBlocks)
       else if (r.stdout.trim()) parts.push(r.stdout.trim().slice(-2000))
@@ -332,7 +419,14 @@ export async function runHybridSuite({ rootDir = ROOT, workers = defaultWorkerBu
     }
   }
 
-  if (summary.tests === 0) ok = false
+  if (summary.tests === 0 || summary.pass === 0) {
+    ok = false
+    if (failures.length === 0) {
+      failures.push(
+        `Suite finished with 0 passing tests (tests=${summary.tests}, skipped=${summary.skipped}, todo=${summary.todo}).`
+      )
+    }
+  }
   return { ok, summary, durationMs, failures, shards: results }
 }
 

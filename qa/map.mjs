@@ -15,10 +15,11 @@ const statKey=(dir,names)=>names.map(name=>{
   return `${name}:${st.size}:${st.mtimeNs}`
 }).join('|')
 
-// Cache only immutable decoded map inputs and the read-only SurfaceIndex per
-// extent+file-stat key. Every loadMap() call still constructs a fresh RoadNetwork,
-// fresh ground ArrayBuffer copy, and fresh parsed world/autoroute objects so no
-// caller can leak mutable state across tests.
+// Cache only private immutable decoded map inputs and prebuilt SurfaceIndex
+// backing buffers per extent+file-stat key. Every loadMap() call constructs a
+// fresh RoadNetwork, fresh ground ArrayBuffer copy, fresh parsed world/autoroute
+// objects, and a fresh SurfaceIndex with cloned TypedArrays and tile views so
+// mutating any buffer on one map can never affect another call.
 const immutableCache=new Map()
 
 function loadImmutable(dir){
@@ -31,14 +32,44 @@ function loadImmutable(dir){
   const autorouteText=initialWorld.highwayScene?readRaw(dir,'autoroute.json').toString('utf8'):null
   const land=readRaw(dir,'land.bin')
   const landBuf=land.buffer.slice(land.byteOffset,land.byteOffset+land.byteLength)
-  const contact=new SurfaceIndex(geometryParts(landBuf),initialWorld.extent??[-1500,-1500,1500,1500])
-  for(const tile of contact.tiles)Object.freeze(tile)
-  Object.freeze(contact.tiles)
-  Object.freeze(contact)
-  entry={ground,worldText,initialWorld,autorouteText,contact}
+  const parts=geometryParts(landBuf)
+  const contact=new SurfaceIndex(parts,initialWorld.extent??[-1500,-1500,1500,1500])
+  const partIndex=new Map(parts.map((part,idx)=>[part,idx]))
+  const tileIndices=contact.tiles.map(tile=>partIndex.get(tile))
+  const tileCodes=contact.tiles.map(tile=>tile.code)
+  entry={
+    ground,
+    worldText,
+    initialWorld,
+    autorouteText,
+    landBuf,
+    contactMeta:{nx:contact.nx,nz:contact.nz,west:contact.west,north:contact.north},
+    cells:contact.cells,
+    pool:contact.pool,
+    masks:contact.masks,
+    tileIndices,
+    tileCodes,
+  }
   if(immutableCache.size>=4)immutableCache.clear()
   immutableCache.set(key,entry)
   return entry
+}
+
+function cloneSurfaceIndex(entry){
+  const landCopy=entry.landBuf.slice(0)
+  const parts=geometryParts(landCopy)
+  const tiles=entry.tileIndices.map((idx,k)=>{
+    const part=parts[idx]
+    part.code=entry.tileCodes[k]
+    return part
+  })
+  return Object.assign(Object.create(SurfaceIndex.prototype),{
+    ...entry.contactMeta,
+    tiles,
+    cells:new Uint32Array(entry.cells),
+    pool:new Uint32Array(entry.pool),
+    masks:new Uint8Array(entry.masks),
+  })
 }
 
 export function loadMap(){
@@ -48,7 +79,7 @@ export function loadMap(){
   const groundCopy=Uint8Array.from(entry.ground).buffer
   const net=new RoadNetwork(world,groundCopy)
   if(net.map.highwayScene&&entry.autorouteText)addAutoroute(net,JSON.parse(entry.autorouteText))
-  net.contact=entry.contact
+  net.contact=cloneSurfaceIndex(entry)
   net.parked=parkOnMap(net,net.map.parked??[],trafficSpecs)
   return net
 }
