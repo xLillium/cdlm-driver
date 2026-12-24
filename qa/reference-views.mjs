@@ -522,11 +522,11 @@ from concurrent.futures import ThreadPoolExecutor
 import io, json, math, os, sys
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-out_path, cols_s, tile_w_s, max_kb_s, tiles_json = sys.argv[1:6]
+out_path, cols_s, tile_w_s, max_kb_s = sys.argv[1:5]
 cols = int(cols_s)
 tile_w = int(tile_w_s)
 max_kb = int(max_kb_s)
-tiles = json.loads(tiles_json)
+tiles = json.loads(sys.argv[5]) if len(sys.argv) > 5 else json.loads(sys.stdin.buffer.read().decode("utf-8"))
 if not tiles:
     raise SystemExit("contact_sheet: no input images")
 
@@ -727,7 +727,7 @@ def atomic_write(abs_out, data, job_idx):
             pass
         raise
 
-spec = json.loads(sys.argv[1])
+spec = json.loads(sys.argv[1]) if len(sys.argv) > 1 else json.loads(sys.stdin.buffer.read().decode("utf-8"))
 min_w = int(spec.get("minWidth", 1920))
 min_h = int(spec.get("minHeight", 1080))
 quality = max(82, min(100, int(spec.get("quality", 90))))
@@ -1018,6 +1018,8 @@ export function prepareCaptureOutput(opts){
   return paths
 }
 
+const PYTHON_MAX_BUFFER=64*1024*1024
+
 export function buildVisualEvidence(items,{
   minWidth=MIN_NATIVE_HERO_WIDTH,minHeight=MIN_NATIVE_HERO_HEIGHT,
   quality=90,cropLossless=false,method=4,
@@ -1029,9 +1031,11 @@ export function buildVisualEvidence(items,{
     assert.ok(existsSync(item.path)&&statSync(item.path).isFile(),`Visual evidence input missing: ${item.path}`)
   }
   const payload=JSON.stringify({minWidth,minHeight,quality,cropLossless,method,items})
-  const raw=String(runner(pythonBin,['-c',EVIDENCE_PY,payload],{
+  const raw=String(runner(pythonBin,['-c',EVIDENCE_PY],{
+    input:payload,
     encoding:'utf8',
-    stdio:['ignore','pipe','pipe'],
+    stdio:['pipe','pipe','pipe'],
+    maxBuffer:PYTHON_MAX_BUFFER,
   })).trim()
   const parsed=JSON.parse(raw)
   for(const item of items){
@@ -1054,10 +1058,12 @@ export function buildContactSheet(tiles,outPath,{
   for(const t of tiles){
     assert.ok(existsSync(t.path)&&statSync(t.path).isFile(),`Contact sheet input missing: ${t.path}`)
   }
-  const args=['-c',SHEET_PY,outPath,String(cols),String(tileWidth),String(maxKb),JSON.stringify(tiles)]
+  const args=['-c',SHEET_PY,outPath,String(cols),String(tileWidth),String(maxKb)]
   const summary=String(runner(pythonBin,args,{
+    input:JSON.stringify(tiles),
     encoding:'utf8',
-    stdio:['ignore','pipe','pipe'],
+    stdio:['pipe','pipe','pipe'],
+    maxBuffer:PYTHON_MAX_BUFFER,
   })).trim()
   assert.ok(existsSync(outPath)&&statSync(outPath).isFile(),`Contact sheet output missing: ${outPath}`)
   const bytes=statSync(outPath).size
