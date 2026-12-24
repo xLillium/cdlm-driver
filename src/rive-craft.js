@@ -157,7 +157,9 @@ function cabinSpans(parts) {
     const domain = part.name.startsWith('Grip') ? GLOVE : name === 'VertexTextile' ? SUIT :
       name in cabinFinish ? CABIN : HARDWARE
     const id = cabinFinish[name] ?? (domain === GLOVE ? 10 : metalness > .5 ? 6 : 0)
-    const span = { start, count, id, domain }
+    // Fingers point outboard on both hands. Mirror one seam layout.
+    const right = domain === GLOVE && part.name === 'GripR'
+    const span = { start, count, id, domain, right }
     start += count
     return span
   })
@@ -169,12 +171,13 @@ function finishFrame({ geometry, parent }, spans) {
   const detail = new Uint8Array(position.count * 4)
   const tangent = new T.Int8BufferAttribute(position.count * 4, 4, true)
   const n = new T.Vector3(), t = new T.Vector3()
-  for (const { start, count, id, domain: frame = domain } of spans) {
+  for (const { start, count, id, domain: frame = domain, right } of spans) {
     for (let i = start; i < start + count; i++) {
       const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
       n.fromBufferAttribute(normal, i)
       detail[4*i] = id
       detail[4*i+1] = frame
+      if (right) detail[4*i+2] = 255
       // The central projector dome and the amber fog glass share finishes
       // with the black trim and the pinstripe, respectively.
       const side = Math.abs(z)
@@ -348,7 +351,6 @@ const hide = wgslFn(`
 fn riveHide(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, id: i32, frame: i32,
             grain: texture_2d<f32>, smp: sampler) -> mat4x4f {
   let rim = frame == 2 && id == 10;
-  let glove = frame == 4;
   let dash = frame == 3;
   let seat = frame == 0 && id == 17 && p.x > .25;
   let across = abs(abs(p.z)-.337);
@@ -406,6 +408,8 @@ fn riveHide(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, id: i32, frame:
     rough += .13*valley-.055*(1.-valley);
   }
   rough -= .08*palm + .047*wear;
+  // Hands and wax keep a low polish on the crowns of the rim and binnacles.
+  let polish = select(0.,1.-valley,skin);
   slope *= 1.-.19*palm-.12*wear;
   var base = rgb*select(1.13,1.35,dark);
   var ao = 1.;
@@ -414,7 +418,8 @@ fn riveHide(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, id: i32, frame:
     let hem = smoothstep(-.265,-.181,p.z)*smoothstep(.76,.799,p.y);
     base = mix(base,vec3f(.096,.037,.021),hem*.76);
   }
-  if (insert || (glove && dark) || rim) {
+  if (rim) { base += vec3f(.0068,.0050,.0038)*(.4+.6*polish); }
+  if (insert || rim) {
     let grid = st/.004;
     let hole = fract(grid + vec2f(.5*f32(i32(floor(grid.y)) & 1),0.))-.5;
     let d = length(hole);
@@ -485,7 +490,11 @@ fn riveHide(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, id: i32, frame:
     open = (1.-.44*lip)*(1.-.38*seatShade)*(1.-.32*surround);
   }
   // Oiled crowns catch a warm sheen where the hide rolls out of sight.
-  if (skin) { bounce += vec3f(.052,.037,.026)*edge*(1.-.8*valley)*(.35+.65*saturate(.5+.5*n.y)); }
+  if (skin) {
+    let lit = .35+.65*saturate(.5+.5*n.y);
+    bounce += (vec3f(.066,.049,.036)*edge*(1.-.8*valley)
+      + vec3f(.0060,.0056,.0052)*polish*smoothstep(.1,.95,n.y))*lit;
+  }
   if (lining) {
     // Light enters low, through the windscreen, and dies out over the seats.
     // The raised nap returns it at grazing angles, even with n facing down.
@@ -494,7 +503,76 @@ fn riveHide(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, id: i32, frame:
     bounce = base*(.22+.62*front) + vec3f(.019,.020,.021)*nape*(.35+.75*front);
   }
   return mat4x4f(vec4f(base,rough),vec4f(slope,0.,select(0.,.32,skin)),
-    vec4f(bounce*(1.+relief)*open,select(.055,0.,suede)+.026*palm),vec4f(0.,0.,.42-.06*palm,ao*open));
+    vec4f(bounce*(1.+relief)*open,select(.055,0.,suede)+.026*palm+.075*polish),vec4f(slope*.3*polish,.42-.06*palm-.04*polish,ao*open));
+}`)
+
+// Unlined driving gloves in the frame of the hand: Y stacks the fingers
+// 20 mm apart, +Z faces the driver, and `right` mirrors X so that the
+// fingers always lie outboard. The race suit's palette is kept as a mask
+// for its pads, piping and thread, along with its baked occlusion.
+const glove = wgslFn(`
+fn riveGlove(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, right: bool,
+             grain: texture_2d<f32>, smp: sampler) -> mat4x4f {
+  let x = select(-p.x,p.x,right);
+  let an = abs(n);
+  var st = select(p.zy,p.xy,an.z > an.x);
+  if (an.y > max(an.x,an.z)) { st = p.xz; }
+  let pebble = textureSampleLevel(grain,smp,st*vec2f(15.,13.4),max(0.,log2(pixel*3700.)));
+  let nap = textureSampleLevel(grain,smp,st*vec2f(5.3,6.1)+.23,max(0.,log2(pixel*1500.)));
+  let valley = 1.-smoothstep(.16,.58,pebble.b);
+  let piping = rgb.g > .075 && rgb.r < .06;
+  let thread = rgb.r > .12;
+  let pad = smoothstep(.014,.027,rgb.g);
+  var occlusion = clamp(rgb.g/mix(.0091,.036,pad),.42,1.);
+  var base = mix(vec3f(.0235,.0160,.0118),vec3f(.0330,.0208,.0140),pad);
+  if (piping) { base = vec3f(.215,.080,.030); occlusion = clamp(rgb.g/.17,.42,1.); }
+  if (thread) { base = vec3f(.235,.150,.082); occlusion = 1.; }
+  let hide = !piping && !thread;
+  // Hide polished over the bones and dull where it creases.
+  base *= (1.+.34*(nap.b-.62))*(1.-.30*valley);
+  var slope = (pebble.rg-vec2f(.502))*.40 + (nap.rg-vec2f(.502))*.10;
+  var rough = .37+.13*valley-.08*(nap.b-.62);
+  var stitch = 0.;
+  var crown = 0.;
+  if (hide) {
+    let along = (p.y-.033)/.02;
+    // Seams are planes of constant Y. Drop them where the hide lies flat in
+    // that plane, or a single thread would spread over the whole knuckle.
+    let steep = 1.-smoothstep(.42,.72,an.y);
+    let hand = steep*smoothstep(-.016,-.004,x)*smoothstep(-.042,-.034,p.y)*(1.-smoothstep(.040,.047,p.y));
+    crown = hand*(.5+.5*cos(6.283185*along));
+    // A welt between two fingers, saddle stitched along both edges.
+    let gap = abs(fract(along)-.5)*.02;
+    let aa = clamp(pixel*.5,.00012,.0012);
+    let welt = hand*(1.-smoothstep(.0004,.0019+aa,gap));
+    let pitch = abs(fract((x+p.z)/.0038)-.5);
+    let offset = (fract(along)-.5)*.02;
+    stitch = hand*(1.-smoothstep(.00025,.0004+aa,abs(offset-.0027)))*(1.-smoothstep(.22,.38,pitch))
+      *(1.-smoothstep(.0009,.0024,pixel));
+    occlusion *= 1.-.55*welt;
+    rough += .10*welt;
+    slope.y += .20*welt*sign(fract(along)-.5);
+    // Small ventilation holes, on the panels between the finger welts only.
+    let grid = st/.0050;
+    let hole = fract(grid+vec2f(.5*f32(i32(floor(grid.y))&1),0.))-.5;
+    let d = length(hole);
+    let resolve = 1.-smoothstep(.0009,.0026,pixel);
+    let field = hand*smoothstep(.0042,.0056,gap)*(1.-.8*pad);
+    let punch = (1.-smoothstep(.07,.16,d))*field;
+    occlusion *= mix(1.-.03*field,1.-.58*punch,resolve);
+    slope -= hole*(.6*(1.-smoothstep(.03,.09,abs(d-.17)))*resolve*field);
+    base = mix(base,vec3f(.215,.128,.062),stitch*.85);
+    rough += .10*stitch-.055*crown;
+  }
+  // The windscreen lights the hand from above. Oiled crowns return it as a
+  // narrow edge before the hide turns out of sight.
+  let sky = .22+.78*saturate(.48+.52*n.y);
+  let edge = pow(saturate(1.-mu),3.);
+  let roll = smoothstep(.30,.92,n.y);
+  let gleam = .0008+.0165*roll*roll+.0085*crown*smoothstep(-.1,.6,n.y)+.080*edge;
+  let bounce = (base*.52+vec3f(.96,.97,1.)*gleam*(1.-.62*valley))*sky*occlusion;
+  return mat4x4f(vec4f(base*occlusion,rough),vec4f(slope,0.,0.),
+    vec4f(bounce,select(.04,.26,hide)),vec4f(slope*.35,.37+.12*valley,occlusion));
 }`)
 
 // 2 over, 2 under. Alternating tows catch the sky in orthogonal
@@ -564,7 +642,8 @@ fn riveFittings(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, f: vec4f,
   if (frame == 7 || frame == 8) {
     return riveProjector(p,eye,pixel,frame == 8,drive);
   }
-  if ((id >= 16 && id <= 19) || frame == 4 || frame == 5 || (frame == 2 && id == 10)) {
+  if (frame == 4) { return riveGlove(p,n,mu,pixel,rgb,tag.z > .5,grain,smp); }
+  if ((id >= 16 && id <= 19) || frame == 5 || (frame == 2 && id == 10)) {
     return riveHide(p,n,mu,pixel,rgb,id,frame,grain,smp);
   }
   if (body && id == 8 && (p.y < .22 || (p.y < .48 && side > .84))) {
@@ -715,7 +794,7 @@ fn riveFittings(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, f: vec4f,
   }
   return mat4x4f(vec4f(base,rough),vec4f(slope,metal,brush),
     vec4f(fill,coat),vec4f(0.,0.,f.w,ao));
-}`, [lacquer, hide, carbon, projector])
+}`, [lacquer, hide, glove, carbon, projector])
 
 const baseNormal = negateOnBackSide(normalViewGeometry)
 const facing = dot(baseNormal, positionViewDirection).abs().saturate()
@@ -1042,6 +1121,14 @@ export function dressRive(stage, batches, cabin, mats, resources) {
   for (const { mesh, spans } of batches) {
     finishFrame(mesh, spans)
     batched.add(mesh.material)
+  }
+  // The resident and driver shading claims every surface still named after
+  // the race suit. The gloves are cut from the same hide as the rim.
+  for (const part of cabin.inside?.parts ?? []) {
+    if (!part.name.startsWith('Grip')) continue
+    part.material = part.material.clone()
+    part.material.name = 'RIVE · gants de conduite'
+    resources.push(part.material)
   }
   for (const batch of [cabin.inside, cabin.hardware]) {
     if (!batch) continue

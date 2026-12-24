@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,attribute,float,mix,normalMap,positionGeometry,positionLocal,renderGroup,
+import {Fn,attribute,float,mix,normalMap,positionGeometry,positionLocal,positionWorld,renderGroup,
   smoothstep,texture,uniform,uv,vec2,vec3,vec4} from 'three/tsl'
 import {clamp,Grid,lineSegment,mix as lerp,project,random,TAU} from './math.js'
 
@@ -159,6 +159,54 @@ export function shadeInterior(stage,mat){
   })()
 }
 
+// One nursery module repeats every 2.4 m along a clipped run. Two octaves
+// of growth in world space, with incommensurate periods, cross its joints.
+// X follows whole plants, Y the tufts left between two passes of the shears.
+export function hedgeGrowth(q){
+  const drift=q.x.mul(.41).sub(q.z.mul(.53)).sin().mul(1.9)
+  const plant=q.x.mul(1.31).add(q.z.mul(.97)).add(drift).sin().mul(.58)
+    .add(q.z.mul(1.63).sub(q.x.mul(.74)).add(q.y.mul(1.27)).sin().mul(.42))
+  const curl=q.z.mul(3.71).add(q.y.mul(2.33)).sin().mul(1.7)
+  const tuft=q.x.mul(5.27).add(q.y.mul(4.13)).add(curl).sin()
+    .mul(q.z.mul(5.93).sub(q.y.mul(6.71)).add(q.x.mul(1.69)).sin()).mul(.62)
+    .add(q.x.mul(8.63).add(q.z.mul(7.91)).sub(q.y.mul(9.7)).add(curl.mul(1.3)).sin().mul(.38))
+  return vec2(plant,tuft)
+}
+
+// Linear multipliers on the nursery pigment: mature leaves in the shade of
+// the run, and the pale flush of new shoots on its cut shoulders.
+export const hedgeTones={olive:[.60,.67,.55],flush:[1.46,1.33,.72],foot:.30,hollow:.52}
+
+function dressHedges({backend,optics,plants}){
+  if(backend!=='WebGPU'||!plants.meshes)return
+  const {olive,flush,foot,hollow}=hedgeTones,wet=optics.wetness
+  for(const mat of new Set(plants.meshes.map(m=>m.material))){
+    const height=positionGeometry.y,leafy=mat.alphaTest>0
+    if(leafy){
+      // The shears leave a shallow swell along the top. It is vertical, so
+      // the sprays keep their clearance from walls and gate piers.
+      const grown=hedgeGrowth(positionLocal)
+      const swell=grown.x.mul(.027).add(grown.y.mul(.019)).mul(smoothstep(.3,1.3,height))
+      mat.positionNode=mat.positionNode.add(vec3(0,swell,0))
+    }
+    const tone=Fn(()=>{
+      const grown=hedgeGrowth(positionWorld).toVar()
+      const young=smoothstep(-.35,.85,grown.x.mul(.55).add(grown.y.mul(.60)).add(height.mul(.62)).sub(.50))
+      // A ragged line of leafless stems and splashed soil above the root.
+      const ground=smoothstep(.02,grown.x.mul(.13).add(grown.y.mul(.11)).add(.78),height)
+      const shade=mix(foot,1,ground).mul(smoothstep(-.62,.08,grown.y).oneMinus().mul(-hollow).add(1))
+      return mix(vec3(...olive),vec3(...flush),young).mul(shade)
+    })().toVarying()
+    const color=mat.colorNode
+    mat.colorNode=vec4(color.rgb.mul(tone).clamp(),color.a)
+    // Water films the proud tufts and leaves the hollows between them matt.
+    const film=wet.mul(Fn(()=>smoothstep(-.05,.62,hedgeGrowth(positionWorld).y)
+      .mul(smoothstep(.12,.95,height)))().toVarying())
+    mat.roughnessNode=mat.roughnessNode.sub(film.mul(.20)).clamp(.34,.98)
+    softCuticle(mat,film.mul(.8).add(1),film.mul(.75).add(.72))
+  }
+}
+
 // Sample surface area, not vertices. The same density works on the long
 // flat flanks of a hedge and on the little triangles around a topiary.
 function scatter(geometry,indices,density,rng,place,underside=false){
@@ -247,6 +295,27 @@ export class Shoots {
   }
 }
 
+// Independent draws leave bald patches in the clipped flanks, which the
+// module then repeats down the whole run. Seat one more shoot in each, on
+// the plane of its nearest neighbour.
+export function bareFlanks(shoots,reach=.155){
+  const bare=[]
+  for(const side of [-1,1]){
+    const flank=shoots.filter(({p,n})=>n.z*side>.6)
+    if(!flank.length)continue
+    for(let row=0;row<9;row++)for(let col=0;col<15;col++){
+      const x=(col-7+(row%2-.5)*.5)*.152,y=.10+row*.148
+      let near=Infinity,host
+      for(const s of flank.concat(bare)){
+        const d=s.n.z*side>.6?Math.hypot(s.p.x-x,s.p.y-y):Infinity
+        if(d<near){near=d;host=s}
+      }
+      if(near>reach)bare.push({p:new T.Vector3(x,y,host.p.z),n:host.n.clone()})
+    }
+  }
+  return bare
+}
+
 const pigments={
   Troene:[.69,.89,.73],Charmille:[.96,.89,.56],
   Laurier:[.51,.74,.72],Abelia:[.72,.84,.68]
@@ -276,7 +345,7 @@ function bevelEnds(core){
 
 export function nursery(name,core,foliage,clipped){
   const rng=random(617+Object.keys(pigments).indexOf(name))
-  const shoots=new Shoots(),tint=pigments[name]
+  const shoots=new Shoots(),tint=pigments[name],seats=[]
   if(name==='Abelia'||clipped){
     // Reserve blossoms for the short terminal sprays. On a full-size
     // nursery card the same painted flowers would be nearly 15 cm wide.
@@ -292,6 +361,7 @@ export function nursery(name,core,foliage,clipped){
     const size=.32+rng()*.19
     const shade=(.69+.38*rng())*(.73+.27*Math.min(1,p.y))
     shoots.add(p,n,angle,.14+.46*rng(),size*1.14,size,tile,tint.map(c=>c*shade))
+    if(clipped)seats.push({p:p.clone(),n:n.clone()})
     // Break the clipping line with a second, smaller lateral shoot.
     const flower=name==='Abelia'&&p.y>.77&&rng()<.095
     const tip=flower?size*.52:size*.74
@@ -299,6 +369,10 @@ export function nursery(name,core,foliage,clipped){
       flower?[1,.86,.81]:tint.map(c=>c*(.82+.39*rng())),true)
   },!clipped)
   if(clipped){
+    for(const {p,n} of bareFlanks(seats)){
+      const size=.33+rng()*.13,shade=(.70+.30*rng())*(.75+.25*Math.min(1,p.y))
+      shoots.add(p,n,(rng()-.5)*2.4,.12+.35*rng(),size*1.2,size,rng()<.5?1:0,tint.map(c=>c*shade))
+    }
     // Two staggered layers across the cut, including the bottom corners.
     // The outermost shoots turn the corner into the flanks. These whorls
     // ride the existing instanced leaf draw, including at a trimmed pier.
@@ -368,12 +442,20 @@ function wallInterval(p,i,x,z,u,v,width){
   if(l<=r)return [l-.052,r+.052]
 }
 
+// A property of the surveyed root alone, like the rest of the planting.
+export function turned(x,z){
+  const v=Math.sin(x*12.9898+z*78.233)*43758.5453
+  return v-Math.floor(v)>.5
+}
+
 // Each clipped module is a graded 2.4 m run. The foundation exported by
 // enclosures.py shares its centre and bearing. Inset that prism inside the
 // root collar. Independent walls and piers instead stop the living run.
-export function fitHedges({plants,batches}){
+export function fitHedges(stage){
+  const {plants,batches}=stage
   const counts={footings:0,ends:0,splits:0,occluded:0}
   if(!plants)return counts
+  dressHedges(stage)
   const masonry=new Grid(5)
   for(const {obj,part:{pos:p}} of batches){
     if(!/^enclosures \/ (gardenWall|rubble)$/.test(obj.name))continue
@@ -391,6 +473,9 @@ export function fitHedges({plants,batches}){
     // Shear the slope along the baseline instead of leaning the crown
     // through the next gate pier. Both LODs share this exact transform.
     m[5]=Math.hypot(m[4],m[5],m[6]);m[4]=m[6]=0
+    // Turn about half of the modules to show their other flank. The module
+    // is symmetric in plan, so its joints and its footing do not move.
+    if(turned(x,z))for(const i of [0,1,2,8,9,10])m[i]=-m[i]
     for(const wall of masonry.at(x,z)){
       const {p,i,w,x:a,z:b}=wall
       if(Math.abs(p[i+10]-p[i+1]-.405)<.0003&&Math.hypot(a-x,b-z)<.001){
