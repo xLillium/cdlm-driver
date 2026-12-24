@@ -11,6 +11,7 @@ import landmark_site as Q
 from landmark_arch import *
 from landmark_jardins import spray,bough
 from landmarks_school import GLYPHS,sign,gutter
+from mansart import persiennes,voile
 
 ORIGIN=(188.2,.5,40.7)
 CREAM=(.995,.994,.984)
@@ -23,7 +24,6 @@ SHADE=0x3D4447
 BRASS=0xA08857
 ROOF=(.943,.968,1.)
 ZINC=0x888C8A
-SHUTTERS=0xA8A99D
 TITLE=0x473F35
 GLYPHS['B']=[[(0,0),(0,10),(4.1,10),(5.76,9.42),(6.16,7.89),(5.71,6.42),(4.23,5.26),
               (0,5.26)],[(4.12,5.26),(5.85,4.81),(6.67,3.54),(6.67,2.29),(5.94,.769),(4.3,0),(0,0)]]
@@ -59,26 +59,42 @@ def railing(S,x,y,z,w,h=.638,col=RAIL):
     for side in (-1,1):
         S.block(x+side*w*.5,y,z+h*.51,.054,.062,h+.067,'iron',col)
         S.block(x+side*w*.5,y+.129,z+h,.046,.262,.051,'iron',col)
+        if h>.6:
+            S.block(x+side*w*.5,y+.129,z+.042,.037,.262,.037,'iron',col)
+            for dx in (.155,.411):
+                u=x+side*dx*w
+                S.block(u,y-.016,z+h*.516,.036,.042,h*.968,'iron',col)
+                for t in (.219,.695):
+                    S.block(u,y-.023,z+h*t,.071,.056,.046,'iron',BRASS)
 
 
 def window(S,x,z,w,h,top=False,guard=False,door=False,width=2,trim=TRIM,paint=WOOD,
-           glass=0x3B4D58,shutters=False):
+           glass=0x3B4D58,shutters=None,drop=0.):
     """Window facing negative Y. Call with a corresponding cut in the wall."""
     with S.local(x,0.,z):
-        S.block(0,.224,h*.5,w+.08,.087,h+.069,'glass',mod(glass,.858))
+        S.block(0,.329,h*.5,w+.08,.087,h+.069,'glass',mod(glass,.858))
+        if shutters:persiennes(S,0,0,w,h,*shutters)
         if S.low:return
+        if drop:voile(S,0,.273,0,w,h,drop)
         for side in (-1,1):
             S.block(side*(w*.5+.093),-.022,h*.5,.191,.157,h+.121,'mineral',trim,.016)
             S.block(side*(w*.5+.034),-.089,h*.5,.052,.082,h+.09,'mineral',mod(trim,.769),.009)
-            S.block(side*(w*.5-.041),.138,h*.5,.086,.092,h,'paint',paint)
+            S.block(side*(w*.5-.017),.076,h*.5,.047,.193,h,'mineral',mod(trim,.71))
+            S.block(side*(w*.5-.041),.216,h*.5,.086,.113,h,'paint',paint)
         S.block(0,-.013,h+.075,w+.391,.14,.176,'mineral',trim,.012,0)
-        S.block(0,.138,h-.061,w,.091,.119,'paint',paint)
-        S.block(0,.121,.043,w,.111,.091,'paint',paint)
-        S.block(0,-.092,-.069,w+.474,.392,.139,'mineral',mod(trim,.874),.014,0)
+        S.block(0,.221,h-.061,w,.091,.119,'paint',paint)
+        S.block(0,.213,.043,w,.111,.091,'paint',paint)
+        S.block(0,-.092,-.069,w+.474,.514,.139,'mineral',mod(trim,.874),.014,0)
+        S.block(0,-.261,-.157,w+.345,.107,.052,'mineral',mod(trim,.683),.009,0)
+        if not top:
+            S.prism([(-.128,h-.023),(.128,h-.023),(.171,h+.199),(-.171,h+.199)],
+                    -.172,.011,'mineral',mod(trim,.841),1)
         for i in range(1,width):
-            S.block(lin(-w*.5,w*.5,i/width),.127,h*.5,.089,.129,h,'paint',paint)
+            u=lin(-w*.5,w*.5,i/width)
+            S.block(u,.207,h*.5,.089,.129,h,'paint',paint)
+            S.block(u,.136,h*.5,.033,.026,h-.056,'paint',mod(paint,.736))
         for f in ((.307,.691) if top else (.761,)):
-            S.block(0,.133,h*f,w,.083,.045 if top else .086,'paint',paint)
+            S.block(0,.219,h*f,w,.083,.045 if top else .086,'paint',paint)
         if top:
             # Classical consoles flanking the projecting upper lintel.
             architrave(S,0.,-.114,h+.323,w+.669,.348,.151)
@@ -88,19 +104,11 @@ def window(S,x,z,w,h,top=False,guard=False,door=False,width=2,trim=TRIM,paint=WO
                 for j in range(4):
                     S.block(u,-.093-j*.037,h+.031+j*.074,.179+j*.012,.181+j*.041,.089,
                             'mineral',mod(trim,.724+.059*j),.017,0)
-        if guard:railing(S,0.,-.284,.0,w+.022,.513)
+        if guard:railing(S,0.,-.284,.0,w+.022,.779 if top else .513)
         if door:
-            S.block(0,.083,.286,w,.197,.574,'paint',paint)
-            S.block(0,.108,1.103,w,.123,.114,'paint',paint)
-            S.block(-.174,-.033,1.16,.045,.089,.349,'iron',BRASS)
-        if shutters:
-            for d in (-1,1):
-                u=d*(w*.742+.262)
-                S.block(u,-.112,h*.5,w*.453,.094,h,'paint',SHUTTERS)
-                for zq in span(.155,h-.155,max(1,int(h/.106))):
-                    S.block(u,-.173,zq,w*.383,.054,.032,'paint',mod(SHUTTERS,.686))
-                for zq in (.24,h-.24):
-                    S.block(u,-.172,zq,w*.458,.05,.083,'iron',ROD)
+            S.block(0,.182,.286,w,.197,.574,'paint',paint)
+            S.block(0,.192,1.103,w,.123,.114,'paint',paint)
+            S.block(-.174,.097,1.16,.045,.089,.349,'iron',BRASS)
 
 
 def cornice(S,x0,x1,z,y=0.,tone=TRIM):
@@ -108,6 +116,10 @@ def cornice(S,x0,x1,z,y=0.,tone=TRIM):
     for u,h,p,c in ((-.511,.127,.126,.816),(-.389,.121,.239,.887),(-.257,.137,.352,.952),(-.131,.134,.469,.824)):
         S.block(xc,y-.378*p,z+u,w+p*1.7,p,h,'mineral',mod(tone,c),.014,0)
     S.block(xc,y-.237,z-.027,w+.882,.528,.069,'iron',ZINC)
+    if not S.low:
+        for u in span(x0+.381,x1-.381,round(w/.568)):
+            S.prism([(y-.052,z-.556),(y-.181,z-.512),(y-.287,z-.313),
+                     (y-.287,z-.215),(y-.052,z-.215)],u-.093,u+.093,'mineral',mod(tone,.847),0)
 
 
 def boxflowers(S,rng,x,y,z,w):
@@ -227,7 +239,7 @@ def steps(S,rng):
 
 def portal(S):
     # Keystone, curved pediment, shuttered main doors and lanterns.
-    S.block(0,.202,45.102,1.767,.129,3.456,'oak',(.126,.171,.171))
+    S.block(0,.277,45.102,1.767,.129,3.456,'oak',(.126,.171,.171))
     for side in (-1,1):
         column(S,1.049*side,-.064,43.424,46.84,.319,.262)
         lantern(S,side*3.037)
@@ -283,7 +295,8 @@ def municipal(S,rng):
             box(S,-w*.5,w*.5,.027,.297,52.428,roof,'mineral',.853)
             for x,z,b,h,top in windows:
                 window(S,x,z,b,h,top=top,guard=face in (0,2),width=3 if b>2 else 2,
-                       glass=(0x485261,0x444F5E,0x394252)[int(x)%3])
+                       glass=(0x485261,0x444F5E,0x394252)[int(x)%3],
+                       drop=(.69 if x<0 else .44) if top and x else 0.)
                 if face==0 or face==1:
                     boxflowers(S,rng,x,-.385,z+.064,1.79 if face==1 else 1.192)
             for dz,t,b,c in ((47.184,.086,.165,.795),(47.289,.123,.285,.941),(47.394,.074,.364,.713),
@@ -294,7 +307,11 @@ def municipal(S,rng):
                 column(S,u,-.034,43.313,52.164,.577,.144,TRIM)
                 S.block(u,.005,41.966,.596,.239,2.744,'mineral',.751)
                 if face in (0,2):
-                    gutter(S,u-.256*side,-.201,41.756 if face==0 else 41.164,52.379,0x655E58,.083)
+                    t=u-.256*side
+                    gutter(S,t,-.201,41.756 if face==0 else 41.164,52.379,0x657376,.116)
+                    if not S.low:
+                        S.lathe(t,-.201,[(51.956,.066),(52.117,.129),(52.152,.14)],
+                                'iron',ZINC,10)
             cornice(S,-w*.5,w*.5,roof)
             if face==0:
                 for u,word,extent in [(-4.221,'LIBERTE',1.646),(0.,'EGALITE',1.702),(4.221,'FRATERNITE',2.238)]:
@@ -314,8 +331,12 @@ def municipal(S,rng):
         S.block(x,-3.099,z-.138,.652,2.105,.195,'brick',.921)
         S.block(x,-3.099,z,.716,2.143,.106,'mineral',.661,.024)
         if not S.low:
+            # Square mitrons. The six dark throat faces are smoke anchors.
+            S.block(x,-3.099,z-.32,.679,2.095,.071,'iron',ZINC)
             for yy in (-3.627,-3.11,-2.61):
-                S.block(x,yy,z+.055,.357,.351,.015,'matte',0x211D1C)
+                S.block(x,yy,z+.163,.345,.347,.248,'terra',.873,.016)
+                S.block(x,yy,z+.299,.394,.387,.065,'terra',.985,.012)
+                S.block(x,yy,z+.333,.293,.294,.015,'matte',0x211D1C)
     emblem(S)
     steps(S,rng)
 
@@ -334,7 +355,12 @@ def neighbours(S):
                                      2.472 if i==0 else 2.295,i==0))
             wall(S,-w*.5,w*.5,0,40.198,48.782,.372,openings,'mineral',(.925,.833,.762))
             for u,z,b,h,door in openings:
-                window(S,u,z,b,h,door=door,width=2 if b<1.78 else 3)
+                shutters=None
+                if z>45:
+                    state=('ol','ro','oo')[j][int(u>0)]
+                    shutters=(0x899993,state)
+                window(S,u,z,b,h,door=door,width=2 if b<1.78 else 3,
+                       shutters=shutters,drop=.76 if shutters and u<0 else 0.)
             for u in (-w*.5+.169,w*.5-.169):
                 S.block(u,-.025,45.112,.329,.123,7.166,'stone',TRIM)
             S.block(0,-.021,45.01,w,.139,.108,'mineral',.813)
