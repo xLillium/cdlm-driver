@@ -5,7 +5,7 @@ import {attribute,cameraPosition,cameraViewMatrix,dFdx,dFdy,dot,float,fwidth,mat
 import {Grid,clamp,random,smooth} from './math.js'
 import {stoneLight} from './stone-light.js'
 import {copyPositions} from './landmark-streams.js'
-import {boundaryEdges,kerbEdges} from './road-craft.js'
+import {boundaryEdges,kerbEdges,heightNormal} from './road-craft.js'
 import {splitterAt} from './verges.js'
 import {SUN_LAYER} from './shadows.js'
 import {trafficSpecs} from './vehicles.js'
@@ -266,33 +266,44 @@ function refuge(m,stage,{surface},{chip,slope,dust,fines,px}){
   const {field,warp,wash,grit,detail}=surface,wet=stage.optics.wetness
   const here=uv().x.greaterThan(pourOrigin-1).select(1,0)
   const along=uv().x.sub(pourOrigin),nose=fall(.32,1.92,along)
-  const inset=field.y.sub(.154),bank=fall(.012,.39,inset.sub(warp.mul(.64)))
-  const sand=fall(.017,.144,inset.sub(warp.mul(.32))).mul(smoothstep(.22,.62,fines.r.add(dust.mul(.42))))
-  const stain=fall(.01,.079,inset.add(dust.mul(.038)).abs())
+  const inset=field.y.sub(.154),bank=fall(.012,.34,inset.sub(warp.mul(.58)))
+  const sand=fall(.031,.211,inset.sub(warp.mul(.65))).mul(smoothstep(.29,.61,fines.r.add(dust.mul(.78))))
+  const stain=fall(.008,.053,inset.add(dust.mul(.044)).add(warp.mul(.23)).abs())
+    .mul(smoothstep(.28,.65,grit.r.add(wash.x)).mul(.72).add(.22))
+  const near=fall(.024,.121,px)
+  const pits=fall(-.23,-.072,chip.add(dust.mul(.35))).mul(near)
+  const loss=smoothstep(.52,.75,fines.g.add(chip.mul(.56)).add(wash.y))
+  const spall=fall(.019,.115,inset.add(dust.mul(.077)).abs()).mul(loss)
+  const moss=smoothstep(.44,.67,grit.g.add(wash.x).add(dust.mul(.49))).mul(bank)
   // Slightly skewed transverse saw cuts. Preserve coverage at grazing
   // angles, and let an irregular fracture propagate away from the slot.
   const line=along.add(uv().y.mul(.084)).add(wash.y.mul(.051)).add(dust.mul(.023))
   const gap=centred(line.div(3.26).fract()).abs().mul(3.26)
-  const width=fwidth(along).max(.006)
-  const joint=gap.sub(.008).div(width).add(.5).clamp().oneMinus().min(float(.016).div(width))
+  const width=fwidth(line).max(.006)
+  const joint=gap.sub(.011).div(width).add(.5).clamp().oneMinus().min(float(.022).div(width))
   const crack=joint.max(grit.b.mul(.86)).max(detail.b.mul(.52))
   // A tyre clips the corner obliquely, leaving two torn rubber ribs.
   const sweep=inset.sub(along.mul(.141)).add(wash.x.mul(.12)).add(.036).abs()
   const rib=fall(.022,.061,sweep.sub(.063).abs().add(dust.mul(.038)))
-  const scuff=nose.mul(rib.mul(.56).add(fall(.035,.18,sweep).mul(.38)))
+  const scuff=nose.mul(rib.mul(.56).add(fall(.035,.18,sweep).mul(.38))).mul(loss.mul(.55).add(.61)).clamp()
     .max(bank.mul(smoothstep(.52,.75,fines.g.add(dust.mul(.36)))).mul(.65))
+  const grease=fall(.12,.49,vec2(along.sub(.81),uv().y.mul(1.6)).length().add(warp.mul(1.41)).add(dust.mul(.14)))
   const gritTone=chip.sub(chipMeans.chip).mul(1.13).add(dust.mul(.52)).mul(fall(.026,.132,px))
   const age=wash.x.mul(.68).add(centred(fines.g).mul(.58)).add(gritTone)
   const base=mix(vec3(.156,.148,.135),vec3(.368,.327,.258),smoothstep(.24,.74,grit.r))
   const cast=base.mul(age.add(1).sub(bank.mul(.28)).max(.24))
-  const bed=mix(cast,vec3(.36,.271,.157).mul(gritTone.add(1).max(.35)),sand.mul(.75))
+  const sediment=mix(vec3(.39,.304,.194),vec3(.084,.102,.039),moss)
+  const bed=mix(cast,sediment.mul(gritTone.add(1).max(.35)),sand.mul(.84).max(moss.mul(.78)))
   const colour=bed.mul(stain.mul(-.53).add(1)).mul(scuff.mul(-.73).add(1))
-    .mul(crack.mul(-.69).add(1)).mul(wet.mul(-.42).add(1))
-  const normal=normalViewGeometry.add(worldSlope(slope.mul(.82))).normalize()
-  m.colorNode=mix(m.colorNode,colour,here)
-  m.aoNode=mix(m.aoNode,stain.mul(-.28).sub(crack.mul(.26)).add(1),here)
+    .mul(crack.mul(-.69).add(1)).mul(wet.mul(-.42).add(1)).mul(grease.mul(-.48).add(1))
+    .mul(pits.mul(-.46).sub(spall.mul(.31)).add(1))
+  const depth=joint.mul(.004).add(spall.mul(.005)).add(pits.mul(.0018))
+  const normal=heightNormal(depth.negate()).add(worldSlope(slope.mul(.82))).normalize()
+  m.colorNode=mix(m.colorNode,colour.clamp(),here)
+  m.aoNode=mix(m.aoNode,stain.mul(-.28).sub(crack.mul(.26)).sub(spall.mul(.23)).add(1),here)
   m.normalNode=mix(m.normalNode,normal,here)
-  m.roughnessNode=mix(m.roughnessNode,scuff.mul(-.19).add(.91).sub(wet.mul(.36)).add(chip.mul(.11)).clamp(.3,.99),here)
+  m.roughnessNode=mix(m.roughnessNode,scuff.mul(-.19).add(.91).sub(wet.mul(.36)).sub(grease.mul(.24))
+    .add(chip.mul(.11)).clamp(.3,.99),here)
   m.rainFilm=mix(m.rainFilm,bank.mul(.14).add(.27).add(crack.mul(.18)).mul(stage.skylight.openness),here)
   m.emissiveNode=m.emissiveNode.mul(here.oneMinus())
 }
@@ -507,9 +518,9 @@ function paving(stage,net,street,detail){
   const spread=fwidth(facet).length().mul(.22).min(.09)
   for(const m of [road,mats.ruban]){
     const gloss=stone.mul(m.roadPolish.mul(.17).add(.07)).sub(bitumen.mul(.06))
-    m.colorNode=m.colorNode.mul(mineral.mul(m.tarmac).add(1).max(.2))
+    m.colorNode=m.colorNode.mul(mineral.mul(m.tarmac).add(1).max(.2)).clamp()
     m.roughnessNode=m.roughnessNode.add(spread.sub(gloss).mul(m.tarmac)).clamp(.27,.98)
-    m.normalNode=m.normalNode.add(worldSlope(facet.mul(m.tarmac))).normalize()
+    m.normalNode=m.normalNode.add(worldSlope(facet.mul(m.tarmac).mul(m.roadPolish.mul(-.39).add(1)))).normalize()
   }
   limitMineral(road)
   parking.color.setRGB(.86,.855,.84)
@@ -523,16 +534,21 @@ function paving(stage,net,street,detail){
   const kerb=mats.kerb
   limitMineral(kerb)
   const toe=fall(.036,.103,uv().y)
-  kerb.colorNode=kerb.colorNode.mul(chip.mul(.3).sub(toe.mul(.23)).add(1))
+  kerb.colorNode=kerb.colorNode.mul(chip.mul(.3).sub(toe.mul(.23)).add(1)).clamp()
   kerb.roughnessNode=kerb.roughnessNode.max(wet.mul(-.35).add(.57))
 
   const island=mats.island
   const rim=fall(.016,.203,field.y.sub(street.surface.warp))
   const rub=smoothstep(.43,.69,grain.g.add(dust.mul(.41))).mul(rim)
-  const block=texture(street.grain,p.floor().add(.5).div(1024)).level(0).a.sub(.5)
-  island.colorNode=island.colorNode.mul(vec3(block.mul(.24).add(1),1,block.mul(-.23).add(1)))
-    .mul(rim.mul(-.21).sub(rub.mul(.34)).add(1))
-  island.roughnessNode=island.roughnessNode.add(block.mul(.094)).sub(rub.mul(.092))
+  // Flat limestone dividers share the windblown perimeter, without the
+  // transverse joints or tyre sweep of the raised concrete pours.
+  const block=centred(grain.r).add(centred(grit.g).mul(.54))
+  const pit=fall(-.212,-.078,chip.add(dust.mul(.42))).mul(fall(.018,.089,detail.px))
+  const sand=rim.mul(smoothstep(.41,.71,grit.r.add(dust.mul(.75))))
+  const limestone=island.colorNode.mul(vec3(block.mul(.24).add(1),1,block.mul(-.23).add(1)))
+    .mul(rim.mul(-.21).sub(rub.mul(.34)).sub(pit.mul(.34)).add(1))
+  island.colorNode=mix(limestone,vec3(.31,.245,.164).mul(wet.mul(-.46).add(1)),sand.mul(.54))
+  island.roughnessNode=island.roughnessNode.add(block.mul(.094)).sub(rub.mul(.092)).clamp(.24,1)
 
   // Chalk showing through abraded resin, including the gold limestone
   // dividers (stored as island in the marking projection).
@@ -545,7 +561,7 @@ function paving(stage,net,street,detail){
     const worn=smoothstep(.093,.31,loss)
     const pigment=m.colorNode??materialColor.rgb
     m.colorNode=mix(pigment,vec3(.178,.143,.099),worn.mul(m===mats.island?.39:.67))
-      .mul(chip.mul(.35).add(.97))
+      .mul(chip.mul(.35).add(.97)).clamp()
     const floor=m===island?wet.mul(-.32).add(.56):wet.mul(-.39).add(.74)
     m.roughnessNode=(m.roughnessNode??float(.83).sub(wet.mul(.33))).max(floor)
     if(m===mats.stripe){

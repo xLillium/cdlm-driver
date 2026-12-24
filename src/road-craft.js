@@ -1,19 +1,40 @@
 import {boundaryEdges,boundaryRuns} from './verges.js'
 export {boundaryEdges}
 import * as T from 'three/webgpu'
-import {Fn,If,Loop,Break,storage,attribute,positionWorld,positionGeometry,cameraPosition,normalWorldGeometry,negateOnBackSide,uv,
+import {Fn,If,Loop,Break,storage,struct,attribute,positionWorld,positionGeometry,cameraPosition,normalWorldGeometry,negateOnBackSide,uv,
   materialReference,materialColor,materialRoughness,normalMap,normalViewGeometry,positionView,texture,vec2,vec3,
   int,float,vec4,mix,dot,cross,dFdx,dFdy,fwidth,smoothstep,normalWorld,reflect,hash} from 'three/tsl'
 import {laneOffset} from './network.js'
+import {random} from './math.js'
 import {satinLimit} from './commerce-craft.js'
 import {TyreTracks,trackWords} from './tyre-tracks.js'
+
+// Saw cuts in route metres. A service trench crosses the way, whereas a
+// local reinstatement follows one wheel line. Anchor the two junction
+// approaches explicitly and scatter the rest independently per way.
+function sawCuts(way,segment){
+  const {route,width,id}=way
+  if(way.bridge||way.private||way.ring||width<3||!route.length)return
+  const rand=random(id^0x8597cc)
+  function cut(s,offset,span,halfWidth,skew=0){
+    const a=route.at(s-span*.5,offset+skew),b=route.at(s+span*.5,offset-skew)
+    segment(a.x,a.z,a.y,b.x,b.z,b.y,-2-halfWidth)
+  }
+  if(id===109508029)cut(46.88,.685,1.22,.517,.025)
+  else if(id===345780728)cut(35.58,0,.61,1.62,.052)
+  else for(let s=6+rand()*22;s<route.length-4;s+=14+rand()*32){
+    const side=rand()<.5?-1:1
+    if(rand()<.32)cut(s,0,.36+rand()*.48,width*.5-.16,rand()*.1-.05)
+    else cut(s,side*width*(.12+rand()*.096),.92+rand()*2.57,.32+rand()*.44,rand()*.14-.07)
+  }
+}
 
 // The land TIN has arbitrary chords, even through the middle of a bend.
 // Keep a small read-only list per 6 m square instead of interpolating
 // distances from its vertices. Each segment occupies two vec4s:
 // origin XZ, unit direction, length, elevation, grade, lane offset.
 // Offset -1 is a physical edge, -2 a flush stone/asphalt join.
-// Both ends are capped in the shader.
+// Values below -2 store the negative half-width of a rectangular cut minus two.
 const cellSize=6
 export function roadField(net,parts,loose=false,reserve=0){
   const [west,north,east,south]=net.extent
@@ -34,6 +55,7 @@ export function roadField(net,parts,loose=false,reserve=0){
       const a=pts[i-1],b=pts[i]
       segment(a.x,a.z,a.y,b.x,b.z,b.y,offset)
     }
+    if(!loose)sawCuts(way,segment)
   }
   // Use a separate lookup for unsealed routes so no path can wear a
   // crossing road. Its second channel is the walking line instead of kerb.
@@ -110,7 +132,9 @@ export function roadField(net,parts,loose=false,reserve=0){
       const x=lines[i]-west,z=lines[i+1]-north,len=lines[i+4]
       const u=x+lines[i+2]*len,v=z+lines[i+3]*len
       // Include the complete filter footprint across grid boundaries.
-      const pad=len===0?2:lines[i+7]<0?(loose?.85:.65):lines[i+7]+(loose?1.84:1.65)
+      const offset=lines[i+7]
+      const pad=len===0?2:offset< -2?-offset-2+.32:offset<0?(loose?.85:.65):
+        loose?offset+1.84:Math.max(3,offset+1.65)
       const a=Math.max(0,Math.floor((Math.min(x,u)-pad)/cellSize))
       const b=Math.min(nx-1,Math.floor((Math.max(x,u)+pad)/cellSize))
       const c=Math.max(0,Math.floor((Math.min(z,v)-pad)/cellSize))
@@ -137,6 +161,7 @@ export function kerbEdges({index,uv},visit){
   }
 }
 
+const StreetField=struct({distances:'vec4',cut:'float'})
 function fieldSample({starts,data,nx,nz,west,north},tracks){
   const cells=storage(new T.StorageBufferAttribute(starts,1),'uint',starts.length).toReadOnly()
   const buffer=new T.StorageBufferAttribute(data,4)
@@ -147,6 +172,8 @@ function fieldSample({starts,data,nx,nz,west,north},tracks){
     const cell=p.xz.sub(vec2(west,north)).div(cellSize).floor().clamp(vec2(0),vec2(nx-1,nz-1))
     const key=int(cell.x.add(cell.y.mul(nx)))
     const wander=drift.toVar(),distances=vec4(1).toVar(),side=float(1).toVar()
+    const cut=float(.3).toVar()
+    if(tracks)distances.z.assign(9)
     Loop({start:int(cells.element(key)),end:int(cells.element(key.add(1))),type:'int',condition:'<'},({i})=>{
       const s=lines.element(i.mul(2)).toVar()
       const meta=lines.element(i.mul(2).add(1)).toVar()
@@ -157,7 +184,11 @@ function fieldSample({starts,data,nx,nz,west,north},tracks){
       const overrun=along.sub(t)
       const end=overrun.mul(overrun).add(dy.pow2())
       If(meta.w.lessThan(0),()=>{
-        If(meta.x.equal(0),()=>{
+        If(meta.w.lessThan(-2),()=>{
+          const across=off.add(meta.w).add(2)
+          const ends=along.negate().max(along.sub(meta.x))
+          cut.assign(cut.min(across.max(ends).max(dy.mul(2).sub(1))))
+        }).ElseIf(meta.x.equal(0),()=>{
           const r=dot(q,q).add(dy.pow2()).div(meta.w.mul(meta.w))
           distances.w.assign(distances.w.min(smoothstep(.43,1.34,r)))
         }).Else(()=>{
@@ -173,7 +204,8 @@ function fieldSample({starts,data,nx,nz,west,north},tracks){
       })
     })
     const metres=distances.xyz.sqrt()
-    return vec4(metres.x,metres.y.mul(side),metres.z,distances.w)
+    const result=vec4(metres.x,metres.y.mul(side),metres.z,distances.w)
+    return tracks?StreetField(result,cut):result
   })
 }
 
@@ -226,7 +258,7 @@ function streetGrain(grain,sample){
   const drift=large.g.sub(.5).mul(.19).add(detail.r.sub(.5).mul(.058))
   // Unpack the closest edge's role here. Drainage, verges and tyre
   // tracks all still see exactly the original unsigned metric field.
-  const raw=sample(drift).toVar(),field=raw.abs()
+  const street=sample(drift).toVar(),raw=street.get('distances'),field=raw.abs()
   const flush=raw.y.lessThan(0).select(1,0)
   // Two differently oriented mineral washes, steered by a much slower
   // field. Share the same phase across the asphalt and its stone lip.
@@ -237,7 +269,7 @@ function streetGrain(grain,sample){
   const collar=smoothstep(lip.mul(.47),lip.add(.029),field.y).oneMinus()
   const binder=mix(vec3(.042,.041,.039),vec3(.132,.109,.081),smoothstep(-.15,.22,wash.x))
     .mul(grit.a.mul(.55).add(.725))
-  return {alternate,large,detail,grit,drift,field,wash,tint,warp,collar,binder,flush}
+  return {alternate,large,detail,grit,drift,field,wash,tint,warp,collar,binder,flush,cut:street.get('cut')}
 }
 
 // Evaluate the same wandering pour from either side of the polygon cut.
@@ -329,7 +361,9 @@ function drainage(m,stage,{field,large,detail,grit},deck,up,joint=null,pocket=nu
   // A monotone coverage code survives MSAA resolves and bilinear sampling.
   // The first interval is damp substrate, the second is standing water.
   const pores=pocket?pocket.mul(.084).add(.274):float(.30)
-  m.rainFilm=exposure.mul(pores).add(pool.mul(.65)).add(up.mul(.04)).min(.99)
+  // Smoother tracks retain a thin connected film between the pools.
+  const film=m.roadPolish?pores.add(m.roadPolish.mul(.071).mul(pool.oneMinus())):pores
+  m.rainFilm=exposure.mul(film).add(pool.mul(.65)).add(up.mul(.04)).min(.99)
   if(m.map?.name!=='kerb')stage.tyreTracks.dress(m,wet,grit,up,deck.steel,joint)
 }
 
@@ -443,42 +477,60 @@ function carriageway(m,key,stage,surface,deck){
     rotated.rgb.mul(materialReference('color','color')),smoothstep(.26,.72,large.g).mul(.66))
   const patch=smoothstep(.623,.66,large.r.add(detail.g.sub(.5).mul(.21)).add(fleck.mul(.044)))
   const join=smoothstep(.005,.031,field.z.add(drift.mul(.22)).add(fleck.mul(.019))).oneMinus()
-  const seam=join.mul(smoothstep(.41,.64,large.r)).mul(.62)
+  const seam=join.mul(smoothstep(.41,.64,large.r)).mul(.73)
   const cracks=mix(grit.b,detail.b,smoothstep(.28,.62,large.g))
   // A resurfaced patch keeps a broken bead of hot-poured seal at its rim.
   const bead=patch.mul(patch.oneMinus()).mul(smoothstep(.4,.62,detail.r)).mul(1.5)
-  const tar=cracks.max(seam).max(bead).mul(inside)
+  // Distances are in metres, including across road UV resets. Filter the
+  // two sides of the pour together as they collapse into a single pixel.
+  const cut=surface.cut.add(fleck.mul(.031)).add(grit.r.sub(.5).mul(.052)).add(surface.wash.y.mul(.049))
+  const px=fwidth(cut).mul(.55).clamp(.006,.16)
+  const range=visible.mul(inside).mul(smoothstep(.046,.18,edge))
+  const inlay=smoothstep(px.negate(),px,cut).oneMinus().mul(range)
+  const width=detail.g.mul(.032).add(.018)
+  const pour=smoothstep(width.sub(px),width.add(px),cut.abs()).oneMinus().mul(range)
+    .mul(width.div(px).min(1))
+  const tar=cracks.max(seam).max(bead).mul(inside).mul(inlay.mul(-.87).add(1)).max(pour)
   // Traffic polishes the crowns unevenly, over decimetres.
-  const polish=rut.mul(inside).mul(detail.r.sub(.454).mul(.72).add(1))
+  const core=smoothstep(.042,.244,path).oneMinus().mul(rut)
+  const polish=rut.add(core.mul(.24)).mul(inside).mul(detail.r.sub(.454).mul(.72).add(.94))
+    .mul(inlay.mul(-.55).add(1)).clamp()
   m.roadPolish=polish
   m.tarmac=inside
   const shade=coarse.mul(.27).sub(patch.mul(.105)).add(fleck.mul(.25)).mul(inside)
-    .sub(polish.mul(.47)).sub(tar.mul(.71)).add(1.065).max(.2)
+    .sub(polish.mul(.375)).sub(tar.mul(.65)).sub(pour.mul(.21)).add(1.085).max(.13)
   // The two set courses printed inside the Gambetta strip also need
   // a wandering seal, even where no triangle ends at the course.
   const gap=ruban?course.sub(1.49).abs().min(edge):edge
   const wash=gap.sub(surface.warp).sub(large.g.sub(.5).mul(.098))
-  const bank=smoothstep(.072,.44,wash).oneMinus().mul(smoothstep(.012,.091,gap))
+  const bank=smoothstep(.046,.233,wash).oneMinus().mul(smoothstep(.012,.066,gap))
   const fines=bank.mul(coarse.mul(.66).add(.86)).mul(fleck.mul(1.39).add(.95))
   const dust=fines.add(polish.oneMinus().mul(.084)).mul(pocket).mul(wet.mul(-.72).add(1)).mul(up)
   const silt=bank.mul(pocket.mul(.72).add(.28)).mul(smoothstep(.32,.68,detail.r))
   const shadow=smoothstep(.002,.071,gap.sub(surface.warp.mul(.43))).oneMinus().mul(.47)
     .add(bank.mul(.23)).add(silt.mul(.25)).mul(up)
   const chalk=mix(vec3(.137,.134,.127),vec3(.249,.19,.104),large.g)
-  const aggregate=base.mul(surface.tint).mul(shade).add(chalk.mul(dust)).mul(shadow.oneMinus())
+  // Pale chips from the saw survive in short pockets outside the pour.
+  // Reinstatements on the limestone shopping street use a lighter mix.
+  const chips=smoothstep(.04,.087,cut).mul(smoothstep(.09,.145,cut).oneMinus()).mul(range)
+    .mul(smoothstep(.47,.76,grit.r.add(fleck.mul(.87)))).mul(wet.oneMinus())
+  const tint=ruban?vec3(1.115,1.05,.976):mix(vec3(.32,.33,.36),vec3(.68,.65,.59),large.r)
+  const fresh=tint.mul(grit.g.mul(.72).add(.64))
+  const aggregate=base.mul(mix(surface.tint,fresh,inlay)).mul(shade).add(chalk.mul(dust.add(chips.mul(.19)))).mul(shadow.oneMinus())
     .mul(cavity.mul(-.48).add(1))
   const seal=ruban?surface.collar.max(smoothstep(.008,.113,wash).oneMinus().mul(.63)):surface.collar
   const collar=seal.mul(surface.flush.mul(inside).oneMinus())
-  // A tide mark and a broken band of fines on the *road* side of the
-  // gutter. Keep them off flush aprons, the bridge and printed courses.
-  const toe=gap.sub(surface.warp.mul(.43)).add(fleck.mul(.043))
-  const line=smoothstep(.011,.064,toe.sub(.069).abs()).oneMinus()
-  const drifted=smoothstep(.115,.312,toe).oneMinus().mul(smoothstep(.027,.096,gap))
-    .mul(smoothstep(.36,.71,grit.r.add(fleck.mul(.65)).add(surface.wash.y)))
-  const margin=surface.flush.oneMinus().mul(inside).mul(deck.bed.oneMinus())
+  // At Gambetta the inner gap is printed in the chart, independent of
+  // the lateral paving's flush join. Let the fines reach this seam too.
+  const toe=gap.sub(surface.warp.mul(.12)).add(fleck.mul(.016))
+  const widthPx=fwidth(gap).mul(.52).clamp(.004,.086)
+  const line=smoothstep(.024,widthPx.add(.046),toe).oneMinus()
+  const drifted=smoothstep(.083,.184,toe.sub(surface.warp.mul(.39))).oneMinus().mul(smoothstep(.024,.064,toe))
+    .mul(smoothstep(.43,.69,grit.r.add(fleck.mul(.94)).add(surface.wash.y)))
+  const margin=(ruban?inside:surface.flush.oneMinus()).mul(up).mul(deck.bed.oneMinus())
   const gritBed=mix(surface.binder,vec3(.317,.244,.157),grit.g.mul(.69).add(.24))
-  const gutter=mix(mix(aggregate,surface.binder,collar),gritBed,
-    drifted.mul(margin).mul(wet.mul(-.53).add(.72))).mul(line.mul(margin).mul(-.36).add(1))
+  const gutter=mix(mix(aggregate,surface.binder,collar.mul(.58)),gritBed,
+    drifted.mul(margin).mul(wet.mul(-.58).add(.78))).mul(line.mul(margin).mul(-.61).add(1))
   // Gambetta's two outer courses are baked into the asphalt chart.
   // Bring their sand up to the lip without lightening the road itself.
   const fill=ruban?smoothstep(.19,.46,arh.b).oneMinus().mul(inside.oneMinus())
@@ -486,9 +538,9 @@ function carriageway(m,key,stage,surface,deck){
   const paved=ruban?mix(gutter,vec3(.373,.293,.207).mul(fleck.mul(.45).add(1)),fill.mul(.84)):gutter
   const paving=flushJoin(surface,paved,wet,inside)
   const steel=vec3(.195,.183,.16).mul(fleck.mul(.51).add(1))
-  m.colorNode=mix(materialColor.rgb,mix(mix(paving,paving.mul(.34),deck.bed),steel,deck.steel),up)
+  m.colorNode=mix(materialColor.rgb,mix(mix(paving,paving.mul(.34),deck.bed),steel,deck.steel),up).clamp()
   m.metalnessNode=deck.steel.mul(.73)
-  const worn=polish.mul(.255).add(tar.mul(.36)).add(patch.mul(.072).mul(inside)).sub(dust.mul(.13))
+  const worn=polish.mul(.335).add(tar.mul(.36)).add(inlay.mul(.13)).add(patch.mul(.072).mul(inside)).sub(dust.mul(.13))
   // At low sun the tyre lanes otherwise read as two wet silver bands.
   // Gate the porous lobe before drainage so even damp roads keep their film.
   const grazing=smoothstep(.13,.5,view.y.abs().div(distance)).oneMinus()
@@ -497,7 +549,14 @@ function carriageway(m,key,stage,surface,deck){
   const rough=materialReference('roughness','float').mul(arh.g).mul(worn.oneMinus())
     .add(surface.wash.y.mul(.087)).add(arh.b.sub(.49).mul(.085)).sub(seal.mul(.089))
   m.roughnessNode=mix(rough.add(matte.mul(.13)).clamp(.19,.97),.38,deck.steel)
-  m.normalNode=normalMap(texture(m.normalMap,uv()),vec2(m.normalScale.x).mul(polish.mul(-.21).add(1)))
+  // A rounded crown falls ~2 cm/m. Differentiate the continuous metre
+  // profile before masking it so chart boundaries cannot tip the normal.
+  const crown=smoothstep(0,3,field.z).mul(-.046)
+  const sink=smoothstep(-.087,.044,cut).oneMinus().mul(.0046)
+  const channel=smoothstep(.012,.117,toe).oneMinus().mul(.005)
+  const relief=heightNormal(crown.sub(sink).sub(channel)).sub(normalViewGeometry)
+  const micro=normalMap(texture(m.normalMap,uv()),vec2(m.normalScale.x).mul(polish.mul(-.39).add(1)))
+  m.normalNode=micro.add(relief.mul(inside).mul(visible).mul(deck.bed.oneMinus())).normalize()
   const occlusion=shadow.mul(.64).oneMinus().mul(arh.r)
   m.aoNode=ruban?mix(occlusion,.89,fill):occlusion
   // Only resolvable chips in direct light. Filtering the random grain
@@ -721,16 +780,23 @@ function kerbWeather(m,grit,up){
   const arris=smoothstep(.083,.095,y).mul(smoothstep(.099,.111,y).oneMinus())
     .mul(smoothstep(.007,.026,pixel).oneMinus())
   const bruise=smoothstep(.43,.6,run.r.mul(.7).add(grit.a.mul(.3))).mul(arris)
-  const spall=smoothstep(.59,.79,grit.r.add(grit.a.sub(.5).mul(.61))).mul(arris)
+  const cut=x.mul(4),joint=cut.sub(cut.round()).abs()
+  const end=smoothstep(.012,.103,joint.add(grit.a.sub(.5).mul(.056))).oneMinus()
+    .mul(smoothstep(.026,.12,fwidth(cut)).oneMinus())
+  const spall=smoothstep(.54,.764,grit.r.add(grit.a.sub(.5).mul(.61)).add(end.mul(.23))).mul(arris)
+  const moss=smoothstep(.48,.72,grit.g.add(grit.a.sub(.5).mul(.39)).add(run.g.sub(.5).mul(.73)))
+    .mul(foot.max(end.mul(.83)))
   const scar=y.sub(.086).add(run.r.sub(.5).mul(.045)).add(grit.a.sub(.5).mul(.008))
   const scrape=smoothstep(.003,.012,scar.abs()).oneMinus().mul(smoothstep(.49,.69,grit.g))
     .mul(smoothstep(.009,.027,pixel).oneMinus())
   const speck=grit.a.sub(.5).mul(.26)
   const bloom=grit.r.sub(.454).mul(.4).sub(stain.mul(up).mul(.38))
-  m.colorNode=m.colorNode.mul(speck.add(bloom).sub(streak.mul(.38)).sub(foot.mul(.38))
-    .add(arris.mul(.2)).sub(bruise.mul(.46)).sub(spall.mul(.45)).sub(scrape.mul(.66)).add(1.14).max(.18))
+  const stone=m.colorNode.mul(speck.add(bloom).sub(streak.mul(.38)).sub(foot.mul(.38))
+    .add(arris.mul(.16)).sub(bruise.mul(.46)).sub(spall.mul(.54)).sub(scrape.mul(.66)).add(1.12).max(.18))
+  m.colorNode=mix(stone,vec3(.076,.09,.036).mul(grit.a.add(.5)),moss.mul(.77)).clamp()
   m.roughnessNode=m.roughnessNode.add(bruise.mul(.13)).sub(arris.mul(.07)).add(foot.mul(.045))
     .add(speck.mul(.3)).add(spall.mul(.19)).sub(scrape.mul(.18)).clamp(.24,1)
+  return spall
 }
 
 // Kerb charts repeat every four metres and start on a cut. Keep the
@@ -803,10 +869,11 @@ function stone(m,stage,height,surface,deck){
   const rough=materialReference('roughness','float')
   const finish=rough.mul(arh.g).mul(joint.mul(near.mul(.13).add(.48)).add(up.mul(near.mul(-.03).sub(.139))).add(1))
   m.roughnessNode=finish.add(wash.y.mul(.109)).add(bed.mul(.076)).sub(rim.mul(.083)).clamp(.24,1)
+  let spall
   if(kerb){
     const rubber=smoothstep(.041,.062,uv().y).mul(smoothstep(.085,.108,uv().y.add(warp.mul(.058))).oneMinus())
     kerbstone(m,uv().x.mul(4),rubber,grit.a.sub(.5))
-    kerbWeather(m,grit,up)
+    spall=kerbWeather(m,grit,up)
   }
   const micro=sample(m.normalMap).rgb
   let slope=profile.rg.sub(128/255).mul(up).mul(near.mul(.3).add(.88)).add(micro.xy.sub(.5).mul(.78))
@@ -820,6 +887,7 @@ function stone(m,stage,height,surface,deck){
     m.roughnessNode=m.roughnessNode.sub(polish).clamp(.37,1)
   }
   m.normalNode=normalMap(vec3(slope.add(.5),micro.z.max(.65)),vec2(m.normalScale.x))
+  if(kerb)m.normalNode=m.normalNode.add(heightNormal(spall.mul(-.0038)).sub(normalViewGeometry)).normalize()
   m.aoNode=hollow.mul(near.mul(-.12).sub(.51)).add(1).mul(mix(arh.r,.97,bed))
   m.emissiveNode=lanternSheen(stage,joint.oneMinus().mul(up).mul(grit.r.add(.46)))
   const visibility=hit.z.mul(bed.mul(-.82).add(1)).mul(-.74).add(1)
