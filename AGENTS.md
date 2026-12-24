@@ -33,6 +33,10 @@ python C:/Users/OG/.t3/tooling/gpu_lock.py -- node qa/reference-views.mjs --dist
 ```
 - **Single-boot multi-view rule (CRITICAL):** WebGPU boot takes ~38 s while each extra view in the **same** boot takes only **~0.4 s**. **Never** split a 4–6 view sweep across multiple `reference-views.mjs` invocations; pass all needed views in **1 single command** (2 views for quick WIP, or 4–6 views for final verification).
 - **Before/after sheets + photometric stats:** Pass `--baseline <dir>` (e.g., `--baseline qa/tmp/wave2`) alongside `--sheet` to fail fast on missing baselines, print per-view luminance/clipping/diff metrics, and emit a labeled `<400 KB` side-by-side WebP (`<out>/sheet.webp` by default).
+- **Single-boot close-up cameras + native 1080p heroes & 1:1 crops (eliminates second Chromium boots & throwaway Playwright scripts):** Pass `--camera name=shot:ex,ey,ez:tx,ty,tz[:fov[:frames]]` (repeatable) or `--cameras <file.json>` alongside preset views, plus `--hero` (native `q=90` `>=1920x1080` WebP) and `--crops` (`--crop-size 512`, optional `--crop-lossless`):
+  ```powershell
+  python C:/Users/OG/.t3/tooling/gpu_lock.py -- node qa/reference-views.mjs --dist dist --out qa/tmp/<slice> --size 1920x1080 --sheet --stats --hero --crops --crop-lossless --camera mairie_close=mairie:205.5,43,-11:196,46,-4 mairie at850
+  ```
 - **Single-boot visual + frame pacing (saves ~36 s GPU lock):** Pass `--frames` (or `--frames=at335,at850`) to `qa/reference-views.mjs` to write `<name>.png`, `report.json`, optional `sheet.webp`, and `frames.json` in one Chromium boot instead of launching `qa/frame-times.mjs` separately.
 - **Manual contact sheets (when stitching external captures):** Stitch ≥2 captures into **1 labeled WebP strictly `<400 KB`** before inspecting in LLM context:
   ```powershell
