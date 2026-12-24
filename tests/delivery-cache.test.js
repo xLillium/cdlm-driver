@@ -251,3 +251,73 @@ test('deliveryCodecKey tracks src/contact.js and fails loudly on missing codec f
 
   assert.throws(()=>deliveryCodecKey(CODEC_FILES,join(tmp,'missing-meshopt-package.json')),{code:'ENOENT'})
 })
+
+test('incremental dist sync reuses unchanged files, prunes stale chunks/assets, preserves bundle, and catches same-size racy mutations',async t=>{
+  const root=mkdtempSync(join(tmpdir(),'langeais-incremental-sync-'))
+  const cache=mkdtempSync(join(tmpdir(),'langeais-incremental-cache-'))
+  t.after(()=>{
+    rmSync(root,{recursive:true,force:true})
+    rmSync(cache,{recursive:true,force:true})
+  })
+  makeFixture(root)
+  writeFileSync(join(root,'public','textures','removable.webp'),Buffer.from('will-be-removed'))
+
+  const outDir=join(root,'dist')
+  const runSync=async (bundle,opts={})=>{
+    const logs=[]
+    const plugin=landmarkDelivery({cacheDir:cache,...opts})
+    const cfg=plugin.config({root,publicDir:join(root,'public'),build:opts.build},{command:'build'})
+    plugin.configResolved({publicDir:join(root,'public')})
+    mkdirSync(join(outDir,'assets'),{recursive:true})
+    for(const [name,content] of Object.entries(bundle)){
+      const target=join(outDir,name)
+      mkdirSync(join(target,'..'),{recursive:true})
+      writeFileSync(target,content)
+    }
+    await plugin.writeBundle.call({info:msg=>logs.push(msg)},{dir:outDir},bundle)
+    return {logs,cfg}
+  }
+
+  // Config disables emptyOutDir by default when cache is active, but respects explicit emptyOutDir:true and cacheDir:false.
+  const first=await runSync({'index.html':'<html>v1</html>','assets/index-OLD.js':'console.log(1)'},{racyWindowMs:0})
+  assert.equal(first.cfg.build.emptyOutDir,false)
+  assert.match(first.logs.at(-1),/Delivery sync: 0 reused, \d+ written, 0 pruned/)
+
+  const explicitEmpty=landmarkDelivery({cacheDir:cache}).config({root,publicDir:join(root,'public'),build:{emptyOutDir:true}},{command:'build'})
+  assert.equal(explicitEmpty.build.emptyOutDir,undefined)
+  const uncachedCfg=landmarkDelivery({cacheDir:false}).config({root,publicDir:join(root,'public')},{command:'build'})
+  assert.equal(uncachedCfg.build.emptyOutDir,undefined)
+
+  // Drop a stale leftover file and nested empty directory, remove a public texture, and emit a new Vite chunk.
+  mkdirSync(join(outDir,'stale-dir'),{recursive:true})
+  writeFileSync(join(outDir,'stale-dir','orphan.txt'),'orphan')
+  unlinkSync(join(root,'public','textures','removable.webp'))
+
+  const second=await runSync({'index.html':'<html>v2</html>','assets/index-NEW.js':'console.log(2)'},{racyWindowMs:0})
+  assert.match(second.logs.at(-1),/Delivery sync: \d+ reused, 0 written, 3 pruned/)
+  assert.ok(!existsSync(join(outDir,'assets','index-OLD.js')),'stale Vite chunk must be pruned')
+  assert.ok(!existsSync(join(outDir,'textures','removable.webp')),'deleted public asset must be pruned')
+  assert.ok(!existsSync(join(outDir,'stale-dir')),'empty stale directory must be pruned')
+  assert.equal(readFileSync(join(outDir,'assets','index-NEW.js'),'utf8'),'console.log(2)')
+  assert.ok(existsSync(join(outDir,'assets','maps')),'assets/maps directory must be preserved')
+
+  // Default 2000ms racy-clean guard catches an immediate same-size in-place corruption in dist/.
+  const sampleOut=join(outDir,'textures','sample.webp')
+  const origSample=readFileSync(sampleOut)
+  const sameSizeCorrupt=Buffer.alloc(origSample.length,0x58)
+  assert.notDeepEqual(sameSizeCorrupt,origSample)
+  writeFileSync(sampleOut,sameSizeCorrupt)
+
+  await runSync({'index.html':'<html>v2</html>','assets/index-NEW.js':'console.log(2)'})
+  assert.deepEqual(readFileSync(sampleOut),origSample,'same-size racy mutation in dist/ must be repaired')
+
+  // Corrupting both manifest JSON files in cacheDir fails closed without throwing.
+  const sub=readdirSync(cache)[0]
+  for(const folder of ['outdirs','src-hashes']){
+    const dir=join(cache,sub,folder)
+    for(const f of readdirSync(dir))writeFileSync(join(dir,f),'{corrupt-manifest')
+  }
+  const recovered=await runSync({'index.html':'<html>v2</html>','assets/index-NEW.js':'console.log(2)'},{racyWindowMs:0})
+  assert.match(recovered.logs.at(-1),/Delivery sync: 0 reused, \d+ written, 0 pruned/)
+  assert.deepEqual(readFileSync(sampleOut),origSample)
+})

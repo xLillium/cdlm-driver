@@ -2,9 +2,10 @@
 // At the delivery boundary, emit a lossless meshopt stream for each accessor
 // and reference shared material maps by their content digest.
 import {createHash} from 'node:crypto'
-import {constants,copyFileSync,existsSync,mkdirSync,readFileSync,readdirSync,renameSync,statSync,unlinkSync,writeFileSync} from 'node:fs'
+import {constants,existsSync,lstatSync,mkdirSync,readFileSync,readdirSync,realpathSync,renameSync,rmSync,rmdirSync,statSync,unlinkSync,writeFileSync} from 'node:fs'
+import {copyFile,rename,unlink} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
-import {basename,dirname,join,resolve} from 'node:path'
+import {basename,dirname,join,relative,resolve,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {MeshoptEncoder} from 'meshoptimizer'
@@ -18,6 +19,8 @@ import {fittingRevision} from './fittings.mjs'
 export {packSurvey}
 
 const HERE=dirname(fileURLToPath(import.meta.url))
+const COPY_CONCURRENCY=8
+const USE_FICLONE=process.platform!=='win32'
 export const CODEC_FILES=[
   ['pipeline/landmarks.mjs',join(HERE,'landmarks.mjs')],
   ['pipeline/world.mjs',join(HERE,'world.mjs')],
@@ -32,7 +35,7 @@ let cachedCodecKey
 export function deliveryCodecKey(codecFiles=CODEC_FILES,meshoptPkg=MESHOPT_PKG){
   const useDefault=codecFiles===CODEC_FILES&&meshoptPkg===MESHOPT_PKG
   if(useDefault&&cachedCodecKey)return cachedCodecKey
-  const h=createHash('sha256').update('delivery-cache-v2\n')
+  const h=createHash('sha256').update('delivery-cache-v3\n')
   for(const [label,file] of codecFiles){
     h.update(label+'\0').update(readFileSync(file,'utf8').replaceAll('\r\n','\n'))
   }
@@ -51,6 +54,42 @@ function resolveCacheDir(option){
 }
 function sha256(bytes){
   return createHash('sha256').update(bytes).digest('hex')
+}
+function nowWallNs(){
+  return BigInt(Date.now())*1_000_000n
+}
+function statMeta(st){
+  return {
+    dev:String(st.dev),
+    ino:String(st.ino),
+    size:String(st.size),
+    mtimeNs:String(st.mtimeNs),
+    ctimeNs:String(st.ctimeNs),
+  }
+}
+function statMatches(st,rec){
+  return Boolean(
+    rec&&st.isFile()&&
+    String(st.dev)===rec.dev&&
+    String(st.ino)===rec.ino&&
+    String(st.size)===rec.size&&
+    String(st.mtimeNs)===rec.mtimeNs&&
+    String(st.ctimeNs)===rec.ctimeNs
+  )
+}
+function isSettled(st,nowNs,racyNs){
+  if(racyNs<=0n)return true
+  return (nowNs-st.mtimeNs)>=racyNs&&(nowNs-st.ctimeNs)>=racyNs
+}
+function loadManifest(filePath){
+  if(!filePath||!existsSync(filePath))return {}
+  try{
+    const parsed=JSON.parse(readFileSync(filePath,'utf8'))
+    if(parsed&&parsed.version===1&&parsed.files&&typeof parsed.files==='object'&&!Array.isArray(parsed.files)){
+      return parsed.files
+    }
+  }catch{}
+  return {}
 }
 let tempSeq=0
 function tempSibling(dest){
@@ -72,8 +111,35 @@ function writeCacheAtomic(dest,data){
     if(!existsSync(dest))throw err
   }
 }
-function writeOut(dest,data){
+function writeManifestAtomic(dest,files){
   mkdirSync(dirname(dest),{recursive:true})
+  const tmp=tempSibling(dest)
+  const payload=JSON.stringify({version:1,files})
+  try{
+    writeFileSync(tmp,payload)
+    renameSync(tmp,dest)
+  }catch{
+    try{unlinkSync(tmp)}catch{}
+    // Fail closed so a subsequent build never trusts a stale manifest.
+    try{unlinkSync(dest)}catch{}
+  }
+}
+function ensureDirCached(dir,ensured){
+  if(ensured.has(dir))return
+  mkdirSync(dir,{recursive:true})
+  ensured.add(dir)
+}
+function removeIfNotFile(dest){
+  try{
+    const st=lstatSync(dest)
+    if(st.isDirectory())rmSync(dest,{recursive:true,force:true})
+    else if(st.isSymbolicLink())unlinkSync(dest)
+  }catch{}
+}
+function writeOut(dest,data,ensured){
+  if(ensured)ensureDirCached(dirname(dest),ensured)
+  else mkdirSync(dirname(dest),{recursive:true})
+  removeIfNotFile(dest)
   const tmp=tempSibling(dest)
   try{
     writeFileSync(tmp,data)
@@ -83,32 +149,110 @@ function writeOut(dest,data){
     throw err
   }
 }
-function copyOut(src,dest){
-  mkdirSync(dirname(dest),{recursive:true})
+async function copyOutAsync(src,dest,ensured){
+  ensureDirCached(dirname(dest),ensured)
+  removeIfNotFile(dest)
   const tmp=tempSibling(dest)
   try{
-    try{
-      copyFileSync(src,tmp,constants.COPYFILE_FICLONE)
-    }catch{
-      copyFileSync(src,tmp)
+    if(USE_FICLONE){
+      try{
+        await copyFile(src,tmp,constants.COPYFILE_FICLONE)
+      }catch{
+        await copyFile(src,tmp)
+      }
+    }else{
+      await copyFile(src,tmp)
     }
-    renameSync(tmp,dest)
+    await rename(tmp,dest)
   }catch(err){
-    try{unlinkSync(tmp)}catch{}
+    try{await unlink(tmp)}catch{}
     throw err
   }
 }
-function mirrorPublic(srcDir,destDir,skip){
-  mkdirSync(destDir,{recursive:true})
-  for(const ent of readdirSync(srcDir,{withFileTypes:true})){
-    const srcPath=join(srcDir,ent.name)
-    const destPath=join(destDir,ent.name)
-    if(ent.isDirectory()){
-      mirrorPublic(srcPath,destPath,skip)
-    }else if(!skip(srcPath)){
-      copyOut(srcPath,destPath)
+async function runPool(items,concurrency,worker){
+  if(!items.length)return
+  let idx=0
+  const n=Math.min(concurrency,items.length)
+  await Promise.all(Array.from({length:n},async()=>{
+    while(idx<items.length){
+      const item=items[idx++]
+      await worker(item)
+    }
+  }))
+}
+function hashSourceFile(filePath,srcHashCache,nowNs,racyNs){
+  const abs=resolve(filePath)
+  const st=statSync(abs,{bigint:true})
+  if(srcHashCache&&st.isFile()&&isSettled(st,nowNs,racyNs)){
+    const cached=srcHashCache[abs]
+    if(cached&&typeof cached.sha256==='string'&&statMatches(st,cached)){
+      return {hash:cached.sha256,size:Number(st.size),bytes:null}
     }
   }
+  const bytes=readFileSync(abs)
+  const hash=sha256(bytes)
+  if(srcHashCache&&st.isFile()&&isSettled(st,nowNs,racyNs)){
+    srcHashCache[abs]={...statMeta(st),sha256:hash}
+  }
+  return {hash,size:bytes.length,bytes}
+}
+function isDestUpToDate(destPath,rel,sourceKey,prevFiles,nowNs,racyNs){
+  if(!prevFiles||!sourceKey)return null
+  const prev=prevFiles[rel]
+  if(!prev||prev.sourceKey!==sourceKey)return null
+  let dst
+  try{
+    dst=lstatSync(destPath,{bigint:true})
+  }catch{
+    return null
+  }
+  if(!statMatches(dst,prev)||!isSettled(dst,nowNs,racyNs))return null
+  return {size:Number(dst.size),record:prev}
+}
+function recordDest(destPath,sourceKey){
+  const st=lstatSync(destPath,{bigint:true})
+  return {...statMeta(st),sourceKey}
+}
+function collectPublicFiles(srcDir,rootDir,skip,out=[]){
+  for(const ent of readdirSync(srcDir,{withFileTypes:true})){
+    const srcPath=join(srcDir,ent.name)
+    if(ent.isDirectory()){
+      collectPublicFiles(srcPath,rootDir,skip,out)
+    }else if(!skip(srcPath)){
+      const rel=relative(rootDir,srcPath).replaceAll('\\','/')
+      out.push({srcPath,rel})
+    }
+  }
+  return out
+}
+function isPathInsideOrEqual(parent,child){
+  const p=parent.endsWith(sep)?parent:parent+sep
+  return child===parent||child.startsWith(p)
+}
+function pruneUnexpected(outRoot,expectedFiles,keepDirs=new Set()){
+  let pruned=0
+  function walk(dir){
+    for(const ent of readdirSync(dir,{withFileTypes:true})){
+      const full=join(dir,ent.name)
+      const st=lstatSync(full)
+      const rel=relative(outRoot,full).replaceAll('\\','/')
+      if(!st.isSymbolicLink()&&st.isDirectory()){
+        walk(full)
+        if(!keepDirs.has(rel)){
+          try{
+            if(readdirSync(full).length===0)rmdirSync(full)
+          }catch{}
+        }
+      }else{
+        if(!expectedFiles.has(rel)){
+          unlinkSync(full)
+          pruned++
+        }
+      }
+    }
+  }
+  walk(outRoot)
+  return pruned
 }
 
 const magic=0x46546c67,JSON_CHUNK=0x4e4f534a,BIN_CHUNK=0x004e4942
@@ -193,6 +337,13 @@ export function packLandmark(bytes,images,wire=false){
 
 export function landmarkDelivery(options={}){
   let source,publicRoot
+  const racyNs=BigInt(Math.max(0,options.racyWindowMs??2000))*1_000_000n
+  const srcHashManifestPath=(cacheDir,pubDir)=>{
+    if(!cacheDir||!pubDir)return null
+    let keyRoot=resolve(pubDir)
+    try{keyRoot=realpathSync(keyRoot)}catch{}
+    return join(cacheDir,'src-hashes',sha256(keyRoot)+'.json')
+  }
   return {
     name:'langeais-landmarks',
     config(config,{command}){
@@ -203,16 +354,24 @@ export function landmarkDelivery(options={}){
       // Shared Blender images already carry their own digest in the filename.
       const root=resolve(config.root??'.',config.publicDir??'public')
       publicRoot=root
+      const cacheDir=resolveCacheDir(options.cacheDir)
+      const hashManifestPath=srcHashManifestPath(cacheDir,root)
+      const srcHashCache=hashManifestPath?loadManifest(hashManifestPath):null
+      const nowNs=nowWallNs()
       const revisions={}
       for(const dir of ['map','assets','textures']){
         for(const name of readdirSync(join(root,dir)).sort()){
           if(!/\.(?:gz|glb|webp|png)$/.test(name))continue
-          const path=dir+'/'+name
-          revisions[path]=sha256(readFileSync(join(root,path))).slice(0,16)
+          const rel=dir+'/'+name
+          const {hash}=hashSourceFile(join(root,rel),srcHashCache,nowNs,racyNs)
+          revisions[rel]=hash.slice(0,16)
         }
       }
+      if(hashManifestPath&&srcHashCache)writeManifestAtomic(hashManifestPath,srcHashCache)
+      const buildCfg={copyPublicDir:false}
+      if(cacheDir&&config.build?.emptyOutDir===undefined)buildCfg.emptyOutDir=false
       return {
-        build:{copyPublicDir:false},
+        build:buildCfg,
         define:{__STREET_ASSETS__:JSON.stringify(revisions),
           __FITTING_REVISION__:JSON.stringify(fittingRevision(config.root??'.'))}
       }
@@ -250,31 +409,83 @@ export function landmarkDelivery(options={}){
         res.end(req.method==='HEAD'?undefined:bytes)
       })
     },
-    async writeBundle({dir}){
+    async writeBundle({dir},bundle){
       if(!dir)return
-      const dest=resolve(dir,'assets')
+      const outDir=resolve(dir)
+      const dest=resolve(outDir,'assets')
       if(dest===resolve(source))throw Error('Refusing to overwrite Blender exports')
+      mkdirSync(outDir,{recursive:true})
+      const outReal=realpathSync(outDir)
+      const cacheDir=resolveCacheDir(options.cacheDir)
+      const outManifestPath=cacheDir?join(cacheDir,'outdirs',sha256(outReal)+'.json'):null
+      const prevManifest=outManifestPath?loadManifest(outManifestPath):null
+      const nextManifest={}
+      const hashManifestPath=srcHashManifestPath(cacheDir,publicRoot)
+      const srcHashCache=hashManifestPath?loadManifest(hashManifestPath):null
+      const nowNs=nowWallNs()
+      const ensuredDirs=new Set()
+      const expectedFiles=new Set()
+      const copyTasks=[]
+      let reused=0,written=0
+
+      if(bundle&&typeof bundle==='object'){
+        for(const name of Object.keys(bundle)){
+          expectedFiles.add(name.replaceAll('\\','/').replace(/^\.\//,'').replace(/^\/+/,''))
+        }
+      }
+
+      const scheduleCopy=(src,destPath,rel,sourceKey)=>{
+        expectedFiles.add(rel)
+        const hit=isDestUpToDate(destPath,rel,sourceKey,prevManifest,nowNs,racyNs)
+        if(hit){
+          nextManifest[rel]=hit.record
+          reused++
+          return hit.size
+        }
+        copyTasks.push({src,dest:destPath,rel,sourceKey})
+        return null
+      }
+      const emitBuffer=(destPath,rel,data,sourceKey)=>{
+        expectedFiles.add(rel)
+        const hit=isDestUpToDate(destPath,rel,sourceKey,prevManifest,nowNs,racyNs)
+        if(hit){
+          nextManifest[rel]=hit.record
+          reused++
+          return
+        }
+        writeOut(destPath,data,ensuredDirs)
+        if(sourceKey)nextManifest[rel]=recordDest(destPath,sourceKey)
+        written++
+      }
+
       // Mirror public/ while skipping top-level assets/*.glb: landmark GLBs
       // are replaced with meshopt-packed delivery versions and raw GLBs are
       // written directly from the exact source buffer hashed below.
       if(publicRoot&&existsSync(publicRoot)){
         const srcAssets=resolve(source)
-        mirrorPublic(publicRoot,resolve(dir),p=>resolve(dirname(p))===srcAssets&&basename(p).endsWith('.glb'))
+        const skip=p=>resolve(dirname(p))===srcAssets&&basename(p).endsWith('.glb')
+        for(const {srcPath,rel} of collectPublicFiles(publicRoot,publicRoot,skip)){
+          const destPath=join(outDir,rel)
+          const lst=lstatSync(srcPath,{bigint:true})
+          const sourceKey=lst.isFile()&&isSettled(lst,nowNs,racyNs)
+            ?`pub:${lst.dev}:${lst.ino}:${lst.size}:${lst.mtimeNs}:${lst.ctimeNs}`
+            :null
+          scheduleCopy(srcPath,destPath,rel,sourceKey)
+        }
       }
-      const cacheDir=resolveCacheDir(options.cacheDir)
+
       let meshoptReady=false
       const ensureMeshopt=async()=>{
         if(!meshoptReady){await MeshoptEncoder.ready;meshoptReady=true}
       }
       const seenMaps=new Set()
       let original=0,delivered=0,count=0,raw=0,wire=0,hits=0,misses=0
-      mkdirSync(join(dest,'maps'),{recursive:true})
+      ensureDirCached(join(dest,'maps'),ensuredDirs)
       const glbFiles=readdirSync(source).filter(s=>s.endsWith('.glb')).sort()
       for(const file of glbFiles){
         const srcPath=join(source,file)
+        const {hash:h,size:origLen,bytes:maybeBytes}=hashSourceFile(srcPath,srcHashCache,nowNs,racyNs)
         if(model.test(file)){
-          const input=readFileSync(srcPath)
-          const h=sha256(input)
           const metaPath=cacheDir&&join(cacheDir,'glb',h+'.json')
           const glbCache=cacheDir&&join(cacheDir,'glb',h+'.glb')
           const gzCache=cacheDir&&join(cacheDir,'glb',h+'.glb.gz')
@@ -287,21 +498,23 @@ export function landmarkDelivery(options={}){
                 Array.isArray(meta.maps)&&
                 meta.maps.every(u=>typeof u==='string'&&u.startsWith('maps/')&&!u.includes('..')&&existsSync(join(cacheDir,u)))
               if(validMeta){
-                copyOut(glbCache,join(dest,file))
-                copyOut(gzCache,join(dest,file+'.gz'))
                 let mapBytes=0
-                const addedMaps=[]
+                const pendingMaps=[]
                 for(const uri of meta.maps){
                   if(seenMaps.has(uri))continue
                   const mapSrc=join(cacheDir,uri)
-                  const mapDest=join(dest,uri)
-                  copyOut(mapSrc,mapDest)
-                  addedMaps.push(uri)
-                  mapBytes+=statSync(mapDest).size
+                  const mapSize=statSync(mapSrc).size
+                  pendingMaps.push({uri,mapSrc,mapDest:join(dest,uri),mapSize})
+                  mapBytes+=mapSize
                 }
-                for(const uri of addedMaps)seenMaps.add(uri)
+                scheduleCopy(glbCache,join(dest,file),'assets/'+file,`glb:${h}:${meta.packedLen}`)
+                scheduleCopy(gzCache,join(dest,file+'.gz'),'assets/'+file+'.gz',`glbgz:${h}:${meta.wireGzLen}`)
+                for(const {uri,mapSrc,mapDest,mapSize} of pendingMaps){
+                  scheduleCopy(mapSrc,mapDest,'assets/'+uri,`map:${uri}:${mapSize}`)
+                  seenMaps.add(uri)
+                }
                 count++
-                original+=input.length
+                original+=origLen
                 delivered+=meta.packedLen+mapBytes
                 raw+=meta.wireRawLen
                 wire+=meta.wireGzLen
@@ -312,19 +525,20 @@ export function landmarkDelivery(options={}){
           }
           if(!hit){
             await ensureMeshopt()
+            const input=maybeBytes??readFileSync(srcPath)
             const fileMaps=new Map()
             const packed=packLandmark(input,fileMaps,false)
             const wireBytes=packLandmark(input,fileMaps,true)
             const wireGz=gzipSync(wireBytes,{level:6})
-            writeOut(join(dest,file),packed)
-            writeOut(join(dest,file+'.gz'),wireGz)
+            emitBuffer(join(dest,file),'assets/'+file,packed,`glb:${h}:${packed.length}`)
+            emitBuffer(join(dest,file+'.gz'),'assets/'+file+'.gz',wireGz,`glbgz:${h}:${wireGz.length}`)
             const mapUris=[...fileMaps.keys()].sort()
             for(const uri of mapUris){
               const data=fileMaps.get(uri)
               if(cacheDir&&!existsSync(join(cacheDir,uri)))writeCacheAtomic(join(cacheDir,uri),data)
               if(seenMaps.has(uri))continue
               seenMaps.add(uri)
-              writeOut(join(dest,uri),data)
+              emitBuffer(join(dest,uri),'assets/'+uri,data,`map:${uri}:${data.length}`)
               delivered+=data.length
             }
             if(cacheDir){
@@ -343,24 +557,27 @@ export function landmarkDelivery(options={}){
             misses++
           }
         }else{
-          const bytes=readFileSync(srcPath)
-          const h=sha256(bytes)
           const gzCache=cacheDir&&join(cacheDir,'rawglb',h+'.glb.gz')
-          writeOut(join(dest,file),bytes)
+          if(maybeBytes){
+            emitBuffer(join(dest,file),'assets/'+file,maybeBytes,`raw:${h}:${origLen}`)
+          }else{
+            scheduleCopy(srcPath,join(dest,file),'assets/'+file,`raw:${h}:${origLen}`)
+          }
           let hit=false
           if(cacheDir&&existsSync(gzCache)){
             try{
-              const outGz=join(dest,file+'.gz')
-              copyOut(gzCache,outGz)
-              raw+=bytes.length
-              wire+=statSync(outGz).size
+              const gzSize=statSync(gzCache).size
+              scheduleCopy(gzCache,join(dest,file+'.gz'),'assets/'+file+'.gz',`rawgz:${h}:${gzSize}`)
+              raw+=origLen
+              wire+=gzSize
               hits++
               hit=true
             }catch{}
           }
           if(!hit){
+            const bytes=maybeBytes??readFileSync(srcPath)
             const archive=gzipSync(bytes,{level:6})
-            writeOut(join(dest,file+'.gz'),archive)
+            emitBuffer(join(dest,file+'.gz'),'assets/'+file+'.gz',archive,`rawgz:${h}:${archive.length}`)
             if(cacheDir)writeCacheAtomic(gzCache,archive)
             raw+=bytes.length
             wire+=archive.length
@@ -374,36 +591,38 @@ export function landmarkDelivery(options={}){
       this.info('GLB transfers (all vehicles and sites): '+mb(raw)+' to '+mb(wire))
       // Use a new URL for the planar survey codec so a cached mesh-only
       // archive cannot be mistaken for the new layout.
-      const map=resolve(dir,'map')
+      const map=resolve(outDir,'map')
       const srcMap=publicRoot?join(publicRoot,'map'):map
       raw=wire=0
       for(const name of surveyFiles){
         const srcGz=join(srcMap,name+'.bin.gz')
         const outPath=join(map,name+'.bin.tiles.gz')
-        const origBytes=readFileSync(srcGz)
-        const h=sha256(origBytes)
+        const rel='map/'+name+'.bin.tiles.gz'
+        const {hash:h,size:origLen,bytes:maybeBytes}=hashSourceFile(srcGz,srcHashCache,nowNs,racyNs)
         const cached=cacheDir&&join(cacheDir,'survey',h+'.tiles.gz')
         let hit=false
         if(cacheDir&&existsSync(cached)){
           try{
-            copyOut(cached,outPath)
-            raw+=origBytes.length
-            wire+=statSync(outPath).size
+            const gzSize=statSync(cached).size
+            scheduleCopy(cached,outPath,rel,`survey:${h}:${gzSize}`)
+            raw+=origLen
+            wire+=gzSize
             hit=true
           }catch{}
         }
         if(!hit){
           await ensureMeshopt()
+          const origBytes=maybeBytes??readFileSync(srcGz)
           const archive=gzipSync(packSurvey(gunzipSync(origBytes)),{level:6})
-          writeOut(outPath,archive)
+          emitBuffer(outPath,rel,archive,`survey:${h}:${archive.length}`)
           if(cacheDir)writeCacheAtomic(cached,archive)
           raw+=origBytes.length
           wire+=archive.length
         }
       }
       this.info('Survey transfers: '+mb(raw)+' to '+mb(wire))
-      const worldGzBytes=readFileSync(join(srcMap,'world.json.gz'))
-      const worldHash=sha256(worldGzBytes)
+      const worldSrc=join(srcMap,'world.json.gz')
+      const {hash:worldHash,bytes:worldMaybeBytes}=hashSourceFile(worldSrc,srcHashCache,nowNs,racyNs)
       const worldCache=cacheDir&&join(cacheDir,'world',worldHash+'.trees.gz')
       const worldMeta=cacheDir&&join(cacheDir,'world',worldHash+'.json')
       let extent
@@ -411,17 +630,19 @@ export function landmarkDelivery(options={}){
         try{
           const parsedMeta=JSON.parse(readFileSync(worldMeta,'utf8'))
           if(Array.isArray(parsedMeta?.extent)&&parsedMeta.extent.length>=4&&parsedMeta.extent.every(Number.isFinite)){
-            copyOut(worldCache,join(map,'world.trees.gz'))
+            const gzSize=statSync(worldCache).size
+            scheduleCopy(worldCache,join(map,'world.trees.gz'),'map/world.trees.gz',`world:${worldHash}:${gzSize}`)
             extent=parsedMeta.extent
           }
         }catch{extent=null}
       }
       if(!extent){
+        const worldGzBytes=worldMaybeBytes??readFileSync(worldSrc)
         const world=gunzipSync(worldGzBytes)
         const parsed=JSON.parse(world)
         extent=parsed.extent
         const archive=gzipSync(packWorld(world,parsed.trees),{level:6})
-        writeOut(join(map,'world.trees.gz'),archive)
+        emitBuffer(join(map,'world.trees.gz'),'map/world.trees.gz',archive,`world:${worldHash}:${archive.length}`)
         if(cacheDir){
           writeCacheAtomic(worldCache,archive)
           writeCacheAtomic(worldMeta,JSON.stringify({extent}))
@@ -431,28 +652,46 @@ export function landmarkDelivery(options={}){
       for(const name of fieldFiles){
         const srcGz=join(srcMap,name+'.bin.gz')
         const outPath=join(map,name+'.bin.grid.gz')
+        const rel='map/'+name+'.bin.grid.gz'
         const width=name==='ground'?(extent[2]-extent[0])/2:0
-        const origBytes=readFileSync(srcGz)
-        const h=sha256(origBytes)
+        const {hash:h,size:origLen,bytes:maybeBytes}=hashSourceFile(srcGz,srcHashCache,nowNs,racyNs)
         const cached=cacheDir&&join(cacheDir,'field',`${h}_${width}.grid.gz`)
         let hit=false
         if(cacheDir&&existsSync(cached)){
           try{
-            copyOut(cached,outPath)
-            raw+=origBytes.length
-            wire+=statSync(outPath).size
+            const gzSize=statSync(cached).size
+            scheduleCopy(cached,outPath,rel,`field:${h}:${width}:${gzSize}`)
+            raw+=origLen
+            wire+=gzSize
             hit=true
           }catch{}
         }
         if(!hit){
+          const origBytes=maybeBytes??readFileSync(srcGz)
           const archive=gzipSync(packField(gunzipSync(origBytes),width),{level:6})
-          writeOut(outPath,archive)
+          emitBuffer(outPath,rel,archive,`field:${h}:${width}:${archive.length}`)
           if(cacheDir)writeCacheAtomic(cached,archive)
           raw+=origBytes.length
           wire+=archive.length
         }
       }
       this.info('Terrain and light transfers: '+mb(raw)+' to '+mb(wire))
+
+      await runPool(copyTasks,COPY_CONCURRENCY,async task=>{
+        await copyOutAsync(task.src,task.dest,ensuredDirs)
+        if(task.sourceKey)nextManifest[task.rel]=recordDest(task.dest,task.sourceKey)
+        written++
+      })
+
+      let pruned=0
+      const pubReal=publicRoot&&existsSync(publicRoot)?realpathSync(publicRoot):null
+      const cacheReal=cacheDir&&existsSync(cacheDir)?realpathSync(cacheDir):null
+      const safeToPrune=(!pubReal||!isPathInsideOrEqual(outReal,pubReal))&&(!cacheReal||!isPathInsideOrEqual(outReal,cacheReal))
+      if(safeToPrune)pruned=pruneUnexpected(outReal,expectedFiles,new Set(['assets/maps']))
+
+      if(outManifestPath)writeManifestAtomic(outManifestPath,nextManifest)
+      if(hashManifestPath&&srcHashCache)writeManifestAtomic(hashManifestPath,srcHashCache)
+      if(cacheDir)this.info(`Delivery sync: ${reused} reused, ${written} written, ${pruned} pruned`)
     }
   }
 }
