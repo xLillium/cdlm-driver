@@ -13,7 +13,9 @@ import {samplePresentedFrames,collectFrameTimes} from './frame-times.mjs'
 import {
   parseReferenceArgs,parseCameraFlag,loadCamerasFile,resolveCropBoxes,
   captureCustomCameraInPage,collectCombinedFrames,computePhotometry,formatPhotometryLine,
-  buildContactSheet,buildVisualEvidence,validateCapturePaths,prepareCaptureOutput,DEFAULT_VIEWS
+  buildContactSheet,buildVisualEvidence,validateCapturePaths,prepareCaptureOutput,DEFAULT_VIEWS,
+  hasWebglParam,buildWebglCheckUrl,extractWgslSampledTextures,countWgslSampledTextures,
+  installBindingProbeInPage,collectBindingAuditInPage,runWebglFallbackCheck
 } from './reference-views.mjs'
 import {attachPageMonitors,buildQaUrl,serveDist} from './session.mjs'
 
@@ -1532,4 +1534,252 @@ test('validateCapturePaths and prepareCaptureOutput protect QA_SHOTS=1 frame scr
   }finally{
     rmSync(root,{recursive:true,force:true})
   }
+})
+
+test('parseReferenceArgs parses --check-bindings, --max-bindings, and --check-webgl and rejects invalid/conflicting flags',()=>{
+  // Default all-materials bindings + default WebGL2 shots (first 2 presets).
+  const all=parseReferenceArgs(['--check-bindings','--check-webgl','mairie','at850','at1466'],{})
+  assert.equal(all.checkBindings,true)
+  assert.equal(all.maxBindings,16)
+  assert.deepEqual(all.checkWebgl,['mairie','at850'])
+
+  // Explicit lists, deduplication, and custom --max-bindings.
+  const explicit=parseReferenceArgs([
+    '--check-bindings=road,kerb,road,ground',
+    '--max-bindings','14',
+    '--check-webgl=at1466dusk,mairie,at1466dusk',
+    'at850'
+  ],{})
+  assert.deepEqual(explicit.checkBindings,['road','kerb','ground'])
+  assert.equal(explicit.maxBindings,14)
+  assert.deepEqual(explicit.checkWebgl,['at1466dusk','mairie'])
+
+  // Cameras-only run derives default --check-webgl shots from unique camera base shots.
+  const camOnly=parseReferenceArgs([
+    '--check-webgl',
+    '--camera','c1=mairie:1,2,3:4,5,6',
+    '--camera','c2=mairie:2,2,3:4,5,6',
+    '--camera','c3=at850:1,2,3:4,5,6',
+    '--camera','c4=at1466:1,2,3:4,5,6',
+  ],{})
+  assert.deepEqual(camOnly.checkWebgl,['mairie','at850'])
+
+  // Invalid / conflicting combinations fail fast.
+  assert.throws(()=>parseReferenceArgs(['--check-bindings=','mairie'],{}),/Missing value for --check-bindings/)
+  assert.throws(()=>parseReferenceArgs(['--check-bindings=road,','mairie'],{}),/Empty entry in --check-bindings/)
+  assert.throws(()=>parseReferenceArgs(['--check-bindings=road/bad','mairie'],{}),/Invalid name/)
+  assert.throws(()=>parseReferenceArgs(['--check-webgl=','mairie'],{}),/Missing value for --check-webgl/)
+  assert.throws(()=>parseReferenceArgs(['--max-bindings','16','mairie'],{}),/--max-bindings requires --check-bindings/)
+  assert.throws(()=>parseReferenceArgs(['--check-bindings','--max-bindings=0','mairie'],{}),/Invalid --max-bindings/)
+  assert.throws(()=>parseReferenceArgs(['--check-bindings','--param','webgl','mairie'],{}),/--check-bindings requires WebGPU/)
+  assert.throws(()=>parseReferenceArgs(['--check-bindings','mairie'],{QA_PARAM:'webgl'}),/--check-bindings requires WebGPU/)
+  assert.throws(()=>parseReferenceArgs(['--check-bindings','mairie'],{QA_URL:'http://127.0.0.1:5188/?webgl'}),/--check-bindings requires WebGPU/)
+  assert.throws(()=>parseReferenceArgs(['--check-webgl','--param','webgl','mairie'],{}),/--check-webgl is redundant/)
+  assert.throws(()=>parseReferenceArgs(['--check-webgl','mairie'],{QA_PARAM:'quality=high&webgl'}),/--check-webgl is redundant/)
+
+  // Overriding QA_PARAM=webgl with --param= or overriding QA_URL with --dist succeeds.
+  const overridden=parseReferenceArgs(['--dist','dist','--param=','--check-bindings','--check-webgl','mairie'],{
+    QA_PARAM:'webgl',QA_URL:'http://127.0.0.1:5188/?webgl'
+  })
+  assert.equal(overridden.checkBindings,true)
+  assert.deepEqual(overridden.checkWebgl,['mairie'])
+
+  assert.equal(hasWebglParam('quality=high&webgl'),true)
+  assert.equal(hasWebglParam('quality=high','http://127.0.0.1:5188/?foo=1&webgl'),true)
+  assert.equal(hasWebglParam('quality=high','http://127.0.0.1:5188/?foo=1'),false)
+  assert.equal(buildWebglCheckUrl('http://127.0.0.1:4123/','quality=high'),'http://127.0.0.1:4123/?qa&quality=high&webgl')
+  assert.equal(buildWebglCheckUrl('http://127.0.0.1:4123/?foo=1',''),'http://127.0.0.1:4123/?qa&foo=1&webgl')
+})
+
+test('countWgslSampledTextures counts module-scope sampled textures and ignores helper params, storage textures, samplers, and comments',()=>{
+  const wgsl=`
+    // @binding( 99 ) @group( 0 ) var commented_line : texture_2d<f32>; /* not a block comment start
+    @binding( 0 ) @group( 0 ) var nodeSampler : sampler;
+    @binding( 1 ) @group( 0 ) var albedoTex : texture_2d<f32>;
+    @group( 0 ) @binding( 2 ) var shadowTex : texture_depth_2d;
+    @binding( 3 ) @group( 0 )
+    var envCube : texture_cube<f32>;
+    @binding( 4 ) @group( 0 ) var depthArr : texture_depth_2d_array;
+    @binding( 5 ) @group( 0 ) var lut3d : texture_3d<f32>;
+    @binding( 6 ) @group( 0 ) var rwStorage : texture_storage_2d<rgba8unorm, write>;
+    @binding( 7 ) @group( 0 ) var cmpSampler : sampler_comparison;
+    /*
+      @binding( 8 ) @group( 0 ) var blockCommented : texture_2d<f32>;
+    */
+    fn tsl_biquadraticTexture( map : texture_2d<f32>, other : texture_2d_array<f32> ) -> vec4f {
+      return vec4f( 0.0 );
+    }
+  `
+  const extracted=extractWgslSampledTextures(wgsl)
+  assert.deepEqual(extracted,[
+    {name:'albedoTex',type:'texture_2d'},
+    {name:'shadowTex',type:'texture_depth_2d'},
+    {name:'envCube',type:'texture_cube'},
+    {name:'depthArr',type:'texture_depth_2d_array'},
+    {name:'lut3d',type:'texture_3d'},
+  ])
+  assert.equal(countWgslSampledTextures(wgsl),5)
+  assert.equal(countWgslSampledTextures(''),0)
+})
+
+test('installBindingProbeInPage and collectBindingAuditInPage track max shader counts, use getShaderAsync fallback, report over-limit/missing, and always restore hooks',async()=>{
+  const makeShader=n=>Array.from({length:n},(_,i)=>`@binding( ${i} ) @group( 0 ) var t${i} : texture_2d<f32>;`).join('\n')
+  const roadMat={name:'road'}
+  const kerbMat={name:'kerb'}
+  const groundMat={name:'ground'}
+  const unusedMat={name:'unused'}
+  const drawn=[]
+  const origDraw=function(ro){drawn.push(ro.material.name)}
+  const origFrame=function(){}
+  const sceneGroup={
+    children:[
+      {material:groundMat,children:[]}
+    ]
+  }
+  const game={
+    stage:{
+      mats:{road:roadMat,kerb:kerbMat,ground:groundMat,unused:unusedMat},
+      camera:{},
+      scene:{
+        children:[sceneGroup],
+        traverse(fn){
+          const walk=o=>{fn(o);for(const c of o.children||[])walk(c)}
+          walk(this)
+        }
+      },
+      renderer:{
+        backend:{draw:origDraw},
+        _nodes:{getNodeFrameForRender:origFrame},
+        debug:{
+          async getShaderAsync(_scene,_camera,mesh){
+            if(mesh.material===groundMat)return {fragmentShader:makeShader(15)}
+            return {fragmentShader:''}
+          }
+        }
+      }
+    }
+  }
+  const pattern=/(?:@binding\s*\(\s*\d+\s*\)\s*@group\s*\(\s*\d+\s*\)|@group\s*\(\s*\d+\s*\)\s*@binding\s*\(\s*\d+\s*\))\s*var\s+([A-Za-z_]\w*)\s*:\s*(texture_(?!storage_)[A-Za-z0-9_]+)/.source
+
+  // Unknown requested material fails immediately without leaving hooks installed.
+  assert.throws(
+    ()=>installBindingProbeInPage({requested:['road','doesNotExist'],pattern,game}),
+    /Unknown material key\(s\) in --check-bindings: doesNotExist/
+  )
+  assert.equal(game.stage.renderer.backend.draw,origDraw)
+
+  // Install probe for explicit list including one drawn twice (shadow 0 then main 17), one normal (14), one via nested getShaderAsync (15), and one missing mesh.
+  const info=installBindingProbeInPage({requested:['road','kerb','ground','unused'],pattern,game})
+  assert.equal(info.targetKeys,4)
+  assert.equal(info.hooked,2)
+  assert.notEqual(game.stage.renderer.backend.draw,origDraw)
+
+  game.stage.renderer.backend.draw({material:roadMat,getNodeBuilderState:()=>({fragmentShader:makeShader(0)})})
+  game.stage.renderer.backend.draw({material:roadMat,getNodeBuilderState:()=>({fragmentShader:makeShader(17)})})
+  game.stage.renderer.backend.draw({material:kerbMat,getNodeBuilderState:()=>({fragmentShader:makeShader(14)})})
+  // Shadow-only draw (0 textures) for groundMat still falls back to getShaderAsync (15 textures).
+  game.stage.renderer.backend.draw({material:groundMat,getNodeBuilderState:()=>({fragmentShader:makeShader(0)})})
+
+  const audit=await collectBindingAuditInPage({maxBindings:16,game})
+  assert.equal(game.stage.renderer.backend.draw,origDraw)
+  assert.equal(game.stage.renderer._nodes.getNodeFrameForRender,origFrame)
+  assert.equal(game.__qaBindingProbe,undefined)
+  assert.deepEqual(drawn,['road','road','kerb','ground'])
+  assert.deepEqual(audit,{
+    limit:16,
+    counts:{ground:15,kerb:14,road:17},
+    maxCount:17,
+    observed:3,
+    overLimit:[{material:'road',count:17,limit:16}],
+    missing:['unused'],
+  })
+
+  // uninstallOnly cleans up hooks after an aborted capture without invoking getShaderAsync.
+  installBindingProbeInPage({requested:true,pattern,game})
+  assert.notEqual(game.stage.renderer.backend.draw,origDraw)
+  const aborted=await collectBindingAuditInPage({uninstallOnly:true,game})
+  assert.equal(aborted,null)
+  assert.equal(game.stage.renderer.backend.draw,origDraw)
+  assert.equal(game.__qaBindingProbe,undefined)
+})
+
+test('runWebglFallbackCheck verifies WebGL2 backend, renders shots, records diagnostics, fails loudly on errors, and always closes tab',async()=>{
+  function makeMockBrowser({backend='WebGL2',fx=true,loadError=null,emitConsoleError=null,emitResponseStatus=200}={}){
+    let closed=false,visitedUrl=null,viewport=null
+    const visitedShots=[]
+    const emitter=new EventEmitter()
+    const mockPage={
+      on:(ev,fn)=>emitter.on(ev,fn),
+      async goto(url){
+        visitedUrl=url
+        emitter.emit('response',{status:()=>emitResponseStatus,url:()=>url})
+        if(emitConsoleError){
+          emitter.emit('console',{type:()=>'error',text:()=>emitConsoleError})
+        }
+      },
+      async waitForFunction(){},
+      async evaluate(fn,arg){
+        const src=String(fn)
+        if(src.includes('window.loadError'))return loadError
+        if(src.includes('diagnostics()'))return {backend,depth:'reversed',loadMs:432.4}
+        if(src.includes('setShot')){
+          visitedShots.push(arg)
+          return
+        }
+        if(src.includes('optics.fx'))return fx
+      },
+      async close(){closed=true},
+    }
+    return {
+      browser:{
+        async newPage(opts){
+          viewport=opts.viewport
+          return mockPage
+        }
+      },
+      state:()=>({closed,visitedUrl,viewport,visitedShots})
+    }
+  }
+
+  // Happy path.
+  const okMock=makeMockBrowser()
+  const okLog={}
+  const res=await runWebglFallbackCheck(okMock.browser,'http://127.0.0.1:4123/?qa&webgl',['mairie','at850'],{log:okLog})
+  assert.equal(res.backend,'WebGL2')
+  assert.equal(res.loadMs,432)
+  assert.deepEqual(res.shots,['mairie','at850'])
+  assert.deepEqual(res.errors,[])
+  assert.deepEqual(okLog.webgl,res)
+  assert.equal(okMock.state().closed,true)
+  assert.deepEqual(okMock.state().viewport,{width:960,height:540})
+
+  // Console error fails loudly, records diagnostics in log.webgl, and closes tab.
+  const errMock=makeMockBrowser({emitConsoleError:'WebGL shader compile failed'})
+  const errLog={}
+  await assert.rejects(
+    ()=>runWebglFallbackCheck(errMock.browser,'http://127.0.0.1:4123/?qa&webgl',['mairie'],{log:errLog}),
+    /WebGL2 fallback reported errors/
+  )
+  assert.deepEqual(errLog.webgl.errors,['WebGL shader compile failed'])
+  assert.equal(errMock.state().closed,true)
+
+  // Wrong backend (e.g. WebGPU instead of WebGL2) fails loudly and closes tab.
+  const wrongBackend=makeMockBrowser({backend:'WebGPU'})
+  const wrongLog={}
+  await assert.rejects(
+    ()=>runWebglFallbackCheck(wrongBackend.browser,'http://127.0.0.1:4123/?qa&webgl',['mairie'],{log:wrongLog}),
+    /Expected WebGL2 backend/
+  )
+  assert.equal(wrongLog.webgl.backend,'WebGPU')
+  assert.equal(wrongBackend.state().closed,true)
+
+  // window.loadError fails loudly, records error in log.webgl, and closes tab.
+  const loadErr=makeMockBrowser({loadError:'WebGL2 context lost'})
+  const loadLog={}
+  await assert.rejects(
+    ()=>runWebglFallbackCheck(loadErr.browser,'http://127.0.0.1:4123/?qa&webgl',['mairie'],{log:loadLog}),
+    /WebGL2 load error: WebGL2 context lost/
+  )
+  assert.ok(loadLog.webgl.errors.some(e=>e.includes('WebGL2 context lost')))
+  assert.equal(loadErr.state().closed,true)
 })

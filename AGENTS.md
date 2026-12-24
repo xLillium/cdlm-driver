@@ -38,6 +38,11 @@ python C:/Users/OG/.t3/tooling/gpu_lock.py -- node qa/reference-views.mjs --dist
   python C:/Users/OG/.t3/tooling/gpu_lock.py -- node qa/reference-views.mjs --dist dist --out qa/tmp/<slice> --size 1920x1080 --sheet --stats --hero --crops --crop-lossless --camera mairie_close=mairie:205.5,43,-11:196,46,-4 mairie at850
   ```
 - **Single-boot visual + frame pacing (saves ~36 s GPU lock):** Pass `--frames` (or `--frames=at335,at850`) to `qa/reference-views.mjs` to write `<name>.png`, `report.json`, optional `sheet.webp`, and `frames.json` in one Chromium boot instead of launching `qa/frame-times.mjs` separately.
+- **Single-boot WGSL texture-binding audit + WebGL2 fallback check (saves 1–2 extra Chromium boots / ~45–110 s GPU lock + eliminates inline `node -e` / `--import` probes):** Pass `--check-bindings` (all drawn `stage.mats`) or `--check-bindings=road,kerb,island,sidewalk,ground` (with optional `--max-bindings 16`) and/or `--check-webgl` (or `--check-webgl=mairie,at850`) directly to `qa/reference-views.mjs`:
+  ```powershell
+  python C:/Users/OG/.t3/tooling/gpu_lock.py -- node qa/reference-views.mjs --dist dist --out qa/tmp/<slice> --size 1920x1080 --sheet --stats --check-bindings=road,kerb,island,sidewalk,ground --check-webgl=mairie,at850 mairie at850
+  ```
+  Audits true module-scope WGSL sampled texture bindings (excluding `texture_storage_*` and helper function parameters), fails loudly on any material `> 16` or uncompiled requested material, verifies WebGL2 (`?webgl`) in a second tab on the same browser + ephemeral server with zero errors, and writes `bindings` and `webgl` diagnostics into `report.json`.
 - **Manual contact sheets (when stitching external captures):** Stitch ≥2 captures into **1 labeled WebP strictly `<400 KB`** before inspecting in LLM context:
   ```powershell
   python C:/Users/OG/.t3/tooling/contact_sheet.py qa/tmp/<slice>/sheet.webp qa/tmp/<slice>/*.png --cols 2 --width 640 --max-kb 400

@@ -1,4 +1,4 @@
-import {inspect,validateDistDir} from './session.mjs'
+import {inspect,validateDistDir,attachPageMonitors,buildQaUrl} from './session.mjs'
 import {collectFrameTimes} from './frame-times.mjs'
 import {execFileSync} from 'node:child_process'
 import {existsSync,lstatSync,readFileSync,readlinkSync,realpathSync,statSync,unlinkSync,writeFileSync} from 'node:fs'
@@ -15,8 +15,62 @@ const DIR_PATH_RE=/[/\\]/
 const DEFAULT_CAMERA_SHOT='at1466'
 const DEFAULT_CAMERA_FRAMES=14
 const DEFAULT_CROP_SIZE=512
+const DEFAULT_MAX_SAMPLED_TEXTURES=16
+const DEFAULT_WEBGL_WIDTH=960
+const DEFAULT_WEBGL_HEIGHT=540
 const MIN_NATIVE_HERO_WIDTH=1920
 const MIN_NATIVE_HERO_HEIGHT=1080
+const WGSL_SAMPLED_TEX_RE=/(?:@binding\s*\(\s*\d+\s*\)\s*@group\s*\(\s*\d+\s*\)|@group\s*\(\s*\d+\s*\)\s*@binding\s*\(\s*\d+\s*\))\s*var\s+([A-Za-z_]\w*)\s*:\s*(texture_(?!storage_)[A-Za-z0-9_]+)/g
+
+function parseCommaList(raw,flag){
+  const str=String(raw??'')
+  assert.ok(str.trim()!=='',`Missing value for ${flag}`)
+  const items=[]
+  const seen=new Set()
+  for(const part of str.split(',')){
+    const name=part.trim()
+    assert.ok(name!=='',`Empty entry in ${flag}: ${raw}`)
+    assert.match(name,VIEW_NAME_RE,`Invalid name "${name}" in ${flag}`)
+    if(!seen.has(name)){
+      seen.add(name)
+      items.push(name)
+    }
+  }
+  assert.ok(items.length>0,`Missing value for ${flag}`)
+  return items
+}
+
+export function hasWebglParam(params='',rawUrl=''){
+  const clean=String(params||'').replace(/^[?&]+/,'').replace(/&+$/,'')
+  if(clean&&new URLSearchParams(clean).has('webgl'))return true
+  if(rawUrl){
+    try{
+      if(new URL(rawUrl).searchParams.has('webgl'))return true
+    }catch{}
+  }
+  return false
+}
+
+export function buildWebglCheckUrl(baseUrl,params=''){
+  const clean=String(params||'').replace(/^[?&]+/,'').replace(/&+$/,'')
+  return buildQaUrl(baseUrl,clean?`${clean}&webgl`:'webgl')
+}
+
+export function extractWgslSampledTextures(fragmentShader){
+  if(typeof fragmentShader!=='string'||!fragmentShader)return []
+  const stripped=fragmentShader.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,' ')
+  const found=[]
+  WGSL_SAMPLED_TEX_RE.lastIndex=0
+  let match
+  while((match=WGSL_SAMPLED_TEX_RE.exec(stripped))!==null){
+    found.push({name:match[1],type:match[2]})
+  }
+  return found
+}
+
+export function countWgslSampledTextures(fragmentShader){
+  return extractWgslSampledTextures(fragmentShader).length
+}
 
 function parsePositiveInt(raw,flag){
   assert.match(String(raw),/^\d+$/,`Invalid ${flag}: ${raw}`)
@@ -290,6 +344,18 @@ export function parseReferenceArgs(argv,env=process.env){
       extra.cropSize=parsePositiveInt(arg.slice('--crop-size='.length),'--crop-size')
     }else if(arg==='--crop-lossless'){
       extra.cropLossless=true
+    }else if(arg==='--check-bindings'){
+      extra.checkBindings=true
+    }else if(arg.startsWith('--check-bindings=')){
+      extra.checkBindings=parseCommaList(arg.slice('--check-bindings='.length),'--check-bindings')
+    }else if(arg==='--max-bindings'){
+      extra.maxBindings=parsePositiveInt(takeValue(i,'--max-bindings'),'--max-bindings');i++
+    }else if(arg.startsWith('--max-bindings=')){
+      extra.maxBindings=parsePositiveInt(arg.slice('--max-bindings='.length),'--max-bindings')
+    }else if(arg==='--check-webgl'){
+      extra.checkWebgl=true
+    }else if(arg.startsWith('--check-webgl=')){
+      extra.checkWebgl=parseCommaList(arg.slice('--check-webgl='.length),'--check-webgl')
     }else if(arg.startsWith('-')){
       assert.fail('Unknown option: '+arg)
     }else{
@@ -303,6 +369,27 @@ export function parseReferenceArgs(argv,env=process.env){
   for(const name of resolvedViews){
     assert.ok(!seenNames.has(name),`Duplicate view name "${name}"; pass distinct view/camera names`)
     seenNames.add(name)
+  }
+  if(extra.maxBindings!==undefined){
+    assert.ok(extra.checkBindings,'--max-bindings requires --check-bindings')
+  }
+  const effParams=extra.params!==undefined?extra.params:(env.QA_PARAM||'')
+  const effUrl=!extra.dist?(env.QA_URL||''):''
+  if(extra.checkBindings){
+    assert.ok(!hasWebglParam(effParams,effUrl),
+      '--check-bindings requires WebGPU (cannot combine with --param webgl or webgl QA_URL)')
+    if(extra.maxBindings===undefined)extra.maxBindings=DEFAULT_MAX_SAMPLED_TEXTURES
+  }
+  if(extra.checkWebgl){
+    assert.ok(!hasWebglParam(effParams,effUrl),
+      '--check-webgl is redundant when --param or QA_URL already includes webgl')
+    if(extra.checkWebgl===true){
+      const defaultShots=resolvedPresets.length
+        ?resolvedPresets.slice(0,2)
+        :[...new Set(cameras.map(c=>c.shot))].slice(0,2)
+      assert.ok(defaultShots.length>0,'--check-webgl requires at least one preset or camera base shot')
+      extra.checkWebgl=defaultShots
+    }
   }
   let resolvedFrames=null
   if(withFrames){
@@ -918,6 +1005,215 @@ export async function captureCustomCameraInPage({
   }
 }
 
+export function installBindingProbeInPage({requested,pattern,game}){
+  const g=game??window.langeais
+  const stage=g?.stage
+  const mats=stage?.mats
+  if(!mats||typeof mats!=='object')throw Error('stage.mats is unavailable for --check-bindings')
+  const allKeys=Object.keys(mats).filter(k=>mats[k]&&typeof mats[k]==='object')
+  let targetKeys=allKeys
+  if(Array.isArray(requested)){
+    const unknown=requested.filter(k=>!Object.prototype.hasOwnProperty.call(mats,k)||!mats[k]||typeof mats[k]!=='object')
+    if(unknown.length)throw Error(`Unknown material key(s) in --check-bindings: ${unknown.join(', ')}`)
+    targetKeys=requested
+  }
+  const matToKeys=new Map()
+  for(const k of targetKeys){
+    const m=mats[k]
+    if(!matToKeys.has(m))matToKeys.set(m,[])
+    matToKeys.get(m).push(k)
+  }
+  const counts={}
+  const shaderCountCache=new Map()
+  const re=new RegExp(pattern,'g')
+  const countSource=src=>{
+    if(typeof src!=='string'||!src)return 0
+    if(shaderCountCache.has(src))return shaderCountCache.get(src)
+    const stripped=src.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,' ')
+    re.lastIndex=0
+    let n=0
+    while(re.exec(stripped)!==null)n++
+    shaderCountCache.set(src,n)
+    return n
+  }
+  const recordRenderObject=ro=>{
+    if(!ro||!ro.material)return
+    const keys=matToKeys.get(ro.material)
+    if(!keys)return
+    let state
+    try{
+      state=ro.getNodeBuilderState?.()
+    }catch{
+      return
+    }
+    const shader=state?.fragmentShader
+    if(typeof shader!=='string'||!shader)return
+    const n=countSource(shader)
+    for(const k of keys){
+      if(counts[k]===undefined||n>counts[k])counts[k]=n
+    }
+  }
+  const renderer=stage.renderer
+  const hooks=[]
+  for(const [obj,method] of [
+    [renderer?.backend,'draw'],
+    [renderer?._nodes,'getNodeFrameForRender'],
+    [renderer?._bindings,'updateSharedForRender'],
+    [renderer?._bindings,'updateForRender'],
+  ]){
+    if(!obj||typeof obj[method]!=='function')continue
+    const orig=obj[method]
+    hooks.push([obj,method,orig])
+    obj[method]=function(ro,...rest){
+      recordRenderObject(ro)
+      return orig.call(this,ro,...rest)
+    }
+  }
+  const state={requested,targetKeys,matToKeys,counts,hooks,countSource}
+  g.__qaBindingProbe=state
+  return {targetKeys:targetKeys.length,hooked:hooks.length}
+}
+
+export async function collectBindingAuditInPage({maxBindings=16,uninstallOnly=false,game}={}){
+  const g=game??window.langeais
+  const probe=g?.__qaBindingProbe
+  if(!probe)return null
+  try{
+    if(uninstallOnly)return null
+    const {stage}=g
+    const {requested,targetKeys,counts,countSource}=probe
+    if(Array.isArray(requested)&&stage?.scene&&stage?.renderer?.debug?.getShaderAsync){
+      const missingBefore=targetKeys.filter(k=>counts[k]===undefined||counts[k]===0)
+      if(missingBefore.length){
+        const wantMats=new Map()
+        for(const k of missingBefore){
+          const m=stage.mats[k]
+          if(!wantMats.has(m))wantMats.set(m,[])
+          wantMats.get(m).push(k)
+        }
+        const meshesByKey=new Map()
+        const visit=obj=>{
+          if(!obj)return
+          const m=obj.material
+          const matsList=Array.isArray(m)?m:(m?[m]:[])
+          for(const mat of matsList){
+            const keys=wantMats.get(mat)
+            if(keys){
+              for(const k of keys){
+                if(!meshesByKey.has(k))meshesByKey.set(k,obj)
+              }
+            }
+          }
+          if(Array.isArray(obj.children)){
+            for(const child of obj.children)visit(child)
+          }
+        }
+        if(typeof stage.scene.traverse==='function')stage.scene.traverse(visit)
+        else visit(stage.scene)
+        for(const k of missingBefore){
+          const mesh=meshesByKey.get(k)
+          if(!mesh)continue
+          const compiled=await stage.renderer.debug.getShaderAsync(stage.scene,stage.camera,mesh)
+          if(typeof compiled?.fragmentShader==='string'&&compiled.fragmentShader){
+            const n=countSource(compiled.fragmentShader)
+            if(counts[k]===undefined||n>counts[k])counts[k]=n
+          }
+        }
+      }
+    }
+    const sortedCounts={}
+    let maxCount=0
+    const overLimit=[]
+    for(const k of Object.keys(counts).sort()){
+      const n=counts[k]
+      sortedCounts[k]=n
+      if(n>maxCount)maxCount=n
+      if(n>maxBindings)overLimit.push({material:k,count:n,limit:maxBindings})
+    }
+    const missing=Array.isArray(requested)?targetKeys.filter(k=>sortedCounts[k]===undefined):[]
+    return {
+      limit:maxBindings,
+      counts:sortedCounts,
+      maxCount,
+      observed:Object.keys(sortedCounts).length,
+      overLimit,
+      missing,
+    }
+  }finally{
+    for(const [obj,method,orig] of probe.hooks){
+      obj[method]=orig
+    }
+    delete g.__qaBindingProbe
+  }
+}
+
+export async function runWebglFallbackCheck(browser,url,shots,{
+  width=DEFAULT_WEBGL_WIDTH,height=DEFAULT_WEBGL_HEIGHT,timeoutMs=160000,log=null
+}={}){
+  assert.ok(Array.isArray(shots)&&shots.length>0,'Expected at least one shot for --check-webgl')
+  const glErrors=[],glWarnings=[]
+  let glPage=null
+  try{
+    glPage=await browser.newPage({viewport:{width,height}})
+    attachPageMonitors(glPage,glErrors,glWarnings)
+    await glPage.goto(url,{waitUntil:'domcontentloaded'})
+    await glPage.waitForFunction(()=>window.langeais||window.loadError,null,{timeout:timeoutMs})
+    const loadError=await glPage.evaluate(()=>window.loadError)
+    if(loadError)throw Error(`WebGL2 load error: ${loadError}`)
+    const diag=await glPage.evaluate(()=>window.langeais.diagnostics())
+    const rendered=[]
+    for(const name of shots){
+      await glPage.evaluate(async s=>{
+        const g=window.langeais,{stage}=g
+        g.hold=true
+        await g.setShot(s)
+        stage.wind.speed.value=0
+        for(let j=0;j<2;j++){
+          await new Promise(resolve=>requestAnimationFrame(resolve))
+          stage.draw()
+        }
+      },name)
+      rendered.push(name)
+    }
+    const fx=await glPage.evaluate(()=>Boolean(window.langeais.stage.optics.fx))
+    const result={
+      backend:diag.backend,
+      depth:diag.depth,
+      loadMs:Math.round(diag.loadMs||0),
+      width,
+      height,
+      fx,
+      shots:rendered,
+      errors:glErrors,
+      warnings:glWarnings,
+    }
+    if(log)log.webgl=result
+    assert.equal(diag.backend,'WebGL2',`Expected WebGL2 backend during --check-webgl, got ${diag.backend}`)
+    assert.ok(fx,'WebGL2 fallback lost post-processing (stage.optics.fx=false)')
+    assert.deepEqual(glErrors,[],`WebGL2 fallback reported errors: ${glErrors.slice(0,3).join(' | ')}`)
+    return result
+  }catch(err){
+    if(log&&!log.webgl){
+      const errMsg=String(err?.message||err)
+      const recorded=glErrors.slice()
+      if(errMsg&&!recorded.includes(errMsg))recorded.push(errMsg)
+      log.webgl={
+        backend:null,
+        width,
+        height,
+        shots,
+        errors:recorded,
+        warnings:glWarnings,
+      }
+    }
+    throw err
+  }finally{
+    if(glPage){
+      try{await glPage.close()}catch{}
+    }
+  }
+}
+
 export async function collectCombinedFrames(page,frameStates,{
   savedWind,width,height,out,browserVersion='',env=process.env,log
 }){
@@ -977,7 +1273,8 @@ async function main(){
     const {
       names,presetNames,cameras=[],cameraFiles=[],frameStates,frameShots=false,dist,out:optOut,width:optW,height:optH,
       params:optParams,baseline,sheet,sheetCols,sheetWidth,sheetMaxKb,stats,
-      hero,crops,cropSize=DEFAULT_CROP_SIZE,cropLossless=false
+      hero,crops,cropSize=DEFAULT_CROP_SIZE,cropLossless=false,
+      checkBindings=false,maxBindings=DEFAULT_MAX_SAMPLED_TEXTURES,checkWebgl=false
     }=parsed
     const presets=presetNames??names
     const effW=+(optW||process.env.QA_W||MIN_NATIVE_HERO_WIDTH)
@@ -998,7 +1295,7 @@ async function main(){
     const runEnv=optParams!==undefined?{...process.env,QA_PARAM:optParams}:process.env
     const wantStats=Boolean(stats||baselineDir)
     let resolvedOut=outDir
-    await inspect('compare',async({shot,page,log,out,width,height,browser})=>{
+    await inspect('compare',async({shot,page,log,out,width,height,browser,baseUrl})=>{
       resolvedOut=out
       log.names=names
       if(cameras.length)log.cameras=cameras
@@ -1023,38 +1320,71 @@ async function main(){
           console.log(formatPhotometryLine(name,metrics))
         }
       }
-      let activeShot=null
-      for(const name of presets){
-        await shot(name)
-        activeShot=name
-        const result=await page.evaluate(async()=>{
-          const g=window.langeais,{stage}=g,{canvas}=stage
-          stage.wind.speed.value=0
-          const fb=document.createElement('canvas')
-          fb.width=canvas.width;fb.height=canvas.height
-          const ctx=fb.getContext('2d')
-          for(let j=0;j<3;j++){
-            await new Promise(resolve=>requestAnimationFrame(resolve))
-            stage.draw()
-          }
-          ctx.drawImage(canvas,0,0)
-          return fb.toDataURL('image/png').split(',')[1]
+      if(checkBindings){
+        assert.equal(log.backend,'WebGPU',`--check-bindings requires WebGPU backend, got ${log.backend}`)
+        await page.evaluate(installBindingProbeInPage,{
+          requested:checkBindings,
+          pattern:WGSL_SAMPLED_TEX_RE.source,
         })
-        recordCapture(name,result)
       }
-      for(const cam of cameras){
-        if(activeShot!==cam.shot){
-          await shot(cam.shot)
-          activeShot=cam.shot
+      let bindingAudit=null
+      try{
+        let activeShot=null
+        for(const name of presets){
+          await shot(name)
+          activeShot=name
+          const result=await page.evaluate(async()=>{
+            const g=window.langeais,{stage}=g,{canvas}=stage
+            stage.wind.speed.value=0
+            const fb=document.createElement('canvas')
+            fb.width=canvas.width;fb.height=canvas.height
+            const ctx=fb.getContext('2d')
+            for(let j=0;j<3;j++){
+              await new Promise(resolve=>requestAnimationFrame(resolve))
+              stage.draw()
+            }
+            ctx.drawImage(canvas,0,0)
+            return fb.toDataURL('image/png').split(',')[1]
+          })
+          recordCapture(name,result)
         }
-        const result=await page.evaluate(captureCustomCameraInPage,cam)
-        recordCapture(cam.name,result)
+        for(const cam of cameras){
+          if(activeShot!==cam.shot){
+            await shot(cam.shot)
+            activeShot=cam.shot
+          }
+          const result=await page.evaluate(captureCustomCameraInPage,cam)
+          recordCapture(cam.name,result)
+        }
+        console.log('Recorded',names.length)
+        if(checkBindings){
+          bindingAudit=await page.evaluate(collectBindingAuditInPage,{maxBindings})
+        }
+      }finally{
+        if(checkBindings&&!bindingAudit){
+          try{await page.evaluate(collectBindingAuditInPage,{uninstallOnly:true})}catch{}
+        }
       }
-      console.log('Recorded',names.length)
+      if(checkBindings){
+        log.bindings=bindingAudit
+        const summary=Object.entries(bindingAudit.counts).map(([k,v])=>`${k}=${v}`).join(', ')
+        console.log(`WGSL sampled textures (limit ${bindingAudit.limit}): ${summary||'(none)'} (max ${bindingAudit.maxCount}/${bindingAudit.limit})`)
+        assert.equal(bindingAudit.missing.length,0,
+          `Requested material(s) not compiled/observed during --check-bindings: ${bindingAudit.missing.join(', ')}`)
+        assert.ok(bindingAudit.observed>0,'No WebGPU fragment shaders were observed during --check-bindings')
+        assert.equal(bindingAudit.overLimit.length,0,
+          `WebGPU sampled-texture limit (${bindingAudit.limit}) exceeded: ${bindingAudit.overLimit.map(e=>`${e.material}=${e.count}`).join(', ')}`)
+      }
       if(frameStates){
         await collectCombinedFrames(page,frameStates,{
           savedWind,width,height,out,browserVersion:browser.version(),env:runEnv,log
         })
+      }
+      if(checkWebgl){
+        await page.evaluate(()=>{window.langeais.hold=true})
+        const webglUrl=buildWebglCheckUrl(baseUrl,runEnv.QA_PARAM||'')
+        const webglRes=await runWebglFallbackCheck(browser,webglUrl,checkWebgl,{log})
+        console.log(`WebGL2 fallback OK (${webglRes.shots.join(', ')}, ${webglRes.width}x${webglRes.height}, ${webglRes.loadMs} ms, 0 errors, ${webglRes.warnings.length} warnings)`)
       }
     },inspectOptions)
     const reportPath=join(resolvedOut,'report.json')
