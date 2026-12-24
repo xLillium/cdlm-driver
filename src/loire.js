@@ -2,13 +2,14 @@ import {WATER} from './frame-budget.js'
 import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
 import * as T from 'three/webgpu'
 import {Fn,uniform,cameraPosition,cameraViewMatrix,texture,texture3DLevel,vec2,vec3,vec4,attribute,uv,float,fwidth,
-  dot,cross,positionWorld,mix,smoothstep,pow,abs,dFdx,dFdy,step,refract,exp,diffuseColor} from 'three/tsl'
+  dot,cross,positionWorld,mix,output,smoothstep,pow,abs,dFdx,dFdy,step,refract,exp,diffuseColor} from 'three/tsl'
 import {riverSand,riverUV} from './terrain.js'
 import {compressed,tex} from './assets.js'
 import {WaterView,channelBounds,reachStations} from './water-view.js'
 import {PlanarImage} from './planar.js'
 import {inlandCharts} from './inland-water.js'
-import {satinLimit} from './commerce-craft.js'
+import {highlight} from './artisan.js'
+import {SKY_KNEE,SKY_PEAK} from './sky-craft.js'
 
 export async function waterResources(){
   const [chop,banks,beds,drops]=await Promise.all([
@@ -22,6 +23,34 @@ export async function waterResources(){
   rings.needsUpdate=true
   chop.anisotropy=4
   return {chop,banks,beds,rings}
+}
+
+// Wind draws the Loire out in long bands. Zero is a glassy slick in the lee
+// of the bank or over an upwelling, one is a breeze-ruffled reach. The two
+// broad wave fields already resident supply the bands and their torn edges.
+export const windLanes=(fetch,long)=>
+  smoothstep(-.11,.15,fetch.b.mul(.9).add(fetch.r.mul(.42)).add(long.b.mul(.3)))
+
+// Sky beyond the edge of the planar capture, and the wide lobe of a ruffled
+// facet. The upper colour only shows where the water looks away from the
+// horizon. Same scene-linear levels as the dome, before any lens response.
+export function riverSky({dusk,night,overcast},up){
+  const high=smoothstep(.03,.52,up)
+  const clear=mix(vec3(.47,.66,.91),vec3(.2,.37,.72),high)
+  const golden=mix(vec3(.81,.47,.29),vec3(.17,.19,.33),high)
+  const cloud=mix(vec3(.31,.36,.415),vec3(.27,.23,.245),dusk)
+  return mix(mix(mix(clear,golden,dusk),cloud,overcast),vec3(.011,.017,.029),night)
+}
+
+// Beer-Lambert column over the bars, per metre and linear RGB. Tannin and
+// silt take the blue first, so ankle-deep water is amber over the sand. The
+// suspended load returns olive, then teal, once the bed has gone.
+export function riverColumn(thickness,depth,silt){
+  const transmission=exp(vec3(-.87,-.75,-1.58).mul(thickness).mul(silt.mul(.24).add(1)))
+  const shelf=mix(vec3(.076,.099,.052),vec3(.036,.071,.05),smoothstep(.16,.78,depth))
+  const mineral=mix(shelf,vec3(.015,.045,.042),smoothstep(.62,2.3,depth))
+  const water=mix(mineral,vec3(.162,.128,.067),smoothstep(.12,.95,silt).mul(smoothstep(.35,1.5,depth).mul(-.55).add(1)))
+  return {transmission,water}
 }
 
 // The same little-endian centimetre grid as Skylight. Upload only the
@@ -85,7 +114,7 @@ function streamBed(stage,kit,q,shore){
 // Chainages from RoadNetwork's pylon collars. In landmark_bridge.pile
 // the downstream semicircle is centred 4.73 m left of the deck axis,
 // radius 1.93 m, both scaled by 1.08 at the summer waterline.
-function cutwater(deck,p,noise){
+function cutwater(deck,p,t,noise,braid){
   const {x,z,dx,dz,len}=deck
   const left=4.73*1.08
   const centres=[44.893,134.958,224.978,315.068].map(s=>
@@ -98,9 +127,14 @@ function cutwater(deck,p,noise){
   }
   const along=centre.x.sub(p.x)
   const tail=smoothstep(-1.8,1.3,along).mul(smoothstep(5,43,along).oneMinus())
-  const offset=p.y.sub(centre.y).add(noise.mul(along.max(0).mul(.094).add(.64)))
-  const seam=abs(offset).sub(along.mul(.105).add(1.93*1.08))
-  return smoothstep(.08,along.max(0).mul(.038).add(.71),abs(seam)).oneMinus().mul(tail)
+  const run=along.max(0)
+  const offset=p.y.sub(centre.y).add(noise.mul(run.mul(.094).add(.64)))
+  // The two flanks shed eddies in turn. Each roll swells the shear line as
+  // it drifts downstream, then tears it into separate rafts of froth.
+  const roll=run.mul(.58).sub(t.mul(1.24)).add(noise.mul(5.2)).sin().mul(offset.sign())
+  const seam=abs(offset).sub(along.mul(.105).add(1.93*1.08)).add(roll.mul(run.min(14)).mul(.046))
+  const raft=mix(1,smoothstep(-.7,.62,roll.add(braid.mul(2.1))),smoothstep(.8,10,run))
+  return smoothstep(.08,run.mul(.038).add(.71),abs(seam)).oneMinus().mul(tail).mul(raft)
 }
 
 // Convert the distance-to-shore derivatives back to the world XZ plane.
@@ -119,7 +153,6 @@ function currents(kit,hydro,p,t,distance,rain,deck){
   const bank=shoreNormal(p,range)
   const fetch=texture(chop,vec2(p.x.add(p.y.mul(.34)),p.y).add(vec2(t.mul(2.1),t.mul(-.91)))
     .div(vec2(178,79))).rgb.sub(.5)
-  const gust=smoothstep(-.21,.23,fetch.b)
   const speed=smoothstep(.08,2.4,depth).mul(.84).add(.24).mul(onRiver.mul(.81).add(.19))
   const eddy=bank.x.mul(bank.y).mul(shore).add(fetch.b.mul(.45))
   const flow=hydro.velocity?hydro.velocity.mul(shore.mul(.64).sub(1)).mul(1.86)
@@ -141,12 +174,13 @@ function currents(kit,hydro,p,t,distance,rain,deck){
   const first=sample(a),second=sample(b)
   const long=mix(first.long,second.long,w).mul(energy)
   const short=mix(first.short,second.short,w).mul(energy)
+  const gust=hydro.velocity?smoothstep(-.21,.23,fetch.b):windLanes(fetch,long)
   const fine=smoothstep(19,96,distance).oneMinus()
   const alias=smoothstep(65,305,distance)
   const cap=texture(chop,p.add(vec2(t.mul(.72),t.mul(-.26))).div(hydro.velocity?4.12:3.07)).rgb.sub(.5)
   const impact=texture3DLevel(rings,vec3(p.mul(.582),t.mul(1.405)),0).rg.sub(.502)
-  const wake=hydro.velocity?shore.mul(hydro.stream).mul(.19):cutwater(deck,p,short.b).mul(onRiver).mul(smoothstep(.02,.24,depth))
-  const force=gust.mul(.83).add(.49).add(wake.mul(.59)).add(rain.mul(.44))
+  const wake=hydro.velocity?shore.mul(hydro.stream).mul(.19):cutwater(deck,p,t,short.b,long.b.add(short.g)).mul(onRiver).mul(smoothstep(.02,.24,depth))
+  const force=(hydro.velocity?gust.mul(.83).add(.49):gust.mul(1.05).add(.24)).add(wake.mul(.59)).add(rain.mul(.44))
     .mul(onRiver.mul(.51).add(.49)).mul(shore.mul(-.43).add(1))
   const crossSlope=vec2(short.r.sub(short.g.mul(.63)),short.g.add(short.r.mul(.63)))
   const waves=long.rg.mul(.323).add(crossSlope.mul(.189)).add(cap.rg.mul(fine).mul(hydro.velocity?.138:.157))
@@ -171,12 +205,16 @@ function currents(kit,hydro,p,t,distance,rain,deck){
   if(hydro.velocity)crest=crest.mul(breakup.mul(-.87).add(1))
   const bubbles=smoothstep(.035,.31,long.b.add(short.g).sub(cap.r.mul(.56)))
   let foam=crest.mul(shallows).mul(lace).mul(hydro.velocity?.47:.23)
-    .add(wake.mul(bubbles.mul(.24).add(lace.mul(.48)))).mul(alias.oneMinus())
+    .add(wake.mul(bubbles.mul(.21).add(lace.mul(.51)))).mul(alias.oneMinus())
   if(hydro.velocity)foam=foam.mul(breakup.mul(-.53).add(1))
   return {slope,foam,gust,alias,wake,cap,short,breakup}
 }
 
 const schlick=cosine=>pow(cosine.clamp().oneMinus(),5).mul(.98).add(.02)
+
+// Sparkles stay linear over a wider range than the dome, to clear the bloom
+// threshold with contrast between one facet and the next.
+export const GLINT_KNEE=1.6
 
 // The light loop supplies stage.sun.color * intensity, multiplied once
 // by the deck shadow and atmosphere.clouds.light (CloudLight.getShadow).
@@ -189,7 +227,9 @@ class RiverLight extends T.LightingModel {
   direct({lightNode,lightColor,reflectedLight}){
     if(lightNode.light!==this.stage.sun)return
     reflectedLight.directDiffuse.addAssign(lightColor.mul(this.beam))
-    reflectedLight.directSpecular.addAssign(lightColor.mul(this.glitter))
+    // Bound the finished radiance, not the lobe. The key arrives at several
+    // times the level of a lit wall, and a facet should end where the sky does.
+    reflectedLight.directSpecular.addAssign(highlight(lightColor.mul(this.glitter),GLINT_KNEE,SKY_PEAK))
   }
   indirect(builder){
     const {irradiance,reflectedLight}=builder.context
@@ -308,11 +348,11 @@ export class Loire {
     const bed=atlas?streamBed(stage,kit,q,shore):riverSand(kit.beds,q).mul(vec3(.405,.378,.335))
     const silt=shore.mul(.49).add(shoal.mul(.57)).clamp()
     const thickness=path.add(depth.mul(mix(1.48,1,sun.y.clamp())))
+    const column=atlas?null:riverColumn(thickness,depth,silt)
     const transmission=atlas?exp(vec3(-1.13,-.51,-.43).mul(thickness).mul(silt.mul(.49).add(1))):
-      exp(vec3(-1.49,-.97,-1.46).mul(thickness).mul(silt.mul(.21).add(1))).mul(onRiver)
-    const mineral=mix(vec3(.071,.113,.074),vec3(.017,.051,.049),smoothstep(.48,2.17,depth))
+      column.transmission.mul(onRiver)
     const water=atlas?mix(vec3(.052,.176,.134),vec3(.026,.071,.061),smoothstep(.15,1.82,depth)):
-      mix(vec3(.024,.068,.052),mix(mineral,vec3(.198,.151,.077),smoothstep(.08,.92,silt)),onRiver)
+      mix(vec3(.024,.068,.052),column.water,onRiver)
     const substrate=mix(water,bed,transmission)
     const body=substrate.mul(fresnel.oneMinus())
     surface.colorNode=mix(body,vec3(.61,.63,.54),foam)
@@ -346,7 +386,7 @@ export class Loire {
       const visibility=nl.mul(.5).div(nl.mul(smith(facing)).add(facing.mul(smith(nl))).max(.003))
       // Independent capillary facets flash within the lobe. Return to its
       // mean before they shrink below a pixel.
-      const facet=atlas?float(1):mix(float(1),smoothstep(-.07,.17,cap.b.add(short.r.mul(.58))).mul(1.24).add(.38),
+      const facet=atlas?float(1):mix(float(1),smoothstep(-.05,.2,cap.b.add(short.r.mul(.58))).pow2().mul(2.35).add(.27),
         smoothstep(14,83,distance).oneMinus())
       const spec=distribution.mul(visibility).mul(schlick(dot(view,half))).mul(facet)
       // The aureole spans more sky than the disc. Sample its angular
@@ -357,8 +397,7 @@ export class Loire {
       const forward=alignment.clamp().pow2().pow2().pow2()
       const crest=dot(slope,sun.xz).mul(3.2).add(.46).clamp()
       const scatter=forward.mul(dusk).mul(crest.pow2()).mul(facing.oneMinus()).mul(.088)
-      const glint=spec.add(aureole)
-      return glint.div(glint.mul(1.38).add(1)).add(scatter).mul(clear).mul(access)
+      return spec.min(12).add(aureole).add(scatter).mul(clear).mul(access)
         .mul(film).mul(foam.oneMinus())
     })()
     surface.setupLightingModel=()=>new RiverLight(stage,beam,glitter,access)
@@ -366,25 +405,28 @@ export class Loire {
     surface.emissiveNode=Fn(()=>{
       const h=level.x.add(level.y.mul(positionWorld.x))
       const ok=smoothstep(.103,.668,abs(h.sub(positionWorld.y))).oneMinus()
-      const pearl=mix(vec3(.324,.44,.605),vec3(.815,.416,.20),dusk)
-      const sky=pearl.mul(night.mul(.967).oneMinus()).mul(overcast.mul(.661).oneMinus())
+      const sky=riverSky(stage.optics,view.y.abs().add(gust.mul(.17)))
       // Resolve the slope in the view's transverse and longitudinal axes.
       // Keep a soft, wide sky lobe as fine reflected detail goes out of band.
       const axes=vec2(dot(slope,vec2(view.z,view.x.negate())),dot(slope,view.xz))
       const distortion=axes.mul(vec2(.19,.54)).mul(distance.max(4).reciprocal().mul(1.56).add(.92))
-      const rough=gust.mul(atlas?1.18:.97).add(atlas?.91:.72).add(rain.mul(1.02)).add(alias.mul(.67)).add(wake)
+      const rough=gust.mul(atlas?1.18:1.32).add(atlas?.91:.26).add(rain.mul(1.02)).add(alias.mul(.67)).add(wake)
       const reflected=image.sample(positionWorld,atlas?distortion.mul(1.48):distortion,atlas?rough.mul(.52):rough,sky)
-      const lobe=gust.mul(atlas?.157:.126).add(atlas?.043:.031).add(alias.mul(.061)).add(rain.mul(.096))
+      const lobe=gust.mul(atlas?.157:.19).add(atlas?.043:.014).add(alias.mul(.061)).add(rain.mul(.096))
       const wrap=atlas?mix(vec3(.23,.44,.21),vec3(1),access).mul(sky):sky.mul(access)
       const radiance=mix(mix(sky,reflected,ok),wrap,atlas?lobe.mul(.72):lobe)
       const luminance=dot(radiance,vec3(.213,.715,.072))
-      const muted=mix(radiance,vec3(luminance),dusk.mul(atlas?-.22:-.12).add(atlas?.34:.19))
-      // The disc is already in the planar capture. Limit its contribution
-      // under the explicit GGX lobe.
-      const reflection=muted.div(luminance.mul(atlas?.33:.27).add(1)).mul(atlas?vec3(.77,.801,.714):vec3(.845,.88,.85))
+      // The film is neutral. Only the unresolved ripple mixes a little of
+      // the neighbouring directions, and the canopy green over a stream.
+      const muted=mix(radiance,vec3(luminance),atlas?.13:.14)
+      // The disc is already in the planar capture. End it where the dome
+      // ends, under the explicit GGX lobe. A ruffled facet leans towards
+      // the viewer, reflects less and lets more of the body through.
+      const reflection=highlight(muted,SKY_KNEE,SKY_PEAK)
+        .mul(atlas?vec3(.9,.925,.865):mix(vec3(.97,.98,.975),vec3(.76,.81,.85),gust))
       const silver=smoothstep(.37,.84,luminance).mul(smoothstep(.043,.16,axes.y))
         .mul(alias.oneMinus()).mul(clear).mul(film)
-      const plate=reflection.mul(fresnel.add(silver.mul(atlas?.48:.24)))
+      const plate=reflection.mul(fresnel.add(atlas?silver.mul(.34):silver.mul(gust).mul(.15)))
       if(!hydro.velocity)return plate
       // Short tilted facets catch a slice of the bright sky between
       // crowns. Widen the glint with the pixel footprint before filtering.
@@ -396,7 +438,11 @@ export class Loire {
       const glint=sky.mul(fleck).mul(clear.mul(.53).add(.24)).mul(access).mul(breakup.mul(-.83).add(1))
       return plate.add(glint).add(sky.mul(foam).mul(.42))
     })()
-    if(atlas){surface.name='Roumer · eau vive';satinLimit(surface)}
+    if(atlas){
+      surface.name='Roumer · eau vive'
+      // Close to the lens a riffle still needs a bound, two stops over a wall.
+      surface.outputNode=vec4(highlight(output.rgb,SKY_KNEE,2.8),output.a)
+    }
     return surface
   }
   ready(){
