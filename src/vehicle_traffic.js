@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {Fn,attribute,float,materialReference,mix,normalLocal,normalGeometry,positionLocal,positionGeometry,smoothstep,vec3} from 'three/tsl'
 import {SUN_LAYER} from './shadows.js'
-import {bakeFleet,fleetMaterial} from './fleet-craft.js'
+import {bakeFleet,fleetContact,fleetMaterial} from './fleet-craft.js'
 
 // The four Blender traffic models share one chassis frame across paint,
 // lights and their five-bone wheel rig. Pool their immutable vertex streams.
@@ -163,8 +163,13 @@ export function trafficFinish(model,stage){
     )
   }
   skin.parent.add(batch)
+  // Reuse the rig's one contact plane and keep the original mask for
+  // unbatched inspection. Only the WebGPU variant carries wet-film alpha.
+  const originalMask=model.shadow.material
+  const contact=gpu?fleetContact(stage,model):null
   function enable(on){
     batch.visible=on
+    if(contact)model.shadow.material=on?contact:originalMask
     for(const original of parts){
       if(on)original.layers.disable(0)
       else original.layers.enable(0)
@@ -172,5 +177,9 @@ export function trafficFinish(model,stage){
     }
   }
   enable(true)
-  return {enable,batch,parts,dispose:()=>f.dispose()}
+  return {enable,batch,parts,dispose(){
+    model.shadow.material=originalMask
+    contact?.dispose()
+    f.dispose()
+  }}
 }

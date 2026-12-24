@@ -13,12 +13,12 @@ PROFILES['traffic'] = {
         (.265,.841,.934,.954),(.96,.865,.976,.984),(1.256,.873,1.008,1.014),
         (1.619,.858,1.015,1.029),(1.944,.81,1.025,1.052)],
     'roof':[
-        (-.985,.913,.702,-.006,.178),(-.686,1.148,.663,.048,.128),
-        (-.302,1.389,.626,.058,.099),(-.102,1.457,.626,.077,.068),
-        (.374,1.487,.629,.075,.005),(.849,1.473,.635,.07,-.046),
-        (1.241,1.416,.643,.057,-.076),(1.395,1.369,.652,.048,-.072),
+        (-.985,.913,.702,-.006,.178),(-.686,1.137,.663,.048,.128),
+        (-.302,1.365,.626,.058,.099),(-.102,1.441,.626,.077,.068),
+        (.374,1.487,.629,.075,.005),(.849,1.459,.635,.07,-.046),
+        (1.241,1.406,.643,.057,-.076),(1.395,1.369,.652,.048,-.072),
         (1.644,1.193,.68,.038,-.095),(1.848,1.032,.704,-.012,-.11)],
-    'header':(-.191,1.353),'pillar':(.112,1.585,.286),
+    'header':(-.191,1.353),'pillar':(.112,1.495,.354),
     'axles':[(-1.264,.303,.351,.747,.184),(1.264,.303,.351,.747,.184)],
     'mirror':(-.573,.934,1.029), 'sill':.183,'bumper':(.158,.133),
 }
@@ -89,6 +89,153 @@ class Local(Car):
         self.w.paint('Prism',0xB4C9CA,.5,.21,compact='VertexCoach')
         self.w.paint('Charcoal',0x353B41,.09,.62,compact='VertexCoach')
 
+    def side(self,x,z,s,off=0):
+        # A pressed shoulder over a scalloped door, fading into the rolled
+        # wheel arches. Keep the two fascia boundaries and track unchanged.
+        p=super().side(x,z,s,off)
+        edge=min(ease((x-self.f)/.32),ease((self.r-x)/.32))
+        wing=self.body(x)[2]
+        t=clamp((wing-.052-z)/(wing-.052-self.sill))
+        flare=max(exp(-((hypot(x-a,z-r)-opening)/.085)**2) for a,r,opening,_,_ in self.axles)
+        p.y+=s*edge*(.025*flare-.019*sin(pi*t)**2+.009*sin(t*tau))
+        return p
+
+    def lateral(self,x,t,s,off=0):
+        p=super().lateral(x,t,s,off)
+        # Compound bow in the side panes, flush with the roof and belt.
+        p.y+=s*sin(t*pi)*(.009+.012*cos(2.4*x))
+        return p
+
+    def canopy(self):
+        super().canopy()
+        # Deep surround at the foot of the screen and shelf. The seat backs
+        # inside these apertures are traced in fleet-craft's single glass draw.
+        # Match the 8 x 4 glass grid. Measure along the first strip of glass,
+        # since a longitudinal offset spans most of the upright van window.
+        for x,header,width,sign in ((self.a,self.c,.069,-1),(self.b,self.d,.047,1)):
+            border=[[],[]]
+            for v in steps(8,-1,1):
+                p=self.screen(x,v)
+                tangent=(self.screen(mix(x,header,.25),v)-p).normalized()
+                base=p+V((sign*.005,0,.005))
+                border[0].append(base)
+                border[1].append(base+tangent*width)
+            self.w.grid('Ceramic border',border,'Trim',invert=sign>0)
+        for s in (-1,1):
+            # A broad enamelled B-pillar and black ceramic frit behind the
+            # windscreen header. The two slim blades sit above the cowl.
+            post=self.cfg['pillar'][0]
+            self.w.grid('Door sash',[[self.lateral(post+u+.012*t,t,s,.009)
+                        for t in steps(4)] for u in (-.049,.049)],'Trim',invert=s>0)
+            self.w.grid('Windscreen frit',[[self.screen(self.c+dx,s*u,.006)
+                        for u in steps(6)] for dx in (-.045,0)],'Trim',invert=s<0)
+            self.w.pipe('Blade',[self.screen(self.a+.038+.041*u,s*u,.016)
+                        for u in steps(5,.04,.89)],.009,'Trim',3)
+            if not self.van:
+                # The quarter-light divides the three-door from the raked
+                # five-door greenhouse. Pick up a thin sky line at the belt.
+                end=self.cfg['pillar'][1]
+                self.w.grid('Belt moulding',[[self.lateral(x,t,s,.021) for t in (.016,.038)]
+                            for x in steps(12,self.a+.15,end-.025)],
+                            'Satin' if self.city else 'Bright',invert=s>0)
+
+    def aperture(self,front,y,z,width,height,*,corners=.5,skew=0,tilt=0,inside='Ink'):
+        if not y or z<.5:
+            return super().aperture(front,y,z,width,height,corners=corners,inside=inside)
+        # Preserve the calibrated emissive guides, wrapping the reflector
+        # bucket and the thin black perimeter gasket around them.
+        outline=oval(16,width*.5,height*.5,corners)
+        def ring(scale,d):
+            return [self.cap(front,y+(u+skew*v)*scale,z+(v+tilt*u)*scale,d) for u,v in outline]
+        lens='Prism' if front else inside
+        self.w.grid('Lens gasket',[ring(1.09,.005),ring(1,.026)],'Ink',True,invert=front)
+        self.w.grid('Reflector bevel',[ring(1,.026),ring(.81,.014)],
+                    'Satin' if front else 'Carmine',True,invert=front)
+        # Keep the hatch lens bed behind the 22 mm black tailgate strip.
+        depth=.014 if not front and self.model=='traffic' else .024
+        self.w.patch('Fluted lens',ring(.81,.014),lens,self.cap(front,y,z,depth),invert=front)
+        if not front and (self.estate or self.van):
+            # The estate has a separate return. The van's vertical lamp
+            # ends at the rear door, clear of the sliding-door track.
+            return
+        # Turn the lens around the corner onto the wing. Keep these passive
+        # reflectors separate from the measured emitting beam centres.
+        s=1 if y>0 else -1
+        start=self.f if front else self.r
+        run=(.115 if self.city else .211) * (1 if front else -1)
+        outer=y+s*width*.46
+        mid=z+tilt*(outer-y)
+        rows=[[self.cap(front,outer,mid+height*v,.023) for v in (-.34,.34)]]
+        for t,span in ((0,.96),(.29,.83),(.78,.66),(1,.31)):
+            x=start+run*t
+            center=min(mid+t*(.054 if front else .018),self.body(x)[2]-.07)
+            rows.append([self.side(x,center+v*height*span,s,.007) for v in (-.34,.34)])
+        self.w.grid('Wing lens',rows,lens,invert=(s>0)==front)
+        edge=[row[0] for row in rows]+[rows[-1][1]]+[row[1] for row in reversed(rows[:-1])]
+        self.w.pipe('Lens seal',edge,.005,'Trim',3)
+
+    def skin(self):
+        super().skin()
+        for s in (-1,1):
+            for x,r,opening,_,_ in self.axles:
+                # Fold the actual faceted wing edge into the well. An
+                # overlapping concentric arc cuts through the side panels.
+                lip=[[],[],[]]
+                for station in reversed(self.stations):
+                    if abs(station-x)>opening+.000001:
+                        continue
+                    z=self.lower(station)
+                    edge=self.side(station,z,s)
+                    inward=V((x-station,0,r-z)).normalized()
+                    lip[0].append(edge+inward*.008+V((0,-s*.014,0)))
+                    lip[1].append(edge+inward*.006+V((0,s*.006,0)))
+                    lip[2].append(edge)
+                self.w.grid('Rolled arch lip',lip,'Paint',invert=s>0)
+        for front,x in ((True,self.f),(False,self.r)):
+            w=self.body(x)[0]
+            self.w.grid('Lower valance',[[self.cap(front,w*u,self.sill+dz,d)
+                        for u in steps(12,-.91,.91)] for dz,d in
+                        ((-.012,.001),(.012,.021),(.046,.001))],'Charcoal',invert=not front)
+
+    def wheels(self):
+        # Use the visible side of each turned profile. The recessed disc
+        # closes the barrel, the inner sidewall returns into the dark tub.
+        w=self.w
+        for i,(x,r,_,track,width) in enumerate(self.axles):
+            for s in (-1,1):
+                tag=('R' if i else 'F')+('L' if s<0 else 'R')
+                origin=V((x,s*track,r))
+                axis=V((0,s,0))
+                parent='Chassis'
+                if not i:
+                    parent='Steer_'+tag
+                    w.pivot(parent,origin)
+                wheel='Wheel_'+tag
+                w.pivot(wheel,origin,parent)['radius_m']=r
+                w.bind('05  |  '+tag,wheel)
+                h=width*.5
+                rim=r*(.58 if self.city else .69 if self.estate else .60 if self.van else .65)
+                a,b,_=basis(axis)
+                def ring(rad,depth):
+                    return [origin+axis*depth+rad*(a*cos(t)+b*sin(t)) for t in angles(20)]
+                w.grid('Tyre shoulder',[ring(rad,d) for rad,d in [
+                    (rim-.005,h-.009),(rim+.036,h+.005),(r-.023,h),
+                    (r,h*.74),(r,-h*.75),(r-.031,-h)]],'Rubber',True)
+                w.grid('Turned barrel',[ring(rad,d) for rad,d in [
+                    (rim-.021,h-.067),(rim-.016,h-.004),(rim-.006,h+.008),(rim+.005,h-.008)]],
+                    'Wheel',True)
+                w.patch('Recessed brake disc',ring(rim-.021,h-.067),'Trim')
+                spokes=10 if self.city else 6 if self.estate else 7 if self.van else 5
+                for t in angles(spokes):
+                    def point(rad,angle,depth):
+                        return origin+axis*depth+rad*(a*cos(t+angle)+b*sin(t+angle))
+                    span=pi/spokes
+                    w.grid('Dished spoke',[[point(rad,bias+span*u*weight,d) for u in (-1,1)]
+                        for rad,bias,weight,d in [(.043,0,.96,h-.006),(.102,.034,.78 if self.city else .53,h+.005),
+                                                 (rim-.015,.12,.43 if self.city else .32,h-.012)]],'Wheel')
+                w.grid('Hub bevel',[ring(.062,h-.01),ring(.051,h+.011)],'Wheel',True,invert=True)
+                w.patch('Hub face',ring(.051,h+.011),'Satin' if self.van else 'Wheel')
+
     def rearplate(self,x,z):
         w=self.w
         w.box('Plate',(x,0,z),(.028,.476,.107),'Period plate' if self.city else 'Ivory',.004)
@@ -105,13 +252,34 @@ class Local(Car):
             w.box('Plate lettering',p+V((-.013,.042*(j-3),0)),(.006,.017 if j%2 else .024,.048),'Ink',.001)
 
     def seam(self,points,s):
+        # Follow the exported three-strip door loft. The analytic surface
+        # dives farther inward at the waist than the low-poly skin.
+        def surface(x,z):
+            i=bisect_right(self.stations,x)
+            a,b=self.stations[i-1:i+1]
+            def section(station):
+                top=self.body(station)[2]-.052
+                span=top-self.lower(station)
+                if z>=top or span<.001:
+                    return self.side(station,z,s)
+                t=clamp((top-z)/span)*3
+                j=min(2,int(t))
+                lo=self.side(station,top-span*j/3,s)
+                hi=self.side(station,top-span*(j+1)/3,s)
+                return lo.lerp(hi,t-j)
+            return section(a).lerp(section(b),(x-a)/(b-a))+V((0,s*.006,0))
         steps_ = []
         for i in range(len(points)-1):
             start,end=V(points[i]),V(points[i+1])
-            for t in steps(max(1,ceil((end-start).length/.139)))[:-1]:
+            for t in steps(max(1,ceil((end-start).length/.081)))[:-1]:
                 steps_.append(start.lerp(end,t))
         steps_.append(V(points[-1]))
-        self.w.pipe('Panel gap',[self.side(x,z,s,.012) for x,z in steps_],.0042,'Trim',4)
+        # A flush ribbon follows the pressed panel instead of floating wire.
+        rows=[]
+        for i,p in enumerate(steps_):
+            dx,dz=(steps_[min(i+1,len(steps_)-1)]-steps_[max(0,i-1)]).normalized()
+            rows.append([surface(p.x-dz*u,p.y+dx*u) for u in (-.005,.005)])
+        self.w.grid('Panel gap',rows,'Ink',invert=s>0)
 
     def hatch_exterior(self):
         w=self.w
@@ -293,7 +461,7 @@ class Local(Car):
         self.wheels()
         stem='vehicle_'+self.model
         stats = self.w.export(stem+'_lod',skin_wheels=True)
-        assert stats['batches']==4,stats
+        assert stats['batches']==4 and stats['triangles']<8000,stats
         self.w.save(stem)
 
 if __name__=='__main__':

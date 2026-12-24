@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import { interleaveAttributes } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
   Fn, If, attribute, cameraPosition, cameraViewMatrix, cameraWorldMatrix, dFdx, dFdy, dot, float, fwidth, materialReference,
-  mix, modelWorldMatrix, negateOnBackSide, normalViewGeometry, positionGeometry, positionLocal,
+  mix, modelWorldMatrix, negateOnBackSide, normalLocal, normalViewGeometry, positionGeometry, positionLocal,
   positionWorld, reflect, smoothstep, texture, vec2, vec3, vec4,
 } from 'three/tsl'
 import { reflectedStreet } from './artisan.js'
@@ -43,10 +43,10 @@ export function bakeFleet(geo, spec, moving = false) {
     if (moving && lampColor.getX(i) > 0) role = coachFinish.getW(i) ? TAIL : HEAD
     if (role === TYRE && (p.y > radius * 2.01 || Math.abs(Math.abs(p.z) - axle) > radius + .01)) role = POLYMER
     // The wheel backing discs share a swatch with the seals and centre
-    // caps. Their only vertices are the two outer rings of each cylinder.
+    // caps. Include the centre of the recessed fan as well as its edge.
     if (hex === 0x161c23 && Math.abs(p.x) > .6 && p.y < radius * 1.8) {
       const r = Math.hypot(Math.abs(p.z) - axle, p.y - radius)
-      if (r > radius * .55 && r < radius * .73) role = DISC
+      if (r < radius * .7) role = DISC
     }
     if (role === PLATE) {
       // The van's reverse lamps also use the white plate swatch.
@@ -91,7 +91,7 @@ export function bakeFleet(geo, spec, moving = false) {
 // Use the original classification: spatial clustering displaces the
 // cylinder rings enough to confuse a disc with its neighbouring hub cap.
 export function fleetLOD(src, far, representatives) {
-  for (const name of ['fleetPart', 'plateUV']) {
+  for (const name of ['fleetPart', 'plateUV', 'steerHub']) {
     const from = src.getAttribute(name)
     if (!from) continue
     const to = new T.BufferAttribute(new Float32Array(representatives.length * from.itemSize), from.itemSize)
@@ -109,6 +109,7 @@ function packFinish(geo, moving) {
   // eight vertex-buffer limit. All finish data is immutable and float32.
   const names = moving ? ['coachColor','lampColor','coachFinish','fixedBody','fleetPart','plateUV']
     : ['color','fleetPart','plateUV']
+  if (geo.hasAttribute('steerHub')) names.push('steerHub')
   const packed = interleaveAttributes(names.map(name => geo.getAttribute(name)))
   names.forEach((name, i) => geo.setAttribute(name, packed[i]))
   return geo
@@ -176,25 +177,53 @@ function frame(moving) {
   return { p, seed, toWorld, view, localView, range: eye.length() }
 }
 
-// Intersect the inward continuation of the eye ray with two seat rows.
-// The silhouette moves behind the glass, which remains a single opaque draw.
-function cabin({ p, localView: v }, van) {
-  const end = smoothstep(.39,.8,v.z.abs())
-  const row = mix(.13,.96,smoothstep(.32,.68,p.z))
-  const distance = p.z.sub(row).abs().div(v.z.abs().max(.3)).min(1.3)
-  const q = p.sub(v.mul(mix(.34,distance,end)))
-  const belt = q.y.sub(van.mul(.24))
-  const front = q.x.abs().sub(.353)
-  const side = q.z.sub(.13).abs().min(q.z.sub(.96).abs())
-  const horizontal = mix(side,front,end)
-  const seat = vec2(horizontal, belt.sub(1.078)).div(vec2(.142,.116))
-  const head = smoothstep(.61,1.22,seat.pow2().length()).oneMinus()
-  const back = smoothstep(.89,1.045,belt.add(horizontal.pow2().mul(1.45))).oneMinus()
-  const pillar = smoothstep(.034,.078,q.z.sub(.381).abs()).oneMinus().mul(end.oneMinus())
-  const light = smoothstep(.77,1.21,belt).mul(.74).add(.26)
-  const cargo = van.mul(smoothstep(.53,1.1,p.z))
-  const shadow = head.max(back).max(pillar).mul(-.64).add(1)
-  return light.mul(mix(shadow,.38,cargo))
+// Instancing has already transformed positionLocal. Rotate only the vertices
+// that belonged to a steering link, around that link's original bind point.
+const parkedSteering = Fn(() => {
+  const pose = attribute('fleetPose', 'vec3')
+  const hub = attribute('steerHub', 'float')
+  const axle = attribute('fleetPart', 'vec4').y
+  const turn = pose.z.mul(11.37).fract().sub(.5).mul(2)
+  const sin = turn.mul(turn).mul(turn).mul(.21).mul(hub.abs().greaterThan(.1).select(1,0))
+  const cos = sin.mul(sin).oneMinus().sqrt()
+  const rotate = v => vec2(v.x.mul(cos).add(v.y.mul(sin)),v.y.mul(cos).sub(v.x.mul(sin)))
+  const d = positionGeometry.xz.sub(vec2(hub,axle.negate()))
+  const delta = rotate(d).sub(d)
+  const normal = rotate(normalLocal.xz).toVar()
+  normalLocal.assign(vec3(normal.x,normalLocal.y,normal.y))
+  return positionLocal.add(vec3(delta.x.mul(pose.x).add(delta.y.mul(pose.y)),0,
+    delta.y.mul(pose.x).sub(delta.x.mul(pose.y))))
+})
+
+// Trace the sightline through the tinted pane to the two rows of seats.
+// The nearest point on the ray gives each headrest a solid silhouette from
+// both ends and the sides, without sorting transparent instances or a pass.
+function cabin({ p, localView: v, seed }, van, axle) {
+  const origin = p.sub(vec3(0,van.mul(.265),0))
+  const horizontal = dot(v.xz,v.xz).max(.08)
+  const seat = (x,y,z) => {
+    const d = origin.sub(vec3(x,y,z))
+    const q = d.sub(v.mul(dot(d.xz,v.xz).div(horizontal).clamp(0,2.7)))
+    // Rounded rectangular head restraint with the neck sunk into a
+    // wider, slightly reclined seat back. Both occlude the opposite pane.
+    const head = q.div(vec3(.143,.099,.085)).pow2()
+    const pad = smoothstep(.57,1.56,dot(head,head)).oneMinus()
+    const shoulder = q.z.sub(q.y.mul(.18)).div(.112)
+    const back = smoothstep(.76,1.24,q.x.div(.222).pow2().add(shoulder.pow2())).oneMinus()
+      .mul(smoothstep(-.112,-.048,q.y).oneMinus())
+    return pad.max(back)
+  }
+  const height = seed.mul(.075).add(1.11)
+  const slide = seed.mul(5.1).fract().mul(.135).add(.045).sub(van.mul(.2))
+  const front = seat(.352,1.132,.105).max(seat(-.352,height,slide))
+  const bench = axle.sub(.246)
+  const rear = seat(.383,1.112,bench).max(seat(-.383,1.112,bench)).mul(van.oneMinus())
+  const far = origin.sub(v.mul(1.27))
+  const light = smoothstep(.88,1.09,far.y).mul(smoothstep(1.24,1.44,far.y).oneMinus())
+  const cowl = origin.sub(v.mul(.28))
+  const dash = smoothstep(.866,.957,cowl.y.add(cowl.z.min(0).mul(.061)))
+  const blind = smoothstep(.3,.86,p.z).mul(seed.mul(.36).add(.22).max(van))
+  return light.mul(front.max(rear).mul(-.94).add(1)).mul(dash).mul(blind.oneMinus())
 }
 
 // One sample of the same low-pass filtered droplet slopes as the RIVE.
@@ -230,22 +259,22 @@ function grain({ p, seed, range }, facing, paint) {
 function wrap(stage, body, n, facing, visibility, finish, glass, wet) {
   const ray = reflect(body.view.negate(), n)
   const { sunDir, night } = stage.optics
-  const edge = facing.oneMinus()
-  const fresnel = edge.pow(5).mul(.96).add(.04)
-  const high = ray.y.add(dot(sunDir.xz, ray.xz).mul(.09))
-  const card = smoothstep(.22,.40,high).mul(smoothstep(.52,.72,high).oneMinus())
+  const edge = facing.oneMinus().saturate()
+  const fresnel = edge.pow(5).mul(.905).add(.095)
+  // Flat-pane façade repetition aliases as the body normal turns. Keep
+  // the local captures and the smooth street return on these curved lobes.
   const street = reflectedStreet(stage, ray, n)
-  // Keep the parallax-corrected shop fronts in the glass. Above the
-  // surveyed skyline use the same filtered return as the clearcoat.
-  const line = stage.skylight.openness.oneMinus().mul(.48).sub(.09)
-  const open = smoothstep(line.sub(.165),line.add(.14),ray.y)
-  const vault = stage.skyIBL.specular(ray,glass.mul(-.06).add(.155))
-  const sky = mix(street,vault,open)
-  const horizon = vault.mul(card).mul(edge.pow2().mul(.24).add(.044))
+  const line = stage.skylight.openness.oneMinus().mul(.52).sub(.035)
+  const width = glass.mul(-.043).add(.081)
+  const open = smoothstep(line.sub(width),line.add(width),ray.y)
+  const vault = stage.skyIBL.specular(ray,glass.mul(-.057).add(.105))
+  const pavement = smoothstep(-.24,.025,ray.y).mul(.89).add(.11)
+  const sky = mix(street.mul(pavement),vault,open)
+  const sun = dot(sunDir,ray).saturate().pow(96).mul(open)
   const lamps = stage.lamps
   const glint = dot(ray, lamps.sample.xyz).saturate().pow(14).mul(lamps.sample.w)
-  const reflected = sky.mul(fresnel.mul(.49).add(.013).mul(glass.mul(edge.mul(.91).sub(.21)).add(1)))
-    .add(horizon).mul(night.mul(-.47).add(1)).add(lamps.color.mul(glint).mul(.38))
+  const reflected = sky.mul(fresnel.add(glass.mul(.046)).add(sun.mul(.24)).saturate())
+    .mul(night.mul(-.52).add(1)).add(lamps.color.mul(glint).mul(.52))
   return reflected.mul(finish).mul(visibility).mul(wet.mul(.34).add(1))
 }
 
@@ -258,9 +287,8 @@ function plateFace(map, seed) {
 
 const templates = new WeakMap()
 
-// Compress reflected energy before Three applies fog or writes the MRT.
-// The only exception to the 1.08 peak is the existing live lamp emission,
-// which must still be attenuated by the same mist as the rest of the car.
+// Apply a finish-dependent shoulder before fog and the MRT. Live lamp
+// emission remains independent of the reflected radiance.
 class FleetMaterial extends T.MeshPhysicalNodeMaterial {
   setupLighting(builder) {
     return this.finishLight(super.setupLighting(builder))
@@ -321,16 +349,16 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
     .mul(smoothstep(.5,.71,p.x.abs()))
   // Contact follows the post-skin height, tooling follows the spinning hub.
   const low = smoothstep(.025,.47,moving ? positionLocal.y : p.y).oneMinus()
-  const well = arch.mul(.35).add(low.mul(.64)).add(grille.mul(.31))
+  const well = arch.mul(.44).add(low.mul(.71)).add(grille.mul(.36))
   const visibility = racks ? float(1) : well.clamp(0,.84).oneMinus()
   const passenger = van.oneMinus()
   // The stable registration seed survives pool reuse and both parked LODs.
   // Faded shoulders and a recent wash are independent of one another.
   const age = smoothstep(.29,.92,seed)
   const patina = age.mul(smoothstep(.51,1.31,p.y).mul(.47).add(.53)).mul(wet.mul(-.69).add(1))
-  const clear = paint.mul(seed.mul(.062).add(.914).sub(van.mul(.19)).sub(patina.mul(.085)))
-  const enamel = mix(clear,1,wet.mul(.75)).mul(paint)
-  const coat = enamel.add(glass).add(lens).add(box.mul(.55)).add(alloy.mul(.18)).add(plate.mul(.24))
+  const clear = seed.mul(.163).add(.847).sub(van.mul(.15)).sub(patina.mul(.11))
+  const enamel = mix(clear,1,wet.mul(.75)).saturate().mul(paint)
+  const coat = enamel.add(glass).add(lens).add(box.mul(.55)).add(alloy.mul(.18)).add(plate.mul(.24)).saturate()
   const exposure = wet.mul(.7).add(rain.mul(.3)).mul(smoothstep(4,17,range).oneMinus())
     .mul(smoothstep(.04,.77,world.y)).mul(paint.add(glass.mul(.72)))
   const drops = racks ? vec3(0) : beads(stage, body, exposure)
@@ -345,17 +373,18 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
   const spread = fwidth(top).length().mul(.33).min(.18)
   const floor = facing.mul(-.065).add(.112).max(.056)
   const aa = floor.add(spread)
-  const paintRough = seed.mul(.042).add(.207).add(van.mul(.112)).add(patina.mul(.038)).sub(wet.mul(.056))
-  const coatRough = seed.mul(.03).add(.072).add(van.mul(.057)).add(patina.mul(.032)).sub(wet.mul(.034))
+  const paintRough = seed.mul(.078).add(.151).add(van.mul(.098)).add(patina.mul(.062)).sub(wet.mul(.044))
+  const coatRough = seed.mul(.049).add(.049).add(van.mul(.046)).add(patina.mul(.044)).sub(wet.mul(.034))
   // In both body frames the nose is -Z. Oxide clings to the lug wells
   // even after rain rinses most of the fine powder off the turned faces.
   const brake = racks || panels ? float(0) : alloy.mul(wheel).mul(smoothstep(.52,.67,p.x.abs()))
     .mul(p.z.lessThan(0).select(.215,.096)).mul(seed.mul(.58).add(.72))
     .mul(wet.mul(-.68).add(1).add(recess.mul(.37)))
   let color = panels ? vec3(1) : moving ? paintColor : attribute('color','vec3')
-  let metal = paint.mul(passenger.mul(.32).add(.125))
+  let metal = paint.mul(passenger.mul(seed.mul(3.1).fract().mul(.22).add(.26)).add(.14))
   let rough = paintRough
   let clearRough = coatRough
+  let transmitted = vec3(0)
   if (!panels) {
     // Radial tooling varies the width of the lobe around the actual axle.
     // Fade tool marks and lens ribs before they become narrower than a pixel.
@@ -365,7 +394,7 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
     const spin = rings.mul(.019).add(spokes.mul(.048))
     const rib = p.x.add(p.y.mul(.31)).mul(312)
     const facets = rib.cos().mul(smoothstep(.6,3,fwidth(rib)).oneMinus())
-    const reflector = facets.mul(.15).add(facing.oneMinus().mul(.24)).add(.83)
+    const reflector = facets.mul(.27).add(facing.oneMinus().mul(.42)).add(.58)
     const r = radial.div(part.z.max(.1))
     const wall = smoothstep(.64,.86,r)
     const bead = r.sub(.774).abs().min(r.sub(.899).abs())
@@ -377,10 +406,18 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
     color = mix(color, steel, disc)
     color = color.mul(recess.mul(-.93).add(1)).mul(vec3(.86,.95,1).mul(brake).oneMinus())
     color = mix(color, rubber, tyre)
-    color = mix(color, vec3(.026,.046,.054).mul(cabin(body, van)), glass)
-    color = mix(color, vec3(.58,.68,.73).mul(reflector), head)
-    color = mix(color, vec3(.385,.0035,.006).mul(reflector), tail)
-    color = mix(color, vec3(.18,.235,.255).mul(reflector), bezel)
+    if (!racks) {
+      const gap = Fn(() => {
+        const aperture = float(0).toVar()
+        If(glass.greaterThan(.5), () => { aperture.assign(cabin(body, van, part.y)) })
+        return aperture
+      })()
+      transmitted = stage.skylight.sky.mul(vec3(.25,.33,.34)).mul(gap).mul(facing)
+    }
+    color = mix(color, vec3(.009,.017,.021), glass)
+    color = mix(color, vec3(.63,.71,.76).mul(reflector), head)
+    color = mix(color, vec3(.39,.0035,.006).mul(reflector), tail)
+    color = mix(color, vec3(.135,.185,.21).mul(reflector), bezel)
     color = mix(color, vec3(.71,.176,.009).mul(reflector), amber)
     const front = smoothstep(1.72,1.81,p.z.negate()).mul(smoothstep(.45,.57,p.x.abs()).oneMinus())
     const slat = p.y.mul(264)
@@ -410,16 +447,16 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
   // Restrict unpainted deposits to trim at the bumper ends.
   const washed = seed.mul(7.43).fract()
   const wake = arch.mul(smoothstep(-.19,.21,p.z.sub(p.z.sign().mul(part.y))))
-  const band = p.y.sub(wake.mul(.16)).add(p.z.mul(8).add(seed.mul(17)).sin().mul(.021))
+  const band = p.y.sub(wake.mul(.19)).add(p.z.mul(8).add(seed.mul(17)).sin().mul(.021))
   const bumper = is(POLYMER).mul(smoothstep(.22,.44,p.z.abs().sub(part.y)))
-  const dust = racks ? float(0) : smoothstep(.13,.41,band).oneMinus().mul(paint.add(bumper))
+  const dust = racks ? float(0) : smoothstep(.16,.48,band).oneMinus().mul(paint.add(bumper))
     .mul(washed.mul(.65).add(.28)).mul(wet.oneMinus())
-  rough = rough.add(dust.mul(.096))
-  clearRough = clearRough.add(dust.mul(.057))
+  rough = rough.add(dust.mul(.175))
+  clearRough = clearRough.add(dust.mul(.115))
   color = color.mul(wet.mul(paint).mul(-.112).add(1)).mul(dust.mul(-.12).add(1))
-  const gloss = enamel.add(glass).add(lens.mul(.59)).add(alloy.mul(.62)).add(bar.mul(.27)).add(box.mul(.43))
+  const gloss = enamel.mul(dust.mul(-.54).add(1)).add(glass).add(lens.mul(.73)).add(alloy.mul(.79)).add(bar.mul(.44)).add(box.mul(.43)).saturate()
   const fill = Fn(() => wrap(stage, body, n, facing, visibility, gloss, glass, wet))()
-  const chalk = stage.skylight.sky.mul(vec3(.064,.046,.026)).mul(dust)
+  const chalk = stage.skylight.sky.mul(vec3(.094,.071,.047)).mul(dust)
   // The ground-facing half of a turned rim still sees a broad, cool return
   // from the street. Break up flat spoke faces with the hub's radial slope.
   const turned = mix(.085, hub.y.div(radial.max(.012)).mul(.095).add(.205), wheel)
@@ -432,8 +469,11 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
   const skyGain = mix(vec3(1),vec3(.62,.54,.48),canopy.mul(stage.optics.night))
   const bounded = Fn(([radiance]) => {
     const rgb = radiance.max(0).mul(visibility.mul(.31).add(.69))
-    const knee = stage.optics.night.mul(-.34).add(.72)
-    const span = stage.optics.night.mul(-.14).add(.36)
+    const day = stage.optics.night.oneMinus()
+    const knee = day.mul(.34).add(.38).add(gloss.mul(day).mul(.58))
+    // Match the sky atlas's 4.2 scene-linear specular peak in daylight.
+    const ceiling = mix(day.mul(.48).add(.6),mix(1.42,4.2,day),gloss)
+    const span = ceiling.sub(knee)
     const peak = rgb.r.max(rgb.g).max(rgb.b).max(knee)
     const excess = peak.sub(knee)
     const limit = excess.mul(span).div(excess.add(span)).add(knee)
@@ -441,38 +481,43 @@ function finishNodes(stage, mode, plates, paintColor, lamps) {
     return moving ? light.add(lamps) : light
   })
   return {
+    positionNode: mode === 'trim' ? parkedSteering() : null,
     rollingSurface: moving ? alloy.add(tyre).add(disc).greaterThan(.5) : null,
     envNode: stage.skyIBL.environment.mul(skyGain),
-    colorNode: color, metalnessNode: metal, roughnessNode: rough.max(aa),
+    colorNode: color, metalnessNode: metal.saturate(), roughnessNode: rough.max(aa).saturate(),
     clearcoatNode: coat, clearcoatRoughnessNode: clearRough.max(aa),
     normalNode: normal, clearcoatNormalNode: top, aoNode: visibility,
     retroreflectivityNode: panels || racks ? null : plate.mul(stage.optics.night).mul(.42),
-    emissiveNode: fill.add(chalk).add(silver), finishLight: bounded,
+    emissiveNode: fill.add(chalk).add(silver).add(transmitted), finishLight: bounded,
   }
 }
 
 // Four footprints and a broad displaced occlusion lobe in one instanced
 // draw. The footprint dimensions are in metres, independent of body length.
-export function fleetContact(stage) {
+export function fleetContact(stage, model) {
   // Darken the ground normally, but only attenuate its signed wet return.
   // Adding the pad opacity to alpha would cut the film off under the car.
   const m = new T.MeshBasicNodeMaterial({ color: 0x050609, transparent: true, depthWrite: false,
     blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor,
     blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
-  const dims = attribute('footprint', 'vec4')
+  if (model) m.userData.footprint = new T.Vector4(model.width, model.length,
+    Math.abs(model.wheels[0].right), model.wheelbase / 2)
+  const dims = model ? materialReference('userData.footprint', 'vec4') : attribute('footprint', 'vec4')
   const pose = attribute('fleetPose', 'vec3')
-  const p = positionGeometry.xz.mul(dims.xy).mul(vec2(1.454,1.244))
+  // Traffic uses a full-sized XY plane pitched -90 degrees around X.
+  const size = dims.xy.mul(vec2(1.454,1.244))
+  const p = model ? vec2(positionGeometry.x,positionGeometry.y.negate()) : positionGeometry.xz.mul(size)
   const sun = stage.optics.sunDir.xz
-  const side = vec2(pose.x, pose.y.negate())
-  const along = vec2(pose.y, pose.x)
-  const offset = vec2(dot(side,sun),dot(along,sun)).mul(.095)
-  const wheel = p.abs().sub(dims.zw).div(vec2(.139,.19))
-  const patch = dot(wheel,wheel).mul(-.92).exp()
-  const q = p.add(offset).div(dims.xy.mul(vec2(.53,.493)))
+  const side = model ? modelWorldMatrix[0].xz : vec2(pose.x, pose.y.negate())
+  const along = model ? modelWorldMatrix[1].xz.negate() : vec2(pose.y, pose.x)
+  const offset = vec2(dot(side,sun),dot(along,sun)).mul(.062)
+  const wheel = p.abs().sub(dims.zw).div(vec2(.13,.176))
+  const patch = dot(wheel,wheel).mul(-.89).exp()
+  const q = p.add(offset).div(dims.xy.mul(vec2(.505,.472)))
   const shape = q.pow2().pow2()
   const belly = shape.x.add(shape.y).mul(-.78).exp()
-  const edge = smoothstep(.405,.498,positionGeometry.xz.abs()).oneMinus()
-  m.opacityNode = belly.mul(.73).add(patch.mul(.67)).min(.958).mul(edge.x).mul(edge.y)
+  const edge = smoothstep(.405,.498,p.div(size).abs()).oneMinus()
+  m.opacityNode = belly.mul(.87).add(patch.mul(.74)).min(.985).mul(edge.x).mul(edge.y)
   return m
 }

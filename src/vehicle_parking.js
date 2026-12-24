@@ -1,14 +1,14 @@
 import * as THREE from 'three'
-import { random } from './math.js'
+import { random, smooth } from './math.js'
 import { bakeFleet, fleetContact, fleetLOD, fleetMaterial } from './fleet-craft.js'
 
 const V = THREE.Vector3
 const M = THREE.Matrix4
 const Color = THREE.Color
 const palette = [
-  0xdedbd2, 0x214154, 0x31443f, 0xb9bdbb, 0xb7b4a9, 0xe7e6dd, 0x777e84, 0x384659,
-  0x84766c, 0x38414a, 0x692d29, 0xd9d3ca, 0x595c5e, 0x49555d, 0x9c3c2c, 0x293030,
-  0xcdc6b8, 0x84939a, 0x988b66, 0x536052, 0x274670, 0x54716b, 0x713945, 0x627889,
+  0xc3c8cc, 0x17406d, 0x1c493f, 0xadbac3, 0x932535, 0xe7e6dd, 0x777e84, 0x384659,
+  0x84766c, 0x313941, 0x682837, 0xebe9df, 0x595c5e, 0x49555d, 0x236159, 0x24282d,
+  0xcdc6b8, 0x84939a, 0xbcaa87, 0x536052, 0x274670, 0x54716b, 0x194f91, 0xa9442f,
 ]
 // Centre of the load, roof height, lateral and longitudinal rack scales.
 // The short commercial van already carries factory bars in the source model.
@@ -33,11 +33,12 @@ function geometry(vertices, normals, triangles, colors) {
 // Convert each original glTF into two stationary, indexed surfaces. The rigid
 // wheel skin was exported in bind position. Its local vertices already include
 // the four hub offsets, so parked instances require no skeleton or bone texture.
-function staticSurfaces(scene) {
+function staticSurfaces(scene, gpu) {
   const p = new V(), n = new V(), c = new Color()
   const transform = new M(), normals = new THREE.Matrix3()
   const make = () => ({ xyz: [], nrm: [], tri: [], rgb: [] })
   const paint = make(), trim = make()
+  const steering = []
   const native = new M().makeRotationY(-Math.PI / 2)
   scene.updateMatrixWorld(true)
   scene.traverse(m => {
@@ -52,6 +53,11 @@ function staticSurfaces(scene) {
       p.fromBufferAttribute(attr.position, i).applyMatrix4(transform).toArray(data.xyz, data.xyz.length)
       n.fromBufferAttribute(attr.normal, i).applyNormalMatrix(normals).toArray(data.nrm, data.nrm.length)
       if (data === trim) {
+        if (gpu) {
+          const bone = m.skeleton?.bones[attr.skinIndex.getX(i)]
+          // Front wheel bones sit at the origin of their steering link.
+          steering.push(bone?.parent.name.startsWith('Steer_') ? -bone.parent.position.z : 0)
+        }
         if (name === 'Brake') c.setHex(0x9a1016)
         else if (name === 'Headlamp') c.setHex(0xb9c6c2)
         else if (attr.color) c.fromBufferAttribute(attr.color, i)
@@ -61,7 +67,9 @@ function staticSurfaces(scene) {
     }
     for (let i = 0; i < index.count; i++) data.tri.push(base + index.getX(i))
   })
-  return [geometry(paint.xyz, paint.nrm, paint.tri), geometry(trim.xyz, trim.nrm, trim.tri, trim.rgb)]
+  const hardware = geometry(trim.xyz, trim.nrm, trim.tri, trim.rgb)
+  if (gpu) hardware.setAttribute('steerHub', new THREE.Float32BufferAttribute(steering, 1))
+  return [geometry(paint.xyz, paint.nrm, paint.tri), hardware]
 }
 
 // Distant bodies retain the original cars' roofline, width, wheel openings
@@ -226,14 +234,23 @@ export function parkedVehicles(prototypes, specs, ground, rows, { distance = 195
     const spec = specs[r.id]
     if (!spec || !Number.isFinite(r.x) || !Number.isFinite(r.y) || !Number.isFinite(r.z))
       throw new Error('Invalid parked vehicle row ' + JSON.stringify(r))
-    const rng = random(r.seed ?? (Math.imul(Math.round(r.x * 91), 2713) ^ Math.imul(Math.round(r.z * 77), 1721)))
+    // Survey seeds progress arithmetically along a row. Scramble before
+    // the first palette draw so the colours don't repeat every few bays.
+    const seed = r.seed ?? (Math.imul(Math.round(r.x * 91), 2713) ^ Math.imul(Math.round(r.z * 77), 1721))
+    const rng = random(Math.imul(seed ^ (seed >>> 16), 0x9e3779b1))
     const van = r.id === 'van'
     const tint = r.paint ?? (van && rng() < .72 ? 0xe2e1da : palette[Math.floor(rng() * palette.length)])
     let rack = r.rack
     if (rack === undefined) rack = rng() < (van ? .349 : r.id === 'estate' ? .284 : .127)
     if (rack === true) rack = van ? 'ladder' : rng() < .46 ? 'box' : 'bars'
+    // Keep the visual corners within 10 cm of the surveyed footprint.
+    // Move on the existing grade so contact, rack and shell stay together.
+    // On steep bays even a centimetre can put one tyre over a kerb.
+    const freedom = 1 - smooth(.035,.065,Math.hypot(r.pitch || 0,r.roll || 0))
+    const yaw = (r.yaw || 0) + (rng() - .5) * .052 * freedom
     const matrix = new M().compose(new V(r.x, r.y + .008, r.z),
-      q.setFromEuler(angles.set(r.pitch || 0, r.yaw || 0, r.roll || 0, 'YXZ')), one)
+      q.setFromEuler(angles.set(r.pitch || 0, yaw, r.roll || 0, 'YXZ')), one)
+    matrix.multiply(new M().makeTranslation(0,0,(rng() - .5) * .056 * freedom))
     const pad = matrix.clone().multiply(new M().makeTranslation(0,.016,0))
       .scale(new V(spec.width * 1.454, 1, spec.length * 1.244))
     const row = { x: r.x, z: r.z, matrix, pad, color: new Color(tint), trim: new Color().setScalar(.77 + rng() * .34) }
@@ -248,14 +265,14 @@ export function parkedVehicles(prototypes, specs, ground, rows, { distance = 195
       row.rack = accessories.get(rack)
       row.rack.count++
     }
-    if (gpu) row.pose = [Math.cos(r.yaw || 0), Math.sin(r.yaw || 0), rng()]
+    if (gpu) row.pose = [Math.cos(yaw), Math.sin(yaw), rng()]
     const key = cellKey(Math.floor(r.x / grid), Math.floor(r.z / grid))
     if (!bins.has(key)) bins.set(key, [])
     bins.get(key).push(row)
   }
   for (const [id, group] of typed) {
     const source = prototypes[id + '_lod']
-    const [panels, hardware] = staticSurfaces(source)
+    const [panels, hardware] = staticSurfaces(source, gpu)
     if (gpu) {
       const hub = source.getObjectByName('Wheel_RL').position
       const spec = { ...specs[id], radius: hub.y }
