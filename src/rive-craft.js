@@ -575,12 +575,13 @@ fn riveFittings(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, f: vec4f,
     slope = (grit.rg-.502)*.13 + vec2f(0.,.047*sin(radial)*visible);
     // Warm, sun-baked compound. The worn tread is a shade paler than the wall.
     base = vec3f(.0190,.0165,.0142)*(.82+visible*.105*cos(radial)+.17*grit.b)
-      + vec3f(.021,.017,.0125)*(.25*tread+.55*dust);
+      + vec3f(.0125,.0112,.0098)*(.25*tread+.55*dust);
     base *= 1.-.82*cut;
     ao = 1.-.75*cut;
-    // Matte rubber scatters the low sky behind the car into the open arch.
+    // Matte rubber scatters a little low sky into the open arch. Keep it
+    // neutral and well under the paint, or the tyre reads as a mud flap.
     let band = 1.-smoothstep(.35,.85,abs(n.z));
-    fill = vec3f(.050,.0435,.037)*(.10+.90*band*tread)*(.62+.55*grit.b)*(1.-.88*cut);
+    fill = vec3f(.0158,.0153,.0147)*(.10+.90*band*tread)*(.62+.55*grit.b)*(1.-.88*cut);
     rough = .88-.043*tread+(grit.a-.5)*.035;
     metal = 0.;
   } else if (id == 9 || id == 10) {

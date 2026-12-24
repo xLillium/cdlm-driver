@@ -160,6 +160,7 @@ function phase(mu,g){
 // The camera's film stock owns the visible rolloff, this only stops the
 // forward lobe from growing without limit. Slope is one at the knee.
 export const SKY_KNEE=.9,SKY_PEAK=4.2
+const HORIZON_HOLD=vec3(.7,.79,.87)
 function shoulder(rgb){
   const peak=rgb.r.max(rgb.g).max(rgb.b).max(.001)
   const excess=peak.sub(SKY_KNEE).max(0),room=SKY_PEAK-SKY_KNEE
@@ -201,7 +202,10 @@ export function physicalSky(atmosphere,d,read,columns,visibility,radiance,sunCol
   // Mie and ground return. Keep the low horizon joined to valley air.
   const vault=mix(vec3(.72,.87,1),vec3(.15,.4,.7),dusk)
   const sunset=mix(vec3(1),vec3(1.05,.94,.52),dusk.mul(forward).mul(upper.oneMinus()))
-  const clear=radiance.mul(mix(sunset,vault,upper))
+  // Hold the daylight horizon back by a third of a stop, most in red, so
+  // the lit cloud decks separate from pale blue air instead of white paper.
+  const horizon=sunset.mul(mix(HORIZON_HOLD,vec3(1),dusk))
+  const clear=radiance.mul(mix(horizon,vault,upper))
   const beam=smoothstep(-.052,.105,sun.y)
   const ice=local.a.mul(visibility).mul(.46).mul(smoothstep(-.089,.115,sun.y))
   const iceColor=mix(vec3(.95,1,1.08),vec3(1.21,.748,.382),dusk)

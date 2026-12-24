@@ -36,6 +36,32 @@ test('bridge hardware keeps the six material batches and a single silhouette dra
   }
 })
 
+test('hanger barrels stay under twice the rod and the clamps under a hand deep',async()=>{
+  const bytes=await readFile(new URL('../public/assets/landmark_bridge.glb',import.meta.url))
+  const length=bytes.readUInt32LE(12),gltf=JSON.parse(bytes.toString('utf8',20,20+length))
+  const span=359.961,deck=s=>2.6722*s/span-2.6387*(s/span)**2
+  // The first hangers of the central span, clear of the thicker end rods.
+  const stations=[3,4,5].map(j=>134.958+5.91+j*4.6)
+  let barrel=0,clamp=0,found=0
+  for(const primitive of gltf.meshes.flatMap(m=>m.primitives)){
+    const accessor=gltf.accessors[primitive.attributes.POSITION],view=gltf.bufferViews[accessor.bufferView]
+    assert.equal(accessor.componentType,5126)
+    const start=28+length+(view.byteOffset||0)+(accessor.byteOffset||0),stride=view.byteStride||12
+    for(let i=0;i<accessor.count;i++){
+      const at=start+i*stride,x=bytes.readFloatLE(at),y=bytes.readFloatLE(at+4),s=-bytes.readFloatLE(at+8)
+      const station=stations.find(v=>Math.abs(s-v)<.3)
+      if(station===undefined||x<4.1||x>5)continue
+      const height=y-deck(station),f=(station-134.958)/90.02,cable=1.829+12.365*(2*f-1)**2
+      const along=Math.abs(s-station),radius=Math.hypot(x-4.555,s-station)
+      if(height>1.34&&height<cable-.3){barrel=Math.max(barrel,radius);found++}
+      if(Math.abs(height-cable)<.02+.07&&Math.abs(x-4.555)>.3)clamp=Math.max(clamp,along)
+    }
+  }
+  assert.ok(found>100)
+  assert.ok(barrel>.0275&&barrel<.055,`barrel radius ${barrel}`)
+  assert.ok(clamp>.05&&clamp<.09,`clamp half-depth ${clamp}`)
+})
+
 function rain(net){
   const stage={scene:new T.Scene(),camera:new T.PerspectiveCamera(),focus:{y:46},optics:{rain:float(1)}}
   return new RainImpacts({stage,fall:float(0),fade:float(1),clearance:()=>float(1),mesh:{visible:true}},net)

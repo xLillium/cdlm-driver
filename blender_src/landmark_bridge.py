@@ -25,6 +25,9 @@ STEEL = 0x455362
 FLANGE = 0x566776
 GUSSET = 0x35404B
 CABLE = 0x343B44
+# Clamp castings weather paler than the strands they grip.
+CLAMP = 0x647A7C
+CLAMP_BED = 0x4D6063
 # Linear pigment of the weathered blue-green suspension paint.
 HANGER = (.247,.326,.321)
 FORGING = 0x526669
@@ -286,27 +289,28 @@ def suspension(S,i):
             S.beam((x,s,h-.905),(x,s,high+.124),dia,'paint',tone,sides=10)
             cx=side*(4.555+.123*max(0,1-min(s-a,b-s)/11))
             if S.low:
-                S.block(cx,s,high,.703,.204,.174,'paint',FORGING)
+                S.block(cx,s,high,.640,.128,.106,'paint',CLAMP)
                 continue
             # Forged split saddle across all four strands. A pitched bed
             # follows the local cable tangent, even on the steep end bays.
             grade=(cable_height(i,s+.5)-cable_height(i,s-.5))+deck(s+.5)-deck(s-.5)
             with S.local(cx,s,high):
-                S.block(0,0,.056,.714,.234,.098,'paint',FORGING,.023,0,grade)
-                S.block(0,0,-.061,.709,.226,.087,'paint',GUSSET,.018,0,grade)
+                S.block(0,0,.045,.640,.128,.054,'paint',CLAMP,.014,0,grade)
+                S.block(0,0,-.045,.636,.122,.050,'paint',CLAMP_BED,.012,0,grade)
                 for k in (-1,1):
-                    S.beam((k*.317,0,-.137),(k*.317,0,.147),.067,'iron',COLLAR,sides=6)
-            S.lathe(x,s,[(high-.245,.043),(high-.153,.094),(high-.081,.094)],
-                    'paint',FORGING,8)
-            S.lathe(x,s,[(high+.096,.084),(high+.181,.084)],'iron',COLLAR,6,soft=False)
-            # Adjustment barrel above the parapet with hex lock nuts and
-            # two exposed thread crests. Shorten it at the lowest saddles.
-            top=min(high-.254,h+1.79+.046*cos(s*3.1+side))
-            S.lathe(x,s,[(h+1.17,.109,.62),(h+1.343,.109),(h+1.39,.075),
-                         (top-.09,.075),(top-.054,.047,.71)],'paint',FORGING,8)
-            S.lathe(x,s,[(top-.126,.092),(top-.059,.092)],'iron',COLLAR,6,soft=False)
-            for z in (top-.038,top-.014):
-                S.lathe(x,s,[(z,.042),(z+.012,.042)],'iron',FORGING,6)
+                    S.beam((k*.292,0,-.088),(k*.292,0,.094),.036,'iron',COLLAR,sides=6)
+            S.lathe(x,s,[(high-.168,.035),(high-.116,.051),(high-.066,.051)],
+                    'paint',CLAMP,8)
+            S.lathe(x,s,[(high+.070,.046),(high+.112,.046)],'iron',COLLAR,6,soft=False)
+            # Forged adjustment barrel above the parapet, under twice the rod
+            # diameter, with hex lock nuts and two exposed thread crests.
+            r=dia*.5
+            top=min(high-.18,h+1.56+.023*cos(s*3.1+side))
+            S.lathe(x,s,[(h+1.17,r+.020,.62),(h+1.226,r+.020),(h+1.247,r+.013),
+                         (top-.058,r+.013),(top-.036,r+.004,.71)],'paint',FORGING,8)
+            S.lathe(x,s,[(top-.080,r+.019),(top-.042,r+.019)],'iron',COLLAR,6,soft=False)
+            for z in (top-.028,top-.012):
+                S.lathe(x,s,[(z,r+.004),(z+.008,r+.004)],'iron',FORGING,6)
             S.block(x,s,h-.512,.169,.145,.66,'paint',STEEL,.015)
             S.block(side*4.465,s,h-.886,.385,.263,.173,'paint',GUSSET)
 

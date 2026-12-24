@@ -62,11 +62,13 @@ function limit(rgb,ceiling){
 // Clear daylight, zero under cloud and at night, about half at golden hour.
 const openAir=({dusk,night,overcast})=>overcast.max(night).max(dusk.mul(.55)).clamp().oneMinus()
 
-// Film and the eye both adapt to open shade. Take part of the zenith dye out
-// of the light that dull asphalt, slate and stone receive. A polished lobe
-// still mirrors the true blue. Linear, so it applies to SH coefficients too.
+// Open shade is lit by blue sky, so it stays cooler than the sunlit stone
+// beside it. Only the vertical gradient, which singles out floors that face
+// the zenith, gives up part of its dye, or dull asphalt would turn navy.
+// Linear, so it applies to the SH coefficients one by one.
+export const SHADE_DYE=.1,ZENITH_DYE=.42
 function openShade(rgb,amount){
-  return mix(rgb,vec3(1.025,1,.965).mul(dot(rgb,vec3(.2126,.7152,.0722))),amount.mul(.4))
+  return mix(rgb,vec3(.98,1,1.03).mul(dot(rgb,vec3(.2126,.7152,.0722))),amount)
 }
 
 // Keep contrast in the narrow reflected lobe. The ungraded source still
@@ -81,7 +83,7 @@ function gloss(stage,rgb,d,roughness){
   const moon=rgb.sub(.066).mul(vec3(1.86,1.85,1.9)).add(vec3(.103,.111,.134))
   const cobalt=vec3(.012,.036,.105).mul(dusk).mul(smoothstep(.09,.48,d.y))
   const clear=mix(rgb.add(cobalt),moon.max(.008),night).min(mix(float(SPECULAR_PEAK),DIFFUSE_PEAK,night))
-  const broad=openShade(rgb,openAir(stage.optics).mul(smoothstep(.2,.6,roughness)))
+  const broad=openShade(rgb,openAir(stage.optics).mul(smoothstep(.2,.6,roughness)).mul(.25))
   return mix(broad,mix(clear,silver,overcast),weight)
 }
 
@@ -259,7 +261,8 @@ function project(stage,source,coefficients){
     Loop({start:lane,end:count,type:'uint',condition:'<',update:64},({i})=>{
       sum.addAssign(input.element(k.mul(count).add(i)))
     })
-    reduce([sum],v=>sh.element(k).assign(vec4(openShade(v.rgb,clear).mul(mix(4*Math.PI,4*Math.PI*OPEN_SHADE,clear)).div(v.a),0)))
+    const dye=clear.mul(k.equal(1).select(ZENITH_DYE,SHADE_DYE))
+    reduce([sum],v=>sh.element(k).assign(vec4(openShade(v.rgb,dye).mul(mix(4*Math.PI,4*Math.PI*OPEN_SHADE,clear)).div(v.a),0)))
   })().compute([9,1,1],[64,1,1]).setName('Sky SH integral')
   return [tiles,finish]
 }
