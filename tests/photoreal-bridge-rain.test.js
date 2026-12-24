@@ -4,7 +4,26 @@ import {readFile} from 'node:fs/promises'
 import * as T from 'three/webgpu'
 import {float} from 'three/tsl'
 import {RainImpacts} from '../src/vfx-craft.js'
-import {lineSegment} from '../src/math.js'
+import {beamSliceWeight} from '../src/shower.js'
+import {lineSegment,smooth} from '../src/math.js'
+
+test('overlapping headlamp beams stay faint by day and brighten through dusk',()=>{
+  // Full rain, no shelter, and both sets of 32 slices on axis. Additive
+  // weight also bounds the corresponding source-over opacity from above.
+  function cumulative(night,dusk){
+    let total=0
+    for(let i=0;i<32;i++){
+      const falloff=1-smooth(0,32,i+.5)
+      total+=2*beamSliceWeight(night,dusk)*falloff
+    }
+    return total
+  }
+  const day=cumulative(0,0),dusk=cumulative(0,1),night=cumulative(1,0)
+  assert.ok(day>=0&&day<=.01)
+  assert.ok(day<dusk&&dusk<night)
+  assert.ok(night>=.15&&night<=.20)
+  assert.equal(cumulative(1,1),night)
+})
 
 test('bridge hardware keeps the six material batches and a single silhouette draw',async()=>{
   for(const [suffix,draws,budget] of [['',6,260000],['_lod',1,30000]]){

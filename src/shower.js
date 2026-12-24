@@ -1,11 +1,18 @@
 import * as T from 'three/webgpu'
 import {Fn,varying,uniform,vec2,vec3,vec4,dot,cross,attribute,cameraPosition,cameraWorldMatrix,instanceIndex,
   uv,positionGeometry,mix,smoothstep,abs} from 'three/tsl'
-import {random} from './math.js'
+import {clamp,random} from './math.js'
 import {STREET_LAYER} from './survey.js'
 import {RainImpacts} from './vfx-craft.js'
 
-const capacity=28672
+const capacity=28672,beamSlices=32,beamStep=.29
+
+// Midpoints on a symmetric smoothstep integrate to half the slice count
+// per lamp. Bound the total even when both beams project onto one pixel.
+export function beamSliceWeight(night,dusk){
+  const darkness=clamp(night+(1-night)*.38*dusk,0,1)
+  return (.006+.174*darkness)/beamSlices
+}
 
 // Keep the centre far enough inside the cell for the whole wave train.
 // The two grids use different periods and impact times. Their normals
@@ -75,11 +82,11 @@ function showerMaterial(shower){
   const {night,rain,dusk}=stage.optics
   const wet=stage.wetStreet
   const gpu=stage.backend==='WebGPU'
-  // Keep the road mask intact in the HDR target. Colour uses ordinary
-  // coverage blending. A drop in front of paving never erases a puddle.
+  // Keep the road mask intact. Premultiply on WebGPU so the beam can
+  // add light with zero extinction in the same draw as ordinary rain.
   const mat=new T.MeshBasicNodeMaterial({name:'Loire · averse',transparent:true,
     depthWrite:false,side:T.DoubleSide,forceSinglePass:true,fog:false,
-    blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
+    blending:T.CustomBlending,blendSrc:gpu?T.OneFactor:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
     blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
   const seed=attribute('drop','vec4')
   const sheet=gpu?seed.x.mul(139).fract().lessThan(.29):null
@@ -101,8 +108,8 @@ function showerMaterial(shower){
   const right=axis.div(dot(axis,axis).max(.001).sqrt())
   // Reserve the first 32 pairs in the same transparent batch for a
   // stratified integral of forward scatter along the two dipped beams.
-  const haze=gpu?instanceIndex.lessThan(64):null
-  const alongBeam=instanceIndex.toFloat().mul(.5).floor().add(.5).mul(.29)
+  const haze=gpu?instanceIndex.lessThan(2*beamSlices):null
+  const alongBeam=instanceIndex.toFloat().mul(.5).floor().add(.5).mul(beamStep)
   const socket=instanceIndex.mod(2).equal(0).select(wet.lamps.w,wet.lamps.w.negate())
   const beamCentre=wet.lamps.xyz.add(wet.side.mul(socket)).sub(wet.back.mul(alongBeam))
     .sub(vec3(0,alongBeam.mul(.024),0))
@@ -143,9 +150,9 @@ function showerMaterial(shower){
       const gust=dot(centre.xz.sub(drift),vec2(.31,.17)).sin().mul(.23).add(1)
       const scatter=cone.mul(wet.gain.x).add(energy.mul(.22)).min(1)
       alpha=alpha.mul(sheet.select(.86,1.31)).mul(gust).mul(scatter.mul(.42).add(1))
-      const mist=rain.mul(wet.gain.x).mul(smoothstep(.1,.45,shower.clearance(beamCentre)))
-        .mul(smoothstep(.35,9.3,alongBeam).oneMinus()).mul(.094)
-      return haze.select(vec4(1.31,1.06,.78,mist),vec4(tint.min(1.42),alpha))
+      const mist=rain.mul(wet.gain.x.div(.56).clamp()).mul(smoothstep(.1,.45,shower.clearance(beamCentre)))
+        .mul(smoothstep(0,beamSlices*beamStep,alongBeam).oneMinus()).mul(shower.beamWeight)
+      return haze.select(vec4(.20,.176,.142,mist),vec4(tint.min(1.42),alpha))
     }
     return vec4(tint,alpha)
   })())
@@ -157,13 +164,16 @@ function showerMaterial(shower){
     if(!gpu)return vec4(shade.rgb,shade.a.mul(streak))
     const q=uv().sub(.5).mul(2)
     const glow=dot(q,q).oneMinus().max(0).pow(3)
-    return vec4(shade.rgb,shade.a.mul(varying(haze.select(1,0)).greaterThan(.5).select(glow,streak)))
+    const beam=varying(haze.select(1,0)).greaterThan(.5)
+    const coverage=shade.a.mul(beam.select(glow,streak))
+    return vec4(shade.rgb.mul(coverage),beam.select(0,coverage))
   })()
   return mat
 }
 
 export class Shower {
   fall=uniform(0)
+  beamWeight=uniform(0)
   drift=uniform(new T.Vector2())
   wind=uniform(new T.Vector2(2.46,-.97))
   velocity=uniform(new T.Vector3())
@@ -205,6 +215,7 @@ export class Shower {
     this.wind.value.set(vx,vz)
     this.shelter=0
     mesh.visible=stage.rain>=.012
+    this.beamWeight.value=beamSliceWeight(stage.hour,stage.dusk)
     this.impacts?.update(mesh.visible)
     if(!mesh.visible&&(stage.backend!=='WebGPU'||stage.wetness<=.0005))return
     const period=stage.backend==='WebGPU'?47*78:54

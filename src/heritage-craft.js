@@ -253,6 +253,15 @@ class HeritageLight extends T.PhysicalLightingModel {
   }
 }
 
+// Correct only the mineral substrate. Moss, algae and silt retain their
+// own pigment, including on the limewashed walls along the river.
+function limewash(base,tint,plaster){
+  if(!plaster)return base
+  const rgb=base.mul(tint)
+  const ivory=vec3(rgb.r.max(rgb.g.mul(1.036)),rgb.g,rgb.b.min(rgb.g.mul(.914)))
+  return mix(rgb,ivory,plaster)
+}
+
 function facade(stage,above,base,cavity,ashlar,wood,grit,returns,plaster,on){
   const {wetness}=stage.optics
   const {openness}=stage.skylight
@@ -307,7 +316,24 @@ function facade(stage,above,base,cavity,ashlar,wood,grit,returns,plaster,on){
   const cut=bend.mul(wood.oneMinus()).mul(smoothstep(14,47,distance).oneMinus())
   const flake=smoothstep(-.046,.058,fleck.add(grit.y.mul(.57)).sub(cavity.mul(.19)))
   const arris=cut.mul(flake.mul(.27).sub(.094).sub(cavity.mul(.19)))
-  let pigment=mix(dust,vec3(.127,.17,.052),moss.mul(.77)).mul(arris.add(1))
+  let lime
+  if(plaster){
+    // The render tile averages .788 green in linear light. Separate the
+    // broad ivory/chalk wash from fine sand so bright walls retain grain.
+    const wash=sampleIf(inQuad(plaster.mul(upright).greaterThan(0)),texture(age,rotate(.514,-.858).div(14.63))).g.sub(.788)
+    const chalk=wash.mul(2.16).add(salt.add(.022).mul(1.23)).clamp(-.195,.195)
+    const tooth=fleck.add(.022).mul(1.18).clamp(-.132,.132)
+    const chip=cut.mul(flake.mul(.21).sub(.125))
+    const runs=trickle.mul(overhang.mul(.138).add(shelter.mul(.058)))
+    const foot=damp.mul(wetness.mul(.066).add(.074))
+    // Keep sand and chalk changes mostly in value. A negative chalk
+    // excursion must not add blue to the shaded side of the limewash.
+    const tint=vec3(1.073,1.014,.89).add(vec3(.77,.74,.68).mul(chalk))
+      .add(tooth).add(chip).sub(vec3(.93,.95,1).mul(runs.add(foot)))
+    lime=mix(vec3(1),tint,plaster.mul(upright))
+  }
+  const substrate=limewash(dust,lime,plaster)
+  let pigment=mix(substrate,vec3(.127,.17,.052),moss.mul(.77)).mul(arris.add(1))
     .mul(shade.oneMinus()).mul(cavity.mul(ashlar.mul(-.26).sub(.28)).add(1)).mul(pits.oneMinus())
   const occlusion=toe.mul(.47).add(damp.mul(.14)).add(soffit.mul(.53)).add(cavity.mul(ashlar.mul(.12).add(.46)))
   // Soot carried by the drips is cooler than the stone. Salts dry out in
@@ -329,23 +355,7 @@ function facade(stage,above,base,cavity,ashlar,wood,grit,returns,plaster,on){
   pigment=mix(pigment,algae,film.mul(cavity.mul(.32).add(trickle.mul(.27)).add(.39)))
   const satin=damp.mul(-.175).sub(wetness.mul(cap).mul(.27)).add(moss.mul(.136))
     .sub(film.mul(.47)).add(silt.mul(.053)).sub(rain.mul(wetness).mul(.13))
-  const finish={pigment,ao:occlusion.oneMinus().max(.18),satin}
-  if(plaster){
-    // The render tile averages .788 green in linear light. Separate the
-    // broad ivory/chalk wash from fine sand so bright walls retain grain.
-    const wash=sampleIf(inQuad(plaster.mul(upright).greaterThan(0)),texture(age,rotate(.514,-.858).div(14.63))).g.sub(.788)
-    const chalk=wash.mul(2.16).add(salt.add(.022).mul(1.23)).clamp(-.195,.195)
-    const tooth=fleck.add(.022).mul(1.18).clamp(-.132,.132)
-    const chip=cut.mul(flake.mul(.21).sub(.125))
-    const runs=trickle.mul(overhang.mul(.138).add(shelter.mul(.058)))
-    const foot=damp.mul(wetness.mul(.066).add(.074))
-    // Keep sand and chalk changes mostly in value. A negative chalk
-    // excursion must not add blue to the shaded side of the limewash.
-    const tint=vec3(1.073,1.014,.89).add(vec3(.77,.74,.68).mul(chalk))
-      .add(tooth).add(chip).sub(vec3(.93,.95,1).mul(runs.add(foot)))
-    finish.lime=mix(vec3(1),tint,plaster.mul(upright))
-  }
-  return finish
+  return {pigment,ao:occlusion.oneMinus().max(.18),satin,lime}
 }
 
 function slates(stage,base,cavity,rough,clay,st,on){
@@ -632,19 +642,12 @@ function panels(stage,m,maps,response,deck,loggia,returns){
     const cement=mix(base,vec3(.479,.462,.421),baseCourse.mul(.57).add(concrete.mul(.27)))
     const finishTone=mix(render,cement,structural).mul(falloff.oneMinus())
     const grit=sand.a.sub(.5).mul(structural.mul(.29).add(.08))
-    pigment=mix(pigment,finishTone.mul(grit.add(1)),housing)
+    pigment=mix(pigment,limewash(finishTone,stone.lime,plaster).mul(grit.add(1)),housing)
     ao=mix(ao,falloff.mul(-.87).add(1),housing)
     rough=mix(rough,orm.g.mul(.34).add(.584).sub(damp.mul(.24)).sub(grit.mul(.61)),housing)
     slope=slope.mul(housing.mul(.29).add(1))
   }
-  // The loggia pass replaces the wall colour. Carry the wash across its
-  // render panels, leaving the concrete slab, painted plinth and trim alone.
-  if(plaster){
-    pigment=pigment.mul(stone.lime)
-    const ivory=vec3(pigment.r.max(pigment.g.mul(1.036)),pigment.g,pigment.b.min(pigment.g.mul(.914)))
-    pigment=mix(pigment,ivory,plaster)
-    micro=micro.mul(plaster.mul(.34).add(1))
-  }
+  if(plaster)micro=micro.mul(plaster.mul(.34).add(1))
   if(loggia||kinds.includes('Ardoise')||kinds.includes('Tuile'))satinLimit(m,roof.max(housing))
   if(kinds.includes('Tuffeau'))stoneLight(m,lanternLight(stage).mul(is('Tuffeau')),cavity)
   const shoulder=smoothstep(.02,.18,orm.r).oneMinus().mul(ashlar)
