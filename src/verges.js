@@ -1,4 +1,4 @@
-import {Grid,lineSegment,project,smooth} from './math.js'
+import {Grid,lineSegment,project,random,smooth} from './math.js'
 import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
 
 const {min,max,ceil,floor,hypot}=Math
@@ -151,6 +151,25 @@ export function lawnSurvey(net,edges,bake=true){
   return lawn
 }
 
+// Short oblique washouts push limestone onto asphalt and, on the other
+// side of a gravel path, soil into gravel. Retain the surveyed lip beneath
+// them so a bite never moves grass roots into the traffic lane.
+export function shoulderWear(edges){
+  const worn=[]
+  for(const {road,soil,walk,x,z,u,v,len,grade,y,sign} of edges){
+    if(walk||!(road||soil)||len<.34)continue
+    const rand=random(Math.imul(Math.round(x*100),73856093)^Math.imul(Math.round(z*100),19349663))
+    const spacing=road&&soil?5.8:3.1
+    for(let s=.07+rand()*spacing;s<len-.27;s+=spacing*(.72+rand())){
+      const span=min(len-s,.24+rand()**2*.91),bite=.094+rand()*.157
+      const dx=u*span+v*sign*bite,dz=v*span-u*sign*bite,length=hypot(dx,dz)
+      worn.push({road,x:x+u*s,z:z+v*s,y:y+s*grade,u:dx/length,v:dz/length,
+        len:length,grade:grade*span/length})
+    }
+  }
+  return worn
+}
+
 // CSR lists are shared by the asphalt, loose mineral and grass passes.
 // Pad by the entire blend width. The vertical test separates stacked ways.
 function marginField(net,edges){
@@ -185,5 +204,5 @@ function marginField(net,edges){
 export function vergeSurvey(net){
   const edges=margins(net)
   lawnSurvey(net,edges)
-  return {edges,field:marginField(net,edges)}
+  return {edges,field:marginField(net,edges.concat(shoulderWear(edges)))}
 }
