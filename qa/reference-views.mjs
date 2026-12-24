@@ -1,7 +1,7 @@
 import {inspect,validateDistDir} from './session.mjs'
 import {collectFrameTimes} from './frame-times.mjs'
 import {execFileSync} from 'node:child_process'
-import {existsSync,readFileSync,realpathSync,statSync,unlinkSync,writeFileSync} from 'node:fs'
+import {existsSync,lstatSync,readFileSync,readlinkSync,realpathSync,statSync,unlinkSync,writeFileSync} from 'node:fs'
 import {basename,dirname,join,resolve,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {PNG} from 'pngjs'
@@ -183,6 +183,7 @@ export function parseReferenceArgs(argv,env=process.env){
   }
   const presetNames=[]
   const cameras=[]
+  const cameraFiles=[]
   let frameStates=null
   let withFrames=false
   const extra={}
@@ -255,10 +256,13 @@ export function parseReferenceArgs(argv,env=process.env){
     }else if(arg.startsWith('--camera=')){
       cameras.push(parseCameraFlag(arg.slice('--camera='.length)))
     }else if(arg==='--cameras'){
-      cameras.push(...loadCamerasFile(takeValue(i,'--cameras')));i++
+      const file=takeValue(i,'--cameras');i++
+      cameraFiles.push(resolve(file))
+      cameras.push(...loadCamerasFile(file))
     }else if(arg.startsWith('--cameras=')){
       const file=arg.slice('--cameras='.length)
       assert.ok(file,'Missing value for --cameras')
+      cameraFiles.push(resolve(file))
       cameras.push(...loadCamerasFile(file))
     }else if(arg==='--hero'){
       const next=argv[i+1]
@@ -310,6 +314,9 @@ export function parseReferenceArgs(argv,env=process.env){
   if(cameras.length){
     extra.presetNames=resolvedPresets
     extra.cameras=cameras
+  }
+  if(cameraFiles.length){
+    extra.cameraFiles=cameraFiles
   }
   return {mode:'capture',names:resolvedViews,frameStates:resolvedFrames,...extra}
 }
@@ -475,11 +482,21 @@ q_str = f"q={final_q}" if final_q is not None else "lossless"
 print(f"Wrote {out_path} ({final_size[0]}x{final_size[1]}, {len(loaded)} tiles, {cols}x{rows}, {len(data)/1024:.1f} KB, {fmt} {q_str})")
 `
 
-export function normalizeComparePath(p,platform=process.platform){
+export function normalizeComparePath(p,platform=process.platform,depth=0){
   const abs=resolve(p)
   const parts=[]
   let cur=abs
   while(!existsSync(cur)){
+    if(depth<40){
+      try{
+        const lst=lstatSync(cur)
+        if(lst.isSymbolicLink()){
+          const target=resolve(dirname(cur),readlinkSync(cur))
+          const resolvedTarget=parts.length?join(target,...parts):target
+          return normalizeComparePath(resolvedTarget,platform,depth+1)
+        }
+      }catch{}
+    }
     const parent=dirname(cur)
     if(parent===cur)break
     parts.unshift(basename(cur))
@@ -501,6 +518,47 @@ function linkNormalizedPath(targetPath,platform){
   const parentNorm=normalizeComparePath(dirname(absTarget),platform)
   const leaf=platform==='win32'?basename(absTarget).toLowerCase():basename(absTarget)
   return join(parentNorm,leaf)
+}
+
+function pathKeys(targetPath,platform){
+  return [...new Set([
+    normalizeComparePath(targetPath,platform),
+    linkNormalizedPath(targetPath,platform),
+  ])]
+}
+
+function assertPathCanBeDirectory(dirPath,label){
+  if(existsSync(dirPath)){
+    assert.ok(statSync(dirPath).isDirectory(),`${label} (${dirPath}) must be a directory, not an existing file`)
+    return
+  }
+  let cur=dirname(dirPath)
+  while(true){
+    if(existsSync(cur)){
+      assert.ok(statSync(cur).isDirectory(),`${label} (${dirPath}) cannot be created under existing file (${cur})`)
+      return
+    }
+    const parent=dirname(cur)
+    if(parent===cur)return
+    cur=parent
+  }
+}
+
+function assertPathCanBeFile(filePath,label){
+  if(existsSync(filePath)){
+    assert.ok(!statSync(filePath).isDirectory(),`${label} (${filePath}) cannot be an existing directory`)
+    return
+  }
+  let cur=dirname(filePath)
+  while(true){
+    if(existsSync(cur)){
+      assert.ok(statSync(cur).isDirectory(),`${label} (${filePath}) cannot be created under existing file (${cur})`)
+      return
+    }
+    const parent=dirname(cur)
+    if(parent===cur)return
+    cur=parent
+  }
 }
 
 const EVIDENCE_PY=`
@@ -577,7 +635,7 @@ print(json.dumps({"heroes": heroes_out, "crops": crops_out}))
 export function validateCapturePaths({
   names,out,baseline=null,sheet=null,framesOut=null,
   hero=null,crops=null,cropSize=DEFAULT_CROP_SIZE,
-  cameras=[],width=MIN_NATIVE_HERO_WIDTH,height=MIN_NATIVE_HERO_HEIGHT,
+  cameras=[],cameraFiles=[],width=MIN_NATIVE_HERO_WIDTH,height=MIN_NATIVE_HERO_HEIGHT,
   platform=process.platform
 }){
   assert.ok(typeof out==='string'&&out.trim(),'Expected a non-empty output directory path')
@@ -592,46 +650,16 @@ export function validateCapturePaths({
     assert.ok(width>=MIN_NATIVE_HERO_WIDTH&&height>=MIN_NATIVE_HERO_HEIGHT,
       `${heroDir?'--hero':'--crops'} requires native >=${MIN_NATIVE_HERO_WIDTH}x${MIN_NATIVE_HERO_HEIGHT} capture (got ${width}x${height}); pass --size 1920x1080`)
   }
-  if(heroDir&&existsSync(heroDir)&&!statSync(heroDir).isDirectory()){
-    assert.fail(`Hero output path (${heroDir}) must be a directory, not an existing file`)
-  }
-  if(cropsDir&&existsSync(cropsDir)&&!statSync(cropsDir).isDirectory()){
-    assert.fail(`Crops output path (${cropsDir}) must be a directory, not an existing file`)
-  }
 
-  const outNorm=normalizeComparePath(outDir,platform)
-  const framesDirNorm=framesDir?normalizeComparePath(framesDir,platform):null
-  const heroDirNorm=heroDir?normalizeComparePath(heroDir,platform):null
-  const cropsDirNorm=cropsDir?normalizeComparePath(cropsDir,platform):null
-
-  if(sheetPath){
-    const sheetNorm=normalizeComparePath(sheetPath,platform)
-    const sheetLinkNorm=linkNormalizedPath(sheetPath,platform)
-    assert.ok(
-      sheetNorm!==outNorm&&sheetLinkNorm!==outNorm,
-      `Contact sheet path (${sheetPath}) cannot be the output directory (${outDir})`
-    )
-    if(framesDirNorm){
-      assert.ok(
-        sheetNorm!==framesDirNorm&&sheetLinkNorm!==framesDirNorm,
-        `Contact sheet path (${sheetPath}) cannot be the frame timing directory (${framesDir})`
-      )
-    }
-    if(heroDirNorm){
-      assert.ok(
-        sheetNorm!==heroDirNorm&&sheetLinkNorm!==heroDirNorm,
-        `Contact sheet path (${sheetPath}) cannot be the hero output directory (${heroDir})`
-      )
-    }
-    if(cropsDirNorm){
-      assert.ok(
-        sheetNorm!==cropsDirNorm&&sheetLinkNorm!==cropsDirNorm,
-        `Contact sheet path (${sheetPath}) cannot be the crops output directory (${cropsDir})`
-      )
-    }
-    if(existsSync(sheetPath)&&statSync(sheetPath).isDirectory()){
-      assert.fail(`Contact sheet path (${sheetPath}) cannot be an existing directory`)
-    }
+  const requiredDirs=[
+    {path:outDir,label:'Output directory'},
+  ]
+  if(framesDir)requiredDirs.push({path:framesDir,label:'Frame timing directory'})
+  if(heroDir)requiredDirs.push({path:heroDir,label:'Hero output directory'})
+  if(cropsDir)requiredDirs.push({path:cropsDir,label:'Crops output directory'})
+  if(sheetPath)requiredDirs.push({path:dirname(sheetPath),label:'Contact sheet directory'})
+  for(const dir of requiredDirs){
+    dir.keys=pathKeys(dir.path,platform)
   }
 
   const cameraByName=new Map(cameras.map(c=>[c.name,c]))
@@ -666,51 +694,109 @@ export function validateCapturePaths({
       cropPlans.push({name,crops:planned})
     }
   }
-
-  const seenDestinations=new Map()
   for(const target of outputTargets){
-    const keys=new Set([
-      normalizeComparePath(target.path,platform),
-      linkNormalizedPath(target.path,platform),
-    ])
-    for(const key of keys){
-      const prev=seenDestinations.get(key)
-      assert.ok(!prev,`${target.label} (${target.path}) collides with ${prev?.label} (${prev?.path}); pass distinct output paths`)
+    target.keys=pathKeys(target.path,platform)
+  }
+
+  // Reject any collision where a planned output file equals or is an ancestor of a required output directory.
+  for(const target of outputTargets){
+    for(const dir of requiredDirs){
+      for(const tk of target.keys){
+        for(const dk of dir.keys){
+          if(tk===dk){
+            if(target.label==='Contact sheet path'&&dir.label!=='Contact sheet directory'){
+              assert.fail(`${target.label} (${target.path}) cannot be the ${dir.label.toLowerCase()} (${dir.path})`)
+            }
+            assert.fail(`${dir.label} (${dir.path}) collides with ${target.label} (${target.path}); pass distinct output paths`)
+          }
+          if(isSameOrInside(dk,tk)){
+            assert.fail(`${dir.label} (${dir.path}) cannot be placed inside ${target.label} (${target.path}); pass distinct output paths`)
+          }
+        }
+      }
     }
-    for(const key of keys)seenDestinations.set(key,target)
+  }
+
+  // Reject any collision or ancestor/descendant overlap between planned output files.
+  for(let i=0;i<outputTargets.length;i++){
+    const prev=outputTargets[i]
+    for(let j=i+1;j<outputTargets.length;j++){
+      const target=outputTargets[j]
+      for(const ka of prev.keys){
+        for(const kb of target.keys){
+          if(ka===kb||isSameOrInside(ka,kb)||isSameOrInside(kb,ka)){
+            assert.fail(`${target.label} (${target.path}) collides with ${prev.label} (${prev.path}); pass distinct output paths`)
+          }
+        }
+      }
+    }
+  }
+
+  // Reject filesystem type conflicts for required directories and planned output files.
+  for(const dir of requiredDirs){
+    assertPathCanBeDirectory(dir.path,dir.label)
+  }
+  for(const target of outputTargets){
+    assertPathCanBeFile(target.path,target.label)
+  }
+
+  const checkInputFileAgainstOutputs=(inputPath,inputLabel)=>{
+    const absInput=resolve(inputPath)
+    const inKeys=pathKeys(absInput,platform)
+    for(const target of outputTargets){
+      for(const ik of inKeys){
+        for(const ok of target.keys){
+          if(ik===ok||isSameOrInside(ok,ik)||isSameOrInside(ik,ok)){
+            assert.fail(`${target.label} (${target.path}) collides with ${inputLabel} (${absInput}); pass a separate output path`)
+          }
+        }
+      }
+    }
+    for(const dir of requiredDirs){
+      for(const ik of inKeys){
+        for(const dk of dir.keys){
+          if(isSameOrInside(dk,ik)){
+            assert.fail(`${dir.label} (${dir.path}) collides with ${inputLabel} (${absInput}); pass a separate output path`)
+          }
+        }
+      }
+    }
+  }
+
+  for(const camFile of cameraFiles){
+    checkInputFileAgainstOutputs(camFile,'cameras input file')
   }
 
   if(!baselineDir)return {outDir,baselineDir:null,sheetPath,heroDir,cropsDir,heroPaths,cropPlans}
 
-  const baseNorm=normalizeComparePath(baselineDir,platform)
-  assert.ok(!isSameOrInside(outNorm,baseNorm),
-    `Output directory (${outDir}) overlaps baseline directory (${baselineDir}); pass a separate --out directory`)
-  if(heroDirNorm){
-    assert.ok(!isSameOrInside(heroDirNorm,baseNorm),
-      `Hero output directory (${heroDir}) overlaps baseline directory (${baselineDir}); pass a separate --hero directory`)
+  const baseKeys=pathKeys(baselineDir,platform)
+  const checkDirNotInBaseline=(dirPath,label,hint)=>{
+    for(const dk of pathKeys(dirPath,platform)){
+      for(const bk of baseKeys){
+        assert.ok(!isSameOrInside(dk,bk),
+          `${label} (${dirPath}) overlaps baseline directory (${baselineDir}); ${hint}`)
+      }
+    }
   }
-  if(cropsDirNorm){
-    assert.ok(!isSameOrInside(cropsDirNorm,baseNorm),
-      `Crops output directory (${cropsDir}) overlaps baseline directory (${baselineDir}); pass a separate --crops directory`)
-  }
-
-  const checkNotInBaseline=(targetPath,label)=>{
-    const norm=normalizeComparePath(targetPath,platform)
-    assert.ok(!isSameOrInside(norm,baseNorm),
-      `${label} (${targetPath}) overlaps baseline directory (${baselineDir}); pass a separate path`)
-    const linkNorm=linkNormalizedPath(targetPath,platform)
-    assert.ok(!isSameOrInside(linkNorm,baseNorm),
-      `${label} (${targetPath}) overlaps baseline directory (${baselineDir}); pass a separate path`)
-  }
+  checkDirNotInBaseline(outDir,'Output directory','pass a separate --out directory')
+  if(framesDir)checkDirNotInBaseline(framesDir,'Frame timing directory','pass a separate directory')
+  if(heroDir)checkDirNotInBaseline(heroDir,'Hero output directory','pass a separate --hero directory')
+  if(cropsDir)checkDirNotInBaseline(cropsDir,'Crops output directory','pass a separate --crops directory')
 
   for(const target of outputTargets){
-    checkNotInBaseline(target.path,target.label)
+    for(const tk of target.keys){
+      for(const bk of baseKeys){
+        assert.ok(!isSameOrInside(tk,bk)&&!isSameOrInside(bk,tk),
+          `${target.label} (${target.path}) overlaps baseline directory (${baselineDir}); pass a separate path`)
+      }
+    }
   }
 
   assert.ok(existsSync(baselineDir)&&statSync(baselineDir).isDirectory(),`Baseline directory not found: ${baselineDir}`)
   for(const name of names){
     const basePng=join(baselineDir,name+'.png')
     assert.ok(existsSync(basePng)&&statSync(basePng).isFile(),`Baseline capture missing: ${basePng}`)
+    checkInputFileAgainstOutputs(basePng,`baseline capture ${name}.png`)
   }
   return {outDir,baselineDir,sheetPath,heroDir,cropsDir,heroPaths,cropPlans}
 }
@@ -777,6 +863,52 @@ export function buildContactSheet(tiles,outPath,{
   return {path:outPath,bytes,tiles:tiles.length,summary}
 }
 
+export async function captureCustomCameraInPage({
+  eye,target,fov,frames,game,raf,createCanvas
+}){
+  const g=game??window.langeais
+  const {stage}=g
+  const {canvas,camera}=stage
+  g.hold=true
+  stage.time=0
+  stage.wind.speed.value=0
+  stage.optics.atmosphere.progress=-1
+  stage.coach.last=-Infinity
+  const prevPos=camera.position.clone()
+  const prevQuat=camera.quaternion.clone()
+  const prevFov=camera.fov
+  const Vec=camera.position.constructor
+  const eyeVec=new Vec(eye[0],eye[1],eye[2])
+  const nextFrame=raf??(cb=>requestAnimationFrame(cb))
+  const makeCanvas=createCanvas??(()=>document.createElement('canvas'))
+  try{
+    camera.position.copy(eyeVec)
+    camera.lookAt(target[0],target[1],target[2])
+    if(fov!=null){
+      camera.fov=fov
+      camera.updateProjectionMatrix()
+    }
+    camera.updateMatrixWorld(true)
+    stage.update(0,eyeVec,g.weather,true,true)
+    stage.optics.taa?.reset()
+    const fb=makeCanvas()
+    fb.width=canvas.width;fb.height=canvas.height
+    const ctx=fb.getContext('2d')
+    for(let j=0;j<frames;j++){
+      await new Promise(resolve=>nextFrame(resolve))
+      stage.draw()
+    }
+    ctx.drawImage(canvas,0,0)
+    return fb.toDataURL('image/png').split(',')[1]
+  }finally{
+    camera.position.copy(prevPos)
+    camera.quaternion.copy(prevQuat)
+    camera.fov=prevFov
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld(true)
+  }
+}
+
 export async function collectCombinedFrames(page,frameStates,{
   savedWind,width,height,out,browserVersion='',env=process.env,log
 }){
@@ -834,7 +966,7 @@ async function main(){
     if(process.env.QA_MAX_DELTA)assert.ok(data.peak<=Number(process.env.QA_MAX_DELTA))
   }else{
     const {
-      names,presetNames,cameras=[],frameStates,dist,out:optOut,width:optW,height:optH,
+      names,presetNames,cameras=[],cameraFiles=[],frameStates,dist,out:optOut,width:optW,height:optH,
       params:optParams,baseline,sheet,sheetCols,sheetWidth,sheetMaxKb,stats,
       hero,crops,cropSize=DEFAULT_CROP_SIZE,cropLossless=false
     }=parsed
@@ -847,7 +979,7 @@ async function main(){
     const framesOut=frameStates?(process.env.QA_FRAMES_OUT||targetOut):null
     const {outDir,baselineDir,sheetPath,heroPaths,cropPlans}=prepareCaptureOutput({
       names,out:targetOut,baseline,sheet,framesOut,
-      hero,crops,cropSize,cameras,width:effW,height:effH
+      hero,crops,cropSize,cameras,cameraFiles,width:effW,height:effH
     })
     const inspectOptions={out:outDir}
     if(dist)inspectOptions.dist=dist
@@ -906,42 +1038,7 @@ async function main(){
           await shot(cam.shot)
           activeShot=cam.shot
         }
-        const result=await page.evaluate(async({eye,target,fov,frames})=>{
-          const g=window.langeais,{stage}=g,{canvas,camera}=stage
-          g.hold=true
-          stage.time=0
-          stage.wind.speed.value=0
-          stage.optics.atmosphere.progress=-1
-          stage.coach.last=-Infinity
-          const prevFov=camera.fov
-          const Vec=camera.position.constructor
-          const eyeVec=new Vec(eye[0],eye[1],eye[2])
-          try{
-            stage.update(0,eyeVec,g.weather,true,true)
-            camera.position.copy(eyeVec)
-            camera.lookAt(target[0],target[1],target[2])
-            if(fov!=null){
-              camera.fov=fov
-              camera.updateProjectionMatrix()
-            }
-            camera.updateMatrixWorld(true)
-            stage.optics.taa?.reset()
-            const fb=document.createElement('canvas')
-            fb.width=canvas.width;fb.height=canvas.height
-            const ctx=fb.getContext('2d')
-            for(let j=0;j<frames;j++){
-              await new Promise(resolve=>requestAnimationFrame(resolve))
-              stage.draw()
-            }
-            ctx.drawImage(canvas,0,0)
-            return fb.toDataURL('image/png').split(',')[1]
-          }finally{
-            if(fov!=null&&camera.fov!==prevFov){
-              camera.fov=prevFov
-              camera.updateProjectionMatrix()
-            }
-          }
-        },cam)
+        const result=await page.evaluate(captureCustomCameraInPage,cam)
         recordCapture(cam.name,result)
       }
       console.log('Recorded',names.length)
