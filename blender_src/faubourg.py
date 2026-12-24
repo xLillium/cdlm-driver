@@ -127,6 +127,432 @@ class Rue(Scene):
             t=i*pi/2+pi/4;dx=cos(t)*r;dy=sin(t)*r
             self.beam((x+dx*.69,y+dy*.69,z-h*.43),(x+dx*1.01,y+dy*1.01,z+h*.27),.017,'iron',FER)
 
+# Half widths, front and back depths and forward set of a dressmaker's form,
+# in metres above the display floor.
+HOMME=[(.62,.196,.146,.150,0),(.80,.194,.142,.148,0),(.97,.190,.136,.142,0),(1.06,.184,.130,.136,0),
+       (1.20,.170,.118,.122,0),(1.33,.186,.129,.126,0),(1.45,.200,.131,.127,.002),(1.53,.203,.114,.116,.006),
+       (1.575,.190,.094,.102,.010),(1.615,.142,.077,.087,.013),(1.645,.092,.067,.075,.015),(1.665,.070,.062,.068,.015)]
+FEMME=[(.62,.196,.158,.160,0),(.80,.190,.150,.156,0),(.97,.181,.136,.146,0),(1.06,.170,.122,.135,0),
+       (1.20,.127,.094,.098,0),(1.30,.146,.114,.103,0),(1.39,.163,.139,.107,.001),(1.47,.168,.118,.104,.004),
+       (1.545,.168,.088,.093,.008),(1.585,.142,.072,.082,.011),(1.62,.088,.060,.067,.013),(1.645,.062,.054,.059,.013)]
+
+
+class Etalage:
+    """Dressed shop window: linen forms, tailored clothes, folded stock and a rail."""
+    SAISON={True:[('veste',0x34466b,0xe4dfd2,0x6e343b),('manteau',0xa58d6c,0x6a2830,None),
+                  ('maille',0x3e6350,0xd8c9a8,0x6e343b),('veste',0x7b6852,0xb9c8d6,0x33543f),
+                  ('manteau',0x3f4552,0xd2c6af,None)],
+            False:[('robe',0x86303b,0xd9c7a2,None),('tailleur',0xd8cdb9,0x3d4d69,None),
+                   ('manteau',0x8297a8,0xe2d9c8,None),('robe',0x3d5e50,0xb98e56,None),
+                   ('tailleur',0x945f48,0xd6c8ae,None),('maille',0xc9a79c,0x6d6f78,0x86303b)]}
+    LAINES=[0x34466b,0xa58d6c,0x6e343b,0xd9cfbd,0x4a4c53,0x44614f,0x8297a8,0x945f48,0x7b6852]
+
+    def __init__(self,S,w,d,h,key,homme):
+        self.S,self.w,self.d,self.h,self.homme=S,w,d,h,homme
+        self.R=random.Random(key)
+        self.fold=lambda t,z:0.
+
+    # --- geometry ------------------------------------------------------
+    def loft(self,rings,mat,col,shade=None,ends=(True,True)):
+        """Closed cloth or turned skin through equal rings, smooth along its length."""
+        n=len(rings[0]);base=tint(col)
+        verts=[p for r in rings for p in r]
+        cols=[mod(base,shade(i,j)if shade else 1.)for i in range(len(rings))for j in range(n)]
+        faces=[(i*n+j,i*n+(j+1)%n,(i+1)*n+(j+1)%n,(i+1)*n+j)for i in range(len(rings)-1)for j in range(n)]
+        smooth=range(len(faces))
+        if ends[0]:faces.append(tuple(range(n))[::-1])
+        if ends[1]:faces.append(tuple(range(len(verts)-n,len(verts))))
+        self.S.put(verts,faces,mat,cols,smooth=smooth)
+
+    def oval(self,x,y,z,a,b,n=12,p=2.,phase=0.):
+        return [(x+a*self.power(cos(t),p),y+b*self.power(sin(t),p),z)for t in span(phase,tau+phase,n,False)]
+
+    @staticmethod
+    def power(v,p):return math.copysign(abs(v)**(2/p),v)
+
+    def girth(self,z):
+        rows=self.table
+        z=min(max(z,rows[0][0]),rows[-1][0])
+        k=next(i for i in range(len(rows)-1)if z<=rows[i+1][0])
+        q=[rows[min(max(k+j,0),len(rows)-1)]for j in (-1,0,1,2)]
+        s=(z-q[1][0])/(q[2][0]-q[1][0]);out=[]
+        for c in range(1,5):
+            step=q[2][0]-q[1][0]
+            m=[(q[j+1][c]-q[j-1][c])/(q[j+1][0]-q[j-1][0])*step if q[j+1][0]>q[j-1][0] else 0 for j in (1,2)]
+            out.append((2*s**3-3*s*s+1)*q[1][c]+(s**3-2*s*s+s)*m[0]+(3*s*s-2*s**3)*q[2][c]+(s**3-s*s)*m[1])
+        return out
+
+    def skin(self,t,z,lift=0.):
+        a,front,back,set_=self.girth(z)
+        s=sin(t);lift+=self.ease+self.fold(t,z)
+        b=front if s<0 else back
+        return ((a+lift)*self.power(cos(t),2.25),set_+(b+lift)*self.power(s,2.25),z)
+
+    def on(self,x,z,lift=0.):
+        """Point of the garment's front above a tailor's mark."""
+        a=self.girth(z)[0]+self.ease+lift
+        for _ in range(3):
+            c=max(-1.,min(1.,x/a))
+            t=-math.acos(self.power(c,2/2.25*2)if c else 0.)
+            a=self.girth(z)[0]+self.ease+lift+self.fold(t,z)
+        return self.skin(t,z,lift)
+
+    def patch(self,rows,lift,col,mat='tissu',m=3,thick=.011,shade=None):
+        """Cloth cut to edges (left, right, height), turned under at every side."""
+        n=m+1;outer=[];inner=[];base=tint(col);cols=[]
+        for i,row in enumerate(rows):
+            l,r,z=row[:3];z2=row[3]if len(row)>3 else z
+            for j in range(n):
+                u=j/m;h=lift(u,i/(len(rows)-1))if callable(lift)else lift
+                x=l+(r-l)*u;v=z+(z2-z)*u
+                outer.append(self.on(x,v,h));inner.append(self.on(x,v,h-thick))
+                cols.append(mod(base,shade(u,i/(len(rows)-1))if shade else 1.))
+        k=len(outer);faces=[];smooth=[]
+        for i in range(len(rows)-1):
+            for j in range(m):
+                a=i*n+j;quad=(a,a+1,a+n+1,a+n)
+                smooth.append(len(faces));faces.append(quad)
+                faces.append(tuple(q+k for q in quad[::-1]))
+        rim=[*range(n),*(i*n+m for i in range(1,len(rows))),*range(k-2,k-n-1,-1),*(i*n for i in range(len(rows)-2,0,-1))]
+        for a,b in zip(rim,rim[1:]+rim[:1]):faces.append((b,a,a+k,b+k))
+        self.S.put(outer+inner,faces,mat,cols+[mod(c,.86)for c in cols],smooth=smooth)
+
+    def band(self,path,a,b,col,mat='tissu',n=6,p=3.,closed=False,shade=None,tilt=0.):
+        """Collar, belt or scarf swept round the form; a is depth and b is height."""
+        rings=[];k=len(path)
+        for i,(x,y,z) in enumerate(path):
+            q=path[(i+1)%k]if closed or i<k-1 else path[i]
+            o=path[i-1]if closed or i else path[i]
+            dx,dy=q[0]-o[0],q[1]-o[1];l=math.hypot(dx,dy);nx,ny=dy/l,-dx/l
+            f=1. if closed else min(1.,.35+min(i,k-1-i)*.65)
+            ring=[]
+            for t in span(0,tau,n,False):
+                u,v=a*self.power(cos(t),p),b*f*self.power(sin(t),p)
+                u-=tilt*v
+                ring.append((x+nx*u,y+ny*u,z+v))
+            rings.append(ring)
+        if closed:
+            verts=[q for r in rings for q in r];base=tint(col)
+            faces=[(i*n+j,i*n+(j+1)%n,(i+1)%k*n+(j+1)%n,(i+1)%k*n+j)for i in range(k)for j in range(n)]
+            self.S.put(verts,faces,mat,[mod(base,shade(i,j)if shade else 1.)for i in range(k)for j in range(n)],smooth=range(len(faces)))
+        else:self.loft(rings,mat,col,shade)
+
+    # --- the form ------------------------------------------------------
+    def stand(self,floor,hem,brass):
+        S=self.S;wood=self.R.choice([0x5d3f29,0x7a5636,0x3b2a20])
+        if self.homme:
+            S.lathe(0,0,[(floor-.004,.150),(floor+.011,.152),(floor+.021,.139),(floor+.031,.052),(floor+.062,.024)],'piece',wood,n=20)
+        else:
+            for t in (-pi/2,pi/6,pi*5/6):
+                S.beam((cos(t)*.022,sin(t)*.022,floor+.135),(cos(t)*.158,sin(t)*.158,floor+.009),.021,'piece',wood,sides=6)
+            S.lathe(0,0,[(floor+.092,.017),(floor+.108,.032),(floor+.158,.032),(floor+.176,.017)],'piece',wood,n=10)
+        S.lathe(0,0,[(floor+.05,.0125),(hem+.05,.0125)],'bronze'if brass else 'piece',LAITON if brass else wood,n=8)
+        S.lathe(0,0,[(floor+.19,.019),(floor+.222,.019)],'bronze',LAITON,n=8)
+        # Linen neck, brass ferrule and the turned cap of a tailor's bust.
+        z=self.table[-1][0];r=self.table[-1][1]-.006
+        S.lathe(0,.014,[(z-.05,r+.004),(z+.018,r-.004),(z+.071,r-.007)],'tissu',0xd8c8a9,n=16,aspect=.93)
+        S.lathe(0,.014,[(z+.066,r),(z+.076,r)],'bronze',LAITON,n=16,aspect=.93)
+        S.lathe(0,.014,[(z+.074,r-.007),(z+.085,.036),(z+.097,.015),(z+.112,.023),(z+.128,.026),(z+.143,.020),(z+.153,.006)],
+                'bronze'if brass else 'piece',LAITON if brass else wood,n=12)
+
+    def shell(self,col,low,high,rows,n=28,shade=None):
+        """Garment body with its own drape and the shade that settles in it."""
+        z=span(low,high,rows)
+        angles=[*span(-pi/2,pi*1.5,n,False)]
+        def tone(i,j):
+            t=angles[j];v=z[i]
+            arm=abs(cos(t))**6*(1 if v<1.5 else 0)
+            dip=max(-1.,min(1.,self.fold(t,v)*130))
+            return (.93-.23*arm+.22*dip)*(shade(t,v)if shade else 1.)*(.80 if i==0 else 1.)
+        self.loft([[self.skin(t,v)for t in angles]for v in z],'tissu',col,tone)
+
+    def sleeve(self,s,col,end=.985,r=1.,cuff=None):
+        R=self.R;a=self.table[7][1]if self.homme else self.table[8][1]
+        path=[(-.040,.012,1.590,.022),(-.017,.009,1.582,.049),(.004,.006,1.552,.064),(.017,.004,1.49,.068),(.026,.004,1.40,.063),
+              (.034,.002,1.31,.060),(.040,-.004,1.225,.057),(.043,-.013,1.15,.054),(.043,-.024,1.07,.050),(.041,-.033,end,.046)]
+        phase=R.uniform(0,tau);n=12;rings=[]
+        for i,(u,y,z,q) in enumerate(path):
+            if not self.homme:q*=.88;z-=.012
+            ring=[]
+            for t in span(0,tau,n,False):
+                # Diagonal breaks gather on the inner elbow.
+                k=.0085*math.exp(-((z-1.20)/.15)**2)*sin(z*74+t*1.6*s+phase)+.0016*sin(z*39+2*t+phase)if 1<i<len(path)-1 else 0
+                ring.append((s*(a+u)+(q*r+k)*cos(t),y+(q*r*1.10+k)*sin(t),z))
+            rings.append(ring)
+        self.loft(rings,'tissu',col,lambda i,j:(.93 if i%2 else 1.0)*(.76 if cos(tau*j/n)*s<-.6 and i>2 else 1.))
+        x=s*(a+.041)
+        if cuff:self.loft([self.oval(x,-.034,z,.036*r,.040*r,n)for z in (end+.02,end-.013)],'tissu',cuff)
+        else:self.loft([self.oval(x,-.033,z,.048*r*q,.052*r*q,n)for z,q in ((end+.050,.99),(end+.046,1.035),(end-.002,1.02))],
+                       'tissu',mod(tint(col),.93))
+
+    def nape(self,lift,z,open_,n=13,drop=0.):
+        """Round the back of the neck from one side of the opening to the other."""
+        a,front,back,y=self.girth(self.table[-1][0])
+        out=[]
+        for t in span(-pi/2+open_,pi*1.5-open_,n):
+            u=max(0.,-sin(t))
+            out.append(((a+lift)*cos(t),y+((front if sin(t)<0 else back)+lift)*sin(t),z-drop*u))
+        return out
+
+    # --- clothes -------------------------------------------------------
+    def revers(self,col,vee,high,wide):
+        """Shirt opening, rolled lapels, notched collar and one lapped front."""
+        n=8;neck=.052 if self.homme else .045
+        for s in (-1,1):
+            rows=[]
+            for v in span(0,1,n):
+                z=vee+(high-vee)*v
+                inner=.004+(neck-.004)*v**.86
+                broad=wide*max(.10,min(1.,(v/.64)**.72))if v<.66 else wide*.50
+                rows.append((s*inner,s*(inner+broad),z,z+(.012 if v<.66 else -.008)*min(1,v*3)))
+            self.patch(rows,lambda u,v:.0125-.0035*u,col,m=3,thick=.012,shade=lambda u,v:1.09-.09*u)
+        self.band(self.nape(.013,high+.014,.52,13,.018),.0055,.021,mod(tint(col),1.05),tilt=.34)
+
+    def buttons(self,x,zs,col,r=.019):
+        for z in zs:
+            p=self.on(x,z,.007);q=self.on(x,z,.0125)
+            self.S.beam(p,(p[0],q[1],p[2]),r,'piece',col,sides=10)
+
+    def lapped(self,col,low,high):
+        self.patch([(-.013,.105,z)for z in span(low,high,8)],lambda u,v:.0065-.0085*u,col,m=3,thick=.010)
+
+    def pocket(self,x,z,w,h,col,lift=.0068):
+        self.patch([(x-w/2,x+w/2,z-h/2),(x-w/2-.001,x+w/2+.001,z),(x-w/2,x+w/2,z+h/2)],lift,col,m=3)
+
+    def drape(self,gain,waist=1.20,m=5):
+        a,b,c=(self.R.uniform(0,tau)for _ in range(3))
+        def fold(t,z):
+            pull=math.exp(-((z-waist)/.11)**2)
+            low=max(0.,waist-z)
+            return gain*(.65*pull*sin(z*62+3*sin(t+a)+b)+min(1.,low*3.2)*sin(m*t+a+low*1.4)+.35*sin(2*t+z*17+c))*min(1.,max(0.,(1.60-z)*9))
+        self.fold=fold
+
+    def veste(self,col,shirt,tie):
+        self.ease=.011;self.drape(.0068)
+        low=.955 if self.homme else 1.02
+        self.shell(col,low,1.652 if self.homme else 1.632,12)
+        for s in (-1,1):self.sleeve(s,col,cuff=shirt)
+        vee,high=(1.285,1.634)if self.homme else(1.265,1.614)
+        self.lapped(col,low+.004,vee+.014)
+        neck=.066
+        self.patch([(-neck*v**.8-.004,neck*v**.8+.004,vee+(high+.008-vee)*v)for v in span(0,1,8)],.0045,shirt,m=4,
+                   shade=lambda u,v:.82+.18*min(1,abs(u-.5)*-2.2+1.5))
+        z=self.table[-1][0]
+        self.band(self.nape(.006,z+.012,.16,13,.012),.0045,.020,shirt,tilt=.12)
+        if tie:
+            width=lambda v:.0165+.011*(1-v)
+            self.patch([(-width(v),width(v),vee+.006+(high-.030-vee)*v)for v in span(0,1,7)],.0098,tie,m=2,thick=.008,
+                       shade=lambda u,v:1.12 if int(v*13)%2 else .92)
+            self.patch([(-.013,.013,high-.034),(-.019,.019,high-.012),(-.021,.021,high+.002)],.0165,tie,m=2,thick=.014)
+        self.revers(col,vee,high,.082 if self.homme else .066)
+        self.buttons(0,(vee-.012,vee-.112),0x4a372a)
+        for s in (-1,1):self.pocket(s*(.112 if self.homme else .095),1.108,.118 if self.homme else .092,.043,mod(tint(col),.96))
+        if self.homme:
+            self.pocket(.112,1.452,.076,.013,mod(tint(col),.94))
+            self.patch([(.090,.134,1.455),(.093,.131,1.468),(.104,.112,1.483)],.0062,shirt,m=2,thick=.008)
+
+    def ceinture(self,z,col,buckle=True,height=.017):
+        path=[self.skin(t,z,.0075)for t in span(-pi/2,pi*1.5,24,False)]
+        self.band(path,.0045,height,col,'piece',closed=True)
+        if buckle:
+            p=self.on(0,z,.0145)
+            for k in (-1,1):
+                self.S.block(p[0],p[1],z+k*.0195,.046,.006,.006,'bronze',LAITON)
+                self.S.block(p[0]+k*.020,p[1],z,.006,.006,.033,'bronze',LAITON)
+
+    def manteau(self,col,knit,_):
+        self.ease=.019;self.drape(.0125,1.19,6)
+        self.shell(col,.655,1.655 if self.homme else 1.634,16)
+        for s in (-1,1):self.sleeve(s,col,.975,1.10)
+        vee,high=(1.300,1.634)if self.homme else(1.285,1.612)
+        self.lapped(col,.660,vee+.014)
+        self.patch([(-.066*v**.8-.004,.066*v**.8+.004,vee+(high+.008-vee)*v)for v in span(0,1,8)],.0045,knit,m=5,
+                   shade=lambda u,v:.86+.14*(round(u*5)%2))
+        # Folded roll neck, set inside the coat collar.
+        z=self.table[-1][0]
+        loop=[(x,y,z+.020)for x,y,_ in self.nape(.002,z,0,23)[:-1]]
+        self.band(loop,.010,.027,knit,closed=True,shade=lambda i,j:1.05 if i%2 else .87)
+        self.revers(col,vee,high,.100 if self.homme else .080)
+        self.ceinture(1.195,mod(tint(col),.86)if self.homme else 0x5a3b28,True,.021)
+        self.buttons(.046,(1.075,.955,.835),0x3b2a20,.024)
+        self.buttons(-.046,(1.075,.955,.835),0x3b2a20,.024)
+        for s in (-1,1):self.pocket(s*.125,1.055,.030,.145,mod(tint(col),.95),.0075)
+
+    def maille(self,col,scarf,stripe):
+        self.ease=.014;self.drape(.0105,1.10,4)
+        self.shell(col,1.012,1.640 if self.homme else 1.618,11)
+        for s in (-1,1):self.sleeve(s,col,1.0,1.04)
+        path=[self.skin(t,1.004,-.001)for t in span(-pi/2,pi*1.5,36,False)]
+        self.band(path,.006,.030,col,closed=True,shade=lambda i,j:1.04 if i%2 else .78)
+        # A tartan lambswool scarf, crossed once below the throat.
+        a,front,back,y=self.girth(self.table[-1][0])
+        loop=[((a+.030)*cos(t),y+((front if sin(t)<0 else back)+.028)*sin(t),self.table[-1][0]-.004+.024*sin(t))
+              for t in span(-pi/2,pi*1.5,24,False)]
+        self.band(loop,.024,.036,scarf,n=8,p=2.3,closed=True,shade=lambda i,j:.80+.24*(i%3>0)*(1 if j%4 else .8))
+        dark=tint(stripe)
+        for s,low,lift in ((-1,1.245,.012),(1,1.300,.021)):
+            rows=[(s*(.010+.026*v)-.037,s*(.010+.026*v)+.037,1.625+(low-1.625)*v)for v in span(0,1,11)]
+            self.patch(rows,lift,scarf,m=4,thick=.010,shade=lambda u,v:(.86 if int(v*11)%3==1 else 1.03)*(.91 if .3<u<.6 else 1))
+            for v in (.70,.84):
+                z=1.625+(low-1.625)*v;x=s*(.010+.026*v)
+                self.patch([(x-.0372,x+.0372,z),(x-.0372,x+.0372,z+.014)],lift+.0022,dark,m=4,thick=.010)
+            p=s*.036
+            for k in range(7):
+                q=self.on(p-.033+k*.011,low+.004,lift-.005)
+                self.S.beam(q,(q[0],q[1],q[2]-.028),.0044,'tissu',scarf,sides=5)
+
+    def jupe(self,col,top,hem,flare,pleats=16,swell=.72):
+        """Knife pleats held by a waistband and opening towards the hem."""
+        n=pleats*4;rows=span(0,1,5);rings=[];step=(0,.75,1.,.30)
+        for v in rows:
+            z=top+(hem-top)*v;w=v**swell
+            a=.133+flare*w;b=.106+flare*.93*w;amp=.0025+.0165*v
+            rings.append([((a+amp*step[j%4])*cos(t),(b+amp*step[j%4])*sin(t),z)for j,t in enumerate(span(-pi/2,pi*1.5,n,False))])
+        self.loft(rings[::-1],'tissu',col,lambda i,j:(.70,.93,1.05,.86)[j%4])
+
+    def robe(self,col,belt,_):
+        self.ease=.006;self.drape(.0022,1.26,4)
+        self.jupe(col,1.212,.675,.128)
+        self.shell(col,1.190,1.560,7)
+        # Wide boat neck and small set-in sleeves over the linen form.
+        ease=self.ease;fold=self.fold
+        self.fold=lambda t,z:0.;self.ease=.0015
+        self.shell(0xd8c8a9,1.535,1.643,3,22)
+        self.ease,self.fold=ease,fold
+        self.band([self.skin(t,1.559,.0005)for t in span(-pi/2,pi*1.5,28,False)],.0045,.008,mod(tint(col),.90),closed=True)
+        for s in (-1,1):
+            x=self.table[8][1]
+            self.loft([self.oval(s*(x+u),.006,z,q,q*1.12,14)for u,z,q in ((-.045,1.558,.025),(-.022,1.553,.045),(.004,1.520,.056),(.018,1.465,.058),(.026,1.405,.057),(.026,1.397,.053))],
+                      'tissu',col,lambda i,j:.90 if i==5 else 1.)
+        self.ceinture(1.208,belt,True,.019)
+
+    def tailleur(self,col,skirt,_):
+        self.table=FEMME
+        # Hung from the hip, so the jacket closes cleanly over the pleats.
+        self.jupe(skirt,1.085,.690,.104,swell=1.)
+        self.veste(col,0xe6ded0,None)
+
+    # --- stock ---------------------------------------------------------
+    def folded(self,x,y,z,w,d,n):
+        """Knitwear stacked with its rounded folds towards the pavement."""
+        for k in range(n):
+            t=self.R.uniform(.034,.046);c=self.R.choice(self.LAINES);dx=self.R.uniform(-.006,.006)
+            rows=((0,.965),(.30,1.),(.50,.972),(.72,1.),(1,.955))
+            self.loft([self.oval(x+dx,y,z+t*v,w*.5*q,d*.5*q,16,6.)for v,q in rows],'tissu',c,
+                      lambda i,j:.66 if i in (0,2) else 1.)
+            z+=t+.0012
+        return z
+
+    def hatbox(self,x,y,z):
+        S=self.S;c,trim=self.R.choice([(0xd9c7a2,0x6e343b),(0x44614f,0xd9c7a2),(0x34466b,LAITON)])
+        S.lathe(x,y,[(z,.122),(z+.002,.124),(z+.118,.124)],'piece',c,n=24)
+        S.lathe(x,y,[(z+.110,.127),(z+.112,.129),(z+.152,.129),(z+.155,.126)],'piece',c,n=24)
+        S.lathe(x,y,[(z+.052,.1255),(z+.054,.1268),(z+.072,.1268),(z+.074,.1255)],'tissu',trim,n=24)
+        return z+.155
+
+    def hat(self,x,y,z,col):
+        rows=((0,.128,.150),(.004,.132,.156),(.009,.128,.151),(.013,.092,.112),(.022,.079,.099),(.070,.074,.094),(.095,.066,.086),(.103,.048,.066),(.099,.018,.036))
+        self.loft([self.oval(x,y,z+q,b,a,20)for q,a,b in rows],'tissu',col)
+        self.band([(px,py,z+.031)for px,py,_ in self.oval(x,y,0,.0985,.0785,20)],.0035,.010,0x35302d,closed=True)
+
+    def handbag(self,x,y,z,col):
+        dark=mod(tint(col),.86)
+        self.loft([self.oval(x,y,z+q,a,b,20,5.)for q,a,b in ((0,.108,.043),(.008,.118,.050),(.075,.115,.047),(.140,.103,.036),(.156,.096,.027))],'piece',col)
+        S=self.S;f=y-.052
+        S.prism([(x-.107,z+.153),(x-.112,z+.084),(x-.080,z+.066),(x+.080,z+.066),(x+.112,z+.084),(x+.107,z+.153)],f-.004,f+.013,'piece',dark,axis=1)
+        S.block(x,f-.008,z+.076,.026,.007,.020,'bronze',LAITON)
+        arc=[(x+.066*cos(t),y,z+.150+.098*sin(t))for t in span(0,pi,8)]
+        for a,b in zip(arc,arc[1:]):S.beam(a,b,.0105,'piece',dark,sides=6)
+
+    def shoes(self,x,y,z,col):
+        S=self.S
+        for s in (-1,1):
+            c=x+s*.062
+            rows=((-.142,.012,.024),(-.132,.030,.034),(-.105,.041,.043),(-.060,.043,.055),(-.015,.036,.074),(.030,.031,.090),(.085,.034,.098),(.118,.030,.094),(.131,.015,.080))
+            rings=[[(c+a*self.power(cos(t),2.6),y+v,z+.017+b*.5+b*.5*self.power(sin(t),2.6))for t in span(0,tau,12,False)]for v,a,b in rows]
+            self.loft(rings,'piece',col)
+            self.loft([[(c+q*cos(t)*(.043 if sin(t)<.3 else .036),y-.004+q*.142*sin(t),z+h)for t in span(0,tau,18,False)]for h,q in ((0,.985),(.002,1.),(.017,1.),(.0185,.98))],'piece',0x3a2a20)
+            S.beam((c-.018,y-.022,z+.093),(c+.018,y-.022,z+.093),.006,'piece',0x2b211b,sides=6)
+            S.beam((c-.018,y+.002,z+.101),(c+.018,y+.002,z+.101),.006,'piece',0x2b211b,sides=6)
+
+    def card(self,x,y,z,col):
+        """Season card on a small oak easel; the drawing is a cut paper coat."""
+        S=self.S;H=.262;W=.186
+        for u in (-1,1):
+            S.block(x+u*W*.5,y,z+H*.5+.012,.016,.018,H,'piece',0x7a5636)
+            S.block(x,y,z+.012+(H if u>0 else 0),W+.016,.018,.016,'piece',0x7a5636)
+        S.block(x,y+.002,z+H*.5+.012,W-.014,.006,H-.014,'piece',0xe8dfcd)
+        S.prism([(x-.040,z+.066),(x+.040,z+.066),(x+.028,z+.142),(x+.043,z+.196),(x+.012,z+.214),(x,z+.198),(x-.012,z+.214),(x-.043,z+.196),(x-.028,z+.142)],y-.0055,y+.001,'piece',col,axis=1)
+        for k,q in ((0,.102),(1,.066)):S.block(x,y-.003,z+.050-k*.013,q,.005,.0035,'piece',0x4a4038)
+        S.beam((x,y+.012,z+.21),(x,y+.105,z+.006),.012,'piece',0x5d3f29,sides=6)
+
+    def rail(self,y,z,left,right):
+        """Clothes seen edge on, every hanger carrying its own cut and weight."""
+        S=self.S;R=self.R
+        S.beam((left,y,z),(right,y,z),.026,'iron',0x7b6a4e,sides=10)
+        for u in (left+.035,right-.035):S.beam((u,y,.032),(u,y,z),.024,'iron',0x7b6a4e,sides=8)
+        x=left+.12;palette=R.sample(self.LAINES,5)
+        while x<right-.10:
+            if R.random()<.10:x+=.13;continue
+            t=R.uniform(.019,.030);hem=R.choice([.92,.98,.78,1.02]);c=R.choice(palette);p=R.uniform(0,tau);reach=R.uniform(.186,.214)
+            rows=((-.052,.40,.18),(-.074,.88,.58),(-.108,1.,.95),(-.36,1.02,1.),(hem-z,1.12,1.04))
+            rings=[]
+            for q,a,b in rows[::-1]:
+                rings.append([(px+.007*sin(6*(py-y)/reach+p+q*4)*min(1,-q*4),py,pz)for px,py,pz in self.oval(x,y,z+q,t*a,reach*b,10,2.6)])
+            self.loft(rings,'tissu',c,lambda i,j:.80 if i==0 else(1.05 if j%2 else .88))
+            S.beam((x,y,z-.055),(x,y,z+.017),.005,'iron',0xb7b0a5,caps=False)
+            x+=R.uniform(.072,.092)
+
+    def spots(self):
+        """Low-voltage track behind the transom, one adjustable head per form."""
+        S=self.S;y=.355;z=self.h-.062
+        S.block(0,y,z,self.w-.14,.024,.020,'iron',0x3a3937)
+        reach=min(self.w*.5-.13,.86)
+        for s in (-1,1):
+            u=s*reach
+            S.beam((u,y,z-.006),(u,y,z-.046),.010,'iron',0x3a3937,sides=8)
+            a,b=Vector((u,y-.030,z-.044)),Vector((u-s*.018,y+.052,z-.098))
+            S.beam(a,b,.056,'iron',0x3a3937,sides=14)
+            # Keep the lens apart from the ceiling pendant that lights the bay.
+            n=(b-a).normalized()
+            S.beam(b-n*.004,b+n*.003,.045,'lampes'if reach>.70 else 'piece',0xffe2b4,sides=14)
+
+    def dress(self,count):
+        S=self.S;w=self.w;front,top=.166,.306
+        # Two waxed oak steps with a brass nosing; the forms stand on the upper.
+        S.block(0,.313,(front+.031)*.5,w-.13,.306,front-.031,'piece',0x7d5d40,ch=.006,axis=0)
+        S.block(0,.768,(top+.031)*.5,w-.13,.604,top-.031,'piece',0x7d5d40,ch=.006,axis=0)
+        for y,z in ((.158,front),(.464,top)):S.block(0,y,z-.013,w-.126,.007,.009,'bronze',LAITON)
+        looks=self.SAISON[self.homme];first=self.R.randrange(len(looks))
+        for i in range(count):
+            u=(i+.5)*w/count-w*.5
+            cut,col,second,third=looks[(first+i)%len(looks)]
+            self.table=HOMME if self.homme else FEMME
+            with S.local(u,.745,0,ang=self.R.uniform(.06,.19)*(-1 if u>0 else 1)):
+                hem={'veste':.955,'manteau':.655,'maille':.975,'robe':.675,'tailleur':.69}[cut]
+                self.stand(top,hem,self.R.random()<.5)
+                getattr(self,cut)(col,second,third)
+        self.props(front-.002,count)
+        self.rail(self.d-.36,1.735,-w*.5+.13,w*.5-.13)
+        self.spots()
+
+    def props(self,z,count):
+        R=self.R;w=self.w
+        slots=[(i+1)*w/count-w*.5 for i in range(count-1)] or [0]
+        slots+=[-w*.5+.27,w*.5-.27] if w>1.7 else [w*.5-.24]
+        kinds=['stack','card','shoes','box','stack']if self.homme else ['bag','stack','box','card','bag']
+        k=R.randrange(len(kinds))
+        for i,u in enumerate(sorted(slots)):
+            kind=kinds[(k+i)%len(kinds)];y=.315
+            if kind=='stack':self.folded(u,y,z,.255,.235,R.choice((3,4)))
+            elif kind=='card':self.card(u,y-.03,z,R.choice(self.LAINES))
+            elif kind=='shoes':self.shoes(u,y-.01,z,R.choice((0x7a4a2b,0x4a2c1f)))
+            elif kind=='bag':self.handbag(u,y,z,R.choice((0x7c4a2c,0x6d2a30,0x34353a)))
+            else:
+                t=self.hatbox(u,y,z)
+                self.hat(u,y,t,R.choice((0x4a4c53,0x7b6852,0xa58d6c)))
+
+
 class Front:
     def __init__(self,S,name,site):
         self.S=S;self.name=name;self.site=site
@@ -550,16 +976,11 @@ class Front:
                     S.block(0,.695,.32,w-.18,.491,.64,'piece',0xd1bb9d)
                     S.block(0,.72,.68,w-.134,.52,.057,'matte',0x8b7c63)
             elif kind in ('robes','divine','coiffure'):
-                # Display bust, timber plinth, heel plates, pleated skirt and rack.
-                S.block(0,.75,.19,w-.096,.57,.32,'piece',0x917456,ch=.026)
-                for i in range(max(1,int(w/.76))):
-                    u=(i+.5)*w/max(1,int(w/.76))-w*.5
-                    S.block(u,.688,.408,.344,.267,.038,'iron',0x73706a)
-                    S.block(u,.699,.546,.034,.029,.255,'iron',0x989289)
-                    c=R.choice([0xb38868,0xbac0aa,0xdacc9f,0x983e35,0x605954,0x9aafbf,0xc0ad9d])
-                    S.lathe(u,.70,[(.669,.252),(.841,.238),(1.219,.151),(1.339,.119),(1.523,.17),(1.599,.179),(1.646,.054)],'tissu',c,n=10,aspect=.681)
-                    S.lathe(u,.70,[(1.642,.048),(1.725,.044),(1.735,.081),(1.844,.087),(1.91,.039)],'matte',0xd4c19e,n=8)
-                    S.block(u,1.42,1.613,.282,.116,.116,'lampes',0xd69e68)
+                count=max(1,int(w/.76))
+                # One draw per form keeps the neighbouring shops' sequence.
+                for _ in range(count):R.choice(range(7))
+                Etalage(S,w,d,h,f'{self.name} {x:.2f}',
+                        homme=kind=='coiffure' and x>self.W*.62).dress(count)
             elif kind=='galerie':
                 S.block(0,.598,.504,w*.816,.401,.924,'piece',0x8c806c,ch=.016)
                 for i in span(-w*.26,w*.27,2):

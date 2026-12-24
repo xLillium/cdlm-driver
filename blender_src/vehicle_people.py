@@ -18,7 +18,9 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from vehicle_tools import *
 from vehicle_tailor import Tailor,refine,finish
 import vehicle_tailor,vehicle_tools
+from vehicle_coachwork import StationLine
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 from math import atan2, exp
 
 KEYS = ['walker', 'local_a', 'local_b', 'local_c', 'local_d', 'local_e', 'local_f']
@@ -370,6 +372,8 @@ class Groom:
             p=p+swing*(wave*s*sin(phase+5.6*s))+up*(.42*wave*s*cos(phase*1.7+6.4*s))
             points.append(p)
             normals.append(up)
+        if self.k==1 and any((q-self.CENTER).length>(self.on((q-self.CENTER).normalized())-self.CENTER).length+(.0265 if q.z>1.69 else .0125) for q in points):
+            return # A cropped cut has no strand standing clear of the head.
         # Round off the turn from the crown into the fall.
         for _ in range(2):
             points=[points[0]]+[(a+b*2+c)/4 for a,b,c in zip(points,points[1:],points[2:])]+[points[-1]]
@@ -482,12 +486,6 @@ class Groom:
                 clear=self.on(d,.0065 if ob.name.startswith('Wool') else .005)
                 if p.z>1.66 and (p-self.CENTER).dot(d)<(clear-self.CENTER).dot(d):p=clear
                 v.co=p-c
-        for s in (-1,1):
-            for j in range(16):
-                # A soft moustache with its parting under the septum.
-                t=j/15
-                ps=[self.head.p(s*(.002+t*.018+q*.005),1.5475-.0042*t*t-.0074*q,.0012+.0014*sin(pi*q)) for q in steps(3)]
-                self.lock(ps,[V((-1,0,0))]*4,3.2,thick=.3,far=False)
 
     def bob(self,long):
         """A side parting, layers of uneven length and a loose fringe."""
@@ -647,13 +645,13 @@ def stroke(ob,center,brushes,gain=1.):
     ob.data.vertices.foreach_set('co',(xyz-np.array(center)).astype('f').ravel())
     ob.data.update()
 
-# Hem height, sleeve girth, shoulder inset and jaw taper by resident.
-BUILD=[None,(.905,.79,.011,.05),(.800,.80,.018,.085),(.885,.78,.012,.03),(.868,.80,.019,.115),(.955,.77,.010,.045),(.795,.79,.018,.105)]
+# Hem height, sleeve girth and shoulder inset by resident.
+BUILD=[None,(.905,.79,.011),(.800,.80,.018),(.885,.78,.012),(.868,.80,.019),(.955,.77,.010),(.795,.79,.018)]
 
 def proportion(p):
     """Ease the assembled figure from a mannequin block to a person."""
     w,k=p.w,p.kind
-    hem,girth,inset,jaw=BUILD[k]
+    hem,girth,inset=BUILD[k]
     old=[0,.939,.867,.923,.906,.97,.931][k]
     woman=k in (2,4,6)
     centers=dict(w.centers)
@@ -664,9 +662,11 @@ def proportion(p):
     for ob in w.objects:
         part=ob.parent.name
         name=ob.name.split('.')[0]
-        groom=name in ('Scalp','Layered locks','Street locks','Bun core')
+        # Horn and thread keep their shape where the skirt is let down.
+        solid=name in ('Horn button','Inlaid centre','Crossover thread')
+        middle=sum((v.co for v in ob.data.vertices),V())/len(ob.data.vertices)+centers[part] if solid else None
         for v in ob.data.vertices:
-            x,y,z=v.co+centers[part]
+            x,y,z=middle if solid else v.co+centers[part]
             s=1 if y>0 else -1
             if part.startswith(('Upper','Fore','Hand')):
                 a=.199
@@ -696,16 +696,417 @@ def proportion(p):
                     flare=max(0,t)*(old-hem)
                     x+=(x-.004)*flare*.55
                     y+=y*flare*.24
-            elif part=='Head' and not groom and z<1.588:
-                front=ease((-x-.035)/.03)
-                y*=1-jaw*ease((1.588-z)/.062)
-                y*=1+(.20 if woman else .21)*bell((z-1.533)/.011)*front*bell(y/.034)
-                # Settle the pout and the padding at the corners of the lips.
-                x+=front*(.0030*bell(y/.021)*bell((z-1.531)/.0105)+.0026*bell((abs(y)-.024)/.012)*bell((z-1.533)/.014)
-                    +.0022*bell((abs(y)-.034)/.014)*bell((z-1.556)/.018))
-            v.co=V((x,y,z))-w.centers[part]
+            v.co=(V((x,y,z))+v.co+centers[part]-middle if solid else V((x,y,z)))-w.centers[part]
         ob.data.update()
     bpy.context.view_layer.update()
+
+# Half breadth of the lower head, from the point of the chin to the ears.
+JAW=StationLine([(1.486,.007),(1.489,.0165),(1.494,.0255),(1.501,.0330),(1.51,.0402),(1.521,.0470),(1.534,.0534),
+    (1.549,.0598),(1.566,.0665),(1.585,.0733),(1.601,.0757)])
+# Projection of the nose past the cheeks and half width of its ridge.
+NOSE=StationLine([(1.5475,0,.0080),(1.5505,.0030,.0082),(1.5535,.0112,.0078),(1.557,.0190,.0082),(1.561,.0232,.0084),
+    (1.565,.0234,.0082),(1.571,.0200,.0078),(1.580,.0163,.0078),(1.594,.0125,.0080),(1.611,.008,.010)])
+
+def likeness(Visage):
+    """Lower face, lips and brows modelled in one skin over the workshop skull."""
+    class Likeness(Visage):
+        def __init__(self,person):
+            super().__init__(person)
+            person.likeness=self
+            hair=person.palette['Hair']
+            tones={'Hair shade':.70,'Undercoat':.62,'Hair mid':1.13,'Hair sun':1.0 if self.k==1 else 1.36}
+            for name,gain in tones.items():
+                color=tuple(min(1,c*gain) for c in linear(hair))
+                self.w.coats[name]=(color,*self.w.coats[name][1:])
+            k=self.k
+            self.full=[0,.96,.92,.86,1.14,1.16,1.10][k]
+            self.crow=[0,.12,.62,.62,.10,.18,.32][k]
+            self.chin_drop=[0,1.12,.86,1.10,.84,1.05,.90][k]
+
+        def hair(self):
+            Groom(self).cut()
+
+        def breadth_at(self,z):
+            old=super().form(z)[2]
+            wide=JAW(z)[0]*self.breadth
+            wide*=mix(.45+.55*self.chin,1,ease((z-1.511)/.062))
+            wide+=(-.0012 if self.woman else .0022)*bell((z-1.525)/.017)
+            # Temples draw in behind the outer end of the brow.
+            return mix(wide,old*(1-.045*bell((z-1.638)/.024)),ease((z-1.588)/.012))
+
+        def lip(self,y,z):
+            """Height over the parting line, both lip heights and the taper."""
+            a=abs(y)
+            half=self.lips*(1.0 if self.woman else .97)
+            t=a/half
+            parting=self.mouth+.0010*t*t-.0007*bell(t/.2)+(.0006 if self.woman else .0001)*t*t*t
+            w=max(0.,1-t*t)
+            bow=1+.13*bell((t-.21)/.13)-.13*bell(t/.10)
+            upper=(.0078 if self.woman else .0072)*self.full*max(0.,1-t**1.7)**.85*bow
+            lower=(.0094 if self.woman else .0092)*self.full*w**.72
+            return z-parting,upper,lower,w,t
+
+        def relief(self,y,z):
+            """Forward relief of the lower face in millimetres."""
+            a=abs(y);n=self.nostrils;age=self.crow
+            d,upper,lower,w,t=self.lip(y,z)
+            q=3.3*bell(a/.027)*bell((z-1.537)/.0165)
+            # The roll of each lip, the seam between them and the corners.
+            soft=w**.55
+            if d>=0:
+                v=d/max(upper,.0012)
+                q+=2.5*soft*max(0.,1-(v-.36)**2/.41)+.34*soft*bell((v-1)/.2)
+            else:
+                v=-d/max(lower,.0012)
+                q+=3.3*soft*max(0.,1-(v-.44)**2/.33)
+            q-=1.75*w**.4*bell(d/.00105)
+            q-=.95*bell((t-1.04)/.13)*bell(d/.0034)
+            column=ease((z-1.5385)/.0035)*ease((1.5525-z)/.003)
+            q+=column*(.55*bell((a-.0054)/.0021)-.85*bell(a/.0031))
+            q-=2.5*bell(a/.021)*bell((z-self.mouth+.0162)/.0050)
+            q+=3.1*self.chin_drop*bell(a/(.0150 if self.woman else .0185))*bell((z-1.5065)/.0098)
+            # Cheek over the hollow, and a fold no deeper than the wearer's age.
+            q+=(3.7 if self.woman else 3.0)*bell((a-.041)/.0175)*bell((z-1.575)/.0155)
+            q-=(.7 if self.woman else 1.9)*bell((a-.048)/.0135)*bell((z-1.547)/.0145)
+            f=clamp((1.5585-z)/.030)
+            fold=.0156*n+.0128*f**.8
+            fade=ease(f/.12)*ease((1-f)/.45)
+            q-=(.30+1.25*age)*fade*bell((a-fold)/.0030)
+            q+=(.45+.55*age)*fade*bell((a-fold-.0068)/.0055)
+            # Bridge, ball of the nose and wings behind a soft crease.
+            height,r=NOSE(z)
+            q+=1000*height*self.nose*exp(-abs(y/(r*mix(1,n,.6)))**2.3)
+            q+=7.2*bell((a-.0109*n)/.0046)*bell((z-1.5562)/.0056)
+            q-=1.1*bell((a-.0172*n)/.0023)*bell((z-1.5570)/.0055)
+            q+=1.1*bell(a/.0062)*bell((z-1.5625)/.0052)
+            return q
+
+        def front(self,y,z):
+            old=super().front(y,z)
+            w=ease((1.5935-z)/.026)
+            if w<=0:return old
+            # Close the step under the lids over the whole height of the cheek.
+            step=super().front(y,1.5935)-self.lower(y,1.5935) if z>1.562 else 0
+            return mix(old,self.lower(y,z)+step*ease((z-1.562)/.0315),w)
+
+        def lower(self,y,z):
+            f,b,_=super().form(z)
+            s=clamp(abs(y)/self.breadth_at(z))
+            return mix(f,mix(f,b,.487),1-sqrt(max(0.,1-s**2.05)))-.001*self.relief(y,z)
+
+        def skull(self):
+            w=self.w
+            from vehicle_portrait import SKULL
+            # Millimetre rings across the lips, wings and nostrils.
+            heights=[1.486,1.4875,1.489,1.4915,1.494,1.4975,1.501,1.505,1.509,1.513,1.517]
+            for n,a,b in ((21,1.520,1.5455),(16,1.5468,1.5690),(22,1.5716,1.636)):heights+=steps(n,a,b)
+            heights=sorted({round(z,6) for z in heights+[z for z in SKULL.x if z>1.64]+[1.645]})
+            outline=[pi/2*(.60*t+.40*t**3) for t in steps(72,-1,1)]+[pi*.5+i*pi/20 for i in range(1,20)]
+            rows=[]
+            for z in heights:
+                f,b,_=super().form(z)
+                wide=self.breadth_at(z)
+                row=[]
+                for a in outline:
+                    y=wide*sin(a)
+                    # Rings follow the closed mouth from corner to corner.
+                    zz=z+(z-self.mouth-self.lip(y,z)[0])*bell((z-self.mouth)/.011)*ease((1.15-abs(y)/self.lips)/.3)
+                    x=self.front(y,zz) if cos(a)>-1e-5 else mix(f,b,.487)-(b-f)*.513*cos(a)
+                    if zz>1.621:zz=1.621+self.zscale*(zz-1.621)
+                    zz+=.0055*ease((abs(y)-.028)/.032)*bell((z-1.512)/.02)
+                    row.append((x,y,zz))
+                rows.append(row)
+            skull=w.grid('Facial planes',rows,'Skin',True)
+            w.patch('Under chin',rows[0],'Skin')
+            w.patch('Crown',rows[-1],'Skin',invert=True)
+            for s in (-1,1):
+                def draw(op,r,amount,coords):
+                    w.cut(skull,op,r,amount,[self.p(s*a/1000,b/1000) for a,b in coords])
+                draw('clay',13,1.14 if not self.woman else .65,[(13,1617),(26,1619),(41,1618),(51,1614)])
+                draw('crease',9,.93,[(11,1615),(21,1613),(35,1612),(47,1611)])
+                if self.age>.42:
+                    for j in range(3):
+                        draw('crease',5,.40*self.age,[(3,1627+6*j),(17,1629+6*j),(31,1628+6*j),(40,1627+6*j)])
+                self.ear(s)
+                rim=[self.p(s*(.0079*self.nostrils+.0034*cos(a)),1.5532+.0013*sin(a)+.0005*cos(a),.00045) for a in angles(16)]
+                w.patch('Naris',rim,'Canal',self.p(s*.0079*self.nostrils,1.5532,.0003),invert=s>0)
+
+        def ear(self,s):
+            # Smaller, set in towards the skull and raked back a little.
+            start=len(self.w.objects)
+            super().ear(s)
+            c=self.w.centers['Head']
+            root=self.breadth*.0725
+            for ob in self.w.objects[start:]:
+                for v in ob.data.vertices:
+                    q=v.co+c
+                    x,h=.002+(q.x-.002)*.86,1.590+(q.z-1.590)*.84
+                    v.co=V((x+.10*(h-1.590),s*(root+(s*q.y-self.breadth*.0755)*.74),h))-c
+                ob.data.update()
+
+        def lips_shape(self):
+            # The portrait's lips belong to the skin. Its street proxy keeps
+            # a pair of coloured planes in their place.
+            super().lips_shape()
+            self.discard('Cupid line')
+
+        def eye(self,s):
+            super().eye(s)
+            self.discard('Orbital rim','Smile crease','Brow hair')
+
+        def discard(self,*names):
+            for ob in [o for o in self.w.objects if o.name.split('.')[0] in names]:
+                self.w.objects.remove(ob)
+                bpy.data.objects.remove(ob,do_unlink=True)
+
+        def arch(self,t):
+            """Brow line from its head to its tail, and the depth of hair on it."""
+            z=1.6118+(.0016 if self.woman else -.0004)+.0022*ease(t/.4)+.0046*sin(pi*t**.86)-.0034*t*t
+            return .0135+.0385*t,z,(.0026 if self.woman else .0034)*ease((t+.10)/.24)*(1-.80*ease((t-.36)/.64))
+
+        def brows(self):
+            """Single hairs, rising at the bridge and lying down to the temple."""
+            w=self.w
+            w.bind('08  |  Head','Head')
+            rng=Random(511*self.k)
+            c=w.centers['Head']
+            face=bpy.data.objects[self.face]
+            tree=BVHTree.FromPolygons([v.co+c for v in face.data.vertices],[list(f.vertices) for f in face.data.polygons])
+            def seat(y,z,lift):
+                hit=tree.ray_cast(V((-.2,y,z)),V((1,0,0)))[0]
+                return V((hit.x-lift,y,z))
+            count=64 if self.woman else 84
+            bins=defaultdict(lambda:([],[]))
+            for s in (-1,1):
+                for i in range(count):
+                    t=clamp((i+rng.random())/count)
+                    y,z,deep=self.arch(t)
+                    z+=deep*rng.uniform(-.95,.80)
+                    lean=mix(.88,-.10,ease(t/.5))+rng.uniform(-.2,.2)-(z-self.arch(t)[1])*60
+                    reach=rng.uniform(.0050,.0078)*(.74+.26*ease(t/.25))*(1-.25*t)
+                    ps=[seat(s*(y+reach*u*cos(lean)),z+reach*u*sin(lean)-.0011*u*u,.0002+.0008*sin(pi*(.15+.75*u))) for u in steps(3)]
+                    side=V((0,-sin(lean)*s,cos(lean)))
+                    verts,faces=bins[('Hair shade','Hair shade','Hair')[i%3]]
+                    base=len(verts)
+                    for p,f in zip(ps,(.75,1,.7,.12)):
+                        half=side*(.00033*f*(.85 if self.woman else 1))
+                        verts.extend((p-half,p+half))
+                    faces.extend((base+2*j,base+2*j+1,base+2*j+3,base+2*j+2) for j in range(3))
+            for tone,(verts,faces) in sorted(bins.items()):
+                ob=w.mesh('Brow strands',verts,faces,tone)
+                chart=ob.data.uv_layers.new(name='Comb')
+                for loop in ob.data.loops:chart.data[loop.index].uv=(.3+.02*(loop.vertex_index//8%9),.2+.18*(loop.vertex_index%8//2))
+    return Likeness
+
+# Construction seams read as relief in the garment's own cloth.
+SEAMS={'Hem stitch':.55,'Princess seam':.5,'Waist dart':.45,'Yoke':.5,'Centre back':.5,'Flap edge':.55,'Placket stitch':.45,
+    'Pick stitch':.5,'Double needle stitch':.5,'Lapel roll':.7,'Collar piping':.6,'Wool fell':.55,'Knitted seam':.6}
+# Pieces laid on the body of the coat. They ride on its sculpted folds.
+LAID=('Overlapping front','Placket stitch','Bellows pocket','Double needle stitch','Pocket pleat','Pointed pocket flap','Flap edge',
+    'Horn button','Inlaid centre','Crossover thread','Inset pullover','Notched lapel','Pick stitch','Lapel roll','Folded pointed collar',
+    'Collar piping','Slant welt','Princess seam','Yoke','Centre back','Waist dart','Zip tape','Zip teeth','Belt','Binding',
+    'Belt carrier','Belt buckle','Tongue','Hem stitch','Turned hem','Rib knit waistband')
+
+def atelier(Workshop):
+    class Atelier(Workshop):
+        def mesh(self,name,pts,faces,mat,**kw):
+            # Sleeves hang from the pattern smooth; drape() gathers them.
+            detail=self.detail
+            if self.pattern and self.part.startswith('Upper'):self.detail=False
+            try:return super().mesh(name,pts,faces,mat,**kw)
+            finally:self.detail=detail
+
+        def line(self,name,ps,m,r=.0012,n=4,loop=False):
+            if name=='Welt lip':return
+            gain=SEAMS.get(name)
+            if gain:
+                r=[q*gain for q in r] if isinstance(r,(list,tuple)) else r*gain
+                m='Coat'
+            return super().line(name,ps,m,r,n,loop)
+
+        def strap(self,name,points,across,mat,width=.012,h=.0035,n=8):
+            if name=='Slant welt':
+                # Patch pockets already cover the hips of the field jacket.
+                if self.kind==3:return
+                mat,width,h='Coat',.0062,.0022
+                points=[V(q)+V((.0045,0,0)) for q in points]
+            return super().strap(name,points,across,mat,width,h,n)
+    return Atelier
+
+def crest(t):
+    """A fold of cloth: narrow rounded crest over a broad trough."""
+    return exp(1.5*(sin(t)-1))*1.7-.62
+
+def drape(p):
+    """Gather the sleeves at the elbow and over the cuff, never twice alike."""
+    w,k=p.w,p.kind
+    # The old seam followed the uncreased pattern and stood off the cloth.
+    p.likeness.discard('Sleeve seam')
+    for ob in w.objects:
+        part=ob.parent.name
+        if not (part.startswith('Upper') and ob.name.startswith('Sleeve')):continue
+        c=w.centers[part]
+        s=1 if part[-1]=='R' else -1
+        phase=1.9*k+2.3*s
+        for v in ob.data.vertices:
+            q=v.co+c
+            ox,oy=q.x,s*q.y-.199
+            t=atan2(oy,-ox)
+            bend=.32+.68*max(0,cos(t-.35))
+            f=.0058*bell((q.z-1.118)/.074)*bend*crest(168*q.z+2.4*sin(t+.5+phase)+phase)
+            f+=.0046*bell((q.z-1.262)/.090)*crest(64*q.z-1.6*t+1.7*phase)*(.5+.5*sin(t+phase))
+            f+=.0044*bell((q.z-.950)/.040)*crest(205*q.z+1.8*sin(2*t+phase)+.7*phase)*(.6+.4*cos(t+phase))
+            f*=ease((q.z-.893)/.02)*ease((1.40-q.z)/.06)
+            r=max(.01,sqrt(ox*ox+oy*oy))
+            v.co=V((q.x+f*ox/r,q.y+s*f*oy/r,q.z))-c
+        ob.data.update()
+
+def ride(w,shell,before):
+    """Carry the laid pieces along with the folds sculpted under them."""
+    c=w.centers[shell.parent.name]
+    tree=KDTree(len(before))
+    for i,q in enumerate(before):tree.insert(q,i)
+    tree.balance()
+    moved=[v.co+c-q for v,q in zip(shell.data.vertices,before)]
+    for ob in w.objects:
+        if ob.name.split('.')[0] not in LAID:continue
+        o=w.centers[ob.parent.name]
+        for v in ob.data.vertices:
+            near=tree.find_n(v.co+o,5)
+            total=sum(1/(.004+d) for _,_,d in near)
+            v.co+=sum((moved[i]/(.004+d) for _,i,d in near),V())/total
+        ob.data.update()
+
+def neckline(p):
+    """Draw knitted necks in to the throat and lay the coat open behind them."""
+    k=p.kind
+    opening=[0,1.291,1.18,1.286,1.174,None,1.231][k]
+    rib=('Harrington rib','Zip facing','Zip edging','Collar welt','Collar return','Knitted seam')
+    for ob in p.w.objects:
+        name=ob.name.split('.')[0]
+        if k==1 and name in ('Stand','Rolled neck binding'):
+            # One pale jersey, from the opening of the coat to the throat.
+            ob.data.materials[0]=p.w.materials['Shirt']
+        c=p.w.centers[ob.parent.name]
+        for v in ob.data.vertices:
+            q=v.co+c
+            if k in (1,3) and name in ('Stand','Rolled neck binding','Inner stand'):
+                r=sqrt((q.x-.001)**2+q.y**2)
+                if r>.055:
+                    # The hem of the stand sinks inside the coat all round.
+                    f=max(.0575,r*(.85-.10*ease((q.z-1.445)/.04)))/r
+                    q=V((.001+(q.x-.001)*f+.003*ease((q.z-1.44)/.04),q.y*f,q.z))
+            elif k==5 and name in rib:
+                f=1-.30*ease((1.490-q.z)/.030)*ease((abs(q.y)-.010)/.03)
+                q=V((.002+(q.x-.002)*f,q.y*f,q.z))
+            elif name in ('Folded pointed collar','Collar piping'):
+                q.x-=.0045
+            elif opening and name=='Shell | back and fronts' and q.x<-.01 and q.z>opening:
+                # Fold the hidden front edge away under the lapel.
+                t=clamp((q.z-opening)/(1.48-opening))
+                q.x+=.016*ease((.004+.054*ease(.923*t)-abs(q.y))/.010)*ease((q.z-opening)/.03)
+            v.co=q-c
+        ob.data.update()
+
+def complexion(p,unlit,path):
+    """Repaint skin, lips and cavities at the vertices of the packed portrait."""
+    data=bytearray(path.read_bytes())
+    size=struct.unpack_from('<I',data,12)[0]
+    src=json.loads(data[20:20+size])
+    prim=src['meshes'][0]['primitives'][0]
+    def attr(name,fmt):
+        a=src['accessors'][prim['attributes'][name]]
+        view=src['bufferViews'][a['bufferView']]
+        return np.frombuffer(data,dtype=fmt,offset=28+size+view['byteOffset'],
+            count=view['byteLength']//np.dtype(fmt).itemsize).reshape(a['count'],-1)
+    dye,uv,rgba,xyz=attr('_DYE','u1'),attr('TEXCOORD_0','<u2'),attr('COLOR_0','<u2'),attr('POSITION','<f4')
+    rgb=unlit['COLOR_0']
+    def match(*keys):
+        return np.any([np.max(abs(rgb-p.w.coats[key][0]),axis=1)<1e-5 for key in keys if key in p.w.coats],axis=0)
+    def smooth(a,b,v):
+        t=np.clip((v-a)/(b-a),0,1)
+        return t*t*(3-2*t)
+    k,own=p.kind,p.likeness
+    ao=dye[:,2].astype(float)/255
+    color=rgba[:,:3].astype(float)/65535
+    # Folds keep their shade, but no seam is drawn round with a dark line.
+    cloth=match('Coat','Trim','Shirt','Denim','Scarf','Cuff')
+    easy=1-(1-ao)*.66
+    color[cloth]*=(easy/np.maximum(ao,.05))[cloth,None]
+    dye[cloth,2]=np.rint(easy[cloth]*255)
+    skin=match('Skin','Skin light','Lid','Temple','Fold','Inside ear')
+    tone=np.array(p.w.coats['Skin'][0])
+    x,y,z=xyz.T
+    a=np.abs(x)
+    pale=float(np.clip((tone[0]-.14)/.5,0,1))
+    head=skin&(y>1.482)
+    front=smooth(.018,.060,-z)
+    def spot(cx,cy,sx,sy):return np.exp(-((a-cx)/sx)**2-((y-cy)/sy)**2)*front
+    # Blood under thin skin: cheeks, nose, ears, chin. Cooler where bone or
+    # beard lies close to the surface.
+    warm=.95*spot(.039,1.566,.017,.013)+.80*spot(0,1.561,.013,.009)+.35*spot(0,1.508,.014,.008)
+    ear=smooth(.0675,.0755,a)*smooth(1.535,1.555,y)*smooth(1.625,1.612,y)
+    warm=np.clip(warm+.55*ear,0,1.1)
+    mottle=np.sin(173*x+61*y+2*np.sin(97*z+k))*np.sin(141*y-83*z+1.7*k)+.6*np.sin(389*y+211*x)*np.sin(301*x-190*z)
+    warm=np.clip(warm*(1+.20*mottle)+.05*mottle,-.1,1.3)[:,None]
+    tint=1+warm*mix(np.array([.045,-.085,-.085]),np.array([.055,-.175,-.170]),pale)
+    cool=.8*spot(.030,1.590,.014,.005)+.45*spot(.034,1.628,.030,.012)
+    tint*=1-cool[:,None]*np.array([.085,.070,.030])
+    tint*=1+(.018*mottle)[:,None]
+    beard=np.zeros(len(x))
+    if k in (1,3,5):
+        edge=1.522+9.5*a*a+.0016*np.sin(210*x+k)
+        beard=smooth(.007,-.008,y-edge)*smooth(1.478,1.492,y)*front*[0,.85,0,1.,0,.7][k]
+        beard=np.maximum(beard,.42*np.exp(-((a-.013)/.015)**4-((y-1.5455)/.0050)**2)*front)
+        beard=np.maximum(beard,.5*np.exp(-(a/.010)**2-((y-1.519)/.004)**2)*front)
+    lit=1-(1-ao)*.62
+    # The septum casts a soft shade on the upper lip, never a dark stripe.
+    under=np.exp(-(a/.027)**4-((y-1.544)/.0085)**4)*front
+    lit=np.maximum(lit,under*.86)
+    paint=tone*tint*lit[:,None]
+    gray=paint.mean(1,keepdims=True)
+    beard=beard[:,None]*(1+.10*mottle[:,None])
+    paint=paint*(1-beard*np.array([.34,.29,.24]))+beard*gray*np.array([.030,.040,.055])
+    lipcolor=tone*mix(np.array([1.02,.78,.75]),np.array([.92,.60,.57] if own.woman else [.90,.70,.66]),pale)
+    wet=.34*spot(0,1.563,.008,.007)+.16*spot(0,1.632,.030,.012)+.10*spot(.036,1.580,.014,.008)
+    for i in np.flatnonzero(head&(y>1.515)&(y<1.552)&(a<.032)&(z<-.06)):
+        d,upper,lower,w,t=own.lip(x[i],float(y[i]))
+        if t>=1.02:continue
+        inside=clamp(((upper-d if d>=0 else lower+d)+.0007)/.0017)*ease((1.02-t)/.14)
+        body=lipcolor*lit[i]*(.90 if d>0 else 1.07)
+        paint[i]=paint[i]*(1-.82*inside)+body*.82*inside
+        paint[i]*=1-(.52*bell((d+.0001)/.0008)+.10*bell(d/.0022))*w**.35
+        wet[i]=max(wet[i],inside*(.50 if d>0 else .66))
+    # A soft shadow of short hair lies under the strands of the brow.
+    for i in np.flatnonzero(head&(y>1.603)&(y<1.627)&(a>.009)&(a<.056)&(z<-.05)):
+        t=clamp((a[i]-.0135)/.0385)
+        _,line,deep=own.arch(t)
+        f=bell((y[i]-line)/(deep*1.05+.0004))*ease((a[i]-.009)/.007)*ease((.055-a[i])/.008)
+        paint[i]=paint[i]*(1-.58*f)+np.array(p.w.coats['Hair shade'][0])*.58*f
+    lids=match('Lid')
+    paint[lids]=(tone*np.array([.93,.82,.80]))*lit[lids,None]
+    folds=match('Fold','Temple')&head
+    paint[folds]=(tone*np.array([.72,.56,.52]))*lit[folds,None]
+    color[skin]=np.where(head[:,None],paint,color*(easy/np.maximum(ao,.05))[:,None])[skin]
+    canal=match('Canal')
+    color[canal]=tone*np.array([.26,.15,.13])
+    # Clear whites with a blush in the corner, and an iris that holds colour.
+    white=match('Sclera')
+    off=np.abs(a-own.pupil)/.0141
+    color[white]=(np.array([.66,.62,.585])*(1-.10*off[:,None]**2*np.array([.4,1.1,1.2]))*(1-.42*smooth(1.6005,1.6050,y))[:,None])[white]
+    iris=match('Iris')
+    color[iris]=np.array(p.w.coats['Iris'][0])*(1.75*(1-.45*smooth(1.6000,1.6045,y)))[iris,None]
+    rgba[:,:3]=np.rint(np.clip(color,0,1)*65535)
+    # Fourth channel: moisture. One pore chart for every face, and plain
+    # skin on the ears, where the cylinder of the chart would smear.
+    dye[skin,3]=np.rint(np.clip(wet[skin],0,1)*255)
+    v=uv[:,1].astype(float)/65535*8%1
+    dye[skin&(dye[:,1]==6),1]=5
+    lobes=skin&(a>.0690*own.breadth)&(y>1.535)
+    dye[lobes,1]=3
+    redo=(skin&(dye[:,1]==5))|lobes
+    uv[redo,1]=np.rint((dye[redo,1]+np.clip(v[redo],.015,.985))*65535/8)
+    path.write_bytes(data)
 
 def residents(letters,draft,master):
     """Assemble, sculpt, bake and export each figure on the shared rig."""
@@ -713,17 +1114,6 @@ def residents(letters,draft,master):
     sys.path.insert(0,str(Path(__file__).resolve().parent/'baku/characters/residents'))
     import build,bake,couture,resident_kit
     from visages import Visage
-
-    class Likeness(Visage):
-        def __init__(self,person):
-            super().__init__(person)
-            hair=person.palette['Hair']
-            tones={'Hair shade':.70,'Undercoat':.62,'Hair mid':1.13,'Hair sun':1.36}
-            for name,gain in tones.items():
-                color=tuple(min(1,c*gain) for c in linear(hair))
-                self.w.coats[name]=(color,*self.w.coats[name][1:])
-        def hair(self):
-            Groom(self).cut()
 
     class Cut(couture.Couture):
         def point(self,z,a,lift=0):
@@ -748,7 +1138,8 @@ def residents(letters,draft,master):
             return r
 
     resident_kit.hands=relaxed_hands
-    build.Visage,build.Couture,build.TailoredRig=Likeness,Cut,Frame
+    build.Visage,build.Couture,build.TailoredRig=likeness(Visage),Cut,Frame
+    build.Workshop=atelier(resident_kit.Workshop)
     plain=bake.street
     def street(o):
         name=bake.label(o)
@@ -763,25 +1154,41 @@ def residents(letters,draft,master):
             for ob in [o for o in w.objects if o.name.startswith(('Rib knit waistband','Binding'))]:
                 w.objects.remove(ob)
                 bpy.data.objects.remove(ob,do_unlink=True)
+        shell=bpy.data.objects['Shell | back and fronts']
+        flat=[v.co+w.centers[shell.parent.name] for v in shell.data.vertices]
         for name,brushes in w.brushes.items():
             ob=bpy.data.objects[name]
-            stroke(ob,w.centers[ob.parent.name],brushes,.45 if name.startswith('Facial') else .8)
+            gain=.45 if name.startswith('Facial') else .3 if name.startswith('Sleeve') else .8
+            stroke(ob,w.centers[ob.parent.name],brushes,gain)
+        ride(w,shell,flat)
+        drape(p)
+        # The workshop relaxes its own blocked-in cheeks here. Ours are final.
+        face=bpy.data.objects['Facial planes']
+        cast=np.empty(len(face.data.vertices)*3,'f')
+        face.data.vertices.foreach_get('co',cast)
         build.fit_relief(p)
+        face.data.vertices.foreach_set('co',cast)
+        face.data.update()
+        neckline(p)
         if p.kind in (2,4):couture.fit_strap(w)
         proportion(p)
         stem='vehicle_local_'+letter
         out=build.TMP
         low=bake.proxy(p,stem)
-        # The coarse locks exist only for the street proxy. Delete them, so
-        # the editable master holds no mesh without the rig.
-        for ob in [o for o in w.objects if o.name.startswith('Street locks')]:
+        # These coarse pieces exist only for the street proxy. Delete them,
+        # so the editable master holds no mesh without the rig.
+        for ob in [o for o in w.objects if o.name.startswith(('Street locks','Vermilion','Eyebrow'))]:
             w.objects.remove(ob)
             bpy.data.meshes.remove(ob.data,do_unlink=True)
+        # Under its own name the skin escapes decimation, lips and all.
+        face.name=p.likeness.face='Living face'
+        p.likeness.brows()
         stats=bake.portrait(p,stem)
         raw=vehicle_tailor.dissect(stem)[2][0][1]
         if not draft:vehicle_tailor.shadow_field=bake.occlusion
         finish(p,stem,stats,low)
         bake.apply_bands(p,stem,raw,out/(stem+'.glb'))
+        complexion(p,raw,out/(stem+'.glb'))
         assert stats['lodTriangles']<=8000 and stats['triangles']<=60000
         if draft:continue
         (out/(stem+'.glb')).replace(PROJECT/'public'/'assets'/(stem+'.glb'))

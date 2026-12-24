@@ -55,7 +55,8 @@ function streetBand(group, rgb, variant) {
 }
 
 // RGBA8: finish, optical or wear mask, ambient transfer, lid/root gradient
-// (ground dirt for cloth, trim and hide). All wear follows the bind pose.
+// (ground dirt for cloth, trim and hide, moisture for skin). All wear
+// follows the bind pose.
 // Encode before wardrobe substitution. clothes() shares this immutable
 // stream across all residents using the same rig.
 function label(geometry, variant, material, parts) {
@@ -116,6 +117,8 @@ function label(geometry, variant, material, parts) {
           const cheek = smooth(.018, .046, x) * (1 - smooth(.013, .04, Math.abs(y - 1.574)))
           const ear = smooth(.07, .084, x) * smooth(1.51, 1.55, y)
           detail = y < 1 ? .57 : Math.max(ear, cheek * .72)
+          // Lips, nose and brow of the residents, painted in the portrait.
+          if (local && chart) gradient = dye.getW(i) / 255
           ao *= 1 - .19 * smooth(1.42, 1.49, y) * (1 - smooth(1.49, 1.55, y))
         } else if (kind === HAIR) {
           detail = variant === 4 ? 1 : 0
@@ -205,7 +208,7 @@ class PortraitLight extends T.PhysicalLightingModel {
     super.direct(data, builder)
     if (data.lightNode.light !== this.stage.sun) return
     const { lightDirection: l, lightColor: light, reflectedLight } = data
-    const { skin, hair, cloth, thin, curl, flow, fresnel, velvet, strand } = this.surface
+    const { skin, hair, cloth, thin, moist, curl, flow, fresnel, velvet, strand } = this.surface
     const n = normalView, v = positionViewDirection
     const nl = dot(n, l), cos = nl.max(0)
     const h = l.add(v).div(l.add(v).length().max(.0001))
@@ -221,7 +224,7 @@ class PortraitLight extends T.PhysicalLightingModel {
     reflectedLight.directDiffuse.addAssign(light.mul(scatter))
     // The pore lobe is physical GGX. Add only its broad, low-amplitude
     // sebum tail, with a warmer roll-off on strongly pigmented skin.
-    const soft = dot(n,h).saturate().pow(14).mul(cos).mul(.009).mul(skin)
+    const soft = dot(n,h).saturate().pow(14).mul(cos).mul(moist.mul(.012).add(.004)).mul(skin)
     const oil = mix(vec3(1,.76,.62), vec3(1,.96,.91), smoothstep(.1,.57,albedo.r)).mul(soft)
     const tilt = dot(n,h)
     const longitudinal = dot(flow,h)
@@ -310,10 +313,16 @@ fn tailoring(id: i32, tag: vec4f, rgb: vec3f, chart: vec3f, sample: vec4f,
     // tungsten it compounds, so ease only the strongest reds.
     let flush = smoothstep(1.9,4.2,base.r/max(.004,base.g));
     let tone = dot(base,vec3f(.34,.52,.14));
-    base = mix(base,tone*vec3f(1.38,.91,.72),.24+.5*flush);
-    relief = .19;
-    rough = .486 + .092*glint - .021*melanin;
-    spec = .43 - .06*melanin;
+    // Lips are redder than any cheek and keep their own hue.
+    base = mix(base,tone*vec3f(1.38,.91,.72),(.24+.5*flush)*(1.-.72*smoothstep(.36,.47,tag.w)));
+    // Blood pools unevenly below the surface. The broad sample is centred
+    // on zero, so the complexion keeps its mean.
+    base *= 1. + clamp(melange,-.5,.5)*vec3f(.05,.11,.10);
+    // Dry, matt skin between the pores. Only lips, nose and brow are moist.
+    relief = .27 - .10*tag.w;
+    rough = .575 + .13*glint + .07*clamp(melange,-.5,.5) - .02*melanin - .27*tag.w;
+    spec = .36 - .04*melanin + .22*tag.w;
+    occlusion = 1. + min(0.,grain)*.16;
   } else if (id == 7) {
     let curl = tag.y;
     base *= chart * (1.1 + .5*grain + .26*tag.w);
@@ -323,10 +332,12 @@ fn tailoring(id: i32, tag: vec4f, rgb: vec3f, chart: vec3f, sample: vec4f,
     occlusion = .79 + .21*tag.w;
   } else if (id == 8) {
     let iris = tag.y > .5 && tag.y < .9;
-    base *= select(1.12,1.34,iris) * (1.-.32*tag.w);
-    spec = .86;
-    rough = .135;
-    occlusion = 1.-.23*tag.w;
+    // A film of tears over sclera and iris alike. The upper lid shades the
+    // top of the globe, more gently on the white than across the iris.
+    base *= select(1.1,1.42,iris) * (1.-select(.30,.36,iris)*tag.w);
+    spec = 1.;
+    rough = .055;
+    occlusion = 1.-.27*tag.w;
   } else if (id == 6 || id == 9) {
     let flake = id == 9;
     let water = bead*sample.a;
@@ -359,7 +370,7 @@ fn tailoring(id: i32, tag: vec4f, rgb: vec3f, chart: vec3f, sample: vec4f,
     rough = mix(rough,.824-.237*wet,.54*dirt);
     spec *= 1.-.19*dirt;
   }
-  return mat4x4f(vec4f(base,clamp(rough + aa*.18,.128,.97)),
+  return mat4x4f(vec4f(base,clamp(rough + aa*.18,select(.128,.05,id == 8),.97)),
     vec4f(slope*relief+vec2f(0.,drape),metal,spec), vec4f(velvet,occlusion,coat,max(.112,polish)+aa*.23),
     vec4f(vec3f(0.),0.));
 }`)
@@ -470,10 +481,14 @@ function finish(stage, map, lut, material, family, atlas, lamp) {
   // V follows each hair lock on the portrait chart. A second, curl-sized
   // modulation bends the strand frame on the close-cropped dark groom.
   let st = vec2(p.x.add(p.z.mul(.69)), p.y.add(p.z.mul(.29))).mul(7.7)
+  let weave = float(1)
   if (portrait) {
     const strand = uv().mul(vec2(2.7, 18))
     const curl = strand.y.mul(47).add(strand.x.mul(58)).sin().mul(.008).mul(tag.y)
     st = mix(st, strand.add(vec2(curl, 0)), hair)
+    // Yarn nearer its own gauge, short of shimmering on a walker, with
+    // pores half as wide again apart as on the driver's hands.
+    weave = is(WOOL).mul(.7).add(is(DENIM).mul(.6)).add(skin.mul(.6)).add(1)
   }
   if (cabin || family === 'VertexShell') {
     // Octahedral projection in the helmet joint avoids stretching water
@@ -486,7 +501,7 @@ function finish(stage, map, lut, material, family, atlas, lamp) {
     st = mix(st, st.mul(vec2(.7, 9.5)), is(BRASS))
   }
   const layer = id.equal(BRASS).select(NOMEX, id.equal(STRIPE).select(ENAMEL, id.min(7)))
-  const grain = street ? vec4(.502,.502,.5,.5) : texture(map, st).depth(layer.toInt())
+  const grain = street ? vec4(.502,.502,.5,.5) : texture(map, st.mul(weave)).depth(layer.toInt())
   const chart = portrait ? texture(atlas, uv().mul(vec2(4,1))).rgb : vec3(1)
   const aa = smoothstep(.012,.39,fwidth(n).length())
   // The same page once more, five times larger. Its fifth mip has averaged
@@ -564,7 +579,7 @@ function finish(stage, map, lut, material, family, atlas, lamp) {
     const curl = tag.y.mul(hair)
     const flow = frame[1].div(frame[1].length().max(.0001))
     material.setupLightingModel = () => new PortraitLight(stage, lut, {
-      skin, hair, cloth, thin: tag.y, curl, flow, fresnel: rim, velvet: surface.x, strand: grain.b.sub(.5),
+      skin, hair, cloth, thin: tag.y, moist: tag.w, curl, flow, fresnel: rim, velvet: surface.x, strand: grain.b.sub(.5),
     })
     const bent = stage.skylight.at(positionWorld).gb.sub(128/255)
     const window = vec3(bent.x, .19, bent.y).normalize()
@@ -579,7 +594,7 @@ function finish(stage, map, lut, material, family, atlas, lamp) {
       .mul(opening.mul(.93).add(.38)).mul(tag.z).mul(tag.y.mul(.08).add(1))
     const soft = smoothstep(-.05,.41,ray.y).mul(rim.mul(.56).add(.44))
     const ridge = dot(ray,window).saturate().pow(5)
-    const highlight = ambient.mul(vec3(.039,.031,.026)).mul(soft.add(ridge)).mul(skin)
+    const highlight = ambient.mul(vec3(.026,.022,.019)).mul(soft.add(ridge)).mul(tag.w.mul(1.5).add(.62)).mul(skin)
     // Under an awning the bent sky direction replaces the sun as a broad
     // strip light. Keep the longitudinal highlight locked to the groom.
     const source = cameraViewMatrix.mul(vec4(window,0)).xyz.add(positionViewDirection)
@@ -595,7 +610,9 @@ function finish(stage, map, lut, material, family, atlas, lamp) {
       const glint = smoothstep(.8,.96,tag.y)
       const schlick = face.oneMinus().pow(5).mul(.974).add(.026)
       const point = dot(ray,stage.optics.sunDir).saturate().pow(680).mul(aa.oneMinus())
-      const tear = ambient.mul(schlick.mul(soft).mul(.62).add(glint.mul(2.25)))
+      // The bright strip of sky between the eaves, mirrored in the tears.
+      const pane = smoothstep(.80,.93,dot(ray,window)).mul(.17)
+      const tear = ambient.mul(schlick.mul(soft).mul(.62).add(glint.mul(2.9)).add(pane))
         .add(stage.skylight.sun.mul(point).mul(.53))
       fill = fill.add(tear.mul(eye).mul(tag.w.mul(-.42).add(1)))
     }
