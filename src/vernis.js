@@ -204,6 +204,10 @@ function backlight(material,paint,sky){
   material.outputNode=vec4(dry.rgb.mul(keep).add(add.mul(1.1)),dry.a)
 }
 
+// Water tops up a worn coat, but the weight is the fraction of the surface
+// under varnish. Beyond one, the layer below would return negative light.
+export const wetCoat=(coat,wet,bead)=>mix(coat,.735,wet).add(bead.mul(.24)).clamp(0,1)
+
 function varnish(material,paint,masked,sky){
   const {water,flow,data}=paint
   // Some panels are single double-sided sheets. A sky-facing roof is wet
@@ -227,7 +231,7 @@ function varnish(material,paint,masked,sky){
   const coat=material.clearcoatNode??materialClearcoat
   const sheen=material.clearcoatRoughnessNode??materialClearcoatRoughness
   material.roughnessNode=mix(rough,.168,wet).sub(field.w.mul(.026)).add(spread.mul(.089))
-  material.clearcoatNode=mix(coat,.735,wet).add(field.w.mul(.24))
+  material.clearcoatNode=wetCoat(coat,wet,field.w)
   material.clearcoatRoughnessNode=mix(sheen,.052,wet).sub(field.w.mul(.011)).add(spread.mul(.131))
   const {add,keep}=beadLight(field,sky)
   const dry=material.outputNode??output

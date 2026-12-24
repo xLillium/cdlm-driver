@@ -24,13 +24,15 @@ const returns = [[1.62, .22, .802], [1.62, .446, .90], [1.62, .4171, .802]]
 
 // Clip one packed stream in place, so the doors, the sun's depth draw and the
 // solid prepass keep the geometry they already hold. New vertices are only
-// ever appended, blending every attribute along the split edge.
-function clipCorner(geometry, segments, tag) {
+// ever appended, blending every attribute along the split edge. `casters` are
+// index subsets of the same stream. They reuse its cut edges, so a shadow
+// keeps exactly the visible outline and adds no vertices of its own.
+function clipCorner(geometry, segments, tag, casters = []) {
   const { index, attributes } = geometry
   const streams = Object.entries(attributes).map(([key, { array, itemSize }]) =>
     ({ key, itemSize, data: Array.from(array) }))
   const p = streams.find(s => s.key === 'position').data
-  const splits = [], edges = new Map(), triangles = []
+  const splits = [], edges = new Map()
   const at = (plane, i) => plane(p[3*i], p[3*i+1], p[3*i+2])
   function cut(a, b, t, j) {
     const key = (j*1048576 + Math.min(a, b))*1048576 + Math.max(a, b)
@@ -43,39 +45,43 @@ function clipCorner(geometry, segments, tag) {
     }
     return edges.get(key)
   }
-  for (let k = 0; k < index.count; k += 3) {
-    const face = [index.getX(k), index.getX(k+1), index.getX(k+2)]
-    if (corner.some(plane => face.every(i => at(plane, i) <= 0))) {
-      triangles.push(...face)
-      continue
-    }
-    let polygon = face
-    for (let j = 0; j < corner.length && polygon.length; j++) {
-      const inside = [], outside = []
-      let last = polygon.at(-1), before = at(corner[j], last)
-      for (const i of polygon) {
-        const d = at(corner[j], i)
-        if ((before < 0) !== (d < 0)) {
-          const v = cut(last, i, before/(before-d), j)
-          inside.push(v)
-          outside.push(v)
-        }
-        (d < 0 ? outside : inside).push(i)
-        last = i
-        before = d
+  function clip(index, border) {
+    const triangles = []
+    for (let k = 0; k < index.count; k += 3) {
+      const face = [index.getX(k), index.getX(k+1), index.getX(k+2)]
+      if (corner.some(plane => face.every(i => at(plane, i) <= 0))) {
+        triangles.push(...face)
+        continue
       }
-      for (let i = 2; i < outside.length; i++) triangles.push(outside[0], outside[i-1], outside[i])
-      polygon = inside
+      let polygon = face
+      for (let j = 0; j < corner.length && polygon.length; j++) {
+        const inside = [], outside = []
+        let last = polygon.at(-1), before = at(corner[j], last)
+        for (const i of polygon) {
+          const d = at(corner[j], i)
+          if ((before < 0) !== (d < 0)) {
+            const v = cut(last, i, before/(before-d), j)
+            inside.push(v)
+            outside.push(v)
+          }
+          (d < 0 ? outside : inside).push(i)
+          last = i
+          before = d
+        }
+        for (let i = 2; i < outside.length; i++) triangles.push(outside[0], outside[i-1], outside[i])
+        polygon = inside
+      }
+      let a = polygon.at(-1)
+      if (border) for (const b of polygon) {
+        for (let j = 0; j < returns.length; j++)
+          if (Math.abs(at(corner[j], a)) < 1e-6 && Math.abs(at(corner[j], b)) < 1e-6)
+            border.push([j, p.slice(3*a, 3*a+3), p.slice(3*b, 3*b+3)])
+        a = b
+      }
     }
-    let a = polygon.at(-1)
-    if (segments) for (const b of polygon) {
-      for (let j = 0; j < returns.length; j++)
-        if (Math.abs(at(corner[j], a)) < 1e-6 && Math.abs(at(corner[j], b)) < 1e-6)
-          segments.push([j, p.slice(3*a, 3*a+3), p.slice(3*b, 3*b+3)])
-      a = b
-    }
+    return triangles
   }
-  return { streams, triangles, splits }
+  return { streams, splits, triangles: clip(index, segments), casters: casters.map(c => clip(c)) }
 }
 
 function restream(geometry, { streams, triangles }) {
@@ -97,11 +103,13 @@ export function openRearCorners(group, { mesh, spans }) {
 
   const { geometry } = mesh, packed = geometry.attributes.position
   const base = spans.slice()
+  // The sun draws its own subset of these faces from the same positions.
+  const shadows = group.children.filter(m => m !== mesh && m.geometry?.attributes.position === packed)
   let start = packed.count
   const trim = clipCorner(geometry, null, i => {
     const { id } = base.find(s => i >= s.start && i < s.start + s.count) ?? spans.findLast(s => i >= s.start)
     spans.push({ start: start++, count: 1, id })
-  })
+  }, shadows.map(m => m.geometry.index))
   const position = [], index = []
   const face = (...points) => {
     const o = position.length/3
@@ -130,10 +138,11 @@ export function openRearCorners(group, { mesh, spans }) {
   for (const i of index) trim.triangles.push(start + i)
   spans.push({ start, count, id: 30 })
   restream(geometry, trim)
-  // The depth-only draw indexes the same stream, including moving doors.
-  for (const child of group.children)
-    if (child.geometry?.attributes.position === packed)
-      child.geometry.setAttribute('position', geometry.attributes.position)
+  // Share the new stream too, so the casters keep following the doors.
+  shadows.forEach((shadow, i) => {
+    shadow.geometry.setAttribute('position', geometry.attributes.position)
+    shadow.geometry.setIndex(trim.casters[i])
+  })
 }
 
 const BODY = 0, WHEEL = 1, GRIP = 2, CABIN = 3, GLOVE = 4, SUIT = 5, HARDWARE = 6
