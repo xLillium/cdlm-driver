@@ -57,41 +57,82 @@ class GambettaStreet(Rue):
 
 
 class StreetFront(GambettaFront):
-    # Heights in the clear strip between fascia and sill, per shop.
-    CABLE={'boulanger':3.51,'pause':3.634,'coiffure':3.435,'divine':3.69,
-           'robes':3.758,'boucher':3.39,'porche':3.358,'cafe':3.865,'galerie':3.549}
+    # Keep both strands above the 3.94 m band at Pause and between the
+    # 3.342 m cornice and the 3.552 m sill at Coiffure.
+    CABLE={'boulanger':3.48,'pause':4.065,'coiffure':3.457,'divine':3.69,
+           'robes':3.758,'boucher':3.43,'porche':3.358,'cafe':3.865,'galerie':3.549}
     GUTTERS=GambettaFront.DENTILS|{'pause','boulanger','coiffure','halles','rabelais','patisserie'}
+
+    def __init__(self,S,name,site):
+        super().__init__(S,name,site)
+        self.dormers=[]
+
+    def lucarne(self,x,y,z,w,*args,**kwargs):
+        # Stone apron in Front.lucarne is 1.12 times the opening width.
+        self.dormers.append((x-.56*w,x+.56*w))
+        super().lucarne(x,y,z,w,*args,**kwargs)
+
+    def lucarne_rue(self,x,y,z,width,height):
+        # Paired lights have a zinc sill projecting 37 mm at each end.
+        half=.5*width+.037
+        self.dormers.append((x-half,x+half))
+        super().lucarne_rue(x,y,z,width,height)
+
+    def cables(self,h):
+        S=self.S
+        anchors=span(.194,self.W-.189,max(2,round(self.W/2.63)))
+        # Step down after the butcher's canopy, before the lower right sill.
+        if self.name=='boucher':anchors=[.194,2.77,5.55,6.21,self.W-.189]
+        last=None
+        for i,x in enumerate(anchors):
+            z=h+.006*sin(i*2.7+self.seed)
+            if self.name=='boucher' and x>6:z-=.081
+            S.block(x,-.006,z,.048,.016,.079,'iron',0x53504C)
+            S.lathe(x,-.021,[(z-.036,.018),(z-.025,.019),(z-.011,.013),
+                             (z+.011,.013),(z+.025,.019),(z+.036,.018)],
+                    'paint',0xB1A898,8)
+            if last:
+                a,b=last
+                for j in range(2):
+                    sag=.011+.003*cos(self.seed+i)+j*.004
+                    # A continuous matte jacket 24 mm off the wall. Clip the
+                    # ends into each porcelain spool without exposed joints.
+                    pts=[];faces=[]
+                    for t in (0,.25,.5,.75,1):
+                        centre=lin(b,z,t)-sag*4*t*(1-t)+.011-j*.022
+                        r=.0065-j*.001
+                        k=len(pts)
+                        for theta in span(0,tau,6,False):
+                            pts.append((lin(a+.005,x-.005,t),-.024+r*cos(theta),centre+r*sin(theta)))
+                        if k:
+                            for l in range(6):
+                                u,v=k+l,k+(l+1)%6
+                                faces.append((u-6,v-6,v,u))
+                    sides=range(len(faces))
+                    faces.extend([tuple(reversed(range(6))),tuple(range(len(pts)-6,len(pts)))])
+                    S.put(pts,faces,'matte',0x413E39,smooth=sides)
+            last=x,z
 
     @detail('12 · Réseaux et zinc')
     def services(self):
         S=self.S
         if S.measures is not None:return
         h=self.CABLE.get(self.name)
-        if h and not S.low:
-            span_count=max(2,round(self.W/2.63))
-            last=None
-            for i in range(span_count+1):
-                x=lin(.194,self.W-.189,i/span_count)
-                z=h+.033*sin(i*2.7+self.seed)
-                # Forged stand-off, porcelain spool and a pair of clamped runs.
-                S.block(x,-.067,z,.034,.151,.034,'iron',FER)
-                S.block(x,-.023,z,.071,.053,.138,'iron',0x53504C)
-                S.lathe(x,-.131,[(z-.054,.028),(z-.031,.043),(z+.026,.03),(z+.046,.041)],
-                        'paint',0xB1A898,6)
-                if last:
-                    a,b=last
-                    for j in range(2):
-                        sag=.064+.023*cos(self.seed+i)+j*.056
-                        pts=[(lin(a,x,t),-.149+j*.018,lin(b,z,t)-sag*4*t*(1-t)-j*.027)
-                             for t in (0,.25,.5,.75,1)]
-                        for p,q in zip(pts,pts[1:]):
-                            S.beam(p,q,.021-j*.007,'iron',0x393735,caps=False)
-                last=x,z
+        if h and not S.low:self.cables(h)
         # A rake or a mansard already carries its own verge.
         if self.name not in self.GUTTERS:return
         a,b,lo,hi=max(self.site['outline'],key=lambda t:t[1]-t[0])
         H=min(lo,hi) if self.name in ('coiffure','halles') else self.H
         if self.name not in ('coiffure','halles'):a,b=0,self.W
+        # Terminate each run with its own cap 26 mm shy of the apron.
+        # Skip unusably short offcuts at the party wall (Maison De Loof).
+        for left,right in sorted(self.dormers):
+            if left-a>.3:self.gutter(a,left,H)
+            a=max(a,right)
+        if b-a>.3:self.gutter(a,b,H)
+
+    def gutter(self,a,b,H):
+        S=self.S
         if S.low:
             S.block((a+b)*.5,-.261,H-.073,b-a-.052,.272,.128,'iron',0x6A7073)
             return
