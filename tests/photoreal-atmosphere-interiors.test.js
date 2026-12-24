@@ -92,5 +92,9 @@ test('shop lamps take over from daylight at golden hour and share one wash per d
     const noon=read({utc:DAY}),gold=read({utc:GOLD}),night=read({utc:NIGHT,night:1})
     assert.ok(gold[0]>noon[0]*1.3&&gold[1]>noon[1]*1.5)
     assert.ok(night[0]>=gold[0]&&night[1]>=gold[1])
+    // Hours of frames under one sky must settle on one exposure.
+    for(let i=0;i<240;i++)room.update(1/60,{utc:DAY})
+    assert.deepEqual([lamps[0].intensity,wash.material.color.r],noon)
+    assert.ok(noon[0]>2&&night[0]<8,'pendant intensity '+noon[0])
   }
 })

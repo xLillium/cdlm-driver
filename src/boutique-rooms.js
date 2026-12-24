@@ -213,7 +213,7 @@ function envelope(room,bakery){
     sky.intensity=.72+.69*shade-.3*golden
     sun.color.copy(noon).lerp(low,golden)
     sun.intensity=shade*(1.17+.75*golden)
-    for(const lamp of pendants)lamp.intensity=lamp.power*(1+.55*evening)
+    for(const [lamp,level] of pendants)lamp.intensity=level*(1+.55*evening)
     room.wash.dim(.62+.68*evening)
   })
   for(const x of [-1.77,0,1.77]){
@@ -233,8 +233,7 @@ function envelope(room,bakery){
     }
     const lamp=place(scene,new T.PointLight(bakery?0xffbf7c:0xffdcb0,bakery?3.7:2.85,5.2,2),x,2.018+rise,z)
     lamp.name='Pendant'
-    lamp.power=lamp.intensity
-    pendants.push(lamp)
+    pendants.push([lamp,lamp.intensity])
   }
   // The door opens outward. Leave a generous clear turning circle at entry.
   obstacle(0,d-.086,1.43,.176)
