@@ -1043,7 +1043,9 @@ export async function captureCustomCameraInPage({
   }
 }
 
-export function installBindingProbeInPage({requested,pattern,game}){
+export function installBindingProbeInPage(options){
+  'use strict'
+  const {requested,pattern,game}=options??{}
   const g=game??window.langeais
   const stage=g?.stage
   const mats=stage?.mats
@@ -1122,8 +1124,8 @@ export function installBindingProbeInPage({requested,pattern,game}){
     for(let i=hooks.length-1;i>=0;i--){
       const [obj,method,orig,hadOwn]=hooks[i]
       try{
-        if(hadOwn)obj[method]=orig
-        else delete obj[method]
+        if(hadOwn)Reflect.set(obj,method,orig)
+        else Reflect.deleteProperty(obj,method)
       }catch{}
     }
     hooks.length=0
@@ -1138,23 +1140,30 @@ export function installBindingProbeInPage({requested,pattern,game}){
       if(!obj||typeof obj[method]!=='function')continue
       const orig=obj[method]
       const hadOwn=Object.prototype.hasOwnProperty.call(obj,method)
-      obj[method]=function(ro,...rest){
+      const wrapped=function(ro,...rest){
         recordRenderObject(ro)
         return orig.call(this,ro,...rest)
       }
+      if(!Reflect.set(obj,method,wrapped)){
+        throw new TypeError(`Failed to install --check-bindings hook on ${method}`)
+      }
       hooks.push([obj,method,orig,hadOwn])
     }
-    const state={requested,targetKeys,matToKeys,counts,hooks,countSource}
-    g.__qaBindingProbe=state
+    const probe={requested,targetKeys,matToKeys,counts,hooks,countSource}
+    if(!Reflect.set(g,'__qaBindingProbe',probe)){
+      throw new TypeError('Failed to register __qaBindingProbe on game object')
+    }
   }catch(err){
     restoreHooks()
-    delete g.__qaBindingProbe
+    try{Reflect.deleteProperty(g,'__qaBindingProbe')}catch{}
     throw err
   }
   return {targetKeys:targetKeys.length,hooked:hooks.length}
 }
 
-export async function collectBindingAuditInPage({maxBindings=16,uninstallOnly=false,game}={}){
+export async function collectBindingAuditInPage(options){
+  'use strict'
+  const {maxBindings=16,uninstallOnly=false,game}=options??{}
   const g=game??window.langeais
   const probe=g?.__qaBindingProbe
   if(!probe)return null
@@ -1223,11 +1232,11 @@ export async function collectBindingAuditInPage({maxBindings=16,uninstallOnly=fa
     for(let i=probe.hooks.length-1;i>=0;i--){
       const [obj,method,orig,hadOwn]=probe.hooks[i]
       try{
-        if(hadOwn===false)delete obj[method]
-        else obj[method]=orig
+        if(hadOwn===false)Reflect.deleteProperty(obj,method)
+        else Reflect.set(obj,method,orig)
       }catch{}
     }
-    delete g.__qaBindingProbe
+    try{Reflect.deleteProperty(g,'__qaBindingProbe')}catch{}
   }
 }
 

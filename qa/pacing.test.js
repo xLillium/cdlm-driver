@@ -1811,6 +1811,36 @@ test('installBindingProbeInPage and collectBindingAuditInPage track max shader c
   assert.equal(protoBackend.draw,FakeBackend.prototype.draw)
   assert.equal(Object.prototype.hasOwnProperty.call(protoBackend,'draw'),false)
   assert.equal(protoGame.__qaBindingProbe,undefined)
+
+  // Playwright page.evaluate serializes installBindingProbeInPage via .toString() and runs it in sloppy global eval.
+  // Verify rollback still triggers on (a) a non-writable second hook and (b) a non-extensible game object.
+  const serializedInstall=globalThis.eval(`(${installBindingProbeInPage.toString()})`)
+  const sloppyPartialGame={
+    stage:{
+      mats:{road:roadMat},
+      renderer:{backend:{draw:origDraw},_nodes:lockedNodes},
+    }
+  }
+  assert.throws(
+    ()=>serializedInstall({requested:['road'],pattern,game:sloppyPartialGame}),
+    TypeError
+  )
+  assert.equal(sloppyPartialGame.stage.renderer.backend.draw,origDraw)
+  assert.equal(sloppyPartialGame.__qaBindingProbe,undefined)
+
+  const nonExtensibleGame=Object.preventExtensions({
+    stage:{
+      mats:{road:roadMat},
+      renderer:{backend:{draw:origDraw},_nodes:{getNodeFrameForRender:origFrame}},
+    }
+  })
+  assert.throws(
+    ()=>serializedInstall({requested:['road'],pattern,game:nonExtensibleGame}),
+    TypeError
+  )
+  assert.equal(nonExtensibleGame.stage.renderer.backend.draw,origDraw)
+  assert.equal(nonExtensibleGame.stage.renderer._nodes.getNodeFrameForRender,origFrame)
+  assert.equal(nonExtensibleGame.__qaBindingProbe,undefined)
 })
 
 test('runWebglFallbackCheck verifies WebGL2 backend, renders shots, records diagnostics, fails loudly on errors, and always closes tab',async()=>{
