@@ -586,6 +586,76 @@ test('validateCapturePaths and prepareCaptureOutput reject baseline/out/sheet ov
   }
 })
 
+test('validateCapturePaths and prepareCaptureOutput reject output-to-output collisions with and without baseline',()=>{
+  const root=mkdtempSync(join(tmpdir(),'cdlm-out-collision-test-'))
+  try{
+    const baseDir=join(root,'base')
+    const outDir=join(root,'current')
+    const framesDir=join(root,'frames')
+    mkdirSync(baseDir,{recursive:true})
+    mkdirSync(outDir,{recursive:true})
+    mkdirSync(framesDir,{recursive:true})
+    writeFileSync(join(baseDir,'at850.png'),'baseline-png')
+    const outPng=join(outDir,'at850.png')
+    const outReport=join(outDir,'report.json')
+    const outFrames=join(outDir,'frames.json')
+    writeFileSync(outPng,'existing-capture')
+    writeFileSync(outReport,'{"existing":true}')
+    writeFileSync(outFrames,'{"states":[]}')
+
+    for(const baseline of [null,baseDir]){
+      // --out dir --sheet dir/at850.png at850
+      assert.throws(
+        ()=>prepareCaptureOutput({names:['at850'],out:outDir,baseline,sheet:outPng}),
+        /Contact sheet path .* collides with Output capture at850\.png/
+      )
+      assert.equal(readFileSync(outPng,'utf8'),'existing-capture')
+
+      // Case-insensitive collision on win32
+      assert.throws(
+        ()=>validateCapturePaths({names:['at850'],out:outDir,baseline,sheet:join(outDir,'AT850.PNG'),platform:'win32'}),
+        /Contact sheet path .* collides with Output capture at850\.png/
+      )
+
+      // --out dir --sheet dir/report.json at850
+      assert.throws(
+        ()=>prepareCaptureOutput({names:['at850'],out:outDir,baseline,sheet:outReport}),
+        /Contact sheet path .* collides with Report path/
+      )
+      assert.equal(readFileSync(outReport,'utf8'),'{"existing":true}')
+
+      // --out dir --frames --sheet dir/frames.json at850
+      assert.throws(
+        ()=>prepareCaptureOutput({names:['at850'],out:outDir,baseline,framesOut:outDir,sheet:outFrames}),
+        /Contact sheet path .* collides with Frame timing report path/
+      )
+      assert.equal(readFileSync(outFrames,'utf8'),'{"states":[]}')
+
+      // --sheet pointing to output directory or framesOut directory
+      assert.throws(
+        ()=>prepareCaptureOutput({names:['at850'],out:outDir,baseline,sheet:outDir}),
+        /Contact sheet path .* cannot be the output directory/
+      )
+      assert.throws(
+        ()=>prepareCaptureOutput({names:['at850'],out:outDir,baseline,framesOut:framesDir,sheet:framesDir}),
+        /Contact sheet path .* cannot be the frame timing directory/
+      )
+    }
+
+    // Distinct sheet path succeeds cleanly with --frames and no baseline.
+    const cleanSheet=join(outDir,'sheet.webp')
+    writeFileSync(cleanSheet,'stale')
+    const ok=prepareCaptureOutput({names:['at850'],out:outDir,framesOut:outDir,sheet:cleanSheet})
+    assert.equal(ok.sheetPath,cleanSheet)
+    assert.equal(existsSync(cleanSheet),false)
+    assert.equal(existsSync(outPng),true)
+    assert.equal(existsSync(outReport),true)
+    assert.equal(existsSync(outFrames),true)
+  }finally{
+    rmSync(root,{recursive:true,force:true})
+  }
+})
+
 function hasPythonPillowWebp(){
   const pythonBin=process.env.QA_PYTHON||'python'
   const probe=spawnSync(pythonBin,['-c','from PIL import Image, features; assert features.check("webp")'],{

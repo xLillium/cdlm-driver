@@ -297,39 +297,84 @@ function isSameOrInside(candidate,dir){
   return candidate.startsWith(prefix)
 }
 
+function linkNormalizedPath(targetPath,platform){
+  const absTarget=resolve(targetPath)
+  const parentNorm=normalizeComparePath(dirname(absTarget),platform)
+  const leaf=platform==='win32'?basename(absTarget).toLowerCase():basename(absTarget)
+  return join(parentNorm,leaf)
+}
+
 export function validateCapturePaths({names,out,baseline=null,sheet=null,framesOut=null,platform=process.platform}){
   assert.ok(typeof out==='string'&&out.trim(),'Expected a non-empty output directory path')
   const outDir=resolve(out)
+  const framesDir=framesOut?resolve(framesOut):null
   const sheetPath=sheet?(sheet===true?join(outDir,'sheet.webp'):resolve(sheet)):null
   const baselineDir=baseline?resolve(baseline):null
+
+  const outNorm=normalizeComparePath(outDir,platform)
+  const framesDirNorm=framesDir?normalizeComparePath(framesDir,platform):null
+
+  if(sheetPath){
+    const sheetNorm=normalizeComparePath(sheetPath,platform)
+    const sheetLinkNorm=linkNormalizedPath(sheetPath,platform)
+    assert.ok(
+      sheetNorm!==outNorm&&sheetLinkNorm!==outNorm,
+      `Contact sheet path (${sheetPath}) cannot be the output directory (${outDir})`
+    )
+    if(framesDirNorm){
+      assert.ok(
+        sheetNorm!==framesDirNorm&&sheetLinkNorm!==framesDirNorm,
+        `Contact sheet path (${sheetPath}) cannot be the frame timing directory (${framesDir})`
+      )
+    }
+    if(existsSync(sheetPath)&&statSync(sheetPath).isDirectory()){
+      assert.fail(`Contact sheet path (${sheetPath}) cannot be an existing directory`)
+    }
+  }
+
+  const outputTargets=[
+    ...names.map(name=>({path:join(outDir,name+'.png'),label:`Output capture ${name}.png`})),
+    {path:join(outDir,'report.json'),label:'Report path'},
+  ]
+  if(framesDir)outputTargets.push({path:join(framesDir,'frames.json'),label:'Frame timing report path'})
+  if(sheetPath)outputTargets.push({path:sheetPath,label:'Contact sheet path'})
+
+  const seenDestinations=new Map()
+  for(const target of outputTargets){
+    const keys=new Set([
+      normalizeComparePath(target.path,platform),
+      linkNormalizedPath(target.path,platform),
+    ])
+    for(const key of keys){
+      const prev=seenDestinations.get(key)
+      assert.ok(!prev,`${target.label} (${target.path}) collides with ${prev?.label} (${prev?.path}); pass distinct output paths`)
+    }
+    for(const key of keys)seenDestinations.set(key,target)
+  }
+
   if(!baselineDir)return {outDir,baselineDir:null,sheetPath}
 
   const baseNorm=normalizeComparePath(baselineDir,platform)
-  const outNorm=normalizeComparePath(outDir,platform)
   assert.ok(!isSameOrInside(outNorm,baseNorm),
     `Output directory (${outDir}) overlaps baseline directory (${baselineDir}); pass a separate --out directory`)
 
   const checkNotInBaseline=(targetPath,label)=>{
-    const absTarget=resolve(targetPath)
-    const norm=normalizeComparePath(absTarget,platform)
+    const norm=normalizeComparePath(targetPath,platform)
     assert.ok(!isSameOrInside(norm,baseNorm),
       `${label} (${targetPath}) overlaps baseline directory (${baselineDir}); pass a separate path`)
-    const parentNorm=normalizeComparePath(dirname(absTarget),platform)
-    const leaf=platform==='win32'?basename(absTarget).toLowerCase():basename(absTarget)
-    const linkNorm=join(parentNorm,leaf)
+    const linkNorm=linkNormalizedPath(targetPath,platform)
     assert.ok(!isSameOrInside(linkNorm,baseNorm),
       `${label} (${targetPath}) overlaps baseline directory (${baselineDir}); pass a separate path`)
   }
 
-  checkNotInBaseline(join(outDir,'report.json'),'Report path')
-  if(sheetPath)checkNotInBaseline(sheetPath,'Contact sheet path')
-  if(framesOut)checkNotInBaseline(join(resolve(framesOut),'frames.json'),'Frame timing report path')
+  for(const target of outputTargets){
+    checkNotInBaseline(target.path,target.label)
+  }
 
   assert.ok(existsSync(baselineDir)&&statSync(baselineDir).isDirectory(),`Baseline directory not found: ${baselineDir}`)
   for(const name of names){
     const basePng=join(baselineDir,name+'.png')
     assert.ok(existsSync(basePng)&&statSync(basePng).isFile(),`Baseline capture missing: ${basePng}`)
-    checkNotInBaseline(join(outDir,name+'.png'),`Output capture ${name}.png`)
   }
   return {outDir,baselineDir,sheetPath}
 }
