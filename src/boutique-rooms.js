@@ -53,25 +53,24 @@ function bulb(color,strength){
 
 // The fan of a small downlight on the wall below it. Additive, unlit and
 // shared by every shelf in the shop, so a whole display costs one draw.
+// The falloff is held in vertex colours, so it needs no texture binding.
 function scallops(color,strength){
-  const n=64,rgba=new Uint8Array(n*n*4)
-  for(let i=0;i<n*n;i++){
-    const u=(i%n+.5)*2/n-1,d=1-(Math.floor(i/n)+.5)/n
+  const fan=new T.PlaneGeometry(1,1,16,12),{uv}=fan.attributes
+  const light=new Float32Array(uv.count*3)
+  for(let i=0;i<uv.count;i++){
+    const u=uv.getX(i)*2-1,d=1-uv.getY(i)
     const across=u/(.3+.62*Math.sqrt(d))
-    const down=Math.min(1,d/.06)*(1-smooth(.2,1,d))
+    const down=Math.min(1,d*12)*(1-smooth(.2,1,d))
     const edge=1-smooth(.74,1,Math.abs(u))
-    rgba.fill(255*Math.exp(-1.9*across*across)*down*edge,4*i,4*i+3)
-    rgba[4*i+3]=255
+    light.fill(Math.exp(-1.9*across*across)*down*edge,3*i,3*i+3)
   }
-  const map=new T.DataTexture(rgba,n,n)
-  map.magFilter=map.minFilter=T.LinearFilter
-  map.needsUpdate=true
-  const material=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    polygonOffset:true,polygonOffsetFactor:-1})
+  fan.setAttribute('color',new T.BufferAttribute(light,3))
+  const material=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,
+    blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-1})
   const tint=new T.Color(color)
   const dim=level=>material.color.copy(tint).multiplyScalar(strength*level)
   dim(1)
-  return {dim,at:(p,x,y,z,w,h)=>place(p,new T.Mesh(new T.PlaneGeometry(w,h),material),x,y,z)}
+  return {dim,at(p,x,y,z,w,h){place(p,new T.Mesh(fan,material),x,y,z).scale.set(w,h,1)}}
 }
 
 // Diffusing glass. The street-facing side remains frosted. A dark, broken

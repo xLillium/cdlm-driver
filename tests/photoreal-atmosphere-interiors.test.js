@@ -4,7 +4,7 @@ import {compileFunction} from 'node:vm'
 import * as T from 'three/webgpu'
 import {smooth,clamp,mix} from '../src/math.js'
 import {air,shaftRadiance} from '../src/volumetric-light.js'
-import {recession} from '../src/valley-mist.js'
+import {recession,veil} from '../src/valley-mist.js'
 import {Upstairs} from '../src/interiors.js'
 import {boutiqueRoom} from '../src/boutique-rooms.js'
 import {Daylight,DAY,GOLD,NIGHT} from '../src/daylight.js'
@@ -14,7 +14,7 @@ import {ColourScript} from '../src/colour-script.js'
 function scalar(shader,...names){
   const {code}=shader().functionNode
   const body=code.slice(code.indexOf('{')+1,code.lastIndexOf('}'))
-  const ops={smoothstep:smooth,max:Math.max,clamp,mix}
+  const ops={smoothstep:smooth,max:Math.max,clamp,mix,vec2f:(x,y)=>[x,y]}
   return compileFunction(body,[...Object.keys(ops),...names]).bind(null,...Object.values(ops))
 }
 const radiance=scalar(shaftRadiance,'lit','around','veil','beam','knee')
@@ -58,6 +58,19 @@ test('the valley veil deepens with distance and spares the near bank',()=>{
   assert.ok(weight(400)>3*weight(40))
 })
 
+test('distance changes the depth of the valley veil but never extrapolates its colour',()=>{
+  const weight=scalar(recession,'z'),column=scalar(veil,'vapour','dust','weight')
+  // Dust alone at 70 m, where the recession thins the column to .42.
+  const [share,depth]=column(0,.08,weight(70))
+  assert.equal(share,1)
+  assert.ok(Math.abs(depth-.08*.42)<1e-9)
+  for(const z of [20,70,155,340,520])for(const vapour of [0,1e-7,.02,.6])for(const dust of [0,1e-7,.02,.6]){
+    const [mixture,tau]=column(vapour,dust,weight(z))
+    assert.ok(mixture>=0&&mixture<=1&&tau>=0)
+    assert.equal(mixture,column(vapour,dust,1)[0])
+  }
+})
+
 function windows(utc,weather={}){
   const daylight=new Daylight().at(utc),{rain=0,overcast=0}=weather
   const upstairs=new Upstairs()
@@ -88,6 +101,7 @@ test('shop lamps take over from daylight at golden hour and share one wash per d
     assert.equal(lamps.length,3)
     assert.equal(washes.size,1)
     const [wash]=washes
+    assert.ok(!wash.material.map&&wash.geometry.attributes.color)
     const read=weather=>{room.update(0,weather);return [lamps[0].intensity,wash.material.color.r]}
     const noon=read({utc:DAY}),gold=read({utc:GOLD}),night=read({utc:NIGHT,night:1})
     assert.ok(gold[0]>noon[0]*1.3&&gold[1]>noon[1]*1.5)

@@ -41,6 +41,15 @@ fn recession(z:f32)->f32{
   return mix(.42,1.55,smoothstep(70.,340.,z));
 }`)
 
+// Share of the source colour that belongs to dust, and the optical depth to
+// fade by. Distance thins or deepens the whole column, never its make-up,
+// so the share is taken before the recession and stays inside 0 to 1.
+export const veil=wgslFn(`
+fn veil(vapour:f32,dust:f32,weight:f32)->vec2f{
+  let column=vapour+dust;
+  return vec2f(clamp(dust/max(column,.00001),0.,1.),column*weight);
+}`)
+
 export function mistStrength({dusk,hour,rain,overcast,camera}){
   const {x,y}=camera.position
   const altitude=y-RIVER_LEVEL-x*RIVER_SLOPE
@@ -149,9 +158,10 @@ export class ValleyMist {
         // light. Ease only the near inversion there so the ripples survive
         // under the bridge. Leave the far bank and valley aerosol intact.
         const shelter=fade(45,155,depth).mul(sunlit.oneMinus()).mul(dusk)
-        const tau=paths.x.mul(.0071).mul(shelter.mul(-.32).add(1)).mul(day.mul(1.2).add(1)).add(haze).mul(recession(z)).toVar()
-        const light=airlight(mix(sky.add(key),amber,haze.div(tau.max(.00001))))
-        const opacity=exp(tau.mul(amount).negate()).oneMinus().mul(smoothstep(clear,full,z))
+        const vapour=paths.x.mul(.0071).mul(shelter.mul(-.32).add(1)).mul(day.mul(1.2).add(1))
+        const column=veil(vapour,haze,recession(z)).toVar()
+        const light=airlight(mix(sky.add(key),amber,column.x))
+        const opacity=exp(column.y.mul(amount).negate()).oneMinus().mul(smoothstep(clear,full,z))
         result.assign(mix(result,light,opacity))
       })
       return result
