@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {Fn,texture,positionViewDirection,normalViewGeometry,positionGeometry,
-  highpModelViewMatrix,reflect,vec2,vec4,dot,smoothstep} from 'three/tsl'
+  highpModelViewMatrix,reflect,vec2,vec3,vec4,dot,smoothstep} from 'three/tsl'
 
 // A top-down height and reflectance map of the actual dashboard. Reuse
 // the two RIVE meshes after the steering wheel has been split off. Both
@@ -106,7 +106,21 @@ export function windscreenReflection(stage){
     const open=stage.skylight.openness
     const sky=stage.coach.ambient.mul(open)
     const beam=stage.coach.light.mul(sun).mul(smoothstep(.28,.92,open))
-    return vec4(albedo.mul(sky.add(beam)),fresnel.mul(covered).mul(mask))
+    // The lit cluster warms the brows and the demister shelf ahead of it,
+    // and its lamps leave a faint amber bloom on the glass above each pod.
+    // Lengths are in metres, `q` runs across and aft. Never touch alpha.
+    const dials=stage.player.userData.dialLight
+    const lit=vec3(0).toVar()
+    if(dials){
+      const q=vec2(at.x.sub(.5).mul(1.44),at.y.mul(.96).sub(.92))
+      const pod=(x,width)=>{
+        const d=vec2(q.x.sub(x).div(width),q.y.add(.20).div(.13))
+        return dot(d,d).negate().exp()
+      }
+      const bloom=pod(-.335,.21).add(pod(.074,.13).mul(.75))
+      lit.assign(vec3(1,.52,.19).mul(bloom).mul(albedo.mul(3.4).add(.34)).mul(dials.glow))
+    }
+    return vec4(albedo.mul(sky.add(beam)).add(lit),fresnel.mul(covered).mul(mask))
   })()
   m.colorNode=value.rgb;m.opacityNode=value.a
   const mesh=new T.Mesh(geometry,m)

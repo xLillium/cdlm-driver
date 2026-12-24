@@ -13,7 +13,8 @@ def build():
     w.paint('CabinGold',0xCD9A55,.69,.31,.16)
     w.paint('CabinMetal',0x32383C,.54,.32)
     for key,color in [('Seam',0x765030),('Saddle',0x904525),('Hem',0xA96135),
-                      ('Textile',0x252A2D),('Suede',0x1B2124),('Cavity',0x070D10)]:
+                      ('Textile',0x252A2D),('Suede',0x1B2124),('Cavity',0x070D10),
+                      ('Alcantara',0x3B3B3D)]:
         w.paint(key,color,0,.61,compact='VertexHide')
     w.bind('01  |  Stitched dashboard')
     # A thin upper skin follows the original dash. Instrument cases open to
@@ -44,9 +45,35 @@ def build():
         for j in (-1,1):
             w.box('Window switch',(.114+j*.021,.571*side,.651),(.029,.023,.011),'CabinBright',.003,(0,.07,0))
         w.pipe('A-pillar inner seal',curve([(-.611,.654*side,.751),(-.488,.626*side,.87),
-               (-.316,.585*side,1.015),(-.121,.563*side,1.12),(-.03,.557*side,1.151)]),.007,'Suede',6)
-        w.pipe('Upper rail',curve([(-.021,.54*side,1.15),(.216,.537*side,1.182),(.538,.539*side,1.175)]),.013,'Suede',6)
+               (-.316,.585*side,1.015),(-.121,.563*side,1.12),(-.03,.557*side,1.151)]),.007,'Alcantara',6)
+        w.pipe('Upper rail',curve([(-.021,.54*side,1.15),(.216,.537*side,1.182),(.538,.539*side,1.175)]),.013,'Alcantara',6)
         w.pipe('Upper rail seam',curve([(-.021,.537*side,1.14),(.216,.534*side,1.171),(.538,.536*side,1.164)]),.0023,'Seam',5)
+    w.bind('04  |  Headliner')
+    # Measured underside of the roof skin, 7 mm above the fitted cloth.
+    def ceiling(x,y):
+        crown=(1.238,1.250,1.255,1.259,1.261,1.260,1.257,1.251,1.244,1.229)
+        t=clamp((x+.02)/.075,0,8.999)
+        i=int(t)
+        return mix(crown[i],crown[i+1],t-i)-.19*y*y-.04*y**4
+    def cloth(x,y,drop=.007):
+        return V((x,y,ceiling(x,y)-drop))
+    across=steps(20,-.475,.475)
+    w.grid('Headliner',[[cloth(x,y) for y in across] for x in steps(16,-.015,.62)],'Alcantara')
+    for x in (.205,.425):
+        w.pipe('Roof bow',[cloth(x,y,.0085) for y in across],.0042,'Alcantara',6)
+    # Two visors folded up against the header, clear of the sight line, each
+    # with a rolled edge, a bound seam and a satin pivot.
+    for centre,half in ((-.300,.150),(.205,.150)):
+        def visor(u,v,drop):
+            x=mix(.004,.128,.5+.5*v)
+            return cloth(x,centre+half*u,drop)
+        rows=[(-1,.012),(-.97,.019),(-.88,.0225),(0,.0235),(.88,.0225),(.97,.019),(1,.012)]
+        us=[-1,-.985,-.95,-.8,-.5,0,.5,.8,.95,.985,1]
+        w.grid('Sun visor',[[visor(u,v,d-(.007 if abs(u)==1 else .002 if abs(u)==.985 else 0)) for u in us]
+                            for v,d in rows],'Alcantara')
+        rim=[visor(u,-.80,.0238) for u in steps(10,-.94,.94)]+[visor(u,.80,.0238) for u in steps(10,.94,-.94)]
+        w.pipe('Visor binding',rim,.0009,'Seam',4,True)
+        w.pipe('Visor pivot',[visor(u,-.93,.020) for u in (-1.09,-.93)],.0032,'CabinMetal',6)
     w.bind('02  |  Instrument pods')
     for center,span in ((-.335,.212),(.074,.131)):
         w.box('Gauge carrier',(-.205,center,.759),(.061,2*span,.141),'Suede',.026,(0,-atan(.37),0),3)

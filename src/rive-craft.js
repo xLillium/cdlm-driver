@@ -2,8 +2,8 @@ import * as T from 'three/webgpu'
 import {
   attribute, dot, frontFacing, fwidth, highpModelViewMatrix, mat3, materialColor,
   materialReference, negateOnBackSide, normalGeometry, normalViewGeometry, output, reference,
-  positionGeometry, positionViewDirection, sampler, smoothstep, tangentView, texture,
-  transpose, uv, vec2, vec3, vec4, wgslFn,
+  normalWorld, positionGeometry, positionViewDirection, positionWorld, renderGroup, sampler,
+  smoothstep, tangentView, texture, transpose, uniform, uv, vec2, vec3, vec4, wgslFn,
 } from 'three/tsl'
 
 // The compact finish number is the original Blender prefix. A separate
@@ -274,10 +274,13 @@ fn riveLacquer(p: vec3f, n: vec3f, mu: f32, pixel: f32, paint: vec3f, primary: b
   if (!outside && p.y > 1.15 && n.y > .85) {
     let nap = textureSampleLevel(grain,smp,p.xz*19.,max(0.,log2(pixel*4864.)));
     let fibre = .75+.37*nap.b;
-    let liner = vec3f(.014,.017,.021)*fibre;
+    let liner = vec3f(.040,.040,.042)*fibre;
+    let front = 1.-smoothstep(-.12,.42,p.x);
+    let nape = pow(saturate(1.-mu),2.2);
     let hem = 1.-smoothstep(.001,.006,abs(p.x+.012-.19*p.z*p.z));
     return mat4x4f(vec4f(liner,.85),vec4f((nap.rg-.502)*.096,0.,0.),
-      vec4f(liner*(.86-.48*hem),0.), vec4f(0.,0.,.5,1.));
+      vec4f(liner*(.22+.62*front)*(1.-.48*hem)+vec3f(.019,.020,.021)*nape*(.35+.75*front),0.),
+      vec4f(0.,0.,.5,1.));
   }
   let w2 = n*n;
   let w4 = w2*w2;
@@ -365,9 +368,12 @@ fn riveHide(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, id: i32, frame:
     let angle = abs(theta-1.570796);
     palm = smoothstep(.34,.59,angle)*(1.-smoothstep(.86,1.12,angle));
   }
+  // Fitted lining, visors and pillar trims, all above the window sills.
+  let lining = dash && id == 16 && (p.y > 1.08 || (p.y > .742 && abs(p.x) > .528 && p.z < .56));
   let brow = dash && p.z < -.148 && p.z > -.478 && p.y > .758 && abs(p.x) < .55;
   let dark = rgb.r < .06;
   let suede = (id == 16 && !brow && dark && frame != 2) || frame == 5;
+  let skin = (brow || rim) && !lining;
   // Stretch the hide over the outboard rolls without moving the punch
   // grid. Native +Z is the driver's entry side, including the squab.
   var hideUV = st;
@@ -379,9 +385,26 @@ fn riveHide(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, id: i32, frame:
     hideUV.y += .0028*entry*sin(36.*st.y+13.*st.x);
   }
   let nap = textureSampleLevel(grain,smp,hideUV*vec2f(17.,21.),max(0.,log2(pixel*4900.)));
-  let relief = (nap.b-.62)*.42 + (nap.a-.5)*.24;
+  var relief = (nap.b-.62)*.42 + (nap.a-.5)*.24;
   var slope = (nap.rg-vec2f(.502))*select(.26,.13,suede);
   var rough = select(.475,.824,suede) - relief*.31;
+  if (lining) {
+    // Alcantara has no pebbles, only a short brushed pile.
+    let pile = textureSampleLevel(grain,smp,st*vec2f(61.,43.),max(0.,log2(pixel*15600.)));
+    relief = (pile.b-.62)*.20+(pile.a-.5)*.16;
+    slope = (pile.rg-vec2f(.502))*.07;
+    rough = .88;
+  }
+  // Full-grain hide around the driver. A second, coarser octave draws the
+  // pebbles that survive at arm's length, with polished crowns and dark,
+  // dull creases. It is the same tile, so the sampler budget is unchanged.
+  var valley = 0.;
+  if (skin) {
+    let pebble = textureSampleLevel(grain,smp,hideUV*vec2f(11.6,10.3)+vec2f(.31,.17),max(0.,log2(pixel*2800.)));
+    valley = 1.-smoothstep(.16,.58,pebble.b);
+    slope += (pebble.rg-vec2f(.502))*.54;
+    rough += .13*valley-.055*(1.-valley);
+  }
   rough -= .08*palm + .047*wear;
   slope *= 1.-.19*palm-.12*wear;
   var base = rgb*select(1.13,1.35,dark);
@@ -435,10 +458,11 @@ fn riveHide(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, id: i32, frame:
   }
   let contrast = vec3f(.55,.226,.069);
   base = mix(base,contrast,thread*.79)*(1.+relief)*ao;
-  let edge = pow(1.-mu,3.);
+  ao *= 1.-.30*valley;
+  let edge = pow(saturate(1.-mu),3.);
   let sky = .24+.76*saturate(.52+.48*n.y);
   let fibre = (select(.027,.039,suede)+.008*palm)*edge + .004;
-  let bounce = (base*select(.49,.72,dark) + vec3f(.9,.96,1.)*fibre*ao)*sky;
+  var bounce = (base*select(.49,.72,dark) + vec3f(.9,.96,1.)*fibre*ao)*sky;
   // The headrest and the parcel shelf mask different parts of the sky.
   // Attenuate indirect light and the local window fill in the upholstery,
   // before the separate solar glass draw adds its reflection.
@@ -460,7 +484,16 @@ fn riveHide(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, id: i32, frame:
     let surround = smoothstep(.43,.58,x);
     open = (1.-.44*lip)*(1.-.38*seatShade)*(1.-.32*surround);
   }
-  return mat4x4f(vec4f(base,rough),vec4f(slope,0.,0.),
+  // Oiled crowns catch a warm sheen where the hide rolls out of sight.
+  if (skin) { bounce += vec3f(.052,.037,.026)*edge*(1.-.8*valley)*(.35+.65*saturate(.5+.5*n.y)); }
+  if (lining) {
+    // Light enters low, through the windscreen, and dies out over the seats.
+    // The raised nap returns it at grazing angles, even with n facing down.
+    let front = 1.-smoothstep(-.12,.42,p.z);
+    let nape = pow(saturate(1.-mu),2.2);
+    bounce = base*(.22+.62*front) + vec3f(.019,.020,.021)*nape*(.35+.75*front);
+  }
+  return mat4x4f(vec4f(base,rough),vec4f(slope,0.,select(0.,.32,skin)),
     vec4f(bounce*(1.+relief)*open,select(.055,0.,suede)+.026*palm),vec4f(0.,0.,.42-.06*palm,ao*open));
 }`)
 
@@ -584,6 +617,19 @@ fn riveFittings(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, f: vec4f,
     fill = vec3f(.0158,.0153,.0147)*(.10+.90*band*tread)*(.62+.55*grit.b)*(1.-.88*cut);
     rough = .88-.043*tread+(grit.a-.5)*.035;
     metal = 0.;
+  } else if (body && (id == 9 || id == 10) && p.y > .80 && p.x > -.68 && p.x < 1.05 && side < .665
+             && n.y < .45 && n.z*sign(p.z) < .35) {
+    // The same trim carries the windscreen header and the pillars. Wrap its
+    // cabin side in charcoal suede instead of leaving a black outline.
+    let nap = textureSampleLevel(grain,smp,select(p.xz,p.xy,abs(n.z)>.6)*19.,max(0.,log2(pixel*4864.)));
+    let front = 1.-smoothstep(-.12,.42,p.x);
+    let nape = pow(saturate(1.-mu),2.2);
+    base = vec3f(.029,.029,.031)*(.62+.58*nap.b);
+    slope = (nap.rg-.502)*.11;
+    rough = .86;
+    metal = 0.;
+    coat = 0.;
+    fill = base*(.24+.62*front)+vec3f(.019,.020,.021)*nape*(.35+.75*front);
   } else if (id == 9 || id == 10) {
     ao = select(.73,.41,id == 9);
     base *= ao;
@@ -711,8 +757,16 @@ function finishMaterial(material, stage, map, headlamp) {
   material.roughnessNode = pigment.a.add(variance.mul(.084)).min(1)
   material.clearcoatRoughnessNode = coat.z.max(.044).add(variance.mul(.139)).min(1)
   if (headlamp) material.anisotropyNode = vec2(micro.w, 0)
-  const fill = open && !material.name.startsWith('16 ') ? sky.rgb.mul(open.pow2().mul(.34).add(.10)) : sky.rgb
-  material.outputNode = vec4(output.rgb.add(fill.mul(stage.ambientGain)), output.a)
+  // Only the reverse of the painted roof belongs to the cabin.
+  const shell = open && !material.name.startsWith('16 ')
+  const local = shell ? sky.rgb.mul(frontFacing.select(open.pow2().mul(.34).add(.10), 1)) : sky.rgb
+  let fill = local.mul(stage.ambientGain)
+  const dials = stage.player?.userData.dialLight
+  if (dials) {
+    const inside = shell ? frontFacing.select(0, 1) : 1
+    fill = fill.add(pigment.rgb.mul(coat.w).min(.20).add(.026).mul(dialSpill(dials)).mul(inside))
+  }
+  material.outputNode = vec4(output.rgb.add(fill), output.a)
 }
 
 // The inner carmine and amber optics are on a different axis from the
@@ -848,23 +902,115 @@ function lensMaterial(m, stage) {
   m.userData.opticalLens = true
 }
 
-// Curved sapphire is evaluated over the existing five discs. Its reflection
-// is deliberately weak over the scale; no alpha sorting or extra glass draw.
-export function sapphireDials(map, stage) {
+// Each of the five discs is the mouth of a well, 10 mm deep. Follow the eye
+// down to the printed plate, or to the turned wall beside it, and up again
+// to a needle standing clear of the scale. All shadows are cast in the
+// plate's own plane. `view` points to the eye along right, up and out, and
+// every length is a fraction of the 51.5 mm opening.
+const dial = wgslFn(`
+fn riveDial(q: vec2f, view: vec3f, sweep: vec4f, index: i32, px: f32, glow: f32, day: f32,
+            print: texture_2d<f32>, smp: sampler) -> vec3f {
+  let amber = vec3f(1.,.50,.16);
+  let eye = view.xy/max(view.z,.3);
+  let depth = .20;
+  let at = q-eye*depth;
+  let r = length(at);
+  let mouth = length(q);
+  let floorAt = at*min(1.,.985/max(r,.001));
+  let c = textureSampleLevel(print,smp,vec2f((f32(index)+.5+floorAt.x*.5)/5.,.5+floorAt.y*.5),0.).rgb;
+  let bright = max(c.r,max(c.g,c.b));
+  let ink = smoothstep(.09,.36,bright);
+  let spin = atan2(at.y,at.x)-1.25-1.4*(eye.x-eye.y);
+  let sun = pow(abs(cos(spin)),14.)*smoothstep(.06,.3,r);
+  // The leather brow shades the top of the well. Daylight falls from above.
+  let lip = smoothstep(.66,1.12,length(at+vec2f(.04,.17)));
+  let crease = smoothstep(.76,1.,r);
+  let level = .24+.76*saturate(day*1.3);
+  var plate = c*(1.+1.3*sun*(1.-ink))*(1.-.80*lip)*(1.-.52*crease)*level;
+  // After dusk a ring of lamps behind the lip grazes the engine turning.
+  let ring = .17+.80*exp(-4.6*max(0.,1.-r));
+  let lamp = c*ink*vec3f(1.04,.80,.49)*(.80+.24*r)
+    + (c*(1.-ink)*(1.1+2.6*sun)+vec3f(.0035))*amber*ring*2.1;
+  plate = mix(plate,lamp*(1.-.30*lip),glow);
+  let hasHand = index != 2;
+  let angle = select(select(select(sweep.w,sweep.z,index == 3),sweep.y,index == 1),sweep.x,index == 0);
+  let dir = vec2f(cos(angle),sin(angle));
+  let perp = vec2f(-dir.y,dir.x);
+  if (hasHand) {
+    let s = at+vec2f(-.030,.072);
+    let u = clamp(dot(s,dir),-.14,.82);
+    let off = length(s-dir*u)-mix(.020,.007,saturate(u/.82));
+    let umbra = max(1.-smoothstep(-.006,.044,off),1.-smoothstep(.07,.15,length(s)));
+    plate *= 1.-umbra*mix(.86,.66,glow);
+  }
+  // Satin wall. Its lower half looks up at the windows, the rest is dark.
+  let low = .5-.5*at.y/max(r,.001);
+  let wall = vec3f(.060,.063,.066)*(.10+.95*low*low)*level*(1.-.7*glow)
+    + amber*glow*(.030+.17*exp(-9.*max(0.,r-.985)));
+  var shade = mix(plate,wall,smoothstep(.978-px,.992+px,r));
+  if (hasHand) {
+    let top = q-eye*depth*.40;
+    let u = dot(top,dir);
+    let v = dot(top,perp);
+    let w = mix(.0205,.0075,saturate(u/.82));
+    let hand = 1.-smoothstep(-px*.6,px*.6,max(abs(v)-w,max(u-.82,-u-.14)));
+    // A roof-shaped section: one flank takes the light, one keeps its colour.
+    let flank = smoothstep(-.25,.25,v/w*sign(perp.y+.0001));
+    let paint = vec3f(.98,.135,.046)*mix(.46,1.05,flank)+vec3f(.10,.075,.05)*flank;
+    shade = mix(shade,paint*mix(level,1.,glow),hand);
+    let boss = q-eye*depth*.24;
+    let hub = length(boss);
+    let up = .5+.5*dot(boss/max(hub,.001),vec2f(-.36,.93))*smoothstep(.0,.05,hub);
+    let dome = mix(vec3f(.006,.007,.008),vec3f(.088,.090,.092),up*up)*mix(level,.8,glow);
+    shade = mix(shade,dome,1.-smoothstep(.088-px,.088+px,hub));
+    let gilt = vec3f(.80,.46,.15)*(.16+.98*up*up);
+    shade = mix(shade,gilt*mix(level,.8,glow),1.-smoothstep(.046-px,.046+px,hub));
+  }
+  // Domed sapphire over the mouth. It mirrors the two side windows behind
+  // the driver, bent by the curvature, and the pale lining between them.
+  let n = normalize(vec3f(q*.31,1.));
+  let v3 = normalize(view);
+  let mirror = 2.*dot(n,v3)*n-v3;
+  let fresnel = .040+.96*pow(1.-saturate(dot(n,v3)),5.);
+  let side = vec2f(abs(mirror.x+.10)-.42,mirror.y-.23-.18*mirror.x*mirror.x);
+  let pane = (1.-smoothstep(.13,.24,abs(side.x)))*(1.-smoothstep(.09,.20,abs(side.y)));
+  let sky = vec3f(.80,.91,1.)*day*(fresnel+.016)*(3.1*pane+.24);
+  let chamfer = smoothstep(.945,.965,mouth)*(1.-smoothstep(.985,1.,mouth));
+  let edge = chamfer*(vec3f(.075,.082,.088)*day*(.3+.9*saturate(.5+.5*q.y))+amber*glow*.055);
+  return shade*(1.-fresnel)+(sky+edge)*(1.-.7*saturate(bright*ink));
+}`)
+
+export function sapphireDials(map, stage, { glow, pointers }) {
   const m = new T.MeshBasicNodeMaterial({ map, toneMapped: false })
-  const q = vec2(uv().x.mul(5).fract(), uv().y).mul(2).sub(1)
-  const r = q.length().min(1)
-  const ray = localEye
-  const dome = q.mul(.245).add(vec2(ray.x, ray.y.sub(ray.z.mul(.37))).mul(.41))
-  const mu = facing.sub(r.pow2().mul(.14)).saturate()
-  const ar = film(mu, 112, 1.38).mul(vec3(.006, .022, .038))
-  const roll = smoothstep(.4, 1, r).mul(.4).add(mu.oneMinus()).saturate()
-  const line = dome.y.add(dome.x.pow2().mul(.52)).sub(.173).abs()
-  const glint = smoothstep(.015, .13, line).oneMinus().mul(vec3(.018, .031, .039))
-  const face = texture(map, uv()).rgb
-  const reflection = ar.mul(roll).add(glint).mul(stage.ambientGain)
-  m.colorNode = face.add(reflection.mul(face.r.max(face.g).max(face.b).oneMinus().saturate()))
+  const at = uv().x.mul(5)
+  const q = vec2(at.fract(), uv().y).mul(2).sub(1)
+  // The cluster leans back by atan(.37), like the original bezels.
+  const eye = vec3(localEye.x, dot(localEye, vec3(0, .93786, -.34701)), dot(localEye, vec3(0, .34701, .93786)))
+  const tile = texture(map)
+  m.colorNode = dial(q, eye, pointers, at.floor().toInt().clamp(0, 4), fwidth(uv().y).mul(2).clamp(.001, .2),
+    glow, stage.ambientGain, tile, sampler(tile))
   return m
+}
+
+// Amber return of the lit cluster on whatever faces it, in the car's own
+// frame. The two pods are short line sources: take the nearest point on
+// each, so there is no loop over the five dials and no light in the scene.
+export function dialSpill({ glow, frame }) {
+  const at = uniform(frame).setGroup(renderGroup)
+  const axes = transpose(mat3(at))
+  const p = axes.mul(positionWorld.sub(at.element(3).xyz)), n = axes.mul(normalWorld)
+  const pod = (from, to) => {
+    const ray = vec3(p.x.clamp(from, to), .776, -.112).sub(p)
+    const r2 = dot(ray, ray).add(.0016)
+    const l = ray.mul(r2.inverseSqrt())
+    // The dials look back at the driver. Their edge-lit crystals also leak
+    // sideways, over the bezels and the hide around them.
+    const leaves = dot(l, vec3(0, -.347, -.938)).max(0).mul(.90).add(.095)
+    const meets = dot(n, l).mul(.72).add(.28).max(0)
+    return leaves.mul(meets).div(r2.mul(26).add(r2.mul(r2).mul(110)).add(.12))
+  }
+  const flux = pod(-.47, -.201).add(pod(.02, .128).mul(.72))
+  return vec3(1, .53, .20).mul(flux.mul(1.7).div(flux.mul(.42).add(1))).mul(glow)
 }
 
 // WetStreet adds the local paint return after the material output. Apply a
