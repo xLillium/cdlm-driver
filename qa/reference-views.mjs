@@ -20,7 +20,13 @@ const DEFAULT_WEBGL_WIDTH=960
 const DEFAULT_WEBGL_HEIGHT=540
 const MIN_NATIVE_HERO_WIDTH=1920
 const MIN_NATIVE_HERO_HEIGHT=1080
-const WGSL_SAMPLED_TEX_RE=/(?:@binding\s*\(\s*\d+\s*\)\s*@group\s*\(\s*\d+\s*\)|@group\s*\(\s*\d+\s*\)\s*@binding\s*\(\s*\d+\s*\))\s*var\s+([A-Za-z_]\w*)\s*:\s*(texture_(?!storage_)[A-Za-z0-9_]+)/g
+const WGSL_INT_LIT='(?:0[xX][0-9a-fA-F]+|\\d+)[iu]?'
+export const WGSL_SAMPLED_TEX_RE=new RegExp(
+  `(?:@binding\\s*\\(\\s*${WGSL_INT_LIT}\\s*,?\\s*\\)\\s*@group\\s*\\(\\s*${WGSL_INT_LIT}\\s*,?\\s*\\)|@group\\s*\\(\\s*${WGSL_INT_LIT}\\s*,?\\s*\\)\\s*@binding\\s*\\(\\s*${WGSL_INT_LIT}\\s*,?\\s*\\))\\s*var\\s+([A-Za-z_]\\w*)\\s*:\\s*(texture_(?!storage_)[A-Za-z0-9_]+)`,
+  'g'
+)
+const AUDIT_FLAGS=['--check-bindings','--max-bindings','--check-webgl']
+const isAuditFlag=arg=>AUDIT_FLAGS.some(f=>arg===f||arg.startsWith(f+'='))
 
 function parseCommaList(raw,flag){
   const str=String(raw??'')
@@ -56,9 +62,33 @@ export function buildWebglCheckUrl(baseUrl,params=''){
   return buildQaUrl(baseUrl,clean?`${clean}&webgl`:'webgl')
 }
 
+export function stripWgslComments(source){
+  if(typeof source!=='string'||!source)return ''
+  let out='',depth=0,inLine=false
+  for(let i=0;i<source.length;i++){
+    const c=source[i],next=source[i+1]
+    if(inLine){
+      if(c==='\n'||c==='\r'||c==='\u000b'||c==='\u000c'||c==='\u0085'||c==='\u2028'||c==='\u2029'){
+        inLine=false
+        out+=c
+      }
+      continue
+    }
+    if(depth>0){
+      if(c==='/'&&next==='*'){depth++;i++}
+      else if(c==='*'&&next==='/'){depth--;i++;if(depth===0)out+=' '}
+      continue
+    }
+    if(c==='/'&&next==='/'){inLine=true;i++;out+=' '}
+    else if(c==='/'&&next==='*'){depth=1;i++}
+    else out+=c
+  }
+  return out
+}
+
 export function extractWgslSampledTextures(fragmentShader){
   if(typeof fragmentShader!=='string'||!fragmentShader)return []
-  const stripped=fragmentShader.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,' ')
+  const stripped=stripWgslComments(fragmentShader)
   const found=[]
   WGSL_SAMPLED_TEX_RE.lastIndex=0
   let match
@@ -69,7 +99,11 @@ export function extractWgslSampledTextures(fragmentShader){
 }
 
 export function countWgslSampledTextures(fragmentShader){
-  return extractWgslSampledTextures(fragmentShader).length
+  let total=0
+  for(const {type} of extractWgslSampledTextures(fragmentShader)){
+    total+=type==='texture_external'?4:1
+  }
+  return total
 }
 
 function parsePositiveInt(raw,flag){
@@ -230,9 +264,13 @@ export function resolveCropBoxes(width,height,{cropSize=DEFAULT_CROP_SIZE,isCust
 }
 
 export function parseReferenceArgs(argv,env=process.env){
-  if(argv[0]==='--diff'){
-    const [,before,after]=argv
-    assert.ok(before&&after,'Usage: node qa/reference-views.mjs --diff <before> <after>')
+  if(argv.includes('--diff')){
+    const badAudit=argv.find(arg=>isAuditFlag(arg))
+    assert.ok(!badAudit,`${badAudit?.split('=')[0]} cannot be combined with --diff`)
+    assert.equal(argv[0],'--diff','Usage: node qa/reference-views.mjs --diff <before> <after>')
+    const [,before,after,...rest]=argv
+    assert.ok(before&&after&&!before.startsWith('-')&&!after.startsWith('-')&&rest.length===0,
+      'Usage: node qa/reference-views.mjs --diff <before> <after>')
     return {mode:'diff',before,after}
   }
   const presetNames=[]
@@ -1025,14 +1063,39 @@ export function installBindingProbeInPage({requested,pattern,game}){
   }
   const counts={}
   const shaderCountCache=new Map()
+  if(typeof pattern!=='string'||!pattern)throw Error('Missing WGSL pattern for --check-bindings')
   const re=new RegExp(pattern,'g')
+  const stripComments=src=>{
+    let out='',depth=0,inLine=false
+    for(let i=0;i<src.length;i++){
+      const c=src[i],next=src[i+1]
+      if(inLine){
+        if(c==='\n'||c==='\r'||c==='\u000b'||c==='\u000c'||c==='\u0085'||c==='\u2028'||c==='\u2029'){
+          inLine=false
+          out+=c
+        }
+        continue
+      }
+      if(depth>0){
+        if(c==='/'&&next==='*'){depth++;i++}
+        else if(c==='*'&&next==='/'){depth--;i++;if(depth===0)out+=' '}
+        continue
+      }
+      if(c==='/'&&next==='/'){inLine=true;i++;out+=' '}
+      else if(c==='/'&&next==='*'){depth=1;i++}
+      else out+=c
+    }
+    return out
+  }
   const countSource=src=>{
     if(typeof src!=='string'||!src)return 0
     if(shaderCountCache.has(src))return shaderCountCache.get(src)
-    const stripped=src.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,' ')
+    const stripped=stripComments(src)
     re.lastIndex=0
-    let n=0
-    while(re.exec(stripped)!==null)n++
+    let n=0,m
+    while((m=re.exec(stripped))!==null){
+      n+=m[2]==='texture_external'?4:1
+    }
     shaderCountCache.set(src,n)
     return n
   }
@@ -1055,22 +1118,39 @@ export function installBindingProbeInPage({requested,pattern,game}){
   }
   const renderer=stage.renderer
   const hooks=[]
-  for(const [obj,method] of [
-    [renderer?.backend,'draw'],
-    [renderer?._nodes,'getNodeFrameForRender'],
-    [renderer?._bindings,'updateSharedForRender'],
-    [renderer?._bindings,'updateForRender'],
-  ]){
-    if(!obj||typeof obj[method]!=='function')continue
-    const orig=obj[method]
-    hooks.push([obj,method,orig])
-    obj[method]=function(ro,...rest){
-      recordRenderObject(ro)
-      return orig.call(this,ro,...rest)
+  const restoreHooks=()=>{
+    for(let i=hooks.length-1;i>=0;i--){
+      const [obj,method,orig,hadOwn]=hooks[i]
+      try{
+        if(hadOwn)obj[method]=orig
+        else delete obj[method]
+      }catch{}
     }
+    hooks.length=0
   }
-  const state={requested,targetKeys,matToKeys,counts,hooks,countSource}
-  g.__qaBindingProbe=state
+  try{
+    for(const [obj,method] of [
+      [renderer?.backend,'draw'],
+      [renderer?._nodes,'getNodeFrameForRender'],
+      [renderer?._bindings,'updateSharedForRender'],
+      [renderer?._bindings,'updateForRender'],
+    ]){
+      if(!obj||typeof obj[method]!=='function')continue
+      const orig=obj[method]
+      const hadOwn=Object.prototype.hasOwnProperty.call(obj,method)
+      obj[method]=function(ro,...rest){
+        recordRenderObject(ro)
+        return orig.call(this,ro,...rest)
+      }
+      hooks.push([obj,method,orig,hadOwn])
+    }
+    const state={requested,targetKeys,matToKeys,counts,hooks,countSource}
+    g.__qaBindingProbe=state
+  }catch(err){
+    restoreHooks()
+    delete g.__qaBindingProbe
+    throw err
+  }
   return {targetKeys:targetKeys.length,hooked:hooks.length}
 }
 
@@ -1140,8 +1220,12 @@ export async function collectBindingAuditInPage({maxBindings=16,uninstallOnly=fa
       missing,
     }
   }finally{
-    for(const [obj,method,orig] of probe.hooks){
-      obj[method]=orig
+    for(let i=probe.hooks.length-1;i>=0;i--){
+      const [obj,method,orig,hadOwn]=probe.hooks[i]
+      try{
+        if(hadOwn===false)delete obj[method]
+        else obj[method]=orig
+      }catch{}
     }
     delete g.__qaBindingProbe
   }
@@ -1151,19 +1235,63 @@ export async function runWebglFallbackCheck(browser,url,shots,{
   width=DEFAULT_WEBGL_WIDTH,height=DEFAULT_WEBGL_HEIGHT,timeoutMs=160000,log=null
 }={}){
   assert.ok(Array.isArray(shots)&&shots.length>0,'Expected at least one shot for --check-webgl')
+  assert.ok(Number.isFinite(timeoutMs)&&timeoutMs>0,`Invalid WebGL2 check timeoutMs: ${timeoutMs}`)
   const glErrors=[],glWarnings=[]
+  const deadline=Date.now()+timeoutMs
+  const remainingMs=()=>Math.max(1,deadline-Date.now())
+  const timeoutError=()=>Error(`WebGL2 fallback check timed out after ${timeoutMs} ms`)
   let glPage=null
+  let closing=false
+  let closePromise=null
+  const startClosePage=()=>{
+    closing=true
+    if(!glPage)return null
+    if(!closePromise){
+      try{
+        closePromise=Promise.resolve(glPage.close())
+      }catch(e){
+        closePromise=Promise.reject(e)
+      }
+      closePromise.catch(()=>{})
+    }
+    return closePromise
+  }
+  let timedOut=false
+  let rejectDeadline=null
+  const deadlinePromise=new Promise((_,reject)=>{rejectDeadline=reject})
+  deadlinePromise.catch(()=>{})
+  const timer=setTimeout(()=>{
+    timedOut=true
+    rejectDeadline(timeoutError())
+    startClosePage()
+  },timeoutMs)
+  const withDeadline=p=>{
+    Promise.resolve(p).catch(()=>{})
+    if(timedOut||Date.now()>=deadline){
+      timedOut=true
+      startClosePage()
+      return Promise.reject(timeoutError())
+    }
+    return Promise.race([p,deadlinePromise])
+  }
+  let caughtErr=null
   try{
-    glPage=await browser.newPage({viewport:{width,height}})
+    const pagePromise=browser.newPage({viewport:{width,height}})
+    pagePromise.then(p=>{
+      if(closing&&p&&p!==glPage){
+        try{Promise.resolve(p.close()).catch(()=>{})}catch{}
+      }
+    },()=>{})
+    glPage=await withDeadline(pagePromise)
     attachPageMonitors(glPage,glErrors,glWarnings)
-    await glPage.goto(url,{waitUntil:'domcontentloaded'})
-    await glPage.waitForFunction(()=>window.langeais||window.loadError,null,{timeout:timeoutMs})
-    const loadError=await glPage.evaluate(()=>window.loadError)
+    await withDeadline(glPage.goto(url,{waitUntil:'domcontentloaded',timeout:remainingMs()}))
+    await withDeadline(glPage.waitForFunction(()=>window.langeais||window.loadError,null,{timeout:remainingMs()}))
+    const loadError=await withDeadline(glPage.evaluate(()=>window.loadError))
     if(loadError)throw Error(`WebGL2 load error: ${loadError}`)
-    const diag=await glPage.evaluate(()=>window.langeais.diagnostics())
+    const diag=await withDeadline(glPage.evaluate(()=>window.langeais.diagnostics()))
     const rendered=[]
     for(const name of shots){
-      await glPage.evaluate(async s=>{
+      await withDeadline(glPage.evaluate(async s=>{
         const g=window.langeais,{stage}=g
         g.hold=true
         await g.setShot(s)
@@ -1172,10 +1300,10 @@ export async function runWebglFallbackCheck(browser,url,shots,{
           await new Promise(resolve=>requestAnimationFrame(resolve))
           stage.draw()
         }
-      },name)
+      },name))
       rendered.push(name)
     }
-    const fx=await glPage.evaluate(()=>Boolean(window.langeais.stage.optics.fx))
+    const fx=await withDeadline(glPage.evaluate(()=>Boolean(window.langeais.stage.optics.fx)))
     const result={
       backend:diag.backend,
       depth:diag.depth,
@@ -1193,6 +1321,7 @@ export async function runWebglFallbackCheck(browser,url,shots,{
     assert.deepEqual(glErrors,[],`WebGL2 fallback reported errors: ${glErrors.slice(0,3).join(' | ')}`)
     return result
   }catch(err){
+    caughtErr=err
     if(log&&!log.webgl){
       const errMsg=String(err?.message||err)
       const recorded=glErrors.slice()
@@ -1208,8 +1337,33 @@ export async function runWebglFallbackCheck(browser,url,shots,{
     }
     throw err
   }finally{
-    if(glPage){
-      try{await glPage.close()}catch{}
+    clearTimeout(timer)
+    const cp=startClosePage()
+    if(cp){
+      const rem=deadline-Date.now()
+      const waitMs=rem>0?rem:Math.min(250,timeoutMs)
+      let closeTimedOut=false
+      let closeTimer=null
+      try{
+        await Promise.race([
+          cp,
+          new Promise(resolve=>{
+            closeTimer=setTimeout(()=>{closeTimedOut=true;resolve()},waitMs)
+          })
+        ])
+      }catch{
+      }finally{
+        if(closeTimer!==null)clearTimeout(closeTimer)
+      }
+      if(closeTimedOut&&!caughtErr){
+        const err=timeoutError()
+        if(log){
+          const recorded=log.webgl?.errors?log.webgl.errors.slice():glErrors.slice()
+          if(!recorded.includes(err.message))recorded.push(err.message)
+          log.webgl={...(log.webgl||{backend:null,width,height,shots,warnings:glWarnings}),errors:recorded}
+        }
+        throw err
+      }
     }
   }
 }

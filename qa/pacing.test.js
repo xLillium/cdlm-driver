@@ -14,7 +14,8 @@ import {
   parseReferenceArgs,parseCameraFlag,loadCamerasFile,resolveCropBoxes,
   captureCustomCameraInPage,collectCombinedFrames,computePhotometry,formatPhotometryLine,
   buildContactSheet,buildVisualEvidence,validateCapturePaths,prepareCaptureOutput,DEFAULT_VIEWS,
-  hasWebglParam,buildWebglCheckUrl,extractWgslSampledTextures,countWgslSampledTextures,
+  hasWebglParam,buildWebglCheckUrl,WGSL_SAMPLED_TEX_RE,stripWgslComments,
+  extractWgslSampledTextures,countWgslSampledTextures,
   installBindingProbeInPage,collectBindingAuditInPage,runWebglFallbackCheck
 } from './reference-views.mjs'
 import {attachPageMonitors,buildQaUrl,serveDist} from './session.mjs'
@@ -1577,6 +1578,23 @@ test('parseReferenceArgs parses --check-bindings, --max-bindings, and --check-we
   assert.throws(()=>parseReferenceArgs(['--check-webgl','--param','webgl','mairie'],{}),/--check-webgl is redundant/)
   assert.throws(()=>parseReferenceArgs(['--check-webgl','mairie'],{QA_PARAM:'quality=high&webgl'}),/--check-webgl is redundant/)
 
+  // --diff must reject incompatible audit flags (in any position) before entering diff mode.
+  for(const badArgs of [
+    ['--diff','a','b','--check-bindings'],
+    ['--diff','a','b','--check-bindings=road'],
+    ['--diff','a','b','--max-bindings','16'],
+    ['--diff','a','b','--max-bindings=16'],
+    ['--diff','a','b','--check-webgl'],
+    ['--diff','a','b','--check-webgl=mairie'],
+    ['--check-bindings','--diff','a','b'],
+    ['--max-bindings=16','--diff','a','b'],
+    ['--check-webgl','--diff','a','b'],
+    ['--diff','--check-bindings','a','b'],
+  ]){
+    assert.throws(()=>parseReferenceArgs(badArgs,{}),/cannot be combined with --diff/)
+  }
+  assert.throws(()=>parseReferenceArgs(['--diff','a','b','--frames'],{}),/Usage: node qa\/reference-views\.mjs --diff/)
+
   // Overriding QA_PARAM=webgl with --param= or overriding QA_URL with --dist succeeds.
   const overridden=parseReferenceArgs(['--dist','dist','--param=','--check-bindings','--check-webgl','mairie'],{
     QA_PARAM:'webgl',QA_URL:'http://127.0.0.1:5188/?webgl'
@@ -1622,6 +1640,60 @@ test('countWgslSampledTextures counts module-scope sampled textures and ignores 
   assert.equal(countWgslSampledTextures(''),0)
 })
 
+test('WGSL counters weight texture_external as 4 slots, strip nested block comments, and accept typed integer literals',async()=>{
+  // 13 ordinary textures (using typed literals like 0u, 3u, 1i, 0xAu) + 1 texture_external = 17 (> 16).
+  // Nested block comments hiding a fake binding must be completely ignored.
+  const thirteenOrdinary=[
+    '@group(0u) @binding(3u) var t0 : texture_2d<f32>;',
+    '@binding(1i) @group(0i) var t1 : texture_2d<f32>;',
+    '@group(0x0u) @binding(0xAu) var t2 : texture_depth_2d;',
+    ...Array.from({length:10},(_,i)=>`@binding(${i+11}u) @group(0u) var t${i+3} : texture_2d<f32>;`),
+  ].join('\n')
+  const externalAndNested=`
+    /* outer comment
+       /* inner nested comment */
+       @group(0u) @binding(99u) var hiddenAfterInnerClose : texture_2d<f32>;
+       still inside outer comment!
+    */
+    ${thirteenOrdinary}
+    @group(0u) /* split /* nested */ comment */ @binding(30u) var videoExt : texture_external;
+    // @group(0u) @binding(31u) var lineCommentedExt : texture_external; /* not a block start
+  `
+  assert.equal(stripWgslComments('/* a /* b */ c */ ok /* d */').trim(),'ok')
+  const extracted=extractWgslSampledTextures(externalAndNested)
+  assert.equal(extracted.length,14)
+  assert.equal(extracted[0].name,'t0')
+  assert.equal(extracted[13].name,'videoExt')
+  assert.equal(extracted[13].type,'texture_external')
+  // 13 ordinary (1 each) + 1 texture_external (4 slots) = 17 sampled-texture slots!
+  assert.equal(countWgslSampledTextures(externalAndNested),17)
+
+  // Verify identical counting inside the in-page probe and overLimit detection against maxBindings=16.
+  const videoMat={name:'video'}
+  const origDraw=function(){}
+  const game={
+    stage:{
+      mats:{video:videoMat},
+      renderer:{backend:{draw:origDraw}},
+    }
+  }
+  installBindingProbeInPage({requested:['video'],pattern:WGSL_SAMPLED_TEX_RE.source,game})
+  game.stage.renderer.backend.draw({
+    material:videoMat,
+    getNodeBuilderState:()=>({fragmentShader:externalAndNested}),
+  })
+  const audit=await collectBindingAuditInPage({maxBindings:16,game})
+  assert.equal(game.stage.renderer.backend.draw,origDraw)
+  assert.deepEqual(audit,{
+    limit:16,
+    counts:{video:17},
+    maxCount:17,
+    observed:1,
+    overLimit:[{material:'video',count:17,limit:16}],
+    missing:[],
+  })
+})
+
 test('installBindingProbeInPage and collectBindingAuditInPage track max shader counts, use getShaderAsync fallback, report over-limit/missing, and always restore hooks',async()=>{
   const makeShader=n=>Array.from({length:n},(_,i)=>`@binding( ${i} ) @group( 0 ) var t${i} : texture_2d<f32>;`).join('\n')
   const roadMat={name:'road'}
@@ -1659,7 +1731,7 @@ test('installBindingProbeInPage and collectBindingAuditInPage track max shader c
       }
     }
   }
-  const pattern=/(?:@binding\s*\(\s*\d+\s*\)\s*@group\s*\(\s*\d+\s*\)|@group\s*\(\s*\d+\s*\)\s*@binding\s*\(\s*\d+\s*\))\s*var\s+([A-Za-z_]\w*)\s*:\s*(texture_(?!storage_)[A-Za-z0-9_]+)/.source
+  const pattern=WGSL_SAMPLED_TEX_RE.source
 
   // Unknown requested material fails immediately without leaving hooks installed.
   assert.throws(
@@ -1701,6 +1773,44 @@ test('installBindingProbeInPage and collectBindingAuditInPage track max shader c
   assert.equal(aborted,null)
   assert.equal(game.stage.renderer.backend.draw,origDraw)
   assert.equal(game.__qaBindingProbe,undefined)
+
+  // If installing a second hook throws (e.g. non-writable property), every already-installed hook is rolled back immediately.
+  const lockedNodes={}
+  Object.defineProperty(lockedNodes,'getNodeFrameForRender',{
+    value:origFrame,writable:false,configurable:false
+  })
+  const partialGame={
+    stage:{
+      mats:{road:roadMat},
+      renderer:{
+        backend:{draw:origDraw},
+        _nodes:lockedNodes,
+      }
+    }
+  }
+  assert.throws(
+    ()=>installBindingProbeInPage({requested:['road'],pattern,game:partialGame}),
+    TypeError
+  )
+  assert.equal(partialGame.stage.renderer.backend.draw,origDraw)
+  assert.equal(partialGame.__qaBindingProbe,undefined)
+
+  // Prototype-inherited backend.draw is also cleanly rolled back without leaving an own property.
+  class FakeBackend{draw(){}}
+  const protoBackend=new FakeBackend()
+  const protoGame={
+    stage:{
+      mats:{road:roadMat},
+      renderer:{backend:protoBackend,_nodes:lockedNodes},
+    }
+  }
+  assert.throws(
+    ()=>installBindingProbeInPage({requested:['road'],pattern,game:protoGame}),
+    TypeError
+  )
+  assert.equal(protoBackend.draw,FakeBackend.prototype.draw)
+  assert.equal(Object.prototype.hasOwnProperty.call(protoBackend,'draw'),false)
+  assert.equal(protoGame.__qaBindingProbe,undefined)
 })
 
 test('runWebglFallbackCheck verifies WebGL2 backend, renders shots, records diagnostics, fails loudly on errors, and always closes tab',async()=>{
@@ -1782,4 +1892,72 @@ test('runWebglFallbackCheck verifies WebGL2 backend, renders shots, records diag
   )
   assert.ok(loadLog.webgl.errors.some(e=>e.includes('WebGL2 context lost')))
   assert.equal(loadErr.state().closed,true)
+
+  // Stalled shot evaluation enforces total deadline, rejects promptly, records timeout, and forcefully closes tab.
+  let stalledClosed=false
+  let rejectPendingShot=null
+  const stalledEmitter=new EventEmitter()
+  const stalledPage={
+    on:(ev,fn)=>stalledEmitter.on(ev,fn),
+    async goto(){},
+    async waitForFunction(){},
+    evaluate(fn){
+      const src=String(fn)
+      if(src.includes('window.loadError'))return Promise.resolve(null)
+      if(src.includes('diagnostics()'))return Promise.resolve({backend:'WebGL2',depth:'reversed',loadMs:50})
+      if(src.includes('setShot')){
+        // Simulates a wedged shot evaluation that only rejects once Playwright closes the tab.
+        return new Promise((_,reject)=>{rejectPendingShot=reject})
+      }
+      return Promise.resolve(true)
+    },
+    async close(){
+      stalledClosed=true
+      if(rejectPendingShot){
+        const r=rejectPendingShot
+        rejectPendingShot=null
+        r(Error('Target page, context or browser has been closed'))
+      }
+    }
+  }
+  const stalledBrowser={async newPage(){return stalledPage}}
+  const stalledLog={}
+  const t0=Date.now()
+  await assert.rejects(
+    ()=>runWebglFallbackCheck(stalledBrowser,'http://127.0.0.1:4123/?qa&webgl',['mairie'],{timeoutMs:60,log:stalledLog}),
+    /WebGL2 fallback check timed out after 60 ms/
+  )
+  const elapsed=Date.now()-t0
+  assert.equal(stalledClosed,true)
+  assert.ok(elapsed<1500,`Expected stalled shot timeout to finish promptly, took ${elapsed} ms`)
+  assert.ok(stalledLog.webgl.errors.some(e=>e.includes('timed out after 60 ms')))
+
+  // Stalled tab.close() after fast shots is also covered by the total deadline.
+  let closeStarted=false
+  const stuckCloseEmitter=new EventEmitter()
+  const stuckClosePage={
+    on:(ev,fn)=>stuckCloseEmitter.on(ev,fn),
+    async goto(){},
+    async waitForFunction(){},
+    async evaluate(fn){
+      const src=String(fn)
+      if(src.includes('window.loadError'))return null
+      if(src.includes('diagnostics()'))return {backend:'WebGL2',depth:'reversed',loadMs:10}
+      if(src.includes('optics.fx'))return true
+    },
+    close(){
+      closeStarted=true
+      return new Promise(()=>{})
+    }
+  }
+  const stuckCloseBrowser={async newPage(){return stuckClosePage}}
+  const stuckCloseLog={}
+  const t1=Date.now()
+  await assert.rejects(
+    ()=>runWebglFallbackCheck(stuckCloseBrowser,'http://127.0.0.1:4123/?qa&webgl',['mairie'],{timeoutMs:60,log:stuckCloseLog}),
+    /WebGL2 fallback check timed out after 60 ms/
+  )
+  assert.equal(closeStarted,true)
+  assert.ok(Date.now()-t1<1500)
+  assert.ok(stuckCloseLog.webgl.errors.some(e=>e.includes('timed out after 60 ms')))
 })
