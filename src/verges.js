@@ -69,12 +69,13 @@ export function boundaryRuns(part,visit){
 // The half-metre D952 verge is a path triangle. At the lake asphalt
 // meets ground directly. Classify both sides of actual open edges so
 // neither an interior chord nor a raised kerb can collect verge dust.
-function margins(net){
+function margins(net,seats){
   const {contact}=net,hit={},edges=[]
   for(const part of contact.tiles){
     const {g,pos,code}=part
     const walk=g.m==='sidewalk'&&(!g.finish||g.finish==='sidewalk')
-    if(!walk&&(g.finish||![2,3,6].includes(code)))continue
+    const paved=!walk&&(code===4||code===5)
+    if(!walk&&!paved&&(g.finish||![2,3,6].includes(code)))continue
     boundaryEdges(part,(a,b)=>{
       a*=3;b*=3
       const x=pos[a],z=pos[a+2],y=pos[a+1]
@@ -85,7 +86,8 @@ function margins(net){
       const left=side(.042),right=side(-.042)
       const other=left===code?right:right===code?left:0
       if(other!==1&&!(code===2&&(other===3||other===6)))return
-      edges.push({x,z,y,u,v,len,grade:(pos[b+1]-y)/len,road:code===2,walk,soil:other===1,sign:left===code?-1:1})
+      const list=paved?seats:edges
+      list.push({x,z,y,u,v,len,grade:(pos[b+1]-y)/len,road:code===2,walk:walk||paved,soil:other===1,sign:left===code?-1:1})
     })
   }
   return edges
@@ -202,7 +204,14 @@ function marginField(net,edges){
 // No Three objects cross this boundary. UVs are baked into the original
 // land archive before it is handed back to the main thread.
 export function vergeSurvey(net){
-  const edges=margins(net)
-  lawnSurvey(net,edges)
-  return {edges,field:marginField(net,edges.concat(shoulderWear(edges)))}
+  const seats=[],edges=margins(net,seats)
+  const lawn=lawnSurvey(net,edges)
+  // The square suppresses the loose gravel transition. Keep the true
+  // grass-side path lip in the soil-only channel as well: its humus
+  // blend reaches half strength at 26 cm. Never extend the lawn survey
+  // itself, or spread the washout chords across the turf.
+  for(const e of edges)if(e.soil&&!e.walk&&!e.road&&
+    lawn(e.x+e.u*e.len*.5,e.z+e.v*e.len*.5,e.y+e.grade*e.len*.5)>.08)
+    seats.push({...e,walk:true})
+  return {edges,field:marginField(net,edges.concat(shoulderWear(edges),seats))}
 }

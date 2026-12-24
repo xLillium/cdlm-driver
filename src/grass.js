@@ -77,6 +77,9 @@ const leaf=[0,0,0],ivory=[.77,.712,.51],pollen=[.71,.395,.035],chicory=[.16,.33,
 // Mown crowns fit a smaller diamond beside a kerb. The CPU exclusion,
 // four ground probes and vertex displacement use the same metre span.
 const vergeTrim=.112
+// Growth above 2 encodes a tighter crown, never a stronger lawn tint.
+// The last 12 mm of each survey diamond are reserved for clearance.
+const clippedPlot=1.75,clippedRadius=.24-vergeTrim*clippedPlot
 function tuft(near){
   const g=new Shoots()
   if(near){
@@ -206,8 +209,8 @@ function material(stage,focus,car,elevation){
   // Their product at the collar is .47, with full skylight at the tip.
   mat.aoNode=mix(tip.mul(.31).add(.69),1,far)
   mat.colorNode=Fn(()=>{
-    const lawn=form.x.sub(1).max(0)
-    const {base,detail,green,shade,canopy}=sward(fields,root.xz,root.y,lawn)
+    const lawn=form.x.sub(1).clamp()
+    const {base,soil,detail,green,shade,canopy}=sward(fields,root.xz,root.y,lawn)
     const fresh=green.mul(.61).add(form.x.min(1).mul(.25)).add(form.y.mul(.31)).clamp()
     const wild=mix(vec3(.246,.197,.047),vec3(.057,.147,.033),fresh)
     // Mown rye is a warmer, thinner leaf than the meadow. Individual
@@ -217,8 +220,9 @@ function material(stage,focus,car,elevation){
     const blade=mix(wild,rye,form.x.min(1))
     const straw=smoothstep(.62,1,tip).mul(smoothstep(.63,1,form.y)).mul(form.x.min(1).mul(-.58).add(1))
     const top=mix(blade,vec3(.435,.326,.091),straw.mul(.72))
-    const stem=mix(base.mul(detail).mul(lawn.mul(.24).add(.68)),top.mul(form.y.mul(.66).add(.79)),smoothstep(0,.91,tip))
-    return mix(mix(stem,canopy.mul(detail),far.mul(.91)),floret.rgb,floret.r.greaterThan(0)).mul(shade)
+    const collar=mix(base,soil,form.x.sub(2).max(0))
+    const stem=mix(collar.mul(detail).mul(lawn.mul(.24).add(.68)),top.mul(form.y.mul(.66).add(.79)),smoothstep(0,.91,tip))
+    return mix(mix(stem,canopy.mul(detail),far.mul(.91)),floret.rgb,floret.r.greaterThan(0)).mul(shade).clamp()
   })()
   mat.setupLightingModel=()=>new GrassLight(stage,tip.mul(far.oneMinus()))
   return mat
@@ -447,14 +451,20 @@ function findGroundTri(contact,x,z,tri,tag){
   return found?top:NaN
 }
 
+function clearRadius(blocked,x,z,plot,flags){
+  const radius=.24-vergeTrim*plot
+  if(!blocked(x,z,radius-.007))return radius
+  return (flags&32)&&plot&&!blocked(x,z,clippedRadius-.007)?clippedRadius:0
+}
+
 function soilAt(net,blocked,managed,x,z,hit,plot,flags,tri,surf){
   const hasWater=flags&1,hasDeck=flags&2,hasFloor=flags&4,hasWalls=flags&8,hasRoads=flags&16,pureTag=surf.pure,hasSurf=flags&64
   if((hasWater&&net.water[net.index(x,z)]>0)||(hasDeck&&net.deckAt(x,z,null,hit.deck)))return
   const {contact}=net
   const st=pureTag||(hasSurf?bucketSurface(contact,surf,x,z):1)
   if(st===0)return
-  let radius=plot>=0?.24-vergeTrim*plot:0
-  if(plot>=0&&blocked(x,z,radius-.007))return
+  let radius=plot>=0?clearRadius(blocked,x,z,plot,flags):0
+  if(plot>=0&&!radius)return
   const sample=hit.contact
   let y
   if(st>=2){
@@ -493,8 +503,8 @@ function soilAt(net,blocked,managed,x,z,hit,plot,flags,tri,surf){
   if(plot<0){
     const weight=managed(x,z,net.groundAt(x,z))
     plot=weight>.08?weight:0
-    radius=.24-vergeTrim*plot
-    if(blocked(x,z,radius-.007))return
+    radius=clearRadius(blocked,x,z,plot,flags)
+    if(!radius)return
   }
   let slope=0,gx=0,gz=0
   for(let i=0;i<probes.length;i++){
@@ -767,6 +777,7 @@ function sowGround({net,blocked,cover,bars,scratch,managed,hit,rand,tri,surf},ce
     |(gridAny(net.floors,x0-.26,z0-.26,x0+size+.26,z0+size+.26)?4:0)
     |(gridAny(net.walls,x0,z0,x0+size-.001,z0+size-.001)?8:0)
     |(gridAny(net.roads,x0,z0,x0+size-.001,z0+size-.001)?16:0)
+    |(level<2?32:0)
     |(surf.w?64:0)
   tri.tile=0
   const town=gridAny(managed.town,x0,z0,x0+size,z0+size)
@@ -833,6 +844,13 @@ function sowGround({net,blocked,cover,bars,scratch,managed,hit,rand,tri,surf},ce
     min=Math.min(min,y);max=Math.max(max,y)
     const shade=sample(data,i+1,dx,dz)
     const {clump,fine,worn}=swardForm(x,z,form)
+    // Reuse a rejected lawn probe for one close-cut fan. Do not advance
+    // the cell RNG or grow lateral tillers from this smaller footprint.
+    if(hit.radius===clippedRadius){
+      sow(turf,x,y,z,.037+.029*fine+.013*clump,.46+.24*clump,TAU*fine,
+        1+clippedPlot,.38+.45*fine,-8,level?16+3*clump:radius-2*fine)
+      continue
+    }
     const fringe=blocked(x,z,.62,true)
     const wild=lawn||fringe?0:smooth(1.19,2.1,edge+.68*(clump-.5))
     const growth=.49*rand.next()+.51*clump
@@ -862,8 +880,14 @@ function sowGround({net,blocked,cover,bars,scratch,managed,hit,rand,tri,surf},ce
       const a=yaw+(i+.29+.42*rand.next())*TAU/tillers[level],d=hit.radius*(.68+.31*rand.next())
       const dx=d*Math.cos(a),dz=d*Math.sin(a),size=.63+.4*rand.next()
       if(rand.next()<.64*worn)continue
-      sow(turf,Math.fround(x+dx),y+dx*hit.gx+dz*hit.gz,Math.fround(z+dz),height*size,span*(.71+.29*size),
-        a,lawn,Math.min(1,tone*.6+.42*rand.next()),level?handover+3*rand.next():-8,level===1?12.4+3.5*i+3.75*(size-.63):end)
+      const tx=Math.fround(x+dx),tz=Math.fround(z+dz)
+      const tint=Math.min(1,tone*.6+.42*rand.next()),rise=level?handover+3*rand.next():-8
+      // The centre of a daughter can clear the paving while its tips
+      // would cross it. Test its own footprint, including at full gust.
+      const trim=fringe&&blocked(tx,tz,hit.radius-.007)
+      if(trim&&blocked(tx,tz,clippedRadius-.007))continue
+      sow(turf,tx,y+dx*hit.gx+dz*hit.gz,tz,trim?Math.min(.068,height*size):height*size,
+        trim?.6:span*(.71+.29*size),a,trim?1+clippedPlot:lawn,tint,rise,level===1?12.4+3.5*i+3.75*(size-.63):end)
     }
     if(level!==1||density<.68)continue
     // Open, unmown banks carry little colonies of flowers above the
