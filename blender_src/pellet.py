@@ -13,8 +13,72 @@ from juillet_site import J,BASE
 NOIR=0x323d40
 FER=0x3c4744
 PALE=0xeeeae0
+PAINTS=(0x819589,0x8294a2,0xc3b89e,0x9ea4a3,0x8b9b8a,0xc5ac86)
 
 class Ecole(Mansart):
+    def bay(self,f,x,z,w,h,state,style,j,trim):
+        f.gap(x,z,w,h)
+        key=7*style+j+int(z>3)*3
+        upper=z>3
+        paint=mod(PAINTS[style],(.93,1.,.88,1.04)[key%4])
+        if state=='c':
+            self.slab(x,.243,z+h/2,w+.01,h+.012,0x293336,'glass')
+        else:
+            glass=(0x394751,0x54636a,0x354549,0x485152)[key%4]
+            self.vitrage(x,.211,z,w,h,cols=2,rows=3,c=glass,f=NACRE,t=.056)
+            if upper and key%3!=1:
+                voile(self,x,.235,z,w,h,(.43,.79,.64,.31)[key%4])
+        persiennes(self,x,z,w,h,paint,state,folded=style!=2)
+        self.voussure(x,z,w,h,0,trim,.962)
+        self.course(x,0,z-.148,w+.176,[(.155,.044,.67),(.253,.104,.938)])
+        if self.low:return
+        # A continuous drip and a splayed key above the recessed casement.
+        self.block(x,-.211,z-.122,w+.461,.042,.042,'mineral',.702)
+        t=z+h
+        self.prism([(x-.094,t-.027),(x+.094,t-.027),(x+.155,t+.186),
+                    (x-.155,t+.186)],-.146,.022,'mineral',.813,1)
+        for side in (-1,1):
+            self.block(x+side*(w/2-.025),.092,z+h/2,.055,.209,h,'mineral',.72)
+
+    def garde(self,x,z,w,h,state):
+        # Leaves pivot outside the guard. On moving bays the guard sits in
+        # the embrasure, between the shutters and the wooden casement.
+        y=-.094 if state=='o' else .067
+        self.grille(x,y,z+.016,w-.055,h,FER)
+        if not self.low and h>.45:
+            for dx in (-.286,.286):
+                for s in (-1,1):
+                    self.curve([(x+dx+s*.132*sin(a),z+h*(.54+.356*cos(a)))
+                                for a in span(0,pi,8)],y-.018,.023,FER)
+
+    def lucarne(self,x,y,z,w=1.316,h=1.747,typ='fronton',col=NACRE):
+        if typ=='platFerme':col=PAINTS[0]
+        super().lucarne(x,y,z,w,h,typ,col)
+        if self.low:return
+        with self.local(x,y,z):
+            # Hood, shadow fillet and ogee consoles beneath the drip.
+            self.block(0,-.153,h+.073,w+.601,.247,.103,'mineral',.925,.013,0)
+            self.block(0,-.201,h+.007,w+.514,.104,.044,'mineral',.602)
+            for side in (-1,1):
+                a=side*(w/2+.116)
+                self.prism([(-.063,h-.349),(-.143,h-.314),(-.165,h-.154),
+                            (-.239,h-.109),(-.239,h+.022),(-.053,h+.022)],
+                           a-.084,a+.084,'mineral',.841,0)
+                self.block(a,-.148,-.018,.203,.207,.168,'mineral',.814)
+            if typ.startswith('plat'):
+                self.block(0,-.145,h+.159,w+.673,.308,.061,'iron',0x626e74)
+            else:
+                self.prism([(-.113,h+.126),(.113,h+.126),(.154,h+.312),
+                            (0,h+.398),(-.154,h+.312)],-.221,-.093,'mineral',.816,1)
+
+    def cornice_front(self,w,z,c=.984):
+        super().cornice_front(w,z,c)
+        if self.low:return
+        for x in span(.345,w-.345,round(w/.578)):
+            self.prism([(-.042,z-.472),(-.136,z-.433),(-.211,z-.247),
+                        (-.211,z-.106),(-.042,z-.106)],x-.082,x+.082,'mineral',.784,0)
+        self.block(w/2,-.164,z-.127,w-.044,.09,.036,'mineral',.611)
+
     def rampe(self,x0,x1,y,z1,width=1.392,rail=FER):
         """Ramp in front of the entrance. Aim the lower edge at the actual TIN."""
         z0=self.terrain(x0,y)+.028
@@ -54,8 +118,9 @@ class Ecole(Mansart):
 
     def ecole(self,left,right,v0,v1,style,num,top,peak):
         with self.edge((left,-v0),(right,-v1)) as L:
-            f=Elevation(self,[(0.,0.,top),(L,0.,top)],.977)
-            f.mat='crepi';f.ashlar=0;f.cap=0;f.zinc=0x67696a
+            f=Elevation(self,[(0.,0.,top),(L,0.,top)],
+                        (.946,(.959,.913,.861),.99,.88,(.951,.927,.874),.964)[style])
+            f.mat='crepi';f.ashlar=0;f.cap=0;f.zinc=0x52636c
             f.dado=.026 if style in (0,1,2) else .312
             depth=[8.416,8.483,9.12,8.541,10.031,10.254][style]
             line0=None
@@ -72,10 +137,10 @@ class Ecole(Mansart):
             elif style==3:x=np.linspace(1.072,L-1.269,num)
             else:x=np.linspace(1.843,L-1.806,num)
             self.cornice_front(L,top)
-            # Storeys meet across the party lines and turn at the two
-            # projecting pavilions. Each list follows the observed shutters.
-            layouts=[('ppvppvv','-ppdppp'),('ppppvvp','pppdvpp'),('vpvpp','ppdpv'),
-                     ('vvvp','-vvp'),('vvvvp','dpppd'),('vvpvo','dvvod')]
+            # Upper/lower bays in survey order. Open, left/right ajar,
+            # closed, doorway or passage. No random sequence across LODs.
+            layouts=[('oroooco','-codloo'),('looocoo','orodooo'),
+                     ('orooo','oodoc'),('oloo','-ooo'),('oooro','dlood'),('ooool','doocd')]
             upper,lower=layouts[style]
             sills=[3.526,3.526,4.01,3.579,4.219,4.219]
             doorbase=[.038,.147,.079,.077,.81,.808]
@@ -86,15 +151,14 @@ class Ecole(Mansart):
             for j,t in enumerate(x):
                 broad=style==2 and j==2
                 porte=lower[j]=='d'
-                closed=upper[j]=='p'
                 # Recessed windows. Each rail has an individual stop and cap.
                 width=1.319 if style in (0,1,3) else 1.367
                 wh=2.131 if style<4 else 2.161
                 tall=porte and style<3
                 low=u-.315 if tall else u
-                f.window(t,low,width,wh+u-low,'persienne' if closed else 'croisee',NACRE,trims)
-                if style!=2:
-                    self.grille(t,-.173,low+.031,width+.244,.423,FER)
+                self.bay(f,t,low,width,wh+u-low,upper[j],style,j,trims)
+                if not tall:
+                    self.garde(t,low,width,.594 if style in (0,2,4) else .472,upper[j])
                 if broad:
                     from halles_boyer import pediment
                     pediment(self,t,6.53,2.104,.458)
@@ -105,21 +169,21 @@ class Ecole(Mansart):
                     self.block(t,-.167,4.51,1.657,.223,.126,'mineral',.972)
                 if tall and not broad:
                     self.chaine(t,-.634,low-.161,2.134,.161,.768,.855)
-                    self.grille(t,-.592,low,2.011,.955,FER)
+                    self.rail(t,-.592,low,1.843,.955,FER)
                     for sign in (-1,1):
-                        with self.local(t+sign,-.276,0,sign*pi/2):self.grille(0,0,low,.61,.955,FER)
+                        with self.local(t+sign*.921,-.427,0,sign*pi/2):self.grille(0,0,low,.33,.955,FER)
+                        self.block(t+sign*.921,-.37,low-.187,.146,.403,.244,'mineral',.822)
                 if lower[j] not in '-d':
                     sill=[.731,.731,.76,.81,1.022,1.066][style]
-                    f.window(t,sill,width,2.163,'persienne' if lower[j]=='p' else 'croisee',
-                             NACRE,'cadre' if style>1 else 'simple')
+                    self.bay(f,t,sill,width,2.163,lower[j],style,j,'cadre')
                     if style in (0,1):
-                        self.grille(t,-.116,sill-.003,width+.206,.37,FER)
+                        self.garde(t,sill,width,.37,lower[j])
                         self.slab(t,-.044,-.298,.469,.245,0x55595a)
                         self.slab(t,-.047,-.298,.413,.178,0xb6b9ae)
                 if porte:
                     ww=1.614 if broad else 1.146
                     f.gap(t,dz,ww,2.833 if style<=2 else 2.332)
-                    self.seuil(t,.123,dz,ww,2.833 if style<=2 else 2.332,0x533428 if style in (0,2) else NOIR)
+                    self.seuil(t,.211,dz,ww,2.833 if style<=2 else 2.332,0x533428 if style in (0,2) else NOIR)
                     self.voussure(t,dz,ww,2.833 if style<=2 else 2.332,0.,'cadre')
                     if style==0:
                         self.marche(t,dz,1.977,.73)
@@ -127,8 +191,8 @@ class Ecole(Mansart):
                     elif style==1:
                         self.marche(t,dz,2.627,1.38,-1)
                         self.rampe(t-12.47,t-1.286,-.712,dz,1.295)
-                        self.slab(t,.027,1.861,.77,.456,PALE)
-                        self.lettering('ÉCOLE',t,.026,1.875,.481,.105,NOIR)
+                        self.block(t,.157,1.861,.77,.056,.456,'paint',PALE)
+                        self.lettering('ÉCOLE',t,.126,1.875,.481,.105,NOIR)
                     elif broad:
                         self.marche(t,dz,2.863,1.383,-1)
                         self.rampe(t-11.717,t-1.403,-.769,dz,1.329,0x747f7c)
@@ -147,11 +211,12 @@ class Ecole(Mansart):
                                 self.lettering('P',0,-.049,0,.187,.241,0x234576)
                     else:self.marche(t,dz,1.776,1.017)
                 if style<2:
-                    typ='fronton' if j==3 else 'platFerme' if j==0 and style==0 else 'plat'
+                    typ=('fronton' if j==3 else 'platFerme' if j==0 and style==0
+                         else 'rond' if j==5 and style==1 else 'plat')
                 elif style<4:typ='fronton' if style==2 else 'plat'
                 elif j%2:continue
                 else:typ='rond' if style==5 and j==2 else 'sculpte' if style==5 else 'fronton'
-                vents.append((t,typ,1.262 if style<=2 else 1.132))
+                vents.append((t,typ,1.307 if typ=='fronton' else 1.139 if style<=2 else 1.132))
             if style==2:
                 for t in (L/2-1.602,L/2+1.602):
                     self.chaine(t,-.148,-.609,.196,top+.41,.203,.956)
@@ -174,11 +239,19 @@ class Ecole(Mansart):
             f.make()
             self.paris(0,L,top,vents,depth,peak-top,2.131 if style>=4 else 1.925,
                        .653 if style<=1 else .798,tile=.784,back=4,close=not line0)
+            if not self.low:
+                self.beam((.016,depth*.498,peak+.036),(L-.016,depth*.498,peak+.036),
+                          .129,'iron',0x919592,sides=8)
+                t=L-.093
+                self.lathe(t,-.12,[(top-.681,.068),(top-.529,.091),
+                                   (top-.481,.091)],'iron',0x697980,8)
+                self.lathe(t,-.12,[(f.ground(t)-.069,.084),(f.ground(t)+.827,.084),
+                                   (f.ground(t)+.88,.096)],'iron',FER,8)
             if style==3:self.stripwall(2.921,L,depth-.17,-1.71,top,'stone',.891,.199)
             if style==0:self.pignon(.03,depth,-1.67,top)
             self.obstacle(line0[1] if line0 else 0,L,0,depth,-1.9,top,'Place du 14 Juillet')
             if line0:self.obstacle(0,line0[0],0,depth,-1.9,top,'Piédroit')
-            if style in (0,1,3,5):self.lantern(L-.922,-.118,3.754,.649,.448)
+            if style in (0,1,3,5):self.lantern((x[-2]+x[-1])/2,-.394,3.754,.649,.448)
 
     def porche(self,f,a,b,d,top):
         mid=.5*(a+b);w=b-a;roof=2.561
@@ -218,7 +291,15 @@ class Ecole(Mansart):
         for x,y,z in [(-77.23,16.9,12.485),(-70.496,16.82,12.62),(-59.336,16.179,12.382),
                       (-54.962,16.439,12.247),(-38.098,16.71,12.474),(-34.29,17.92,12.699),
                       (-26.061,15.388,12.899),(-12.15,18.212,13.71),(-4.406,16.88,13.031)]:
-            self.souche(x,y,z,.514,.911,4.21,True)
+            stone=x in (-70.496,-38.098,-26.061)
+            self.souche(x,y,z,.514,.911,4.21,not stone,1 if x==-34.29 else 2)
+            if not self.low:
+                self.block(x,y,z-.122,.662,1.052,.083,'mineral',.839,.012)
+                self.block(x,y,z-.357,.586,.977,.057,'iron',0x626665)
+                if x!=-12.15:
+                    for v in ([y] if x==-34.29 else [y-.22775,y+.22775]):
+                        self.lathe(x,v,[(z+.228,.096),(z+.277,.127),(z+.314,.122)],
+                                   'matte',0xb26848,10)
         self.aerial(-76.614,16.57,11.388,2.528)
         for x,y,d,w,h in [(-54.57,12.458,9.127,.19,8.537),(-38.19,12.522,9.017,.19,8.516),(-26.65,13.314,10.4,.225,8.543)]:
             self.block(x,y+d/2,h/2-.779,w,d,h+1.558,'stone',.927)

@@ -1,6 +1,81 @@
 """Langeais limestone dormers, zinc-lined mansards and tiled returns."""
 from bourg import *
 
+
+def persiennes(S,x,z,w,h,paint,state,folded=False):
+    """Paired leaves on pintles. Narrow piers take bi-fold persiennes."""
+    closed=state=='c'
+    leaf=(w-.018)/2
+    for side in (-1,1):
+        moving=state in ('l','r') and side==(-1 if state=='l' else 1)
+        # A folded pair can unfold across its own opening without sweeping
+        # through the adjacent window. Keep the ironwork on the street face.
+        folded_back=folded and not (moving or closed)
+        width=leaf/2 if folded_back else leaf
+        inward=closed or moving
+        direction=-side if inward else side
+        angle=side*(1.07 if state=='l' else .79) if moving else 0
+        hinge=side*(w/2+(-.006 if inward else .024))
+        y=-.181 if not closed else -.021
+        with S.local(x+hinge,y,z+.035,angle):
+            u=direction*width/2
+            height=h-.07
+            if S.low:
+                l,r=u-width/2,u+width/2
+                S.put([(l,0,0),(r,0,0),(r,0,height),(l,0,height)],
+                      [(0,1,2,3)],'paint',mod(paint,.76))
+                continue
+            if folded_back:
+                S.block(u,.036,height/2,width-.007,.036,height-.008,'paint',mod(paint,.64))
+            S.block(u,0,height/2,width,.04,height,'paint',mod(paint,.36))
+            rail=.047 if folded_back else .062
+            for k in (-1,1):
+                S.block(u+k*(width-rail)/2,-.032,height/2,rail,.035,height,'paint',paint)
+            for t in (.055,height*.44,height-.055):
+                S.block(u,-.033,t,width-2*rail,.036,.11,'paint',paint)
+            # Tilt each slat into the dark rebate. The backing closes the
+            # shadow gaps, so a blade only needs its exposed broad face.
+            for a,b in ((.11,height*.44-.055),(height*.44+.055,height-.11)):
+                count=round((b-a)/.085)
+                l=u-width/2+rail-.002
+                r=u+width/2-rail+.002
+                for i in range(count):
+                    lo=lin(a,b,i/count)
+                    hi=lin(a,b,(i+1)/count)-.011
+                    S.put([(l,-.049,lo),(r,-.049,lo),(r,-.019,hi),(l,-.019,hi)],
+                          [(0,1,2,3)],'paint',[tint(paint)]*2+[mod(paint,.61)]*2)
+            for t in (.16,height-.16):
+                S.block(0,-.013,t,.033,.096,.119,'iron',FONTE)
+                S.block(u*.74,-.055,t,width*.77,.016,.034,'iron',FONTE)
+            if not inward:
+                # S-shaped forged stay on a pin fixed back to the wall.
+                a=u*1.59
+                S.block(a,.061,.006,.025,.268,.039,'iron',FONTE)
+                path=[(.019,-.046),(.044,-.066),(.023,-.091),(-.019,-.08),
+                      (-.031,-.04),(.028,.052),(.017,.091),(-.026,.103),(-.043,.073)]
+                v=[(a+side*dx,-.067,dz) for dx,dz in path]
+                for p,q in zip(v,v[1:]):S.beam(p,q,.017,'iron',FONTE,caps=False)
+        if not S.low and not closed:
+            for t in (.195,h-.195):
+                S.block(x+hinge,-.089,z+t,.048,.193,.054,'iron',FONTE)
+
+
+def voile(S,x,y,z,w,h,drop):
+    """Pleated curtains in the gap between the opaque glass and casements."""
+    if S.low:return
+    for side in (-1,1):
+        verts=[]
+        for i in range(9):
+            t=i/8
+            a=x+side*w*(.446-.243*t)
+            b=x+side*w*(.446-.167*t)
+            depth=y+.005*(i%2)
+            verts.extend([(a,depth,z+h-.042),(b,depth,z+h*(1-drop+.117*t*t))])
+        faces=[(k,k+1,k+3,k+2)[::-side] for k in range(0,16,2)]
+        S.put(verts,faces,'matte',
+              [mod(0xb9b5a7,.62 if i%2 else .92) for i in range(9) for _ in range(2)])
+
+
 class Mansart(Bourg):
     def lucarne(self,x,y,z,w=1.316,h=1.747,typ='fronton',col=NACRE):
         """Pierced dormers. No slate surface crosses the aperture."""
