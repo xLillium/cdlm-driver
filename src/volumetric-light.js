@@ -1,9 +1,42 @@
 import {HalfFloatType,NearestFilter} from 'three/webgpu'
 import {Fn,If,Loop,abs,cos,dot,exp,float,interleavedGradientNoise,mix,reference,rtt,
-  screenCoordinate,sin,smoothstep,texture,texture3DLevel,textureSize,uniform,uv,vec2,vec3,vec4} from 'three/tsl'
+  screenCoordinate,sin,smoothstep,texture,texture3DLevel,textureSize,uniform,uv,vec2,vec3,vec4,wgslFn} from 'three/tsl'
 import {RIVER_LEVEL,RIVER_SLOPE} from './river-plane.js'
 
 const steps=28,reach=155,ratio=1.084
+
+// Response of the air for the three states of the sky: the damp or moonlit
+// column, clear high sun, and golden hour. Weights come from shaftWeather.
+//   lift    1/m, falloff of the aerosol with height above the river
+//   thin    1/m, handover of the long column to the aerial perspective
+//   dust    1/m, extra extinction of warm, dry evening air
+//   veil    share of the scattered light that is not part of a beam
+//   beam    gain on sunlight above its own local surroundings
+//   knee    shoulder, the reciprocal of the brightest possible beam
+//   dim     share of the extinction applied to the scene behind
+export const air={
+  damp:{lift:1/12,thin:.028,dust:0,veil:.62,beam:19,knee:26,dim:.54},
+  clear:{lift:1/19,thin:.021,dust:.0012,veil:.16,beam:150,knee:8,dim:.4},
+  gold:{lift:1/30,thin:.0145,dust:.0062,veil:.46,beam:13,knee:6.5,dim:.8}
+}
+
+// Cloud, rain and night each retire the authored sunlight completely.
+export function shaftWeather({dusk,night,overcast,rain}){
+  const dry=smoothstep(.04,.42,overcast.max(rain).max(night)).oneMinus()
+  const gold=smoothstep(.1,.72,dusk).mul(dry)
+  const clear=smoothstep(0,.4,dusk).oneMinus().mul(dry)
+  return {gold,clear}
+}
+
+// A beam is air brighter than the metre-wide neighbourhood around it. Keep
+// its energy, drop the even veil, and leave blocked air at its own level.
+export const shaftRadiance=wgslFn(`
+fn shaftRadiance(lit:f32,around:f32,veil:f32,beam:f32,knee:f32)->f32{
+  let excess=max(0.,lit-around*1.018);
+  let open=smoothstep(.1,1.05,lit/max(around,.00002));
+  let energy=lit*veil*mix(.5,1.,open)+excess*beam;
+  return energy/(1.+energy*knee);
+}`)
 
 // Henyey-Greenstein phase density per steradian. Use the actual 3D angle
 // to the light, including for beams entering from behind the camera.
@@ -32,8 +65,13 @@ export function volumetricLight(stage,noise,depthAt){
   const {sunDir,atmosphere,dusk,rain}=optics
   const {offset,weight,paths}=atmosphere.clouds
   const clearDay=smoothstep(0,.4,dusk.max(optics.night).max(optics.overcast)).oneMinus()
+  const sky=shaftWeather(optics)
+  const state=key=>float(air.damp[key]).add(sky.clear.mul(air.clear[key]-air.damp[key]))
+    .add(sky.gold.mul(air.gold[key]-air.damp[key]))
   const beam=reference('color','color',sun).mul(reference('intensity','float',sun))
     .mul(vec3(.065,.009,-.092).mul(clearDay).add(1))
+    // High sun through dry air is nearly white, golden hour is deep amber.
+    .mul(mix(vec3(1),vec3(.95,1.05,1.24),sky.clear)).mul(mix(vec3(1),vec3(1.12,.9,.62),sky.gold))
   const integrate=(at,z)=>{
     const view=inverse.mul(vec4(at.sub(.5).mul(vec2(2,-2)),0,1)).xyz
     const eye=world.element(3).xyz
@@ -47,7 +85,8 @@ export function volumetricLight(stage,noise,depthAt){
     const jitter=interleavedGradientNoise(screenCoordinate.xy).toVar()
     const phi=interleavedGradientNoise(screenCoordinate.yx).mul(Math.PI)
     const axis=vec2(cos(phi),sin(phi)).toVar()
-    const extinction=dusk.mul(.003).add(rain.mul(.0038)).add(.0068)
+    const extinction=dusk.mul(.003).add(rain.mul(.0038)).add(.0068).add(state('dust')).toVar()
+    const lift=state('lift').toVar(),thin=state('thin').toVar()
     const distance=float(0).toVar()
     const ds=end.mul((ratio-1)/(ratio**steps-1)).toVar()
     const through=float(1).toVar(),scatter=float(0).toVar(),surround=float(0).toVar()
@@ -71,15 +110,15 @@ export function volumetricLight(stage,noise,depthAt){
       const height=p.y.sub(p.x.mul(RIVER_SLOPE)).sub(RIVER_LEVEL).max(0)
       // Hand the long, low-frequency column back to the aerial perspective
       // already on the terrain. No additive ambient term in blocked air.
-      const sky=stage.skylight.at(p)
+      const open=stage.skylight.at(p)
       // The alpha probe measures surrounding greenery. Keep the extra
       // moisture under the canopy principally for humid and low light.
-      const shelter=sky.r.oneMinus().mul(1.6).add(sky.a.mul(mix(5.4,1.10,clearDay)))
+      const shelter=open.r.oneMinus().mul(1.6).add(open.a.mul(mix(5.4,1.10,clearDay)))
       // When looking into the sun the light camera's near plane can
       // precede the end of the ray. Never extend its edge texels into sky.
       const edge=abs(far.sub(.5))
       const inside=smoothstep(.486,.5,edge.x.max(edge.y).max(edge.z)).oneMinus()
-      const column=exp(height.mul(-1/12).sub(t.mul(.028))).mul(eddy.mul(.8).add(.6))
+      const column=exp(height.mul(lift).add(t.mul(thin)).negate()).mul(eddy.mul(.8).add(.6))
         .mul(shelter.add(.72)).mul(smoothstep(120,reach,t).oneMinus()).mul(inside)
       const loss=exp(column.mul(extinction).mul(ds).negate()).oneMinus().mul(through).toVar()
       const energy=loss.mul(cloud.oneMinus())
@@ -87,8 +126,10 @@ export function volumetricLight(stage,noise,depthAt){
       // Estimate the low-frequency light field across the shaft in the
       // orthographic sun plane. Stratify a pair of opposed samples along
       // the march rather than convolving across screen-space silhouettes.
-      const radius=float(i).add(.5).div(steps).sqrt().mul(2.65/(2*splits.far.shadow.camera.right))
-      const spread=axis.mul(radius)
+      const radius=float(i).add(.5).div(steps).sqrt().mul(4.4/(2*splits.far.shadow.camera.right))
+      // Shift sideways, at an almost constant height. A tap that dips under
+      // a sunlit road reads as shade and would set the whole deck aglow.
+      const spread=axis.mul(vec2(1,.1)).mul(radius)
       const wide=visible(splits.far,far,spread).add(visible(splits.far,far,spread.negate())).mul(.5)
       surround.addAssign(energy.mul(wide))
       axis.assign(axis.mul(-.737368879).add(vec2(axis.y.negate(),axis.x).mul(.675490294)))
@@ -156,13 +197,10 @@ export function volumetricLight(stage,noise,depthAt){
     // Compress the broad veil already represented in valleyFog, retaining
     // contrast where a sunlit path cuts through a locally occluded column.
     // Apply the shoulder after denoising so a single open tap cannot bloom.
-    const excess=light.x.sub(light.z.mul(1.018)).max(0)
-    const broad=mix(.62,.12,clearDay.mul(smoothstep(36,96,depth).oneMinus()))
-    const radiance=light.x.mul(broad).add(excess.mul(dusk.mul(-3).add(19)))
-    const scattered=radiance.div(radiance.mul(26).add(1))
+    const scattered=shaftRadiance(light.x,light.z,state('veil'),state('beam'),state('knee'))
     // Apply the full-resolution receiver fade after compression, so even
     // a bright shaft behind a thin foreground bar cannot lift its black.
-    return mix(surface,surface.mul(light.y.mul(.54).oneMinus()).add(beam.mul(scattered)),fade)
+    return mix(surface,surface.mul(light.y.mul(state('dim')).oneMinus()).add(beam.mul(scattered)),fade)
   }
   // The moon also illuminates this column. Even with a black beam its
   // transmittance still attenuates the scene, including practical lights.

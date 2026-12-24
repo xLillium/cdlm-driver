@@ -34,6 +34,13 @@ fn stratification(h:f32,above:f32,roll:f32,thread:f32)->f32{
   return (vapour+sheet*.93)*(1.-smoothstep(6.7,${basin.ceiling},h))*smoothstep(0.,.15,above);
 }`)
 
+// Lay the veil down with distance. The near bank stays crisp while each
+// farther plane of the valley separates from the one in front of it.
+export const recession=wgslFn(`
+fn recession(z:f32)->f32{
+  return mix(.42,1.55,smoothstep(70.,340.,z));
+}`)
+
 export function mistStrength({dusk,hour,rain,overcast,camera}){
   const {x,y}=camera.position
   const altitude=y-RIVER_LEVEL-x*RIVER_SLOPE
@@ -57,7 +64,7 @@ function moisture(net,data=moistureField(moistureInput(net))){
 export class ValleyMist {
   constructor(stage,depthAt){
     const {camera,optics,wind,skylight}=stage
-    const {noise,sunDir,night,dusk}=optics
+    const {noise,sunDir,night,dusk,overcast}=optics
     const {reach,clear,full,ceiling}=basin
     const bed=moisture(stage.water.net,optics.moisture)
     const inverse=uniform(camera.projectionMatrixInverse),world=uniform(camera.matrixWorld)
@@ -130,16 +137,19 @@ export class ValleyMist {
         const d=mu.mul(-1.32).add(1.4356)
         const mie=float(.5644).div(d.mul(d.sqrt()).add(.47))
         const sunlit=paths.y.div(paths.x.max(.001))
-        const fill=mix(vec3(.57,.65,.76),vec3(.182,.221,.336),dusk)
+        const day=dusk.max(night).max(overcast).oneMinus()
+        const fill=mix(vec3(.47,.62,.84),vec3(.142,.202,.362),dusk)
         const sky=mix(fill,vec3(.033,.061,.116),night)
-        const key=vec3(.95,.56,.201).mul(sunlit).mul(mie.mul(.82).add(.109)).mul(dusk)
-        const amber=vec3(1.02,.656,.30).mul(mie.mul(.42).add(.68))
-        const haze=paths.z.mul(.00152).mul(dusk)
+        const warm=smoothstep(.18,.86,sunlit)
+        const key=vec3(1.08,.61,.2).mul(warm).mul(mie.mul(.94).add(.15)).mul(dusk)
+          .add(vec3(.46,.31,.08).mul(warm).mul(day))
+        const amber=mix(vec3(.9,.88,.82),vec3(1.04,.65,.27).mul(mie.mul(.46).add(.68)),dusk)
+        const haze=paths.z.mul(dusk.mul(.0021).add(day.mul(.0007)))
         // The sheltered side of the channel picks up very little direct
         // light. Ease only the near inversion there so the ripples survive
         // under the bridge. Leave the far bank and valley aerosol intact.
         const shelter=fade(45,155,depth).mul(sunlit.oneMinus()).mul(dusk)
-        const tau=paths.x.mul(.0071).mul(shelter.mul(-.32).add(1)).add(haze)
+        const tau=paths.x.mul(.0071).mul(shelter.mul(-.32).add(1)).mul(day.mul(1.2).add(1)).add(haze).mul(recession(z)).toVar()
         const light=airlight(mix(sky.add(key),amber,haze.div(tau.max(.00001))))
         const opacity=exp(tau.mul(amount).negate()).oneMinus().mul(smoothstep(clear,full,z))
         result.assign(mix(result,light,opacity))
