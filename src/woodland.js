@@ -11,7 +11,7 @@ import {STREET_LAYER} from './survey.js'
 
 const palette=[[.944,.98,.916],[.86,.94,.87],[.832,.894,.938],[.947,.965,.76],[.712,.813,.795]]
 // Estimated summer pigments for spreading oak, poplar, willow, ash and pine.
-const summer=[[.945,.94,.67],[.91,1,1.01],[.78,.965,1.16],[.88,.925,.76],[.67,.82,.86]]
+export const summer=[[.918,.94,.67],[.91,1,1.01],[.78,.965,1.16],[.88,.925,.76],[.67,.82,.86]]
 const barkTint=[1,1,1]
 const bladeTint=[[.93,.908,.749],[.882,.936,.914],[.997,1.006,.913],[.789,.947,.786]]
 const brushTint=[[.85,.888,.66],[.688,.781,.71],[1.036,.947,.608]]

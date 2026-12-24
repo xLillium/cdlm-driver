@@ -61,6 +61,10 @@ function periderm(data){
   return map
 }
 
+// Match the summed triangle area of the folded oak, poplar, willow and
+// ash sprays. Each Grove uses 65 larger cards with species-specific spans.
+const groveSpread=[.635,.77,.61,.735]
+
 // The nursery exports independent four-corner fans with an extra folded
 // midrib in the close tier. Thin by shoot, leaving its centre and both
 // wind joints in place. The inner forks carry fewer leaves than the tips.
@@ -75,16 +79,18 @@ export function dressTree(crown,bole,species,grove=false){
     const bough=Math.sin(_pivot.getY(i)*8.71+species)
     const shoot=Math.sin(_fork.getX(i)*3.1+_fork.getZ(i)*4.7+centre.y*1.9)
     const inner=_flex.getY(i)>0&&_flex.getY(i)<.4
-    const spread=pine?.91:grove?.83:inner?.49:.69
-    const scale=spread*(.88+.22*rng()+.095*bough)
+    const spread=pine?.91:grove?groveSpread[species]:inner?.49:.69
+    // Reverse the bough variation on the long willow fans to keep
+    // the outermost sprays from stretching the whole crown envelope.
+    const scale=spread*(grove&&species===2 ? .95+.10*rng()-.10*bough : .88+.22*rng()+.095*bough)
     const bronze=Math.max(0,(bough+shoot-1.42)*1.6)
-    const warm=(.14*bough+.10*shoot+.35*bronze)*(pine?.4:1)
+    const warm=(.05*bough+.036*shoot+.045*bronze)*(pine?.4:1)
     for(let j=i;j<i+stride;j++){
       v.fromBufferAttribute(p,j).sub(centre).multiplyScalar(scale).add(centre)
       p.setXYZ(j,v.x,v.y,v.z)
       const tip=clamp(v.y-centre.y+.45,0,1)
       color.setXYZ(j,Math.min(1,color.getX(j)*(1.07+warm+.16*tip)),
-        Math.min(1,color.getY(j)*(1.09+.10*tip-.16*bronze)),
+        Math.min(1,color.getY(j)*(1.09+.10*tip-.034*bronze)),
         Math.min(1,color.getZ(j)*(1.12-.78*warm)))
     }
   }

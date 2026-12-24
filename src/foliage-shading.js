@@ -168,13 +168,20 @@ class LeafLight extends PlantLight {
   }
 }
 
+// Keep most shoot-level variation in brightness and blue. The survey
+// and the nursery already vary the red/green balance independently.
+export const standPigments={
+  base:[1,1,1.03],grove:[.042,0,-.116],shoot:[.096,.082,-.149],
+  groveAxis:[.051,-.027],shootAxis:[3.19,1.34]
+}
+
 // Broad swathes of olive and silver foliage, with individual dry leaders.
 // Evaluate once per vertex at the surveyed root, independent of wind/LOD.
 export function standTint(root){
-  const grove=dot(root,vec2(.051,-.027)).sin()
-  const shoot=dot(root,vec2(3.19,1.34)).cos()
-  const warm=grove.mul(.145).add(shoot.mul(.17))
-  return vec3(warm.add(1.04),shoot.mul(.087).add(1),warm.mul(-1.13).add(1.03))
+  const {base,grove,shoot,groveAxis,shootAxis}=standPigments
+  const stand=dot(root,vec2(...groveAxis)).sin()
+  const tree=dot(root,vec2(...shootAxis)).cos()
+  return vec3(...base).add(stand.mul(vec3(...grove))).add(tree.mul(vec3(...shoot)))
 }
 
 export function shadeLeaves(stage,mat,shell=attribute('leafShell','float'),wax=0,tree=false){
