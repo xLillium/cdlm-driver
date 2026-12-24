@@ -1,7 +1,7 @@
 import {SKY} from './frame-budget.js'
 import {StorageTexture,StorageBufferAttribute,HalfFloatType,LinearFilter,Vector3} from 'three/webgpu'
 import {Fn,If,Loop,Return,wgslFn,globalId,localId,workgroupId,invocationLocalIndex,
-  workgroupArray,workgroupBarrier,storage,texture,textureLoad,textureStore,uniform,
+  workgroupArray,workgroupBarrier,storage,texture,textureLoad,textureStore,uniform,uniformArray,
   float,vec2,vec3,vec4,ivec2,dot,cross,mix,smoothstep} from 'three/tsl'
 
 // World-space octahedron, Y up. Keep a real one-texel gutter on EVERY
@@ -44,10 +44,29 @@ function target(height,name){
 
 // The atlas stores exposed scene radiance. Bound the solar aureole before
 // any convolution so all normalized GGX averages inherit the same ceiling.
-function limit(rgb){
+// Chrome, clearcoat and water keep the full highlight. Masonry and the SH
+// irradiance stay on the tighter bound, where a few hot texels could only
+// alias the sparse quadrature and lift every shaded wall.
+export const SPECULAR_PEAK=4.2,DIFFUSE_PEAK=1.08,OPEN_SHADE=.62
+export const lobePeak=roughness=>{
+  const t=Math.max(0,Math.min((roughness-.125)/.5,1))
+  return SPECULAR_PEAK+(DIFFUSE_PEAK-SPECULAR_PEAK)*t*t*(3-2*t)
+}
+function limit(rgb,ceiling){
+  const room=float(ceiling).sub(.74)
   const peak=rgb.r.max(rgb.g).max(rgb.b).max(.74)
   const x=peak.sub(.74)
-  return rgb.mul(x.mul(.34).div(x.add(.34)).add(.74).div(peak))
+  return rgb.mul(x.mul(room).div(x.add(room)).add(.74).div(peak))
+}
+
+// Clear daylight, zero under cloud and at night, about half at golden hour.
+const openAir=({dusk,night,overcast})=>overcast.max(night).max(dusk.mul(.55)).clamp().oneMinus()
+
+// Film and the eye both adapt to open shade. Take part of the zenith dye out
+// of the light that dull asphalt, slate and stone receive. A polished lobe
+// still mirrors the true blue. Linear, so it applies to SH coefficients too.
+function openShade(rgb,amount){
+  return mix(rgb,vec3(1.025,1,.965).mul(dot(rgb,vec3(.2126,.7152,.0722))),amount.mul(.4))
 }
 
 // Keep contrast in the narrow reflected lobe. The ungraded source still
@@ -57,12 +76,13 @@ function gloss(stage,rgb,d,roughness){
   const upper=smoothstep(-.02,.16,d.y)
   const weight=smoothstep(.095,.49,roughness).oneMinus().mul(upper)
   const luma=dot(rgb,vec3(.2126,.7152,.0722))
-  const breaks=luma.sub(.42).mul(1.82).add(.46).clamp(.065,1.055)
+  const breaks=luma.sub(.42).mul(1.82).add(.46).clamp(.065,1.45)
   const silver=mix(vec3(breaks),rgb,night)
   const moon=rgb.sub(.066).mul(vec3(1.86,1.85,1.9)).add(vec3(.103,.111,.134))
   const cobalt=vec3(.012,.036,.105).mul(dusk).mul(smoothstep(.09,.48,d.y))
-  const clear=mix(rgb.add(cobalt),moon.max(.008),night).min(1.08)
-  return mix(rgb,mix(clear,silver,overcast),weight)
+  const clear=mix(rgb.add(cobalt),moon.max(.008),night).min(mix(float(SPECULAR_PEAK),DIFFUSE_PEAK,night))
+  const broad=openShade(rgb,openAir(stage.optics).mul(smoothstep(.2,.6,roughness)))
+  return mix(broad,mix(clear,silver,overcast),weight)
 }
 
 function capture(stage,source,atlas,fill,beam){
@@ -112,7 +132,7 @@ function capture(stage,source,atlas,fill,beam){
       const ground=yard.add(town.mul(ridge)).add(vec3(.008,.012,.02).mul(night))
       rgb.assign(mix(ground,rgb,smoothstep(-.045,0,d.y)))
     })
-    const bounded=vec4(limit(rgb),1).toVar()
+    const bounded=vec4(limit(rgb,SPECULAR_PEAK),1).toVar()
     textureStore(source,p,bounded).toWriteOnly()
     textureStore(atlas,p,vec4(gloss(stage,bounded.rgb,d,float(0)),1)).toWriteOnly()
   })().compute([Math.ceil((size+2)/8),Math.ceil((size+2)/8),1],[8,8,1]).setName('Sky capture')
@@ -138,17 +158,19 @@ export function ggxSamples(roughness,count){
 function prefilter(stage,source,atlas){
   // Pack all eight sizes into one dispatch. Each group owns an 8x8 tile
   // with a uniform loop length. No dependencies between roughness levels.
-  const tiles=[],kernels=[],ranges=[]
+  const tiles=[],kernels=[],ranges=[],peaks=[]
   for(const {width,top,roughness,samples} of skyLevels.slice(1)){
     for(let y=0;y<width+2;y+=8)for(let x=0;x<width+2;x+=8)tiles.push(x,y,ranges.length/4,0)
     ranges.push(width,top,kernels.length/4,samples)
     kernels.push(...ggxSamples(roughness,samples).flat())
+    peaks.push(lobePeak(roughness))
   }
   const table=(values,type='uvec4')=>{
     const data=type==='vec4'?new Float32Array(values):new Uint32Array(values)
     return storage(new StorageBufferAttribute(data,4),type,data.length/4).toReadOnly()
   }
   const index=table(tiles),bands=table(ranges),taps=table(kernels,'vec4')
+  const ceilings=uniformArray(peaks,'float')
   const src=texture(source)
   return Fn(()=>{
     const tile=index.element(workgroupId.x)
@@ -161,11 +183,12 @@ function prefilter(stage,source,atlas){
     const tangent=vec3(slope.mul(n.x).oneMinus(),n.x.negate(),slope.mul(n.z).negate())
     const bitangent=cross(n,tangent)
     const sum=vec3(0).toVar()
+    const peak=ceilings.element(tile.z).toVar()
     Loop({start:band.z,end:band.z.add(band.w),type:'uint',condition:'<'},({i})=>{
       const tap=taps.element(i)
       const l=tangent.mul(tap.x).add(bitangent.mul(tap.y)).add(n.mul(tap.z))
       const at=octUV(l).mul(size).add(1).div(size+2)
-      sum.addAssign(src.sample(at).level(0).rgb.mul(tap.w))
+      sum.addAssign(limit(src.sample(at).level(0).rgb,peak).mul(tap.w))
     })
     const filtered=gloss(stage,sum,n,float(tile.z.add(1)).div(levels))
     textureStore(atlas,ivec2(p.x,p.y.add(band.y)),vec4(filtered,1)).toWriteOnly()
@@ -204,7 +227,7 @@ function reduce(values,write){
   If(lane.equal(0),()=>values.forEach((_,i)=>write(row(i),i)))
 }
 
-function project(source,coefficients){
+function project(stage,source,coefficients){
   const blocks=size/16,count=blocks*blocks
   const partials=new StorageBufferAttribute(count*9,4)
   const out=storage(partials,'vec4',count*9)
@@ -219,7 +242,8 @@ function project(source,coefficients){
       // 4/N² cancels in the normalization. Never integrate the gutters.
       const inv=q.length().reciprocal()
       const d=q.mul(inv)
-      const v=textureLoad(source,p.add(1)).mul(inv.pow3()).toVar()
+      const radiance=limit(textureLoad(source,p.add(1)).rgb,DIFFUSE_PEAK)
+      const v=vec4(radiance,1).mul(inv.pow3()).toVar()
       basis(d).forEach((b,k)=>sums[k].addAssign(vec4(v.rgb.mul(b).mul(Y[k]),v.a)))
     })
     const tile=workgroupId.x.add(workgroupId.y.mul(blocks))
@@ -227,11 +251,15 @@ function project(source,coefficients){
   })().compute([blocks,blocks,1],[8,8,1]).setName('Sky SH tiles')
   const finish=Fn(()=>{
     const k=workgroupId.x,lane=invocationLocalIndex
+    // In clear air a wall facing away from the Sun sees far less sky than
+    // the art directed dome carries. Hold open shade beyond two stops below
+    // the key. Cloud, twilight and moonlight keep the whole irradiance.
+    const clear=openAir(stage.optics)
     const sum=vec4(0).toVar()
     Loop({start:lane,end:count,type:'uint',condition:'<',update:64},({i})=>{
       sum.addAssign(input.element(k.mul(count).add(i)))
     })
-    reduce([sum],v=>sh.element(k).assign(vec4(v.rgb.mul(float(4*Math.PI).div(v.a)),0)))
+    reduce([sum],v=>sh.element(k).assign(vec4(openShade(v.rgb,clear).mul(mix(4*Math.PI,4*Math.PI*OPEN_SHADE,clear)).div(v.a),0)))
   })().compute([9,1,1],[64,1,1]).setName('Sky SH integral')
   return [tiles,finish]
 }
@@ -273,7 +301,7 @@ export class SkyIBL {
     const atlas=target(extent[1],'Touraine · GGX')
     const coefficients=new StorageBufferAttribute(9,4)
     this.passes=[capture(stage,source,atlas,this.fill,this.beam),
-      prefilter(stage,source,atlas),...project(source,coefficients)]
+      prefilter(stage,source,atlas),...project(stage,source,coefficients)]
     this.passes.name='Sky IBL'
     const sh=storage(coefficients,'vec4',9).toReadOnly()
     // Cosine convolution divided by pi. Three multiplies the diffuse
