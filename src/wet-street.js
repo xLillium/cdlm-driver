@@ -28,11 +28,12 @@ function lampGlint(lamps){
 }
 
 // Compress by peak rather than by channel so very hot lamps keep their
-// colour. The shoulder stays below the scene's linear bloom threshold.
-function limitLight(rgb){
-  const peak=rgb.r.max(rgb.g).max(rgb.b).max(.78)
-  const excess=peak.sub(.78)
-  return rgb.mul(excess.mul(.31).div(excess.add(.31)).add(.78).div(peak))
+// colour. Preserve the enamel roll-off, but let reflections carry
+// scene-linear values through bloom with a soft shoulder up to 3.2.
+function limitLight(rgb,knee=1.2,span=2){
+  const peak=rgb.r.max(rgb.g).max(rgb.b).max(knee)
+  const excess=peak.sub(knee)
+  return rgb.mul(excess.mul(span).div(excess.add(span)).add(knee).div(peak))
 }
 
 export class WetStreet {
@@ -85,7 +86,7 @@ export class WetStreet {
         const paint=stage.reflections.bare?lit:lit.add(finish.primaryPaint?body:livery)
         // RIVE has its own highlight roll-off in dressRive. Keep the red
         // enamel's hue under a hot sky or headlamp before the HDR resolve.
-        return vec4(finish.solidPaint?limitLight(paint):paint,color.a)
+        return vec4(finish.solidPaint?limitLight(paint,.78,.31):paint,color.a)
       }
       const street=finish.surfaceFilm
       const water=builder.material.rainFilm
@@ -163,17 +164,17 @@ export class WetStreet {
     const fine=texture(chop,xy.div(3.78)).level(level.add(1.38)).rg.sub(.5)
     // Break the wavefront by a few millimetres using the same filtered
     // surface slopes. A thin film cannot sustain the expanding waves.
-    const active=smoothstep(.56,.86,pool).mul(rain).mul(smoothstep(6,23,z).oneMinus()).toVar()
+    const active=smoothstep(.08,.81,pool).mul(rain).mul(smoothstep(6,23,z).oneMinus()).toVar()
     const ripple=vec2(0).toVar(),glint=float(0).toVar()
-    If(active.greaterThan(0).and(footprint.lessThan(.031)),()=>{
+    If(active.greaterThan(0).and(footprint.lessThan(.021)),()=>{
       const small=texture3DLevel(rings,vec3(xy.mul(.53),t.mul(1.11)),0).rg.sub(128/255)
       const hit=impacts(xy.add(fine.mul(.012)),t,footprint,this.eye.sub(point).normalize())
-      const resolved=smoothstep(.008,.025,footprint).oneMinus()
-      ripple.assign(small.mul(.071).mul(resolved).add(hit.normal.mul(.043)).mul(active))
+      const resolved=smoothstep(.005,.019,footprint).oneMinus()
+      ripple.assign(small.mul(.038).mul(resolved).add(hit.normal.mul(.031)).mul(active))
       // The far slope of each ring tilts a thin arc of sky to the eye.
       const eye=this.eye.sub(point).normalize()
-      const ring=dot(hit.normal,eye.xz).negate().max(0).mul(resolved).mul(.16)
-      glint.assign(hit.crown.mul(.57).add(ring).mul(active))
+      const ring=dot(hit.normal,eye.xz).negate().max(0).mul(resolved).mul(.23)
+      glint.assign(hit.crown.mul(.76).add(ring).mul(active))
     })
     const wave=wide.mul(pool.mul(-.004).add(.014)).add(fine.mul(pool.mul(-.081).add(.099))).add(ripple)
     const slope=transpose(this.viewToWorld).mul(vec3(wave.x,0,wave.y))
@@ -229,12 +230,12 @@ export class WetStreet {
         const rough=pool.mul(-.285).add(.40)
         const storm=stage.optics.overcast.mul(stage.optics.night.oneMinus())
         const sky=stage.skyIBL.specular(viewToWorld.mul(bounce),rough)
-          .mul(mix(float(.34),float(.14),stage.optics.night).add(storm.mul(.072)))
+          .mul(mix(float(.34),float(.14),stage.optics.night).add(storm.mul(.18)))
         const q=bounce.xy.mul(focal).mul(vec2(.5,-.5)).div(bounce.z.negate().max(.1)).add(.5)
         const edge=smoothstep(.41,.5,abs(q.x.sub(.5)).max(abs(q.y.sub(.5)))).oneMinus()
         const distant=smoothstep(160,610,sceneAt(q)).mul(edge).mul(pool)
         const skyFill=sheen?sheen(sky,facing,rough,pool):sky
-        const ambient=mix(mix(pixel.rgb,skyFill,.58),color.sample(q).level(0).rgb.min(.83),distant.mul(.68))
+        const ambient=mix(mix(pixel.rgb,skyFill,.58),color.sample(q).level(0).rgb.min(3.2),distant.mul(.68))
         const reflection=mix(ambient,reflected.rgb,reflected.a.mul(.95))
         const weight=film.mul(fresnel.add(pool.mul(.135))).mul(storm.mul(.12).add(1)).min(.89)
         // Before glare and spray, record the same jittered observation
@@ -324,13 +325,13 @@ export class WetStreet {
         const nearBody=smoothstep(.94,2.88,this.tails.xyz.sub(point).length()).oneMinus()
         const travel=delta.mul(high).mul(screenSize).length()
         const rough=pool.oneMinus().pow2()
-        const radius=travel.mul(.049).add(2).min(16).mul(rough).add(nearBody.mul(6.4)).add(.89)
+        const radius=travel.mul(.049).add(2).min(16).mul(rough).add(nearBody.mul(4.6)).add(.54)
         const cone=vec2(.55,1).mul(radius).div(screenSize)
-        const sum=sample.rgb.min(1.09).mul(2).toVar()
+        const sum=sample.rgb.min(3.2).mul(2).toVar()
         for(const [x,y] of [[.28,.94],[.88,-.32],[.43,.31]]){
           const offset=cone.mul(vec2(x,y))
-          sum.addAssign(color.sample(hit.add(offset)).level(0).rgb.min(1.09))
-          sum.addAssign(color.sample(hit.sub(offset)).level(0).rgb.min(1.09))
+          sum.addAssign(color.sample(hit.add(offset)).level(0).rgb.min(3.2))
+          sum.addAssign(color.sample(hit.sub(offset)).level(0).rgb.min(3.2))
         }
         const eligibility=smoothstep(-.04,.46,sample.a)
         const confidence=weight.mul(edge).mul(eligibility)

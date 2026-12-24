@@ -1,11 +1,18 @@
 import * as T from 'three/webgpu'
-import {Fn,varying,uniform,vec2,vec3,vec4,dot,cross,attribute,cameraPosition,
+import {Fn,varying,uniform,vec2,vec3,vec4,dot,cross,attribute,cameraPosition,cameraWorldMatrix,instanceIndex,
   uv,positionGeometry,mix,smoothstep,abs} from 'three/tsl'
-import {random} from './math.js'
+import {clamp,random} from './math.js'
 import {STREET_LAYER} from './survey.js'
 import {RainImpacts} from './vfx-craft.js'
 
-const capacity=28672
+const capacity=28672,beamSlices=32,beamStep=.29
+
+// Midpoints on a symmetric smoothstep integrate to half the slice count
+// per lamp. Bound the total even when both beams project onto one pixel.
+export function beamSliceWeight(night,dusk){
+  const darkness=clamp(night+(1-night)*.38*dusk,0,1)
+  return (.006+.174*darkness)/beamSlices
+}
 
 // Keep the centre far enough inside the cell for the whole wave train.
 // The two grids use different periods and impact times. Their normals
@@ -19,32 +26,32 @@ function dropTrain(xz,time,footprint,eye,frequency,rate){
   const phase=time.mul(rate).add(seed.z).fract().toVar()
   const d=p.fract().sub(.5).sub(seed.xy.sub(.5).mul(.39)).div(frequency)
   const r=dot(d,d).max(.000001).sqrt().toVar()
-  const width=footprint.mul(.61).add(.0047)
-  const radius=phase.mul(.255/frequency).mul(seed.y.mul(.18).add(.87)).add(.009)
+  const width=footprint.mul(.42).add(.00155)
+  const radius=phase.mul(.245/frequency).mul(seed.y.mul(.18).add(.87)).add(.003)
   const band=r.sub(radius).div(width)
   const pulse=x=>smoothstep(0,1.22,abs(x)).oneMinus()
-  const fade=smoothstep(.34,1,phase).oneMinus().mul(smoothstep(.011,.031,footprint).oneMinus())
+  const fade=smoothstep(.34,1,phase).oneMinus().mul(smoothstep(.006,.021,footprint).oneMinus())
     .mul(seed.x.mul(.61).add(.59))
   const slope=pulse(band).sub(pulse(band.add(1.42)).mul(.72))
-    .add(pulse(band.add(2.94)).mul(.34)).mul(fade).mul(smoothstep(.002,.021,r))
+    .add(pulse(band.add(2.94)).mul(.34)).mul(fade).mul(smoothstep(.001,.007,r))
   const normal=d.div(r).mul(slope)
   if(!eye)return {normal}
   // Project a short ballistic splash onto the receiving plane, toward
   // the eye's far side. Split the rising circular rim into little jets.
   const age=phase.mul(6.6).clamp()
-  const rise=age.mul(age.oneMinus()).mul(.112)
+  const rise=age.mul(age.oneMinus()).mul(.037)
   const q=d.add(eye.xz.mul(rise.div(eye.y.max(.24))))
   const length=dot(q,q).max(.000001).sqrt()
   const axis=q.div(length)
-  const petals=axis.x.mul(axis.y).mul(2).pow2()
-  const crown=pulse(length.sub(age.mul(.024).add(.006)).div(width))
+  const lobes=axis.x.mul(axis.y).mul(2),petals=lobes.mul(lobes)
+  const crown=pulse(length.sub(age.mul(.008).add(.002)).div(width))
     .mul(petals.mul(.8).add(.2)).mul(age.oneMinus()).mul(fade)
   return {normal,crown}
 }
 
 export function impacts(xz,time,footprint,eye){
-  const a=dropTrain(xz,time,footprint,eye,1.71,1.32)
-  const b=dropTrain(xz.add(vec2(7.23,-3.19)),time,footprint,null,2.78,1.85)
+  const a=dropTrain(xz,time,footprint,eye,5.13,1.32)
+  const b=dropTrain(xz.add(vec2(7.23,-3.19)),time,footprint,null,8.34,1.85)
   return {normal:a.normal.add(b.normal.mul(.72)),crown:a.crown}
 }
 
@@ -75,11 +82,11 @@ function showerMaterial(shower){
   const {night,rain,dusk}=stage.optics
   const wet=stage.wetStreet
   const gpu=stage.backend==='WebGPU'
-  // Keep the road mask intact in the HDR target. Colour uses ordinary
-  // coverage blending. A drop in front of paving never erases a puddle.
+  // Keep the road mask intact. Premultiply on WebGPU so the beam can
+  // add light with zero extinction in the same draw as ordinary rain.
   const mat=new T.MeshBasicNodeMaterial({name:'Loire · averse',transparent:true,
     depthWrite:false,side:T.DoubleSide,forceSinglePass:true,fog:false,
-    blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
+    blending:T.CustomBlending,blendSrc:gpu?T.OneFactor:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
     blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
   const seed=attribute('drop','vec4')
   const sheet=gpu?seed.x.mul(139).fract().lessThan(.29):null
@@ -96,14 +103,25 @@ function showerMaterial(shower){
   const perDrop=seed.y.mul(431).fract()
   const slant=perDrop.mul(.29).add(.86)
   const travel=vec3(wind.x.mul(slant),speed.negate(),wind.y.mul(slant)).sub(velocity)
-  const exposure=gpu?seed.w.mul(.012).add(.008).mul(sheet.select(1.68,1)):seed.w.mul(.009).add(.008)
+  const exposure=gpu?seed.w.mul(.014).add(.012).mul(sheet.select(1.53,1)):seed.w.mul(.009).add(.008)
   const axis=cross(local,travel)
   const right=axis.div(dot(axis,axis).max(.001).sqrt())
+  // Reserve the first 32 pairs in the same transparent batch for a
+  // stratified integral of forward scatter along the two dipped beams.
+  const haze=gpu?instanceIndex.lessThan(2*beamSlices):null
+  const alongBeam=instanceIndex.toFloat().mul(.5).floor().add(.5).mul(beamStep)
+  const socket=instanceIndex.mod(2).equal(0).select(wet.lamps.w,wet.lamps.w.negate())
+  const beamCentre=wet.lamps.xyz.add(wet.side.mul(socket)).sub(wet.back.mul(alongBeam))
+    .sub(vec3(0,alongBeam.mul(.024),0))
   mat.positionNode=Fn(()=>{
     let width=distance.mul(.00125).add(.006).mul(perDrop.mul(.73).add(.66))
-    if(gpu)width=width.mul(sheet.select(1.34,.88))
-    return centre.add(travel.mul(exposure).mul(positionGeometry.y))
+    if(gpu)width=width.mul(sheet.select(.83,.56))
+    const drop=centre.add(travel.mul(exposure).mul(positionGeometry.y))
       .add(right.mul(positionGeometry.x.mul(width)))
+    if(!gpu)return drop
+    const spread=vec2(.55,.29).mul(alongBeam).add(.43)
+    const disc=cameraWorldMatrix.mul(vec4(positionGeometry.xy.mul(spread),0,0)).xyz
+    return haze.select(beamCentre.add(disc),drop)
   })()
   const shade=varying(Fn(()=>{
     const air=mix(vec3(.48,.603,.725),vec3(.039,.063,.096),night)
@@ -131,8 +149,10 @@ function showerMaterial(shower){
     if(gpu){
       const gust=dot(centre.xz.sub(drift),vec2(.31,.17)).sin().mul(.23).add(1)
       const scatter=cone.mul(wet.gain.x).add(energy.mul(.22)).min(1)
-      alpha=alpha.mul(sheet.select(.64,1.08)).mul(gust).mul(scatter.mul(.42).add(1))
-      return vec4(tint.min(1.09),alpha)
+      alpha=alpha.mul(sheet.select(.86,1.31)).mul(gust).mul(scatter.mul(.42).add(1))
+      const mist=rain.mul(wet.gain.x.div(.56).clamp()).mul(smoothstep(.1,.45,shower.clearance(beamCentre)))
+        .mul(smoothstep(0,beamSlices*beamStep,alongBeam).oneMinus()).mul(shower.beamWeight)
+      return haze.select(vec4(.20,.176,.142,mist),vec4(tint.min(1.42),alpha))
     }
     return vec4(tint,alpha)
   })())
@@ -140,13 +160,20 @@ function showerMaterial(shower){
     const x=uv().x.sub(.5).mul(2),y=uv().y
     const thread=x.mul(x).oneMinus().max(0)
     const ends=smoothstep(0,.4,y).mul(smoothstep(.73,1,y).oneMinus())
-    return vec4(shade.rgb,shade.a.mul(thread).mul(ends))
+    const streak=thread.mul(ends)
+    if(!gpu)return vec4(shade.rgb,shade.a.mul(streak))
+    const q=uv().sub(.5).mul(2)
+    const glow=dot(q,q).oneMinus().max(0).pow(3)
+    const beam=varying(haze.select(1,0)).greaterThan(.5)
+    const coverage=shade.a.mul(beam.select(glow,streak))
+    return vec4(shade.rgb.mul(coverage),beam.select(0,coverage))
   })()
   return mat
 }
 
 export class Shower {
   fall=uniform(0)
+  beamWeight=uniform(0)
   drift=uniform(new T.Vector2())
   wind=uniform(new T.Vector2(2.46,-.97))
   velocity=uniform(new T.Vector3())
@@ -188,6 +215,7 @@ export class Shower {
     this.wind.value.set(vx,vz)
     this.shelter=0
     mesh.visible=stage.rain>=.012
+    this.beamWeight.value=beamSliceWeight(stage.hour,stage.dusk)
     this.impacts?.update(mesh.visible)
     if(!mesh.visible&&(stage.backend!=='WebGPU'||stage.wetness<=.0005))return
     const period=stage.backend==='WebGPU'?47*78:54

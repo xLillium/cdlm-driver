@@ -253,6 +253,15 @@ class HeritageLight extends T.PhysicalLightingModel {
   }
 }
 
+// Correct only the mineral substrate. Moss, algae and silt retain their
+// own pigment, including on the limewashed walls along the river.
+function limewash(base,tint,plaster){
+  if(!plaster)return base
+  const rgb=base.mul(tint)
+  const ivory=vec3(rgb.r.max(rgb.g.mul(1.036)),rgb.g,rgb.b.min(rgb.g.mul(.914)))
+  return mix(rgb,ivory,plaster)
+}
+
 function facade(stage,above,base,cavity,ashlar,wood,grit,returns,plaster,on){
   const {wetness}=stage.optics
   const {openness}=stage.skylight
@@ -307,7 +316,24 @@ function facade(stage,above,base,cavity,ashlar,wood,grit,returns,plaster,on){
   const cut=bend.mul(wood.oneMinus()).mul(smoothstep(14,47,distance).oneMinus())
   const flake=smoothstep(-.046,.058,fleck.add(grit.y.mul(.57)).sub(cavity.mul(.19)))
   const arris=cut.mul(flake.mul(.27).sub(.094).sub(cavity.mul(.19)))
-  let pigment=mix(dust,vec3(.127,.17,.052),moss.mul(.77)).mul(arris.add(1))
+  let lime
+  if(plaster){
+    // The render tile averages .788 green in linear light. Separate the
+    // broad ivory/chalk wash from fine sand so bright walls retain grain.
+    const wash=sampleIf(inQuad(plaster.mul(upright).greaterThan(0)),texture(age,rotate(.514,-.858).div(14.63))).g.sub(.788)
+    const chalk=wash.mul(2.16).add(salt.add(.022).mul(1.23)).clamp(-.195,.195)
+    const tooth=fleck.add(.022).mul(1.18).clamp(-.132,.132)
+    const chip=cut.mul(flake.mul(.21).sub(.125))
+    const runs=trickle.mul(overhang.mul(.138).add(shelter.mul(.058)))
+    const foot=damp.mul(wetness.mul(.066).add(.074))
+    // Keep sand and chalk changes mostly in value. A negative chalk
+    // excursion must not add blue to the shaded side of the limewash.
+    const tint=vec3(1.073,1.014,.89).add(vec3(.77,.74,.68).mul(chalk))
+      .add(tooth).add(chip).sub(vec3(.93,.95,1).mul(runs.add(foot)))
+    lime=mix(vec3(1),tint,plaster.mul(upright))
+  }
+  const substrate=limewash(dust,lime,plaster)
+  let pigment=mix(substrate,vec3(.127,.17,.052),moss.mul(.77)).mul(arris.add(1))
     .mul(shade.oneMinus()).mul(cavity.mul(ashlar.mul(-.26).sub(.28)).add(1)).mul(pits.oneMinus())
   const occlusion=toe.mul(.47).add(damp.mul(.14)).add(soffit.mul(.53)).add(cavity.mul(ashlar.mul(.12).add(.46)))
   // Soot carried by the drips is cooler than the stone. Salts dry out in
@@ -329,21 +355,7 @@ function facade(stage,above,base,cavity,ashlar,wood,grit,returns,plaster,on){
   pigment=mix(pigment,algae,film.mul(cavity.mul(.32).add(trickle.mul(.27)).add(.39)))
   const satin=damp.mul(-.175).sub(wetness.mul(cap).mul(.27)).add(moss.mul(.136))
     .sub(film.mul(.47)).add(silt.mul(.053)).sub(rain.mul(wetness).mul(.13))
-  const finish={pigment,ao:occlusion.oneMinus().max(.18),satin}
-  if(plaster){
-    // The render tile averages .788 green in linear light. Separate the
-    // broad ivory/chalk wash from fine sand so bright walls retain grain.
-    const wash=sampleIf(inQuad(plaster.mul(upright).greaterThan(0)),texture(age,rotate(.514,-.858).div(14.63))).g.sub(.788)
-    const chalk=wash.mul(2.16).add(salt.add(.022).mul(1.23)).clamp(-.195,.195)
-    const tooth=fleck.add(.022).mul(1.18).clamp(-.132,.132)
-    const chip=cut.mul(flake.mul(.21).sub(.125))
-    const runs=trickle.mul(overhang.mul(.138).add(shelter.mul(.058)))
-    const foot=damp.mul(wetness.mul(.066).add(.074))
-    const tint=vec3(.973,.986,1.012).add(vec3(1.03,.79,-.18).mul(chalk))
-      .add(tooth).add(chip).sub(vec3(1,.95,.82).mul(runs.add(foot)))
-    finish.lime=mix(vec3(1),tint,plaster.mul(upright))
-  }
-  return finish
+  return {pigment,ao:occlusion.oneMinus().max(.18),satin,lime}
 }
 
 function slates(stage,base,cavity,rough,clay,st,on){
@@ -368,16 +380,19 @@ function slates(stage,base,cavity,rough,clay,st,on){
   const shade=cavity.mul(-.44).add(1).mul(drop.mul(-.38).add(1)).mul(arris.mul(.2).add(1))
   const silver=patch.mul(1.42).add(tilt.x.mul(.34)).clamp(-.31,.41)
   const slate=base.mul(vec3(1.21,1,.76).mul(silver).add(1))
+    .mul(mix(vec3(.64,.69,.74),vec3(1),clay))
   const pigment=mix(slate,vec3(.191,.153,.063),lichen.mul(.52))
     .mul(shade).mul(stage.optics.wetness.mul(-.24).add(1))
   // Shallow pitches reflect a broad solar highlight. Keep the steep
   // mansard apron and the cleaved colour of each slate independent of it.
   const alignment=dot(reflect(stage.optics.sunDir.negate(),n),eye)
   const glare=smoothstep(.35,.76,n.y.abs()).mul(smoothstep(.78,.985,alignment))
-  const gloss=rough.sub(mix(.147,.073,clay)).add(tilt.y.mul(.18)).add(lichen.mul(.24))
-    .sub(stage.optics.wetness.mul(.115)).clamp(mix(.24,.59,glare),.91)
+  const grazing=rim.mul(rim).max(glare).mul(clay.oneMinus())
+  const gloss=rough.sub(mix(.037,.073,clay)).add(tilt.y.mul(.18)).add(lichen.mul(.24))
+    .sub(stage.optics.wetness.mul(.115)).clamp(mix(.24,.59,glare).max(grazing.mul(.37).add(.31)),.91)
   const mica=mix(vec3(.8,.95,1.17),vec3(1),clay)
   const sheen=mica.mul(stage.skylight.openness).mul(rim.pow(3).mul(.27).add(.082))
+    .mul(mix(grazing.mul(-.21).add(.39),1,clay))
     .mul(tilt.x.mul(.54).add(silver).add(1)).mul(cavity.oneMinus()).mul(drop.oneMinus()).mul(arris.mul(.55).add(1)).mul(lichen.oneMinus()).mul(clay.mul(-.73).add(1))
   return {pigment,gloss,sheen,tilt:tilt.mul(.112)}
 }
@@ -522,7 +537,8 @@ function wallReturns(parts,streams){
   return smoothstep(.04,1.56,pixels.x.min(pixels.y)).oneMinus()
 }
 
-function panels(stage,m,maps,response,above,loggia,returns){
+function panels(stage,m,maps,response,deck,loggia,returns){
+  const {above,along,across,curb}=deck
   const {kinds,color,detail}=maps
   const style=color.isDataArrayTexture?attribute('siteLayer','vec2').toVarying().setInterpolation('flat'):null
   const layer=style?.x.toInt()
@@ -531,6 +547,10 @@ function panels(stage,m,maps,response,above,loggia,returns){
   const tint=style?style.y:ashlarPanel?materialReference('color','color'):vec3(m.color.r,m.color.g,m.color.b)
   const roof=is('Ardoise').add(is('Tuile'))
   const ashlar=ashlarPanel?float(1):is('Tuffeau').add(is('Soubassement'))
+  // Only the four masonry portals and their cutwaters. Include the
+  // pointed spandrels between the shafts, down to the Loire waterline.
+  const station=along.sub(44.893).div(90.06).round().clamp(0,3).mul(90.06).add(44.893)
+  const pier=along.sub(station).abs().lessThan(2.15).and(across.lessThan(7.5)).select(ashlar,0)
   const wood=is('Chene')
   let height=float(0),active=float(0)
   for(const key of kinds)if(relief[key]){
@@ -543,7 +563,7 @@ function panels(stage,m,maps,response,above,loggia,returns){
   }
   const housing=loggia?smoothstep(0,.5,loggia.x):float(0)
   const concrete=is('Beton').mul(housing)
-  const ray=reliefRay(response,layer,height,stage.optics.sunDir)
+  const ray=reliefRay(response,layer,height.add(pier.mul(.009)),stage.optics.sunDir)
   const base=ray.read(color).rgb,finish=ray.read(detail).rgb,orm=ray.read(response)
   const crepi=is('Crepi')
   const plain=loggia?smoothstep(1,2,loggia.x).oneMinus():float(1)
@@ -557,6 +577,23 @@ function panels(stage,m,maps,response,above,loggia,returns){
   let micro=grain(stage,mix(vec3(.81),vec3(2.31,.23,2.31),wood),mineral).mul(wall)
   const lime=mix(base,vec3(.765,.735,.668),crepi.mul(.49))
   const stone=facade(stage,above,lime,cavity,ashlar,wood,micro,returns,plaster,mineral)
+  if(kinds.includes('Tuffeau')){
+    // Unwrapped metric U follows the round shafts. Runoff collects
+    // beneath the gallery, turret coping and the deck bearing below.
+    const h=p.y.sub(curb).add(.141)
+    const drop=h.lessThan(0).select(h.negate(),h.lessThan(12.4).select(float(12.4).sub(h),float(16).sub(h)))
+    const st=vec2(uv().x.mul(8).add(station.mul(.13)),h)
+    const on=inQuad(pier.greaterThan(0))
+    const run=scale=>sampleIf(on,texture(stage.mats.render.map,st.mul(scale))).g
+    const lanes=run(vec2(.57,.043)).mul(.65).add(run(vec2(2.21,.097)).mul(.35))
+    const streak=smoothstep(.71,.823,lanes).oneMinus().mul(smoothstep(1,11,drop).oneMinus())
+      .mul(n.y.abs().oneMinus()).mul(pier)
+    const joint=cavity.mul(pier)
+    const soot=streak.mul(stage.optics.wetness.mul(.21).add(.48))
+    stone.pigment=stone.pigment.mul(soot.oneMinus()).mul(joint.mul(-.47).add(1))
+    stone.ao=stone.ao.mul(joint.mul(-.31).add(1))
+    stone.satin=stone.satin.sub(streak.mul(stage.optics.wetness).mul(.19))
+  }
   // Four embedded rack feet, at the surveyed pitch on the brick apron.
   // Restrict contact to upward-facing brick immediately below the tubes.
   if(kinds.includes('Brique')){
@@ -570,7 +607,7 @@ function panels(stage,m,maps,response,above,loggia,returns){
   }
   let pigment=mix(base,stone.pigment,wall),ao=mix(float(1),stone.ao,wall)
   let rough=orm.g.add(stone.satin.mul(wall)),sheen
-  const strength=ashlar.mul(.74).add(active.mul(.29)).add(1).sub(crepi.mul(.44))
+  const strength=ashlar.mul(.74).add(pier.mul(1.12)).add(active.mul(.29)).add(1).sub(crepi.mul(.44))
   let slope=finish.rg.sub(.5).mul(2).mul(strength)
   if(kinds.includes('Ardoise')||kinds.includes('Tuile')){
     const slate=slates(stage,base,cavity,orm.g,is('Tuile'),ray.st,style?roof.greaterThan(0):null)
@@ -605,17 +642,12 @@ function panels(stage,m,maps,response,above,loggia,returns){
     const cement=mix(base,vec3(.479,.462,.421),baseCourse.mul(.57).add(concrete.mul(.27)))
     const finishTone=mix(render,cement,structural).mul(falloff.oneMinus())
     const grit=sand.a.sub(.5).mul(structural.mul(.29).add(.08))
-    pigment=mix(pigment,finishTone.mul(grit.add(1)),housing)
+    pigment=mix(pigment,limewash(finishTone,stone.lime,plaster).mul(grit.add(1)),housing)
     ao=mix(ao,falloff.mul(-.87).add(1),housing)
     rough=mix(rough,orm.g.mul(.34).add(.584).sub(damp.mul(.24)).sub(grit.mul(.61)),housing)
     slope=slope.mul(housing.mul(.29).add(1))
   }
-  // The loggia pass replaces the wall colour. Carry the wash across its
-  // render panels, leaving the concrete slab, painted plinth and trim alone.
-  if(plaster){
-    pigment=pigment.mul(stone.lime)
-    micro=micro.mul(plaster.mul(.34).add(1))
-  }
+  if(plaster)micro=micro.mul(plaster.mul(.34).add(1))
   if(loggia||kinds.includes('Ardoise')||kinds.includes('Tuile'))satinLimit(m,roof.max(housing))
   if(kinds.includes('Tuffeau'))stoneLight(m,lanternLight(stage).mul(is('Tuffeau')),cavity)
   const shoulder=smoothstep(.02,.18,orm.r).oneMinus().mul(ashlar)
@@ -711,7 +743,7 @@ function bridgeSteel(stage,deck,paint,bevel,facets){
   const s=deck.along,h=p.y.sub(deck.curb).add(.141)
   const bridge=s.greaterThan(-12).and(s.lessThan(deck.length+12))
     .and(deck.across.lessThan(5.6)).and(deck.across.greaterThan(2.94))
-  const visible=smoothstep(29,78,distance).oneMinus().mul(bridge.select(paint,0))
+  const visible=smoothstep(104,284,distance).oneMinus().mul(bridge.select(paint,0))
   const plate=vec2(s,h.add(deck.across.mul(.37)))
   const bow=plate.mul(vec2(4.31,7.37)).add(plate.yx.mul(1.34)).sin()
   const wrinkle=vec3(bow.x.mul(.013),bow.y.mul(.018),bow.x.mul(-.009))
@@ -724,11 +756,15 @@ function bridgeSteel(stage,deck,paint,bevel,facets){
     s.lessThan(224.978).select(140.865,s.lessThan(315.068).select(230.925,321.715))))
   const count=first.lessThan(10).or(first.greaterThan(320)).select(7,17)
   const offset=s.sub(first)
-  const bolt=offset.sub(offset.div(4.6).round().clamp(0,count).mul(4.6)).abs().sub(.12).abs()
+  const axis=offset.sub(offset.div(4.6).round().clamp(0,count).mul(4.6)).abs()
+  const bolt=axis.sub(.12).abs()
   const span=fwidth(s).min(.075)
   const pair=smoothstep(.006,span.add(.026),bolt).oneMinus().mul(smoothstep(.013,.072,span).oneMinus())
   const fastener=pair.mul(smoothstep(.012,.046,h.sub(1.154).abs()).oneMinus())
-  const risk=bevel.mul(.86).max(splash.mul(.81)).max(top.mul(.68)).max(fastener)
+  // The ten-sided rods are curved along their entire length. Reserve
+  // polished edges for the fittings, or every rod turns into a glint.
+  const suspension=smoothstep(4.34,4.51,deck.across).mul(smoothstep(1.19,1.36,h)).mul(visible)
+  const risk=bevel.mul(.86).mul(suspension.mul(-.69).add(1)).max(splash.mul(.81)).max(top.mul(.68)).max(fastener)
   const grain=texture(stage.mats.render.map,plate.mul(vec2(1.29,1.63))).g
   const loss=grain.sub(.795).mul(-3.85).add(facets.mul(2.6)).add(risk.mul(.48))
   const primer=smoothstep(.557,.677,loss).mul(risk).mul(visible)
@@ -741,14 +777,24 @@ function bridgeSteel(stage,deck,paint,bevel,facets){
   const drop=row.sub(h)
   const lane=texture(stage.mats.render.map,vec2(s.mul(2.23),row.add(h.mul(.079)))).g
   const trail=smoothstep(.716,.781,lane).oneMinus().mul(.68).max(h.greaterThan(.94).select(pair,0))
-  const drips=trail.mul(smoothstep(-.01,.021,drop)).mul(smoothstep(.036,.47,drop).oneMinus())
+  const railDrips=trail.mul(smoothstep(-.01,.021,drop)).mul(smoothstep(.036,.47,drop).oneMinus())
     .mul(n.y.abs().oneMinus()).mul(visible)
+  // Sag is parabolic between saddles. Reconstruct the lower cable at
+  // each hanger so rust originates at the jaw and the lock nut below.
+  const end=count.equal(7)
+  const mid=first.add(count.mul(2.3))
+  const u=end.select(s.min(float(deck.length).sub(s)).div(44.893),s.sub(mid).div(45.03))
+  const jaw=u.mul(u).mul(end.select(12.61,12.31)).add(end.select(1.623,1.88))
+  const run=h.greaterThan(1.82).select(jaw,float(1.72)).sub(h)
+  const bleed=smoothstep(-.09,.09,run).mul(smoothstep(.12,.86,run).oneMinus())
+    .mul(smoothstep(.036,.131,axis).oneMinus()).mul(suspension).mul(trail.mul(.53).add(.39))
+  const drips=railDrips.max(bleed)
   const oxide=mix(vec3(.045,.022,.013),vec3(.183,.065,.028),smoothstep(.01,.12,drop))
   const stain=mix(oxide,vec3(.266,.154,.059),smoothstep(.12,.48,drop))
   const exposed=mix(vec3(.041,.045,.049),vec3(.174,.063,.029),rust)
-  return {tilt,chip,rust,drips,colour:rgb=>{
+  return {tilt,chip,rust,drips,suspension,colour:rgb=>{
     const rim=mix(rgb,vec3(.42,.438,.399),primer.sub(chip).mul(.67))
-    return mix(mix(rim,exposed,chip),stain,drips.mul(.38))
+    return mix(mix(rim,exposed,chip),mix(stain,oxide,bleed),drips.mul(.53))
   }}
 }
 
@@ -772,7 +818,9 @@ function hardware(stage,m,panel,deck,survey,civic=false){
   const plane=vec2(p.x.add(p.z.mul(.69)),p.y.add(p.z.mul(.81)))
   const facets=texture(stage.mats.render.map,plane.div(1.32)).g.sub(.81)
   const zinc=facets.mul(3.21).add(.32).clamp()
-  const wear=bevel.mul(zinc.mul(.62).add(.68)).mul(metal)
+  const steel=survey&&!civic&&bridgeSteel(stage,deck,is('Paint').add(is('Iron')),bevel,facets)
+  const polish=steel?steel.suspension.mul(-.91).add(1):float(1)
+  const wear=bevel.mul(zinc.mul(.62).add(.68)).mul(metal).mul(polish)
   const weave=plane.mul(vec2(214,238))
   const thread=weave.mul(6.283185).sin().mul(smoothstep(vec2(.12),vec2(.52),fwidth(weave)).oneMinus())
   const wave=vec2(panel.w,panel.w.mul(7.31).fract()).sub(.5).mul(.009).mul(glass).mul(valid)
@@ -781,7 +829,6 @@ function hardware(stage,m,panel,deck,survey,civic=false){
   const ripple=vec3(n.z.mul(wave.x),wave.y,n.x.negate().mul(wave.x)).add(yarnSlope)
   let slope=forging.mul(metal.mul(1.39).add(cloth.mul(.68)).add(.16)).mul(glass.oneMinus())
     .add(ripple.sub(n.mul(dot(ripple,n))))
-  const steel=survey&&!civic&&bridgeSteel(stage,deck,is('Paint').add(is('Iron')),bevel,facets)
   if(steel)slope=slope.add(steel.tilt)
   m.normalNode=normalViewGeometry.mul(faceDirection).add(toView(slope)).normalize()
   const pigment=vec3(m.color.r,m.color.g,m.color.b)
@@ -816,9 +863,11 @@ function hardware(stage,m,panel,deck,survey,civic=false){
     if(steel){
       dye=steel.colour(dye)
       const {chip,rust,drips}=steel
-      m.roughnessNode=mix(m.roughnessNode,rust.mul(.29).add(.44),chip).add(drips.mul(.093)).min(.99)
+      m.roughnessNode=mix(m.roughnessNode,rust.mul(.29).add(.44),chip).add(drips.mul(.093))
+        .max(steel.suspension.mul(.59)).min(.99)
       m.metalnessNode=mix(m.metalnessNode,rust.mul(-.72).add(.82),chip)
-      coat=coat.mul(chip.oneMinus())
+      coat=coat.mul(chip.oneMinus()).mul(polish)
+      skyWeight=skyWeight.mul(polish)
     }
     m.colorNode=choose(dye,f.colour)
     m.normalNode=normalViewGeometry.mul(faceDirection).add(toView(choose(slope,f.tilt))).normalize()
@@ -870,7 +919,7 @@ export function heritageCraft(stage,net,survey){
         for(const t of [maps.color,maps.detail,maps.response])stage.renderer.initTexture(t)
         fields.set(maps.response,reliefField(maps))
       }
-      panels(stage,m,maps,fields.get(maps.response).dst,above,housingContact(parts,streams,survey.civic),wallReturns(parts,streams))
+      panels(stage,m,maps,fields.get(maps.response).dst,deck,housingContact(parts,streams,survey.civic),wallReturns(parts,streams))
     }
     dressed.set(source,m)
     return m
