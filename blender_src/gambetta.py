@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).parent))
 from faubourg import *
-from taille import GambettaFront
+from taille import GambettaFront,detail
 import seuils
 DATA=json.loads((Path(__file__).parent/'gambetta_site.json').read_bytes())
 NAMES={
@@ -23,6 +23,209 @@ NAMES={
  'retour':'Vers les Halles','boulanger':'Boulangerie','coiffure':'Duo Coiffure',
  'roumer':'Rive de la Roumer','pavillon':'Pavillon','concierge':'La Conciergerie','pavillonrue':'Escalier de la Conciergerie'
 }
+
+
+def console(S,x,y,z,reach):
+    """Scroll brace under the existing arm, rolled back at the wall plate."""
+    S.block(x,y,z-.087,.086,.07,.391,'iron',FER,.012)
+    path=[(.86,0),(.63,-.044),(.36,-.164),(.21,-.19),(.115,-.153),
+          (.101,-.085),(.195,-.06),(.238,-.107)]
+    pts=[(x,y-reach*t,z+v) for t,v in path]
+    for a,b in zip(pts,pts[1:]):
+        S.beam(a,b,.025,'iron',FER,.028,caps=False)
+    S.block(x,y-reach*.235,z-.11,.041,.046,.048,'iron',0x534D45)
+
+
+class GambettaStreet(Rue):
+    def __init__(self,*args):
+        super().__init__(*args)
+        self.jambs=set()
+
+    def block(self,x,y,z,dx,dy,dz,mat,col=1.,*args,**kwargs):
+        # Both adjoining shop doors request the same painted centre jamb.
+        # Keep a single solid without moving either threshold or glass panel.
+        if mat=='paint' and dz>2 and dx<.12:
+            key=tuple(round(q,5) for q in (*self.world(x,y,z),self.angle,dx,dy,dz))
+            if key in self.jambs:return
+            self.jambs.add(key)
+        super().block(x,y,z,dx,dy,dz,mat,col,*args,**kwargs)
+
+    def lantern(self,x,y,z,h=.61,arm=.42):
+        super().lantern(x,y,z,h,arm)
+        if not self.low and arm>.4:
+            console(self,x,y+arm,z+h*.34,arm)
+
+
+class StreetFront(GambettaFront):
+    # Keep both strands above the 3.94 m band at Pause and between the
+    # 3.342 m cornice and the 3.552 m sill at Coiffure.
+    CABLE={'boulanger':3.48,'pause':4.065,'coiffure':3.457,'divine':3.69,
+           'robes':3.758,'boucher':3.43,'porche':3.358,'cafe':3.865,'galerie':3.549}
+    GUTTERS=GambettaFront.DENTILS|{'pause','boulanger','coiffure','halles','rabelais','patisserie'}
+
+    def __init__(self,S,name,site):
+        super().__init__(S,name,site)
+        self.dormers=[]
+
+    def lucarne(self,x,y,z,w,*args,**kwargs):
+        # Stone apron in Front.lucarne is 1.12 times the opening width.
+        self.dormers.append((x-.56*w,x+.56*w))
+        super().lucarne(x,y,z,w,*args,**kwargs)
+
+    def lucarne_rue(self,x,y,z,width,height):
+        # Paired lights have a zinc sill projecting 37 mm at each end.
+        half=.5*width+.037
+        self.dormers.append((x-half,x+half))
+        super().lucarne_rue(x,y,z,width,height)
+
+    def cables(self,h):
+        S=self.S
+        anchors=span(.194,self.W-.189,max(2,round(self.W/2.63)))
+        # Step down after the butcher's canopy, before the lower right sill.
+        if self.name=='boucher':anchors=[.194,2.77,5.55,6.21,self.W-.189]
+        last=None
+        for i,x in enumerate(anchors):
+            z=h+.006*sin(i*2.7+self.seed)
+            if self.name=='boucher' and x>6:z-=.081
+            S.block(x,-.006,z,.048,.016,.079,'iron',0x53504C)
+            S.lathe(x,-.021,[(z-.036,.018),(z-.025,.019),(z-.011,.013),
+                             (z+.011,.013),(z+.025,.019),(z+.036,.018)],
+                    'paint',0xB1A898,8)
+            if last:
+                a,b=last
+                for j in range(2):
+                    sag=.011+.003*cos(self.seed+i)+j*.004
+                    # A continuous matte jacket 24 mm off the wall. Clip the
+                    # ends into each porcelain spool without exposed joints.
+                    pts=[];faces=[]
+                    for t in (0,.25,.5,.75,1):
+                        centre=lin(b,z,t)-sag*4*t*(1-t)+.011-j*.022
+                        r=.0065-j*.001
+                        k=len(pts)
+                        for theta in span(0,tau,6,False):
+                            pts.append((lin(a+.005,x-.005,t),-.024+r*cos(theta),centre+r*sin(theta)))
+                        if k:
+                            for l in range(6):
+                                u,v=k+l,k+(l+1)%6
+                                faces.append((u-6,v-6,v,u))
+                    sides=range(len(faces))
+                    faces.extend([tuple(reversed(range(6))),tuple(range(len(pts)-6,len(pts)))])
+                    S.put(pts,faces,'matte',0x413E39,smooth=sides)
+            last=x,z
+
+    @detail('12 · Réseaux et zinc')
+    def services(self):
+        S=self.S
+        if S.measures is not None:return
+        h=self.CABLE.get(self.name)
+        if h and not S.low:self.cables(h)
+        # A rake or a mansard already carries its own verge.
+        if self.name not in self.GUTTERS:return
+        a,b,lo,hi=max(self.site['outline'],key=lambda t:t[1]-t[0])
+        H=min(lo,hi) if self.name in ('coiffure','halles') else self.H
+        if self.name not in ('coiffure','halles'):a,b=0,self.W
+        # Terminate each run with its own cap 26 mm shy of the apron.
+        # Skip unusably short offcuts at the party wall (Maison De Loof).
+        for left,right in sorted(self.dormers):
+            if left-a>.3:self.gutter(a,left,H)
+            a=max(a,right)
+        if b-a>.3:self.gutter(a,b,H)
+
+    def gutter(self,a,b,H):
+        S=self.S
+        if S.low:
+            S.block((a+b)*.5,-.261,H-.073,b-a-.052,.272,.128,'iron',0x6A7073)
+            return
+        count=max(3,round((b-a)/1.07))
+        # Folded zinc with a bright rolled nose, dull belly and a shallow
+        # fall to the outlet. The heel embeds in the last cornice bed.
+        profile=[(-.188,.044,.77),(-.21,-.054,.58),(-.278,-.107,.46),
+                 (-.363,-.079,.75),(-.394,.006,.93),(-.409,.018,1.23),
+                 (-.39,.039,1.11),(-.368,.027,.75),(-.31,-.045,.38),(-.21,.044,.46)]
+        verts=[];faces=[];cols=[];n=len(profile)
+        for i in range(count+1):
+            t=i/count
+            x=lin(a+.026,b-.026,t)
+            drop=.019*cos(self.seed+i*1.41)-.041*t*(1-t)
+            z=H-.038+drop
+            for y,dz,c in profile:
+                verts.append((x,y,z+dz))
+                cols.append(mod(0x858882,c*(.86+.136*sin(i*1.57+self.seed))))
+            if i:
+                k=i*n
+                for j in range(n):
+                    u,v=k+j,k+(j+1)%n
+                    faces.append((u-n,v-n,v,u))
+            if 0<i<count:
+                S.beam((x,-.093,H-.341),(x,-.341,z-.078),.039,'iron',0x575955,.044)
+                S.block(x,-.286,z-.106,.046,.17,.029,'iron',0x515459)
+        faces.extend([tuple(reversed(range(n))),tuple(range(count*n,(count+1)*n))])
+        S.put(verts,faces,'iron',cols)
+
+    def pipe(self,x):
+        if self.name=='cave':return super().pipe(x)
+        S=self.S;H=self.H
+        # Keep the cast-iron boot and outlet at the measured station. Only
+        # the upper neck offsets to meet the mouth of the gutter.
+        S.lathe(x,-.116,[(-.33,.059),(.77,.059),(.80,.069),(.83,.069),(.85,.052),
+                         (H-.539,.052)],'iron',0x777876,n=9)
+        end=-.31 if self.name in self.GUTTERS else -.174
+        S.beam((x,-.116,H-.555),(x,end,H-.242),.107,'iron',ZINC,sides=8)
+        S.lathe(x,end,[(H-.279,.061),(H-.214,.068),(H-.158,.093),(H-.088,.096)],'iron',ZINC,n=8)
+        for i,k in enumerate(np.arange(.71,H-.56,1.82)):
+            k+=.039*sin(self.seed+i)
+            S.lathe(x,-.116,[(k-.043,.062),(k-.027,.074),(k+.027,.074),(k+.038,.061)],
+                    'iron',0x535250,n=8)
+            S.block(x,-.048,k,.163,.115,.024,'iron',0x645f5a)
+            S.block(x-.063,-.159,k,.049,.058,.039,'iron',0x504B44)
+
+    def blade(self,x,z,w,h,color,key,vertical=False):
+        super().blade(x,z,w,h,color,key,vertical)
+        if self.S.low:return
+        top=z+h*.5+.084
+        # The brace sits above the hanging sign so it clears the lettering.
+        S=self.S
+        S.block(x,-.042,top+.078,.096,.095,.349,'iron',FER,.011)
+        S.beam((x,-.067,top+.203),(x,-w-.145,top),.032,'iron',FER)
+        S.beam((x,-w-.22,top),(x,-w-.314,top+.059),.034,'iron',FER)
+        S.lathe(x,-w-.314,[(top+.029,.023),(top+.071,.046),(top+.137,.009)],'iron',FER,7)
+
+    @detail('05 · Volets')
+    def shade(self,x,z,w,h,c,kind='slat',side=0):
+        if self.S.low or z<3 or self.name in ('galerie','assurances'):
+            return super().shade(x,z,w,h,c,kind,side)
+        # An upper leaf rests on its own hinges. Closed pairs retain their
+        # dark backing, with just one leaf cracked open at the meeting stile.
+        for s in ([side] if side else [-1,1]):
+            pivot=w*.5+(.043 if side else -.008)
+            angle=.18+.127*sin(self.seed+3.1*x+s)
+            if not side:angle*=.52 if s<0 else .07
+            if kind=='half':angle+=.37
+            sign=s if side else -s
+            with self.S.local(x+s*pivot,-.089 if side else -.019,z+.006*s,ang=-sign*angle):
+                self.leaf(sign*w*.247,0,0,w*.486,h-.015,mod(c,.94 if s>0 else 1.),kind)
+                for t in (.144,.846):
+                    self.S.block(sign*.091,-.039,h*t,.211,.019,.032,'iron',0x5E5851)
+
+    def surround(self,x,z,w,h,trim,arc,c,pediment):
+        super().surround(x,z,w,h,trim,arc,c,pediment)
+        if self.S.low or z<3 or w<.64:return
+        width=min(2*min(x,self.W-x)-.02,w+.233)
+        self.S.block(x,-.218,z-.051,width+.034,.066,.055,'mineral',.82,.011,0)
+        self.S.block(x,-.191,z-.084,width-.031,.064,.026,'mineral',.42)
+
+    def quoins(self,x,upper=None,off=.316):
+        super().quoins(x,upper,off)
+        if self.S.low:return
+        height=upper or self.H-.26
+        count=math.ceil(height/.326)
+        h=height/count
+        for i in range(2,count,3):
+            w=off*(1 if i%2 else 1.48)
+            self.S.block(w/2 if x==0 else self.W-w/2,-.067,h*(i+.5),w-.014,
+                         .023+.008*cos(i+self.seed),h-.022,'stone',.916,.008,1)
+
+
 def nord(f):
     S=f.S;k=f.name;W=f.W;m=W*.5
     def top(label=None):S.section('03 · Linteaux et étages',label or NAMES[k]+' · étage')
@@ -325,7 +528,7 @@ def sud(f):
         S.slab(5.937,-.231,9.184,.924,1.251,BORDEAUX,'paint')
         f.glazing(5.937,-.248,9.173,.831,1.046,0x344351,'glass',dormer=True)
         for q in (-.143,.143):S.strip(5.933+q,-.267,9.173,.046,1.128,BORDEAUX)
-        for q in (-.243,.0,.244):S.strip(5.937,-.286,9.173,.89,.048,BORDEAUX)
+        for q in (-.243,.0,.244):S.strip(5.937,-.286,9.173+q,.89,.048,BORDEAUX)
         for u in [3.39,8.42]:
             S.block(u,-.055,8.264,2.279,.339,1.202,'stone',.96,ch=.021)
             f.lucarne(u,-.174,8.772,2.211,1.958,0x6e3327,'pignon',True)
@@ -523,7 +726,7 @@ def sud(f):
     raise KeyError(k)
 
 def build(low,measure=False):
-    S=Rue('gambetta',low)
+    S=GambettaStreet('gambetta',low)
     S.details={}
     S.rooms=[]
     S.measures={} if measure else None
@@ -539,8 +742,9 @@ def build(low,measure=False):
     for i,(k,p) in enumerate(DATA['facades'].items()):
         with S.local(*(c-o for c,o in zip(p['origin'],DATA['origin'])),ang=p['angle']):
             S.section('01 · Boutiques et portes',NAMES[k])
-            f=GambettaFront(S,k,p)
+            f=StreetFront(S,k,p)
             (nord if i<15 else sud)(f)
+            f.services()
             f.finish_details()
     if measure:
         cuts=BUILD/'patine_cuts.json'

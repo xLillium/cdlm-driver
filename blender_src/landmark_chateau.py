@@ -28,18 +28,109 @@ IRON=0x443D37
 
 
 def patina(x,y,z):
-    stripe=.5+.5*math.sin(1.7*x-.8*y+5*math.cos(3.75*y+x*.76))
-    if z<-.5:return .44
-    if z<1.6:return .565+.156*stripe
-    if z<4:return .77+.133*stripe
-    if z<15.5:return .928+.061*stripe
-    if z<17.5:return .907+.082*stripe
-    if z<18.45:return .654+.148*stripe
-    if z<20.4:return .79+.201*stripe
-    return .742+.192*stripe
+    # Capillary rise at the talus, sheltered stone at the two stringcourses.
+    foot=min(1.,max(0.,(4.16-z)/5.))
+    bed=max(0.,1-abs(z-18.33)/.94,1-abs(z-21.07)/.56)
+    return .973-.51*foot-.29*bed
 
 
-def turned_panel(S,r,lo,hi,a,b,col,zbreaks=(),res=68):
+def runoff(u,z,drips):
+    """Distances in developed wall metres. Damp tracks narrow as they dry."""
+    stain=0.
+    for x,head,length,width in drips:
+        t=(head-z)/length
+        if 0<=t<1:
+            lane=max(0.,1-abs(u-x)/(width*(1-.48*t)))
+            stain=max(stain,lane*(1-t))
+    return mod(patina(u,0,z),mix(1.,MOSS if z<5 else SOOT,stain*.84))
+
+
+def croisee(S,x,y,z,w,h):
+    """Stone cross in a cut opening. Local +Y goes into the building."""
+    with S.local(x,y,z):
+        tall=h>1.5
+        depth=.352 if tall else .266
+        rail=h*(.627 if tall else .48)
+        bar=min(.184,w*.166)
+        # The glass fits inside the chord even at the back of a round reveal.
+        S.block(0,depth+.012,h*.5,w+.008,.024,h+.008,'leaded',.29)
+        def shade(u,v,t):
+            return 1-.56*max(0.,min(1.,v/depth))
+        if tall:
+            S.block(0,depth*.39,h*.5,bar,depth+.067,h+.018,'mineral',SILL,.034,vary=shade)
+        S.block(0,depth*.42,rail,w+.018,depth+.056,bar,'mineral',SILL,.032,0,vary=shade)
+        S.block(0,-.055,-.072,w+.43,.436,.158,'mineral',.88,.027,0)
+        if S.low:return
+        for side in (-1,1):
+            # Splayed jamb, a narrow face fillet, and the rebate at the pane.
+            S.prism([(side*(w*.5+u),v) for u,v in
+                     ((.13,-.077),(.016,-.077),(-.057,.069),(-.057,depth),(.13,depth))],
+                    -.012,h+.009,'mineral',.94,vary=shade)
+            S.block(side*(w*.5+.095),-.081,h*.5,.061,.064,h,'mineral',.84,.012)
+            S.block(side*(w*.5-.064),depth-.018,h*.5,.043,.045,h,'paint',0x342E2A)
+        S.block(0,-.02,h+.064,w+.32,.284,.154,'mineral',.88,.023,0)
+        S.block(0,-.062,h+.167,w+.49,.391,.101,'mineral',SILL,.021,0)
+        S.block(0,-.028,-.197,w+.29,.242,.11,'mineral',.62,.023,0)
+        if tall:
+            S.block(0,-.078,h*.5,bar*.46,.055,h,'mineral',.92,.013)
+            for t in (.29,.812):
+                S.block(0,depth-.037,h*t,w-.074,.023,.024,'iron',0x323234)
+        else:
+            for side in (-1,1):
+                S.beam((side*(w*.5+.169),-.142,h+.182),(0,-.142,h+.714),
+                       .096,'mineral',SILL,.123)
+            S.block(0,-.133,h+.685,.113,.171,.218,'mineral',.866,.017)
+
+
+def street_wall(S,left,right,bottom,top,depth,holes,slots=()):
+    """Break the face only where a sill sheds rain or a scupper drains."""
+    cuts=list(holes)+list(slots)
+    drips=[]
+    if not S.low:
+        for x,z,w,h in holes:
+            for side in (-1,1):
+                drips.append((x+side*(w*.5+.137),z,1.43+.34*side,.167))
+        for x in (left+(right-left)*.345,right-4.21):
+            S.block(x,-.452,18.469,.247,1.084,.178,'mineral',.712,.024,1)
+            S.block(x,-.996,18.478,.138,.014,.078,'matte',0x393834)
+            drips.append((x,18.36,3.98,.268))
+    # Share vertices across courses. Only return the skin through the wall
+    # at an exposed boundary, never between two adjacent masonry cells.
+    xs={left,right}
+    zs={bottom,top,17.42,18.36}
+    for x,z,w,h in cuts:
+        xs.update((x-w/2,x+w/2))
+        zs.update((max(bottom,z),z+h))
+    for x,head,length,width in drips:
+        xs.update((x-width,x,x+width))
+        zs.update((head,head-length))
+    xs=sorted({round(x,5) for x in xs})
+    zs=sorted({round(z,5) for z in zs if bottom<=z<=top})
+    verts=[];faces=[];index={}
+    def vertex(i,j,back):
+        key=i,j,back
+        if key not in index:
+            index[key]=len(verts)
+            verts.append((xs[i],depth if back else 0.,zs[j]))
+        return index[key]
+    cells=set()
+    for i,(l,r) in enumerate(zip(xs,xs[1:])):
+        for j,(lo,hi) in enumerate(zip(zs,zs[1:])):
+            if not any(abs(l+r-2*x)<w and z<(lo+hi)/2<z+h for x,z,w,h in cuts):
+                cells.add((i,j))
+    for i,j in sorted(cells):
+        ring=[(i,j),(i+1,j),(i+1,j+1),(i,j+1)]
+        front,back=[[vertex(a,b,k) for a,b in ring] for k in (0,1)]
+        faces.extend([front,back[::-1]])
+        for a,other in enumerate(((i,j-1),(i+1,j),(i,j+1),(i-1,j))):
+            if other not in cells:
+                b=(a+1)%4
+                faces.append((front[a],back[a],back[b],front[b]))
+    S.put(verts,faces,'stone',TINT,vary=lambda x,y,z:runoff(x,z,drips))
+    for x,z,w,h in holes:croisee(S,x,0,z,w,h)
+
+
+def turned_panel(S,r,lo,hi,a,b,col,zbreaks=(),res=68,drips=(),jambs=True):
     """Curved stone panel with real cut faces at each reveal."""
     if hi-lo<.001 or b-a<.0002:return
     n=max(1,int(math.ceil((b-a)*res/tau)))
@@ -62,16 +153,18 @@ def turned_panel(S,r,lo,hi,a,b,col,zbreaks=(),res=68):
             u0,u1=samples[k]*r/pitch,samples[k+1]*r/pitch
             v0,v1=levels[i]/pitch,levels[i+1]/pitch
             uv.extend([((u0,v0),(u1,v0),(u1,v1),(u0,v1)),None])
-        for p in (j,j+n):
-            faces.append((p,p+m,p+stride+m,p+stride)); uv.append(None)
+        if jambs:
+            for p in (j,j+n):
+                faces.append((p,p+m,p+stride+m,p+stride)); uv.append(None)
     for j in (0,m-stride):
         for k in range(n):
             p=j+k
             faces.append((p,p+m,p+m+1,p+1)); uv.append(None)
-    S.put(verts,faces,'stone',col,uv,smooth,vary=patina)
+    S.put(verts,faces,'stone',col,uv,smooth,
+          vary=lambda x,y,z:runoff(math.atan2(x,-y)*r,z,drips))
 
 
-def turret_wall(S,r,z0,z1,col,holes):
+def turret_wall(S,r,z0,z1,col,holes,corbels=0):
     # Map openings to independent angular columns. Corners are true chords.
     # Duplicate stories share one reveal column.
     families={}
@@ -79,24 +172,52 @@ def turret_wall(S,r,z0,z1,col,holes):
         families.setdefault((ang%tau,w),[]).append((z,h,kind))
     columns=sorted((a-math.asin(w*.5/r),a+math.asin(w*.5/r),w,windows)
                    for (a,w),windows in families.items())
+    drips=[]
+    breaks={8.62,13.3,15.9,17.45,18.75,20.5}
+    if corbels and not S.low:
+        for i in range(corbels):
+            a=tau*(i+.33)/corbels
+            drips.append((math.atan2(sin(a),cos(a))*r,18.34,1.21+(i*17%11)*.19,.233))
+        for a,z,w,h,kind in holes:
+            if kind=='slit':continue
+            for side in (-1,1):
+                drips.append((a*r+side*w*.5,z,1.46+side*.363,.212))
+            breaks.update((z,z-1.6))
     for index,(a,b,w,windows) in enumerate(columns):
         end=columns[(index+1)%len(columns)][0]+(tau if index+1==len(columns) else 0)
         assert end>=b-.001,(a,b,end)
-        turned_panel(S,r,z0,z1,b,end,col,(1.58,3.86,8.62,13.3,15.9,17.6,18.75,20.5))
+        turned_panel(S,r,z0,z1,b,end,col,sorted(breaks),max(68,corbels*2),drips)
         sill=z0
         for z,h,kind in sorted(windows):
-            turned_panel(S,r,sill,z,a,b,col)
+            turned_panel(S,r,sill,z,a,b,col,(z-1.6,),drips=drips,jambs=False)
             sill=z+h
             with S.local(ang=(a+b)*.5):
                 front=-math.sqrt(r*r-.25*w*w)
                 if kind=='slit':
-                    S.block(0,front+.196,z+h*.5,w+.015,.053,h+.015,'matte',0x222529)
+                    S.block(0,front+.328,z+h*.5,w+.015,.053,h+.015,'matte',0x17191B)
                     if not S.low:
                         S.block(0,front-.011,z-.021,w+.052,.09,.062,'mineral',mod(col,.69))
                 else:
-                    casement(S,0,front,z,w,h,kind=='double',.71,SILL,transom=.627 if h>1.3 else .448,
-                             bead=.158 if h>1.5 else .091)
-        turned_panel(S,r,sill,z1,a,b,col)
+                    croisee(S,0,front,z,w,h)
+        turned_panel(S,r,sill,z1,a,b,col,(17.45,),drips=drips,jambs=False)
+
+
+def cone_trim(S,k,dr,tip):
+    """Broken slate tails below the bellcast and standing seams up to the cap."""
+    if S.low:return
+    rng=random.Random(137+k)
+    count=round(tau*(dr+.31)/.274)
+    for i in range(count):
+        with S.local(ang=i*tau/count):
+            r=dr+rng.uniform(.324,.38)
+            drop=rng.uniform(.0,.049)
+            S.prism([(-r,25.162-drop),(-r,25.228-drop),(-dr-.246,25.305),
+                     (-dr-.231,25.18)],-.134,.134,'slate',rng.uniform(.61,.94),0)
+    for i in range(10):
+        with S.local(ang=tau*(i+.22)/10):
+            S.beam((0,-dr-.164,25.469),(0,-.158,tip-.347),.046,'paint',0x636975,.035)
+    S.lathe(0,0,[(tip-.591,.292),(tip-.533,.288),(tip-.47,.245),(tip+.062,.076)],
+            'paint',0x70747A,16)
 
 
 def tower(S,k):
@@ -127,17 +248,20 @@ def tower(S,k):
                         S.block(i*.147,-r-.013,7.153,.016,.024,1.88,'iron',IRON)
                     for z in span(6.309,7.99,7):
                         S.block(0.,-r-.02,z,.795,.026,.016,'iron',IRON)
-        turret_wall(S,r,4.15,18.391,col,holes)
-        S.section(name,'Mâchicoulis sculptés')
-        face=r+.606
-        S.lathe(0,0,[(18.21,r-.031,.45),(18.342,face-.076,.65),(18.427,face,.91),
-                     (18.551,face,.976)],'mineral',mod(col,.836),64)
         pieces=(37,38,47)[k]
+        turret_wall(S,r,4.15,18.391,col,holes,pieces)
+        S.section(name,'Mâchicoulis sculptés')
+        face=r+.758
+        # Set the soffit back behind the projecting lip. The carved consoles
+        # carry it across open bays, leaving a dark throat between each pair.
+        S.lathe(0,0,[(18.10,r-.021,.29),(18.182,r+.043,.32),(18.422,r+.044,.27),
+                     (18.438,face-.149,.24),(18.473,face+.033,.59),(18.576,face+.033,.96)],
+                'mineral',col,72,soft=False)
         if not S.low:
             for i in range(pieces):
                 angle=tau*(i+.33)/pieces
                 with S.local(ang=angle):
-                    frieze(S,0,-r,17.348,.386,.664,'mineral',mod(col,.91+.08*math.sin(19.2*i)))
+                    frieze(S,0,-r,17.415,.351,.802,'mineral',mod(col,.83+.035*(i%5)))
         S.section(name,'Chemin de ronde')
         apertures=[]
         n=(10,10,12)[k]
@@ -156,8 +280,8 @@ def tower(S,k):
         S.section(name,'Flèche, ardoises et épi')
         tip-=ORIGIN[2]
         S.lathe(0,0,[(25.156,dr+.293,.44),(25.245,dr+.311,.83),(25.465,dr+.162,.89),
-                     (tip-.363,.16,.941),(tip,.055,.69)],'slate',SLATE,72,
-                vary=lambda u,v,z:.923+.07*math.sin(23*math.atan2(v,u)))
+                     (tip-.363,.16,.941),(tip,.055,.69)],'slate',SLATE,72)
+        cone_trim(S,k,dr,tip)
         spire_cross(S,0,0,tip,fin-ORIGIN[2]-tip)
 
 
@@ -172,14 +296,16 @@ def parapet(S,x0,x1,y,col,d=.627,spacing=2.77):
         if i and not S.low: ap.append((a-step*.5,19.81,.119,.527))
     wall(S,x0,x1,y-d,18.396,21.039,1.12,ap,'stone',mod(col,.87),patina)
     for x,z,w,h in ap:
-        S.block(x,y-d+.293,z+h*.5,w+.034,.071,h+.035,'matte',0x211F20)
+        S.block(x,y-d+.461,z+h*.5,w+.034,.071,h+.035,'matte',0x171719)
         if not S.low: S.block(x,y-d-.011,z-.025,w+.071,.08,.063,'mineral',mod(col,.712))
-    S.block((x0+x1)*.5,y-.228,18.369,x1-x0,.809,.211,'mineral',mod(col,.719),.031,0)
+    S.block((x0+x1)*.5,y-d*.5,18.425,x1-x0,d+.087,.149,'mineral',mod(col,.62),.031,0)
     if S.low:return
+    S.block((x0+x1)*.5,y-.008,18.204,x1-x0,.102,.31,'mineral',mod(col,.32))
+    S.block((x0+x1)*.5,y-d,18.506,x1-x0,.171,.115,'mineral',col,.019,0)
     n=max(1,round((x1-x0)/.787))
     for i in range(n):
         x=x0+(x1-x0)*(i+.5)/n
-        frieze(S,x,y,17.355,.391,d+.034,'mineral',mod(col,.81+.13*math.cos(i*13.53)))
+        frieze(S,x,y,17.355,.344,d+.069,'mineral',mod(col,.81+.13*math.cos(i*13.53)))
     S.block((x0+x1)*.5,y-d-.021,21.03,x1-x0,.149,.124,'paint',0x454954,.014,0)
 
 
@@ -292,9 +418,7 @@ def facade(S):
         for x,w in ((-13.856,1.725),(-4.263,1.888),(-.688,.897)):
             for z,h in ((6.67,2.12),(10.895,2.164),(15.085,2.211)):
                 holes.append((x,z,w,h))
-        wall(S,-19.105,12.475,0,-3.93,19.865,1.429,holes,'stone',TINT,patina)
-        for x,z,w,h in holes:
-            casement(S,x,0,z,w,h,w>1.15,.88,SILL)
+        street_wall(S,-19.105,12.475,-3.93,19.865,1.429,holes)
         parapet(S,-19.136,12.553,0,TINT)
         # Cap, lower utility recess and weathered bedding stones.
         S.block(-3.281,3.916,19.722,30.585,5.911,2.529,'stone',WORN)
@@ -431,8 +555,7 @@ def gatehouse(S):
         holes=[(-.159,10.48,1.126,2.183),(-.159,14.875,1.126,2.13),
                (4.486,10.494,1.743,2.203),(4.486,14.817,1.743,2.172)]
         slots=[(a,8.715,.327,4.404) for a in (-1.568,1.578,2.774)]
-        wall(S,-5.529,10.113,0,9.009,19.281,1.531,holes+slots,'stone',TINT,patina)
-        for x,z,w,h in holes: casement(S,x,0,z,w,h,w>1.32,.81,SILL)
+        street_wall(S,-5.529,10.113,9.009,19.281,1.531,holes,slots)
         for x,z,w,h in slots:
             S.block(x,.304,z+h*.5,w+.008,.077,h+.182,'stone',.312)
             S.block(x,0,z+h+.076,w+.224,.15,.162,'mineral',.997,.013)
