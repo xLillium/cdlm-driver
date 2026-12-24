@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Matrix4,Vector3} from 'three/webgpu'
 import {bareFlanks,fitHedges,hedgeTones,turned} from '../src/foliage-craft.js'
-import {rainwash} from '../src/town-craft.js'
+import {float} from 'three/tsl'
+import {boundAlbedo,limewash,rainwash} from '../src/town-craft.js'
 
 const source=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8')
 
@@ -66,6 +67,50 @@ test('rain darkens lime render without tinting its shade',()=>{
   assert.ok(left.every(v=>v>.38&&v<1))
   assert.ok(Math.max(...left)/Math.min(...left)<1.08,'a stain must stay neutral')
   assert.ok(eave[0]>.3&&eave[1]>eave[0]&&film>0&&film<.4)
+})
+
+// Fold the constant shading graph itself, instead of a copy of its formula.
+function value(node){
+  if(node.isConstNode)return node.value
+  const [a,b,c]=[node.aNode,node.bNode,node.cNode].map(n=>n&&value(n))
+  switch(node.method??node.op){
+    case '/':return a/b
+    case 'max':return Math.max(a,b)
+    case 'reciprocal':return 1/a
+    case 'clamp':return Math.min(Math.max(a,b),c)
+  }
+  if(node.node)return value(node.node)
+  throw Error('Unexpected node '+node.type+' '+(node.method??node.op))
+}
+const albedo=(rgb,dye)=>value(boundAlbedo(float(rgb),float(dye)))*dye
+
+test('the brightest trowelled lime stays a physical albedo under every house dye',()=>{
+  const town=source('town-craft.js')
+  // Sweep.b = 1 is the most a crest of the float can lift the pigment.
+  const [,mean,gain]=town.match(/sweep\.b\.sub\(([\d.]+)\)\.mul\(([\d.]+)\)/).map(Number)
+  const lift=1+(1-mean)*gain
+  assert.ok(lift>1.1)
+  let over=0
+  for(let c=0;c<3;c++)for(const cast of [-limewash.limit,0,limewash.limit]){
+    // White texel, dry wall. Reviewed in red at .954 before the trowel.
+    const wash=limewash.base[c]+limewash.ochre[c]*Math.max(0,cast)+limewash.chalk[c]*Math.max(0,-cast)
+    const bright=Math.max(.954,(1+(limewash.body[c]-1)*limewash.cover)*wash)*lift
+    for(const dye of [0,.2,.7,.796,.925,1]){
+      if(bright*dye>1)over++
+      const out=albedo(bright,dye)
+      assert.ok(out>=0&&out<=1+1e-12,`${c} ${cast} ${dye}: ${out}`)
+      assert.ok(Math.abs(out-Math.min(1,bright*dye))<1e-12)
+    }
+  }
+  assert.ok(over>0,'the unbounded trowel must reach past white, or this proves nothing')
+  // Everything below white keeps its exact tone, also pale lime that only
+  // the .7 dye of the gables brings back into range.
+  for(const dye of [.2,.5,.7,1])for(let v=0;v*dye<=1;v+=.05)
+    assert.equal(value(boundAlbedo(float(v),float(dye))),v)
+  assert.equal(albedo(-.1,1),0)
+  // Last word on the pigment: no modifier may follow the bound.
+  const wall=town.slice(town.indexOf('function masonry('),town.indexOf('export async function dressTown'))
+  assert.match(wall.slice(wall.lastIndexOf('m.colorNode=')),/^m\.colorNode=boundAlbedo\(m\.colorNode,vertexColor\(\)\.rgb\)/)
 })
 
 test('the driving gloves leave the race suit and follow the hide of the car',()=>{

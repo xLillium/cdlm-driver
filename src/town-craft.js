@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {Fn,If,Loop,storage,int,attribute,bufferAttribute,positionWorld,normalWorldGeometry,cameraPosition,
-  uv,normalMap,texture,textureLoad,ivec2,vec2,vec3,float,dot,dFdx,dFdy,fwidth,mix,smoothstep} from 'three/tsl'
+  uv,normalMap,texture,textureLoad,ivec2,vec2,vec3,float,dot,dFdx,dFdy,fwidth,mix,smoothstep,vertexColor} from 'three/tsl'
 import {tex} from './assets.js'
 import {townhouseWindows} from './artisan.js'
 import {satinLimit} from './commerce-craft.js'
@@ -16,6 +16,10 @@ export const limewash={limit:.18,base:[1.02,1,.955],ochre:[.34,.02,-.72],chalk:[
 // tinted: what it reflects in open shade already carries the grey sky.
 export const rainwash={tide:.50,rise:.24,foot:[.12,.15],eave:[.62,1.55],
   streak:[.34,.34],soak:.15,film:.27,cast:[.985,1,1.01]}
+// The material multiplies the dye of the house in after the colour node.
+// Bound their product, so that pale lime on a dark dye keeps its tone and
+// no lit crest of the trowel returns more light than it receives.
+export const boundAlbedo=(rgb,dye)=>rgb.clamp(0,dye.max(1/255).reciprocal())
 // Tone and warmth of a single ashlar, for lottery values from 0 to 1.
 export const ashlar={tone:[.115,.104,.086],ochre:[.024,0,-.105]}
 // Relief of a slate course, in fractions of its exposed height or width.
@@ -660,6 +664,7 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
     m.colorNode=m.colorNode.mul(mix(vec3(1),vec3(.39,.54,.42),wetLine))
     m.roughnessNode=mix(m.roughnessNode,.31,wetLine)
   }
+  if(plaster)m.colorNode=boundAlbedo(m.colorNode,vertexColor().rgb)
   m.normalNode=normalMap(vec3(mix(original,slope,active).mul(.5).add(.5),normal.b))
   return m
 }
