@@ -318,9 +318,11 @@ export function splitterKerbs({pos,uv,color}){
     const x=pos[3*i],z=pos[3*i+2],v=uv[2*i+1]
     if(!splitterAt(x,z))continue
     color[4*i+3]=0
-    if(v<.094||v>.1)continue
+    // The eased face already meets the slab with as little as 0.4 mm
+    // to spare. Chip only the inset top, which clears it by >=3.75 mm.
+    if(v<.097||v>.1)continue
     const chip=smooth(-.23,.89,sin(x*7.7+z*4.3)+.53*cos(z*11.3-x*6.9))
-    pos[3*i+1]-=chip*(v<.097?.009:.005)
+    pos[3*i+1]-=chip*.0035
   }
 }
 

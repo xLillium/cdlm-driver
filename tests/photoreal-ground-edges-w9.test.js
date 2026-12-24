@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Vector3} from 'three'
 import {loadMap} from '../qa/map.mjs'
-import {geometryParts} from '../src/contact.js'
+import {geometryParts,SurfaceIndex} from '../src/contact.js'
+import {easeKerbs} from '../src/road-craft.js'
 import {coverage,groundCoverage} from '../src/coverage.js'
 import {GrassRegion,footprints,selectRoots,tuftSlots} from '../src/grass.js'
 import {lawnSurvey,splitterAt,vergeSurvey} from '../src/verges.js'
@@ -72,8 +73,10 @@ test('the mairie and D952 path lips collect soil and grow clipped fans clear of 
 
 test('splitter wear follows whole kerb faces and leaves seats, toes and civic stones intact',()=>{
   const land=geometryParts(gunzipSync(readFileSync(new URL('../public/map/land.bin.gz',import.meta.url))).buffer)
-  const worn=new Set(),heights=new Map()
+  const slabs=new SurfaceIndex(land.filter(({g})=>g.m==='sidewalk'&&!g.finish))
+  const worn=new Set(),heights=new Map(),lips=new Set()
   for(const part of land)if(part.g.m==='kerb'){
+    easeKerbs(part)
     const {pos,uv,color,index}=part,before=pos.slice()
     splitterKerbs(part)
     for(let i=0;i<index.length;i+=3){
@@ -87,6 +90,14 @@ test('splitter wear follows whole kerb faces and leaves seats, toes and civic st
       assert.equal(x,before[k])
       assert.equal(z,before[k+2])
       if(!frame||v<.094||v>.1){assert.equal(pos[k+1],before[k+1]);continue}
+      // The face shares XZ with the slab boundary. Inset bevels sit on
+      // sloping triangles, except for a few corners outside the pour.
+      const slab=slabs.lookup(x,z)
+      if(v<.097){
+        assert.ok(slab,'missing slab at splitter lip')
+        lips.add(frame)
+      }
+      if(slab)assert.ok(pos[k+1]>=slab.y,`kerb below slab at ${x}, ${z}`)
       const drop=before[k+1]-pos[k+1]
       assert.ok(drop>=0&&drop<.01)
       if(drop>.003)worn.add(frame)
@@ -95,5 +106,6 @@ test('splitter wear follows whole kerb faces and leaves seats, toes and civic st
       heights.set(key,pos[k+1])
     }
   }
+  assert.equal(lips.size,7)
   assert.equal(worn.size,7)
 })
