@@ -48,6 +48,24 @@ export function needleAtlas(source){
   return map
 }
 
+// A crown seen edge-on is thousands of tilted blades, not one waxed sheet.
+// Its mirror lobe spreads over the whole sky, so the smooth envelope normal
+// must not return the zenith as a flat blue film over the pigment.
+export function softCuticle(mat,direct,sky){
+  const setup=mat.setupLightingModel
+  mat.setupLightingModel=()=>{
+    const model=setup(),occlude=model.ambientOcclusion
+    model.ambientOcclusion=function(builder){
+      occlude.call(this,builder)
+      const {directSpecular,indirectSpecular}=builder.context.reflectedLight
+      directSpecular.mulAssign(direct)
+      indirectSpecular.mulAssign(sky)
+    }
+    return model
+  }
+  return mat
+}
+
 // Bake a periodic tangent-space field once. The nursery unwraps each
 // branch around U, with V following the limb at 0.49 turns per metre.
 function periderm(data){
@@ -169,7 +187,7 @@ function scatter(geometry,indices,density,rng,place,underside=false){
 
 // A folded spray with a raised midrib, shaded insertion and sun-facing
 // tip. Keep the nursery's padded tile coordinates and vertex colour format.
-class Shoots {
+export class Shoots {
   position=[];normal=[];uv=[];color=[];index=[];shell=[];broad=[]
   add(p,n,roll,pitch,w,h,tile,tint,broad=false){
     const across=new T.Vector3(n.z,0,-n.x)
@@ -477,7 +495,8 @@ export class Topiary {
       scatter(mesh.geometry,indices,21,rng,(p,n,i)=>{
         if(cedar.getX(i))return
         const cell=this.cell(p)
-        let s=.71+.58*rng()
+        // A dwarf shrub flags its heart. Hedge shoots would bury it.
+        let s=(.71+.58*rng())*(color.getW(i)<1?.43:1)
         const c=.64+.48*color.getY(i),spin=rng()*TAU
         for(const wall of this.walls.at(p.x,p.z)){
           const t=project(wall,p.x,p.z),{base,top}=wall.feature
