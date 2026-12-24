@@ -261,9 +261,9 @@ function wrap(stage, body, n, facing, visibility, finish, glass, wet) {
   const { sunDir, night } = stage.optics
   const edge = facing.oneMinus().saturate()
   const fresnel = edge.pow(5).mul(.905).add(.095)
-  // Use the glass frontage model for the sharp lobe. Suppress the warm
-  // limestone estimate below the horizon where the ray meets asphalt.
-  const street = reflectedStreet(stage, ray, n, true, true)
+  // Flat-pane façade repetition aliases as the body normal turns. Keep
+  // the local captures and the smooth street return on these curved lobes.
+  const street = reflectedStreet(stage, ray, n)
   const line = stage.skylight.openness.oneMinus().mul(.52).sub(.035)
   const width = glass.mul(-.043).add(.081)
   const open = smoothstep(line.sub(width),line.add(width),ray.y)

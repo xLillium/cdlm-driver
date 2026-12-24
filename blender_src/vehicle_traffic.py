@@ -110,9 +110,17 @@ class Local(Car):
         super().canopy()
         # Deep surround at the foot of the screen and shelf. The seat backs
         # inside these apertures are traced in fleet-craft's single glass draw.
-        for x,dx in ((self.a,.073),(self.b,-.055)):
-            self.w.grid('Ceramic border',[[self.screen(x+u,v,.006)
-                        for v in steps(12,-1,1)] for u in (0,dx)],'Trim',invert=dx<0)
+        # Match the 8 x 4 glass grid. Measure along the first strip of glass,
+        # since a longitudinal offset spans most of the upright van window.
+        for x,header,width,sign in ((self.a,self.c,.069,-1),(self.b,self.d,.047,1)):
+            border=[[],[]]
+            for v in steps(8,-1,1):
+                p=self.screen(x,v)
+                tangent=(self.screen(mix(x,header,.25),v)-p).normalized()
+                base=p+V((sign*.005,0,.005))
+                border[0].append(base)
+                border[1].append(base+tangent*width)
+            self.w.grid('Ceramic border',border,'Trim',invert=sign>0)
         for s in (-1,1):
             # A broad enamelled B-pillar and black ceramic frit behind the
             # windscreen header. The two slim blades sit above the cowl.
@@ -143,9 +151,13 @@ class Local(Car):
         self.w.grid('Lens gasket',[ring(1.09,.005),ring(1,.026)],'Ink',True,invert=front)
         self.w.grid('Reflector bevel',[ring(1,.026),ring(.81,.014)],
                     'Satin' if front else 'Carmine',True,invert=front)
-        self.w.patch('Fluted lens',ring(.81,.014),lens,self.cap(front,y,z,.024),invert=front)
-        if not front and self.estate:
-            return  # The estate has a long, separately profiled rear lens.
+        # Keep the hatch lens bed behind the 22 mm black tailgate strip.
+        depth=.014 if not front and self.model=='traffic' else .024
+        self.w.patch('Fluted lens',ring(.81,.014),lens,self.cap(front,y,z,depth),invert=front)
+        if not front and (self.estate or self.van):
+            # The estate has a separate return. The van's vertical lamp
+            # ends at the rear door, clear of the sliding-door track.
+            return
         # Turn the lens around the corner onto the wing. Keep these passive
         # reflectors separate from the measured emitting beam centres.
         s=1 if y>0 else -1
@@ -166,8 +178,18 @@ class Local(Car):
         super().skin()
         for s in (-1,1):
             for x,r,opening,_,_ in self.axles:
-                lip=[[self.side(x+(opening+d)*cos(a),r+(opening+d)*sin(a),s,h)
-                     for a in steps(11,0,pi)] for d,h in ((0,-.013),(.006,.009),(.033,.002))]
+                # Fold the actual faceted wing edge into the well. An
+                # overlapping concentric arc cuts through the side panels.
+                lip=[[],[],[]]
+                for station in reversed(self.stations):
+                    if abs(station-x)>opening+.000001:
+                        continue
+                    z=self.lower(station)
+                    edge=self.side(station,z,s)
+                    inward=V((x-station,0,r-z)).normalized()
+                    lip[0].append(edge+inward*.008+V((0,-s*.014,0)))
+                    lip[1].append(edge+inward*.006+V((0,s*.006,0)))
+                    lip[2].append(edge)
                 self.w.grid('Rolled arch lip',lip,'Paint',invert=s>0)
         for front,x in ((True,self.f),(False,self.r)):
             w=self.body(x)[0]
