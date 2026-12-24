@@ -384,7 +384,7 @@ export function townhouseWindows(material,stage,atlas,size){
   const sash=vec2(local.x.mul(2),xy.y.sub(18).mul(solid.select(4,3)).div(345))
   const prismatic=shop.select(shopPane,door.select(doorPane,sash)).fract().sub(.5)
   const wave=vec2(pixels.y.mul(.041).add(seed.mul(9)),pixels.x.mul(.036)).sin()
-  const blown=prismatic.mul(.029).add(wave.mul(.0045))
+  const blown=prismatic.mul(.029).add(wave.mul(.0015))
   const relief=surface.rg.sub(128/255).mul(1.42)
   const slope=mix(relief,blown,glass)
   m.normalNode=normalMap(vec3(slope.mul(.5).add(.5),1))
