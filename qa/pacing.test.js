@@ -2,12 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {EventEmitter} from 'node:events'
+import http from 'node:http'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {PNG} from 'pngjs'
 import {FrameTimes,presentationLoop} from '../src/pacing.js'
 import {samplePresentedFrames,collectFrameTimes} from './frame-times.mjs'
-import {parseReferenceArgs,collectCombinedFrames,DEFAULT_VIEWS} from './reference-views.mjs'
-import {attachPageMonitors} from './session.mjs'
+import {parseReferenceArgs,collectCombinedFrames,computePhotometry,formatPhotometryLine,buildContactSheet,DEFAULT_VIEWS} from './reference-views.mjs'
+import {attachPageMonitors,serveDist} from './session.mjs'
 
 test('a fast drive may fill one extra slot until the oldest GPU job is two ticks old',async()=>{
   const waits=[],ticks=[]
@@ -363,4 +365,123 @@ test('attachPageMonitors in session.mjs records HTTP >= 400 responses, pageerror
     'console boom'
   ])
   assert.deepEqual(warnings,['console warn'])
+})
+
+test('serveDist serves static dist files on an ephemeral 127.0.0.1 port with no-store and traversal protection',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'cdlm-dist-test-'))
+  try{
+    await assert.rejects(()=>serveDist(dir),/missing index\.html/)
+    writeFileSync(join(dir,'index.html'),'<!doctype html><title>ok</title>')
+    writeFileSync(join(dir,'app.js'),'console.log(1)\n')
+    const srv=await serveDist(dir)
+    try{
+      assert.match(srv.url,/^http:\/\/127\.0\.0\.1:\d+\/$/)
+      const rootRes=await fetch(srv.url)
+      assert.equal(rootRes.status,200)
+      assert.equal(rootRes.headers.get('cache-control'),'no-store')
+      assert.match(rootRes.headers.get('content-type')||'',/text\/html/)
+      assert.equal(await rootRes.text(),'<!doctype html><title>ok</title>')
+
+      const jsHead=await fetch(srv.url+'app.js',{method:'HEAD'})
+      assert.equal(jsHead.status,200)
+      assert.match(jsHead.headers.get('content-type')||'',/application\/javascript/)
+      assert.equal(Number(jsHead.headers.get('content-length')),15)
+
+      const missing=await fetch(srv.url+'does-not-exist.bin')
+      assert.equal(missing.status,404)
+
+      const postRes=await fetch(srv.url,{method:'POST'})
+      assert.equal(postRes.status,405)
+
+      // Raw HTTP request to test unnormalized traversal and malformed URI handling.
+      const rawReq=reqPath=>new Promise((ok,fail)=>{
+        const r=http.request({host:'127.0.0.1',port:srv.port,path:reqPath,method:'GET'},res=>{
+          res.resume()
+          res.on('end',()=>ok(res.statusCode))
+        })
+        r.on('error',fail)
+        r.end()
+      })
+      assert.equal(await rawReq('/../package.json'),403)
+      assert.equal(await rawReq('/%E0%A4%A'),400)
+    }finally{
+      await srv.close()
+    }
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
+
+test('parseReferenceArgs parses self-hosted --dist, --out, --size, --baseline, --sheet, --stats and rejects unknown flags',()=>{
+  assert.deepEqual(
+    parseReferenceArgs([
+      '--dist','dist','--out','qa/tmp/s1','--size','1280x720','--param','webgl',
+      '--baseline','qa/tmp/wave2','--sheet','--cols','2','--sheet-width','760','--max-kb','380','--stats',
+      'at850','mairie'
+    ],{}),
+    {
+      mode:'capture',names:['at850','mairie'],frameStates:null,
+      dist:'dist',out:'qa/tmp/s1',width:1280,height:720,params:'webgl',
+      baseline:'qa/tmp/wave2',sheet:true,sheetCols:2,sheetWidth:760,sheetMaxKb:380,stats:true
+    }
+  )
+  assert.deepEqual(
+    parseReferenceArgs(['--dist=dist','--sheet','qa/tmp/s1/custom.webp','at335'],{}),
+    {mode:'capture',names:['at335'],frameStates:null,dist:'dist',sheet:'qa/tmp/s1/custom.webp'}
+  )
+  assert.deepEqual(
+    parseReferenceArgs(['--sheet=out/pair.webp','--size=640x360','--frames=at335','at335','at850'],{}),
+    {mode:'capture',names:['at335','at850'],frameStates:['at335'],sheet:'out/pair.webp',width:640,height:360}
+  )
+  assert.throws(()=>parseReferenceArgs(['--unknown-flag','at850'],{}),/Unknown option/)
+  assert.throws(()=>parseReferenceArgs(['--size','0x720','at850'],{}),/Invalid --size/)
+  assert.throws(()=>parseReferenceArgs(['--dist','--out','qa/tmp/x','at850'],{}),/Missing value for --dist/)
+  assert.throws(()=>parseReferenceArgs(['--cols','0','at850'],{}),/Invalid --cols/)
+})
+
+test('computePhotometry and buildContactSheet compute accurate metrics and emit under-budget WebP sheets',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'cdlm-photo-test-'))
+  try{
+    const makePng=(w,h,fill)=>{
+      const png=new PNG({width:w,height:h})
+      for(let y=0;y<h;y++){
+        for(let x=0;x<w;x++){
+          const idx=(y*w+x)*4
+          const [r,g,b]=fill(x,y)
+          png.data[idx]=r;png.data[idx+1]=g;png.data[idx+2]=b;png.data[idx+3]=255
+        }
+      }
+      return png
+    }
+    const basePng=makePng(10,10,()=>[100,100,100])
+    // 25% near-black (0), 50% mid (100), 25% bright white (255)
+    const curPng=makePng(10,10,(_,y)=>y<2?[0,0,0]:(y>=8?[255,255,255]:[100,100,100]))
+    const stats=computePhotometry(curPng,basePng)
+    assert.equal(stats.black8Pct,20)
+    assert.equal(stats.white250Pct,20)
+    assert.equal(stats.white245Pct,20)
+    assert.equal(stats.maxCh250Pct,20)
+    assert.equal(stats.p50,100)
+    assert.equal(stats.max,255)
+    assert.equal(stats.diff.changedPct,40)
+    assert.equal(stats.diff.over3Pct,40)
+    assert.equal(stats.diff.peak,155)
+    const line=formatPhotometryLine('at850',stats)
+    assert.match(line,/at850:.*w>=250=20%.*b<=8=20%.*peak=155/)
+
+    // Dimension mismatch against baseline must fail strictly.
+    assert.throws(()=>computePhotometry(curPng,makePng(4,4,()=>[0,0,0])),/Baseline dimensions/)
+
+    // Contact sheet generation (real Pillow WebP under budget + missing input failure).
+    const p1=join(dir,'base.png'),p2=join(dir,'new.png'),sheet=join(dir,'sheet.webp')
+    writeFileSync(p1,PNG.sync.write(basePng))
+    writeFileSync(p2,PNG.sync.write(curPng))
+    const info=buildContactSheet([{path:p1,label:'BASE at850'},{path:p2,label:'NEW at850'}],sheet,{cols:2,tileWidth:120,maxKb:100})
+    assert.equal(info.tiles,2)
+    assert.ok(info.bytes>0&&info.bytes<=100*1024)
+    assert.match(info.summary,/Wrote .*sheet\.webp.*2 tiles/)
+    assert.throws(()=>buildContactSheet([{path:join(dir,'missing.png'),label:'x'}],sheet),/Contact sheet input missing/)
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
 })
