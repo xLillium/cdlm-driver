@@ -518,6 +518,7 @@ export function formatPhotometryLine(name,s){
 }
 
 const SHEET_PY=`
+from concurrent.futures import ThreadPoolExecutor
 import io, json, math, os, sys
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
@@ -532,18 +533,24 @@ if not tiles:
 cols = max(1, min(cols, len(tiles)))
 rows = math.ceil(len(tiles) / cols)
 pad, header_h = 8, 24
+workers = max(1, min(os.cpu_count() or 4, 8))
 
-loaded = []
-max_h = 0
-for item in tiles:
+def load_tile(item):
     p = item["path"]
     label = item["label"]
-    im = ImageOps.exif_transpose(Image.open(p)).convert("RGB")
+    with Image.open(p) as raw:
+        im = ImageOps.exif_transpose(raw).convert("RGB")
     th = max(1, round(im.height * (tile_w / im.width)))
     im = im.resize((tile_w, th), Image.Resampling.LANCZOS)
-    max_h = max(max_h, th)
-    loaded.append((label, im))
+    return label, im
 
+if len(tiles) > 1 and workers > 1:
+    with ThreadPoolExecutor(max_workers=min(len(tiles), workers)) as ex:
+        loaded = list(ex.map(load_tile, tiles))
+else:
+    loaded = [load_tile(item) for item in tiles]
+
+max_h = max(im.height for _, im in loaded)
 cell_w = tile_w
 cell_h = header_h + max_h
 canvas = Image.new("RGB", (pad + cols * (cell_w + pad), pad + rows * (cell_h + pad)), (20, 22, 26))
@@ -561,25 +568,40 @@ ext = os.path.splitext(out_path)[1].lower()
 fmt = "JPEG" if ext in (".jpg", ".jpeg") else ("PNG" if ext == ".png" else "WEBP")
 max_bytes = max_kb * 1024 if max_kb > 0 else 0
 qualities = [84, 74, 64, 54, 44, 34, 24] if fmt in ("WEBP", "JPEG") else [None]
+
+def encode_canvas(im_obj, q):
+    buf = io.BytesIO()
+    kw = {"format": fmt}
+    if fmt == "WEBP":
+        kw.update({"quality": q, "method": 6})
+    elif fmt == "JPEG":
+        kw.update({"quality": q, "optimize": True})
+    else:
+        kw.update({"optimize": True})
+    im_obj.save(buf, **kw)
+    return buf.getvalue()
+
 cur = canvas
 data, final_size, final_q = b"", cur.size, qualities[-1]
 for _ in range(8):
     hit = False
-    for q in qualities:
-        buf = io.BytesIO()
-        kw = {"format": fmt}
-        if fmt == "WEBP":
-            kw.update({"quality": q, "method": 6})
-        elif fmt == "JPEG":
-            kw.update({"quality": q, "optimize": True})
-        else:
-            kw.update({"optimize": True})
-        cur.save(buf, **kw)
-        data = buf.getvalue()
-        final_size, final_q = cur.size, q
-        if max_bytes <= 0 or len(data) <= max_bytes:
-            hit = True
-            break
+    if max_bytes > 0 and len(qualities) > 1 and workers > 2:
+        def encode_q(q):
+            return q, encode_canvas(cur.copy(), q)
+        with ThreadPoolExecutor(max_workers=min(len(qualities), workers)) as ex:
+            encoded = list(ex.map(encode_q, qualities))
+        for q, candidate in encoded:
+            data, final_size, final_q = candidate, cur.size, q
+            if len(candidate) <= max_bytes:
+                hit = True
+                break
+    else:
+        for q in qualities:
+            data = encode_canvas(cur, q)
+            final_size, final_q = cur.size, q
+            if max_bytes <= 0 or len(data) <= max_bytes:
+                hit = True
+                break
     if hit:
         break
     nw, nh = max(160, round(cur.width * 0.85)), max(120, round(cur.height * 0.85))
@@ -688,13 +710,12 @@ function assertPathCanBeFile(filePath,label){
 }
 
 const EVIDENCE_PY=`
+from concurrent.futures import ThreadPoolExecutor
 import io, json, os, sys
 from PIL import Image, ImageOps
 
-def atomic_write(out_path, data):
-    abs_out = os.path.abspath(out_path)
-    os.makedirs(os.path.dirname(abs_out), exist_ok=True)
-    tmp = f"{abs_out}.{os.getpid()}.tmp"
+def atomic_write(abs_out, data, job_idx):
+    tmp = f"{abs_out}.{os.getpid()}.{job_idx}.tmp"
     try:
         with open(tmp, "wb") as f:
             f.write(data)
@@ -711,49 +732,95 @@ min_w = int(spec.get("minWidth", 1920))
 min_h = int(spec.get("minHeight", 1080))
 quality = max(82, min(100, int(spec.get("quality", 90))))
 lossless_crops = bool(spec.get("cropLossless", False))
+webp_method = max(0, min(6, int(spec.get("method", 4))))
+items = spec["items"]
+workers = max(1, min(os.cpu_count() or 4, 8))
 
-heroes_out = []
-crops_out = []
-for item in spec["items"]:
+for item in items:
     src = item["path"]
     if not os.path.isfile(src):
         raise SystemExit(f"visual_evidence: input not found: {src}")
-    im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
+
+def load_item(item):
+    with Image.open(item["path"]) as raw:
+        return ImageOps.exif_transpose(raw).convert("RGB")
+
+if len(items) > 1 and workers > 1:
+    with ThreadPoolExecutor(max_workers=min(len(items), workers)) as ex:
+        loaded_imgs = list(ex.map(load_item, items))
+else:
+    loaded_imgs = [load_item(item) for item in items]
+
+jobs = []
+parent_dirs = set()
+seen_out = set()
+for item, im in zip(items, loaded_imgs):
     w, h = im.size
     if (min_w and w < min_w) or (min_h and h < min_h):
         raise SystemExit(f"visual_evidence: refusing low-res source {w}x{h} (minimum {min_w}x{min_h})")
-    hero_path = item.get("heroPath")
-    if hero_path:
-        buf = io.BytesIO()
-        im.save(buf, format="WEBP", quality=quality, method=6)
-        data = buf.getvalue()
-        atomic_write(hero_path, data)
-        heroes_out.append({
-            "name": item["name"],
-            "path": os.path.abspath(hero_path),
-            "width": w,
-            "height": h,
-            "bytes": len(data),
-        })
+    crop_entries = []
     for crop in item.get("crops") or []:
         x, y, rw, rh = crop["box"]
         if x < 0 or y < 0 or rw <= 0 or rh <= 0 or x + rw > w or y + rh > h:
             raise SystemExit(f"visual_evidence: crop box {crop['box']} out of bounds for {w}x{h}")
-        cut = im.crop((x, y, x + rw, y + rh))
-        buf = io.BytesIO()
-        if lossless_crops:
-            cut.save(buf, format="WEBP", lossless=True, method=6)
-        else:
-            cut.save(buf, format="WEBP", quality=quality, method=6)
-        data = buf.getvalue()
-        atomic_write(crop["path"], data)
-        crops_out.append({
+        abs_crop = os.path.abspath(crop["path"])
+        norm_crop = os.path.normcase(os.path.realpath(abs_crop))
+        if norm_crop in seen_out:
+            raise SystemExit(f"visual_evidence: duplicate output path: {abs_crop}")
+        seen_out.add(norm_crop)
+        crop_entries.append((crop, im.crop((x, y, x + rw, y + rh)), abs_crop, [x, y, rw, rh]))
+    hero_path = item.get("heroPath")
+    if hero_path:
+        abs_hero = os.path.abspath(hero_path)
+        norm_hero = os.path.normcase(os.path.realpath(abs_hero))
+        if norm_hero in seen_out:
+            raise SystemExit(f"visual_evidence: duplicate output path: {abs_hero}")
+        seen_out.add(norm_hero)
+        parent_dirs.add(os.path.dirname(abs_hero))
+        jobs.append(("hero", len(jobs), im, abs_hero, {
+            "name": item["name"],
+            "path": abs_hero,
+            "width": w,
+            "height": h,
+        }))
+    for crop, cut, abs_crop, box in crop_entries:
+        parent_dirs.add(os.path.dirname(abs_crop))
+        jobs.append(("crop", len(jobs), cut, abs_crop, {
             "name": item["name"],
             "label": crop["label"],
-            "path": os.path.abspath(crop["path"]),
-            "box": [x, y, rw, rh],
-            "bytes": len(data),
-        })
+            "path": abs_crop,
+            "box": box,
+        }))
+
+for d in sorted(parent_dirs):
+    os.makedirs(d, exist_ok=True)
+
+def run_job(job):
+    kind, job_idx, img, abs_out, meta = job
+    buf = io.BytesIO()
+    if kind == "hero":
+        img.save(buf, format="WEBP", quality=quality, method=webp_method)
+    elif lossless_crops:
+        img.save(buf, format="WEBP", lossless=True, method=webp_method)
+    else:
+        img.save(buf, format="WEBP", quality=quality, method=webp_method)
+    data = buf.getvalue()
+    atomic_write(abs_out, data, job_idx)
+    return kind, {**meta, "bytes": len(data)}
+
+if len(jobs) > 1 and workers > 1:
+    with ThreadPoolExecutor(max_workers=min(len(jobs), workers)) as ex:
+        results = list(ex.map(run_job, jobs))
+else:
+    results = [run_job(job) for job in jobs]
+
+heroes_out = []
+crops_out = []
+for kind, record in results:
+    if kind == "hero":
+        heroes_out.append(record)
+    else:
+        crops_out.append(record)
 
 print(json.dumps({"heroes": heroes_out, "crops": crops_out}))
 `
@@ -953,14 +1020,15 @@ export function prepareCaptureOutput(opts){
 
 export function buildVisualEvidence(items,{
   minWidth=MIN_NATIVE_HERO_WIDTH,minHeight=MIN_NATIVE_HERO_HEIGHT,
-  quality=90,cropLossless=false,
+  quality=90,cropLossless=false,method=4,
   pythonBin=process.env.QA_PYTHON||'python',runner=execFileSync
 }={}){
   assert.ok(Array.isArray(items)&&items.length>0,'Expected at least one capture item for visual evidence')
+  assert.ok(Number.isInteger(method)&&method>=0&&method<=6,`Invalid WebP method: ${method} (expected integer 0..6)`)
   for(const item of items){
     assert.ok(existsSync(item.path)&&statSync(item.path).isFile(),`Visual evidence input missing: ${item.path}`)
   }
-  const payload=JSON.stringify({minWidth,minHeight,quality,cropLossless,items})
+  const payload=JSON.stringify({minWidth,minHeight,quality,cropLossless,method,items})
   const raw=String(runner(pythonBin,['-c',EVIDENCE_PY,payload],{
     encoding:'utf8',
     stdio:['ignore','pipe','pipe'],

@@ -1991,3 +1991,148 @@ test('runWebglFallbackCheck verifies WebGL2 backend, renders shots, records diag
   assert.ok(Date.now()-t1<1500)
   assert.ok(stuckCloseLog.webgl.errors.some(e=>e.includes('timed out after 60 ms')))
 })
+
+test('buildVisualEvidence validates WebP method option and forwards default method=4 without Python',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'cdlm-ev-method-'))
+  try{
+    const src=join(dir,'v1.png')
+    const hero=join(dir,'hero-v1.webp')
+    writeFileSync(src,'fake-png')
+    const items=[{name:'v1',path:src,heroPath:hero,crops:[]}]
+    let seenPayload=null
+    buildVisualEvidence(items,{
+      runner:(_bin,args)=>{
+        seenPayload=JSON.parse(args[2])
+        writeFileSync(hero,Buffer.alloc(64,0x57))
+        return JSON.stringify({heroes:[{name:'v1',path:hero,width:1920,height:1080,bytes:64}],crops:[]})
+      }
+    })
+    assert.equal(seenPayload.method,4)
+
+    for(const bad of [-1,7,4.5,'4',NaN]){
+      assert.throws(
+        ()=>buildVisualEvidence(items,{method:bad,runner:()=>{throw new Error('should not run')}}),
+        /Invalid WebP method/
+      )
+    }
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
+
+test('parallel buildVisualEvidence and buildContactSheet preserve exact order, 0-pixel lossless fidelity, and fail-fast atomicity',{skip:!hasPythonPillowWebp()},()=>{
+  const dir=mkdtempSync(join(tmpdir(),'cdlm-par-ev-'))
+  try{
+    const makePatternPng=(seed)=>{
+      const png=new PNG({width:1920,height:1080})
+      for(let y=0;y<1080;y++){
+        for(let x=0;x<1920;x++){
+          const i=(y*1920+x)*4
+          png.data[i]=(x*3+seed*37)&255
+          png.data[i+1]=(y*5+seed*71)&255
+          png.data[i+2]=((x^y)+seed*19)&255
+          png.data[i+3]=255
+        }
+      }
+      return png
+    }
+    const views=['v1','v2','v3']
+    const pngPaths=views.map((name,idx)=>{
+      const p=join(dir,`${name}.png`)
+      writeFileSync(p,PNG.sync.write(makePatternPng(idx+1)))
+      return p
+    })
+    const cropsDir=join(dir,'crops')
+    const items=views.map((name,idx)=>{
+      const boxes=resolveCropBoxes(1920,1080,{cropSize:256})
+      return {
+        name,
+        path:pngPaths[idx],
+        heroPath:join(dir,`hero-${name}.webp`),
+        crops:boxes.map((b,bIdx)=>({
+          label:b.label,
+          box:b.box,
+          path:join(cropsDir,`${name}_crop${bIdx+1}_${b.label}.webp`),
+        })),
+      }
+    })
+
+    // 1. Parallel multi-item run (3 heroes + 12 lossless crops = 15 concurrent jobs).
+    const ev=buildVisualEvidence(items,{cropLossless:true})
+    assert.deepEqual(ev.heroes.map(h=>h.name),['v1','v2','v3'])
+    assert.equal(ev.crops.length,12)
+    assert.deepEqual(
+      ev.crops.map(c=>`${c.name}:${c.label}`),
+      views.flatMap(v=>['upper_left','center','lower_center','mid_right'].map(l=>`${v}:${l}`))
+    )
+
+    // Verify 0-pixel lossless round-trip equality for every emitted crop + zero leftover .tmp files.
+    const pythonBin=process.env.QA_PYTHON||'python'
+    const verifyScript=`
+import json, os, sys
+from PIL import Image, ImageChops
+items = json.loads(sys.argv[1])
+for item in items:
+    with Image.open(item["path"]) as raw:
+        src = raw.convert("RGB")
+    for crop in item["crops"]:
+        x, y, w, h = crop["box"]
+        expected = src.crop((x, y, x + w, y + h))
+        with Image.open(crop["path"]) as raw_c:
+            actual = raw_c.convert("RGB")
+        assert actual.size == (w, h), f"size mismatch {actual.size} != {(w, h)}"
+        diff = ImageChops.difference(expected, actual)
+        assert diff.getbbox() is None, f"lossless pixel diff on {crop['path']}"
+print("OK")
+`
+    const check=spawnSync(pythonBin,['-c',verifyScript,JSON.stringify(items)],{encoding:'utf8'})
+    assert.equal(check.status,0,`Lossless crop verification failed: ${check.stderr||check.stdout}`)
+    assert.equal(check.stdout.trim(),'OK')
+
+    // Verify zero leftover .tmp files in output and crop directories.
+    const tmpLeftovers=[
+      ...spawnSync(pythonBin,['-c',`import os,sys; print(sum(1 for r,_,fs in os.walk(sys.argv[1]) for f in fs if f.endswith('.tmp')))`,dir],{encoding:'utf8'}).stdout.trim()
+    ].join('')
+    assert.equal(tmpLeftovers,'0')
+
+    // 2. Fail-fast all-or-nothing validation: bad crop box on item 2 must prevent item 1 writes.
+    const failDir=join(dir,'fail-atomic')
+    const failHero1=join(failDir,'hero-v1.webp')
+    const failCrop1=join(failDir,'v1_crop.webp')
+    assert.throws(
+      ()=>buildVisualEvidence([
+        {name:'v1',path:pngPaths[0],heroPath:failHero1,crops:[{label:'c',box:[0,0,256,256],path:failCrop1}]},
+        {name:'v2',path:pngPaths[1],heroPath:join(failDir,'hero-v2.webp'),crops:[{label:'bad',box:[1800,0,256,256],path:join(failDir,'v2_bad.webp')}]},
+      ],{cropLossless:true}),
+      /out of bounds/
+    )
+    assert.equal(existsSync(failHero1),false)
+    assert.equal(existsSync(failCrop1),false)
+
+    // 3. Duplicate output path rejected before any write.
+    const dupHero=join(dir,'dup-out','same.webp')
+    assert.throws(
+      ()=>buildVisualEvidence([
+        {name:'v1',path:pngPaths[0],heroPath:dupHero,crops:[]},
+        {name:'v2',path:pngPaths[1],heroPath:dupHero,crops:[]},
+      ]),
+      /duplicate output path/
+    )
+    assert.equal(existsSync(dupHero),false)
+
+    // 4. Parallel multi-tile contact sheet (6 tiles) respects maxKb budget and leaves zero .tmp files.
+    const sheetPath=join(dir,'sheet-par.webp')
+    const tiles=views.flatMap((name,idx)=>[
+      {path:pngPaths[idx],label:`BASE ${name}`},
+      {path:pngPaths[idx],label:`NEW ${name}`},
+    ])
+    const sInfo=buildContactSheet(tiles,sheetPath,{cols:2,tileWidth:480,maxKb:250})
+    assert.equal(sInfo.tiles,6)
+    assert.ok(sInfo.bytes>0&&sInfo.bytes<=250*1024)
+    assert.match(sInfo.summary,/6 tiles, 2x3/)
+    const tmpAfterSheet=spawnSync(pythonBin,['-c',`import os,sys; print(sum(1 for r,_,fs in os.walk(sys.argv[1]) for f in fs if f.endswith('.tmp')))`,dir],{encoding:'utf8'}).stdout.trim()
+    assert.equal(tmpAfterSheet,'0')
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
