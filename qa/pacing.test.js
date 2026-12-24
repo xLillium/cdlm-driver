@@ -10,8 +10,9 @@ import {PNG} from 'pngjs'
 import {FrameTimes,presentationLoop} from '../src/pacing.js'
 import {samplePresentedFrames,collectFrameTimes} from './frame-times.mjs'
 import {
-  parseReferenceArgs,collectCombinedFrames,computePhotometry,formatPhotometryLine,
-  buildContactSheet,validateCapturePaths,prepareCaptureOutput,DEFAULT_VIEWS
+  parseReferenceArgs,parseCameraFlag,loadCamerasFile,resolveCropBoxes,
+  collectCombinedFrames,computePhotometry,formatPhotometryLine,
+  buildContactSheet,buildVisualEvidence,validateCapturePaths,prepareCaptureOutput,DEFAULT_VIEWS
 } from './reference-views.mjs'
 import {attachPageMonitors,buildQaUrl,serveDist} from './session.mjs'
 
@@ -776,6 +777,239 @@ test('buildContactSheet emits a real under-budget WebP when Python + Pillow WebP
     assert.equal(info.tiles,2)
     assert.ok(info.bytes>0&&info.bytes<=100*1024)
     assert.match(info.summary,/Wrote .*sheet\.webp.*2 tiles/)
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
+
+test('parseReferenceArgs supports --camera, --cameras JSON, --hero, --crops, and validates edge cases',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'cdlm-cam-args-'))
+  try{
+    const camFile=join(dir,'cams.json')
+    writeFileSync(camFile,JSON.stringify([
+      {name:'boulanger',shot:'at1466',eye:[27.5,44.7,-24.4],target:[29.5,46.3,-28.0],fov:45,frames:16,crops:[[700,280,512,512]]},
+      {name:'terrace',shot:'mairie',eye:[219,43.2,-24],target:[228,46,-31]}
+    ]))
+    const mapFile=join(dir,'map.json')
+    writeFileSync(mapFile,JSON.stringify({
+      porche:[[10,2,3],[13,2.5,4]],
+      cafe:{shot:'at1466dusk',eye:[1,2,3],target:[4,5,6],frames:20,crops:[{label:'sign',box:[100,100,256,256]}]}
+    }))
+
+    // Inline --camera alone does not inject all 14 DEFAULT_VIEWS.
+    const inlineOnly=parseReferenceArgs([
+      '--camera','mairie_close=mairie:205.5,43,-11:196,46,-4',
+      '--camera=detail=at1466:1,2,3:4,5,6::20'
+    ],{})
+    assert.deepEqual(inlineOnly.presetNames,[])
+    assert.deepEqual(inlineOnly.names,['mairie_close','detail'])
+    assert.equal(inlineOnly.cameras.length,2)
+    assert.deepEqual(inlineOnly.cameras[0],{
+      name:'mairie_close',shot:'mairie',eye:[205.5,43,-11],target:[196,46,-4],frames:14,range:12.176
+    })
+    assert.equal(inlineOnly.cameras[1].fov,undefined)
+    assert.equal(inlineOnly.cameras[1].frames,20)
+
+    // Mixed presets + JSON cameras + --frames defaults frameStates to presets only.
+    const mixed=parseReferenceArgs([
+      '--cameras',camFile,'--frames','--hero','--crops','--crop-size','384','--crop-lossless','mairie','at850'
+    ],{})
+    assert.deepEqual(mixed.presetNames,['mairie','at850'])
+    assert.deepEqual(mixed.names,['mairie','at850','boulanger','terrace'])
+    assert.deepEqual(mixed.frameStates,['mairie','at850'])
+    assert.equal(mixed.hero,true)
+    assert.equal(mixed.crops,true)
+    assert.equal(mixed.cropSize,384)
+    assert.equal(mixed.cropLossless,true)
+    assert.equal(mixed.cameras[0].fov,45)
+    assert.deepEqual(mixed.cameras[0].crops,[{label:'box1',box:[700,280,512,512]}])
+
+    // Object map JSON format & directory arguments for --hero/--crops.
+    const fromMap=parseReferenceArgs([
+      `--cameras=${mapFile}`,'--hero','qa/tmp/heroes','--crops=custom_crops','--frames=at1466'
+    ],{})
+    assert.deepEqual(fromMap.names,['porche','cafe'])
+    assert.equal(fromMap.cameras[0].shot,'at1466')
+    assert.equal(fromMap.cameras[1].shot,'at1466dusk')
+    assert.deepEqual(fromMap.cameras[1].crops,[{label:'sign',box:[100,100,256,256]}])
+    assert.equal(fromMap.hero,'qa/tmp/heroes')
+    assert.equal(fromMap.crops,'custom_crops')
+    assert.deepEqual(fromMap.frameStates,['at1466'])
+
+    // --hero and --crops without path separators never swallow positional view names.
+    const noSwallow=parseReferenceArgs(['--hero','mairie','--crops','at850'],{})
+    assert.equal(noSwallow.hero,true)
+    assert.equal(noSwallow.crops,true)
+    assert.deepEqual(noSwallow.names,['mairie','at850'])
+
+    // Validation failures.
+    assert.throws(()=>parseReferenceArgs(['--camera','mairie=mairie:0,0,0:1,0,0','mairie'],{}),/Duplicate view name/)
+    assert.throws(()=>parseReferenceArgs(['--camera','x=at1466:1,2,3:1,2,3'],{}),/eye and target must be distinct/)
+    assert.throws(()=>parseReferenceArgs(['--camera','../bad=at1466:0,0,0:1,0,0'],{}),/Invalid camera name/)
+    assert.throws(()=>parseReferenceArgs(['--camera','ok=at1466:0,0,0:1,0,0:200'],{}),/invalid fov/)
+    assert.throws(()=>parseReferenceArgs(['--camera','ok=at1466:0,0,0:1,0,0:45:0'],{}),/invalid frames/)
+    assert.throws(()=>parseReferenceArgs(['--camera','ok=at1466:0,0,0:1,0,0','--frames'],{}),/--frames requires at least one preset/)
+    assert.throws(()=>loadCamerasFile(join(dir,'missing.json')),/Cameras JSON file not found/)
+    const emptyFile=join(dir,'empty.json')
+    writeFileSync(emptyFile,'[]')
+    assert.throws(()=>loadCamerasFile(emptyFile),/Cameras JSON file is empty/)
+    assert.throws(()=>parseCameraFlag('bad-no-equals'),/Invalid --camera spec/)
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
+
+test('validateCapturePaths enforces >=1080p for --hero/--crops, crop bounds, baseline safety, and stale cleanup',()=>{
+  const root=mkdtempSync(join(tmpdir(),'cdlm-hero-paths-'))
+  try{
+    const baseDir=join(root,'base')
+    const outDir=join(root,'out')
+    const cropsDir=join(root,'crops')
+    mkdirSync(baseDir,{recursive:true})
+    mkdirSync(outDir,{recursive:true})
+    writeFileSync(join(baseDir,'mairie.png'),'b')
+    writeFileSync(join(baseDir,'close.png'),'b')
+
+    const cam=parseCameraFlag('close=mairie:205,43,-11:196,46,-4')
+    // Rejects <1920x1080 for --hero and --crops.
+    assert.throws(
+      ()=>validateCapturePaths({names:['mairie'],out:outDir,hero:true,width:1280,height:720}),
+      /--hero requires native >=1920x1080/
+    )
+    assert.throws(
+      ()=>validateCapturePaths({names:['mairie'],out:outDir,crops:true,width:1280,height:720}),
+      /--crops requires native >=1920x1080/
+    )
+
+    // Rejects out-of-bounds custom crop box before any GPU boot.
+    assert.throws(
+      ()=>resolveCropBoxes(1920,1080,{isCustomCamera:true,customCrops:[{label:'bad',box:[1600,0,512,512]}]}),
+      /out of bounds/
+    )
+
+    // Default crops: 4 regions for wide presets, 1 center region for custom close-ups.
+    assert.equal(resolveCropBoxes(1920,1080,{isCustomCamera:false}).length,4)
+    const camCrops=resolveCropBoxes(1920,1080,{isCustomCamera:true})
+    assert.deepEqual(camCrops,[{label:'center',box:[704,284,512,512]}])
+
+    // Rejects hero/crops inside baseline directory.
+    assert.throws(
+      ()=>validateCapturePaths({names:['mairie'],out:outDir,baseline:baseDir,hero:join(baseDir,'h'),width:1920,height:1080}),
+      /Hero output directory .* overlaps baseline/
+    )
+    assert.throws(
+      ()=>validateCapturePaths({names:['mairie'],out:outDir,baseline:baseDir,crops:baseDir,width:1920,height:1080}),
+      /Crops output directory .* overlaps baseline/
+    )
+
+    // Rejects --sheet colliding with hero output or heroDir.
+    assert.throws(
+      ()=>validateCapturePaths({
+        names:['mairie'],out:outDir,hero:true,sheet:join(outDir,'hero-mairie.webp'),width:1920,height:1080
+      }),
+      /collides with/
+    )
+    assert.throws(
+      ()=>validateCapturePaths({
+        names:['mairie'],out:outDir,crops:cropsDir,sheet:cropsDir,width:1920,height:1080
+      }),
+      /cannot be the crops output directory/
+    )
+
+    // Valid prepareCaptureOutput cleans stale hero/crop WebPs.
+    const staleHero=join(outDir,'hero-mairie.webp')
+    const staleCrop=join(cropsDir,'close_crop1_center.webp')
+    mkdirSync(cropsDir,{recursive:true})
+    writeFileSync(staleHero,'stale-hero')
+    writeFileSync(staleCrop,'stale-crop')
+    const ok=prepareCaptureOutput({
+      names:['mairie','close'],out:outDir,baseline:baseDir,hero:true,crops:cropsDir,
+      cameras:[cam],width:1920,height:1080
+    })
+    assert.equal(ok.heroPaths.length,2)
+    assert.equal(ok.cropPlans.length,2)
+    assert.equal(ok.cropPlans[0].crops.length,4)
+    assert.equal(ok.cropPlans[1].crops.length,1)
+    assert.equal(existsSync(staleHero),false)
+    assert.equal(existsSync(staleCrop),false)
+  }finally{
+    rmSync(root,{recursive:true,force:true})
+  }
+})
+
+test('buildVisualEvidence validates inputs, invokes runner cleanly, and catches missing outputs without Python',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'cdlm-ev-test-'))
+  try{
+    const src=join(dir,'mairie.png')
+    const hero=join(dir,'hero-mairie.webp')
+    const crop=join(dir,'mairie_crop1_center.webp')
+    writeFileSync(src,'fake-png')
+    const items=[{name:'mairie',path:src,heroPath:hero,crops:[{label:'center',box:[704,284,512,512],path:crop}]}]
+
+    let seen=null
+    const res=buildVisualEvidence(items,{
+      cropLossless:true,pythonBin:'fake-python',
+      runner:(bin,args)=>{
+        seen={bin,payload:JSON.parse(args[2])}
+        writeFileSync(hero,Buffer.alloc(200,0x41))
+        writeFileSync(crop,Buffer.alloc(120,0x42))
+        return JSON.stringify({
+          heroes:[{name:'mairie',path:hero,width:1920,height:1080,bytes:200}],
+          crops:[{name:'mairie',label:'center',path:crop,box:[704,284,512,512],bytes:120}],
+        })
+      }
+    })
+    assert.equal(seen.bin,'fake-python')
+    assert.equal(seen.payload.cropLossless,true)
+    assert.equal(res.heroes.length,1)
+    assert.equal(res.crops.length,1)
+
+    // Missing input fails before invoking runner.
+    let called=false
+    assert.throws(
+      ()=>buildVisualEvidence([{name:'x',path:join(dir,'nope.png'),heroPath:hero,crops:[]}],{
+        runner:()=>{called=true;return '{}'}
+      }),
+      /Visual evidence input missing/
+    )
+    assert.equal(called,false)
+
+    // Missing emitted hero fails strictly.
+    assert.throws(
+      ()=>buildVisualEvidence([{name:'mairie',path:src,heroPath:join(dir,'not-made.webp'),crops:[]}],{
+        runner:()=>JSON.stringify({heroes:[],crops:[]})
+      }),
+      /Hero output missing/
+    )
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
+
+test('buildVisualEvidence emits real 1080p hero and 1:1 lossless crop WebPs when Python + Pillow WebP is available',{skip:!hasPythonPillowWebp()},()=>{
+  const dir=mkdtempSync(join(tmpdir(),'cdlm-ev-pil-'))
+  try{
+    const png=new PNG({width:1920,height:1080})
+    for(let y=0;y<1080;y++){
+      for(let x=0;x<1920;x++){
+        const i=(y*1920+x)*4
+        png.data[i]=x&255;png.data[i+1]=y&255;png.data[i+2]=128;png.data[i+3]=255
+      }
+    }
+    const src=join(dir,'close.png')
+    const hero=join(dir,'hero-close.webp')
+    const crop=join(dir,'crops','close_crop1_center.webp')
+    writeFileSync(src,PNG.sync.write(png))
+    const res=buildVisualEvidence(
+      [{name:'close',path:src,heroPath:hero,crops:[{label:'center',box:[704,284,512,512],path:crop}]}],
+      {cropLossless:true}
+    )
+    assert.equal(res.heroes.length,1)
+    assert.equal(res.heroes[0].width,1920)
+    assert.equal(res.heroes[0].height,1080)
+    assert.equal(res.crops.length,1)
+    assert.deepEqual(res.crops[0].box,[704,284,512,512])
+    assert.ok(res.heroes[0].bytes>0&&res.crops[0].bytes>0)
   }finally{
     rmSync(dir,{recursive:true,force:true})
   }

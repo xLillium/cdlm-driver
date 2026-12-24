@@ -9,7 +9,14 @@ import assert from 'node:assert/strict'
 
 export const DEFAULT_VIEWS='at1180raincockpit at335 at520nightrain at520rainphoto at850 at1207cockpitnightrain at1345nightrain at1466 at1466dusk thiersnightrain cinema mairie motte mottewalk'.split(' ')
 
+const VIEW_NAME_RE=/^[a-zA-Z0-9_-]+$/
 const IMAGE_PATH_RE=/(?:[/\\]|\.(?:webp|png|jpe?g)$)/i
+const DIR_PATH_RE=/[/\\]/
+const DEFAULT_CAMERA_SHOT='at1466'
+const DEFAULT_CAMERA_FRAMES=14
+const DEFAULT_CROP_SIZE=512
+const MIN_NATIVE_HERO_WIDTH=1920
+const MIN_NATIVE_HERO_HEIGHT=1080
 
 function parsePositiveInt(raw,flag){
   assert.match(String(raw),/^\d+$/,`Invalid ${flag}: ${raw}`)
@@ -26,13 +33,156 @@ function parseSize(raw){
   return {width,height}
 }
 
+function parseVec3(raw,label){
+  const parts=Array.isArray(raw)?raw:String(raw).split(',')
+  assert.equal(parts.length,3,`Invalid ${label} (expected x,y,z): ${raw}`)
+  const nums=parts.map(v=>{
+    const s=typeof v==='number'?v:String(v).trim()
+    assert.ok(s!=='',`Invalid ${label}: empty component`)
+    const n=Number(s)
+    assert.ok(Number.isFinite(n),`Invalid ${label}: non-finite number ${v}`)
+    return n
+  })
+  return nums
+}
+
+function normalizeCropSpecs(rawCrops,cameraName){
+  if(rawCrops===undefined||rawCrops===null)return null
+  assert.ok(Array.isArray(rawCrops)&&rawCrops.length>0,`Camera ${cameraName}: crops must be a non-empty array`)
+  const seenLabels=new Set()
+  return rawCrops.map((entry,idx)=>{
+    let label=`box${idx+1}`
+    let box=entry
+    if(entry&&!Array.isArray(entry)&&typeof entry==='object'){
+      if(entry.label!==undefined){
+        assert.ok(typeof entry.label==='string'&&VIEW_NAME_RE.test(entry.label),
+          `Camera ${cameraName}: invalid crop label "${entry.label}"`)
+        label=entry.label
+      }
+      box=entry.box
+    }
+    assert.ok(Array.isArray(box)&&box.length===4,`Camera ${cameraName}: crop ${label} must be [x,y,w,h]`)
+    const [x,y,w,h]=box.map(n=>Number(n))
+    assert.ok(
+      Number.isInteger(x)&&Number.isInteger(y)&&Number.isInteger(w)&&Number.isInteger(h)&&x>=0&&y>=0&&w>0&&h>0,
+      `Camera ${cameraName}: crop ${label} must have non-negative integer x,y and positive integer w,h (got ${JSON.stringify(box)})`
+    )
+    assert.ok(!seenLabels.has(label),`Camera ${cameraName}: duplicate crop label "${label}"`)
+    seenLabels.add(label)
+    return {label,box:[x,y,w,h]}
+  })
+}
+
+export function normalizeCameraSpec(raw){
+  assert.ok(raw&&typeof raw==='object'&&!Array.isArray(raw),'Camera spec must be an object')
+  assert.ok(typeof raw.name==='string'&&VIEW_NAME_RE.test(raw.name),`Invalid camera name: ${raw.name}`)
+  const shot=raw.shot===undefined||raw.shot===''?DEFAULT_CAMERA_SHOT:String(raw.shot)
+  assert.match(shot,VIEW_NAME_RE,`Invalid camera base shot for ${raw.name}: ${shot}`)
+  const eye=parseVec3(raw.eye,`camera ${raw.name} eye`)
+  const target=parseVec3(raw.target,`camera ${raw.name} target`)
+  const range=Math.hypot(eye[0]-target[0],eye[1]-target[1],eye[2]-target[2])
+  assert.ok(range>1e-4,`Camera ${raw.name}: eye and target must be distinct`)
+  let fov=null
+  if(raw.fov!==undefined&&raw.fov!==null&&raw.fov!==''){
+    const n=Number(raw.fov)
+    assert.ok(Number.isFinite(n)&&n>5&&n<150,`Camera ${raw.name}: invalid fov ${raw.fov} (expected 5 < fov < 150)`)
+    fov=n
+  }
+  let frames=DEFAULT_CAMERA_FRAMES
+  if(raw.frames!==undefined&&raw.frames!==null&&raw.frames!==''){
+    const n=Number(raw.frames)
+    assert.ok(Number.isInteger(n)&&n>=1&&n<=120,`Camera ${raw.name}: invalid frames ${raw.frames} (expected integer 1..120)`)
+    frames=n
+  }
+  const crops=normalizeCropSpecs(raw.crops,raw.name)
+  const spec={name:raw.name,shot,eye,target,frames,range:+range.toFixed(3)}
+  if(fov!==null)spec.fov=fov
+  if(crops)spec.crops=crops
+  return spec
+}
+
+export function parseCameraFlag(raw){
+  const s=String(raw||'')
+  const eq=s.indexOf('=')
+  assert.ok(eq>0,`Invalid --camera spec (expected name=shot:ex,ey,ez:tx,ty,tz[:fov[:frames]]): ${raw}`)
+  const name=s.slice(0,eq)
+  const rest=s.slice(eq+1).split(':')
+  assert.ok(rest.length>=3&&rest.length<=5,
+    `Invalid --camera spec for ${name} (expected name=shot:ex,ey,ez:tx,ty,tz[:fov[:frames]]): ${raw}`)
+  const [shot,eyeRaw,targetRaw,fovRaw,framesRaw]=rest
+  assert.ok(shot,`Missing base shot in --camera spec for ${name}: ${raw}`)
+  return normalizeCameraSpec({
+    name,
+    shot,
+    eye:eyeRaw,
+    target:targetRaw,
+    fov:fovRaw!==undefined&&fovRaw!==''?fovRaw:undefined,
+    frames:framesRaw!==undefined&&framesRaw!==''?framesRaw:undefined,
+  })
+}
+
+export function loadCamerasFile(filePath){
+  const abs=resolve(filePath)
+  assert.ok(existsSync(abs)&&statSync(abs).isFile(),`Cameras JSON file not found: ${abs}`)
+  let parsed
+  try{
+    parsed=JSON.parse(readFileSync(abs,'utf8'))
+  }catch(err){
+    assert.fail(`Invalid JSON in cameras file ${abs}: ${err.message}`)
+  }
+  if(Array.isArray(parsed)){
+    assert.ok(parsed.length>0,`Cameras JSON file is empty: ${abs}`)
+    return parsed.map(entry=>normalizeCameraSpec(entry))
+  }
+  assert.ok(parsed&&typeof parsed==='object',`Cameras JSON file must contain an array or object map: ${abs}`)
+  const entries=Object.entries(parsed)
+  assert.ok(entries.length>0,`Cameras JSON file is empty: ${abs}`)
+  return entries.map(([name,cfg])=>{
+    if(Array.isArray(cfg)&&cfg.length===2){
+      return normalizeCameraSpec({name,eye:cfg[0],target:cfg[1]})
+    }
+    assert.ok(cfg&&typeof cfg==='object'&&!Array.isArray(cfg),`Invalid camera entry "${name}" in ${abs}`)
+    return normalizeCameraSpec({...cfg,name:cfg.name??name})
+  })
+}
+
+export function resolveCropBoxes(width,height,{cropSize=DEFAULT_CROP_SIZE,isCustomCamera=false,customCrops=null}={}){
+  if(customCrops&&customCrops.length){
+    return customCrops.map(({label,box})=>{
+      const [x,y,w,h]=box
+      assert.ok(x>=0&&y>=0&&x+w<=width&&y+h<=height,
+        `Crop box ${label} [${box.join(',')}] is out of bounds for ${width}x${height} capture`)
+      return {label,box:[x,y,w,h]}
+    })
+  }
+  const cw=Math.min(cropSize,width)
+  const ch=Math.min(cropSize,height)
+  if(isCustomCamera){
+    return [{
+      label:'center',
+      box:[Math.max(0,Math.floor((width-cw)/2)),Math.max(0,Math.floor((height-ch)/2)),cw,ch]
+    }]
+  }
+  const rawSpecs=[
+    ['upper_left',[Math.floor(width*0.12),Math.floor(height*0.08),cw,ch]],
+    ['center',[Math.max(0,Math.floor((width-cw)/2)),Math.max(0,Math.floor((height-ch)/2)),cw,ch]],
+    ['lower_center',[Math.max(0,Math.floor((width-cw)/2)),Math.max(0,height-ch-Math.floor(height*0.04)),cw,ch]],
+    ['mid_right',[Math.max(0,width-cw-Math.floor(width*0.08)),Math.max(0,Math.floor(height*0.28)),cw,ch]],
+  ]
+  return rawSpecs.map(([label,[x,y,rw,rh]])=>({
+    label,
+    box:[Math.max(0,Math.min(x,width-rw)),Math.max(0,Math.min(y,height-rh)),rw,rh]
+  }))
+}
+
 export function parseReferenceArgs(argv,env=process.env){
   if(argv[0]==='--diff'){
     const [,before,after]=argv
     assert.ok(before&&after,'Usage: node qa/reference-views.mjs --diff <before> <after>')
     return {mode:'diff',before,after}
   }
-  const names=[]
+  const presetNames=[]
+  const cameras=[]
   let frameStates=null
   let withFrames=false
   const extra={}
@@ -100,17 +250,66 @@ export function parseReferenceArgs(argv,env=process.env){
       extra.sheetMaxKb=parsePositiveInt(arg.slice('--max-kb='.length),'--max-kb')
     }else if(arg==='--stats'){
       extra.stats=true
+    }else if(arg==='--camera'){
+      cameras.push(parseCameraFlag(takeValue(i,'--camera')));i++
+    }else if(arg.startsWith('--camera=')){
+      cameras.push(parseCameraFlag(arg.slice('--camera='.length)))
+    }else if(arg==='--cameras'){
+      cameras.push(...loadCamerasFile(takeValue(i,'--cameras')));i++
+    }else if(arg.startsWith('--cameras=')){
+      const file=arg.slice('--cameras='.length)
+      assert.ok(file,'Missing value for --cameras')
+      cameras.push(...loadCamerasFile(file))
+    }else if(arg==='--hero'){
+      const next=argv[i+1]
+      if(next&&!next.startsWith('-')&&DIR_PATH_RE.test(next)){
+        extra.hero=next;i++
+      }else{
+        extra.hero=true
+      }
+    }else if(arg.startsWith('--hero=')){
+      extra.hero=arg.slice('--hero='.length)
+      assert.ok(extra.hero,'Missing value for --hero')
+    }else if(arg==='--crops'){
+      const next=argv[i+1]
+      if(next&&!next.startsWith('-')&&DIR_PATH_RE.test(next)){
+        extra.crops=next;i++
+      }else{
+        extra.crops=true
+      }
+    }else if(arg.startsWith('--crops=')){
+      extra.crops=arg.slice('--crops='.length)
+      assert.ok(extra.crops,'Missing value for --crops')
+    }else if(arg==='--crop-size'){
+      extra.cropSize=parsePositiveInt(takeValue(i,'--crop-size'),'--crop-size');i++
+    }else if(arg.startsWith('--crop-size=')){
+      extra.cropSize=parsePositiveInt(arg.slice('--crop-size='.length),'--crop-size')
+    }else if(arg==='--crop-lossless'){
+      extra.cropLossless=true
     }else if(arg.startsWith('-')){
       assert.fail('Unknown option: '+arg)
     }else{
-      names.push(arg)
+      presetNames.push(arg)
     }
   }
-  const resolvedViews=names.length?names:DEFAULT_VIEWS
-  for(const name of resolvedViews)assert.match(name,/^[a-zA-Z0-9_-]+$/)
-  const resolvedFrames=withFrames?(frameStates&&frameStates.length?frameStates:resolvedViews):null
-  if(resolvedFrames){
-    for(const state of resolvedFrames)assert.match(state,/^[a-zA-Z0-9_-]+$/)
+  const resolvedPresets=presetNames.length||cameras.length?presetNames:DEFAULT_VIEWS
+  for(const name of resolvedPresets)assert.match(name,VIEW_NAME_RE)
+  const seenNames=new Set()
+  const resolvedViews=[...resolvedPresets,...cameras.map(c=>c.name)]
+  for(const name of resolvedViews){
+    assert.ok(!seenNames.has(name),`Duplicate view name "${name}"; pass distinct view/camera names`)
+    seenNames.add(name)
+  }
+  let resolvedFrames=null
+  if(withFrames){
+    resolvedFrames=frameStates&&frameStates.length?frameStates:resolvedPresets
+    assert.ok(resolvedFrames.length>0,
+      '--frames requires at least one preset shot name or explicit --frames=state1,state2')
+    for(const state of resolvedFrames)assert.match(state,VIEW_NAME_RE)
+  }
+  if(cameras.length){
+    extra.presetNames=resolvedPresets
+    extra.cameras=cameras
   }
   return {mode:'capture',names:resolvedViews,frameStates:resolvedFrames,...extra}
 }
@@ -304,15 +503,106 @@ function linkNormalizedPath(targetPath,platform){
   return join(parentNorm,leaf)
 }
 
-export function validateCapturePaths({names,out,baseline=null,sheet=null,framesOut=null,platform=process.platform}){
+const EVIDENCE_PY=`
+import io, json, os, sys
+from PIL import Image, ImageOps
+
+def atomic_write(out_path, data):
+    abs_out = os.path.abspath(out_path)
+    os.makedirs(os.path.dirname(abs_out), exist_ok=True)
+    tmp = f"{abs_out}.{os.getpid()}.tmp"
+    try:
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, abs_out)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+spec = json.loads(sys.argv[1])
+min_w = int(spec.get("minWidth", 1920))
+min_h = int(spec.get("minHeight", 1080))
+quality = max(82, min(100, int(spec.get("quality", 90))))
+lossless_crops = bool(spec.get("cropLossless", False))
+
+heroes_out = []
+crops_out = []
+for item in spec["items"]:
+    src = item["path"]
+    if not os.path.isfile(src):
+        raise SystemExit(f"visual_evidence: input not found: {src}")
+    im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
+    w, h = im.size
+    if (min_w and w < min_w) or (min_h and h < min_h):
+        raise SystemExit(f"visual_evidence: refusing low-res source {w}x{h} (minimum {min_w}x{min_h})")
+    hero_path = item.get("heroPath")
+    if hero_path:
+        buf = io.BytesIO()
+        im.save(buf, format="WEBP", quality=quality, method=6)
+        data = buf.getvalue()
+        atomic_write(hero_path, data)
+        heroes_out.append({
+            "name": item["name"],
+            "path": os.path.abspath(hero_path),
+            "width": w,
+            "height": h,
+            "bytes": len(data),
+        })
+    for crop in item.get("crops") or []:
+        x, y, rw, rh = crop["box"]
+        if x < 0 or y < 0 or rw <= 0 or rh <= 0 or x + rw > w or y + rh > h:
+            raise SystemExit(f"visual_evidence: crop box {crop['box']} out of bounds for {w}x{h}")
+        cut = im.crop((x, y, x + rw, y + rh))
+        buf = io.BytesIO()
+        if lossless_crops:
+            cut.save(buf, format="WEBP", lossless=True, method=6)
+        else:
+            cut.save(buf, format="WEBP", quality=quality, method=6)
+        data = buf.getvalue()
+        atomic_write(crop["path"], data)
+        crops_out.append({
+            "name": item["name"],
+            "label": crop["label"],
+            "path": os.path.abspath(crop["path"]),
+            "box": [x, y, rw, rh],
+            "bytes": len(data),
+        })
+
+print(json.dumps({"heroes": heroes_out, "crops": crops_out}))
+`
+
+export function validateCapturePaths({
+  names,out,baseline=null,sheet=null,framesOut=null,
+  hero=null,crops=null,cropSize=DEFAULT_CROP_SIZE,
+  cameras=[],width=MIN_NATIVE_HERO_WIDTH,height=MIN_NATIVE_HERO_HEIGHT,
+  platform=process.platform
+}){
   assert.ok(typeof out==='string'&&out.trim(),'Expected a non-empty output directory path')
   const outDir=resolve(out)
   const framesDir=framesOut?resolve(framesOut):null
   const sheetPath=sheet?(sheet===true?join(outDir,'sheet.webp'):resolve(sheet)):null
+  const heroDir=hero?(hero===true?outDir:resolve(hero)):null
+  const cropsDir=crops?(crops===true?join(outDir,'crops'):resolve(crops)):null
   const baselineDir=baseline?resolve(baseline):null
+
+  if(heroDir||cropsDir){
+    assert.ok(width>=MIN_NATIVE_HERO_WIDTH&&height>=MIN_NATIVE_HERO_HEIGHT,
+      `${heroDir?'--hero':'--crops'} requires native >=${MIN_NATIVE_HERO_WIDTH}x${MIN_NATIVE_HERO_HEIGHT} capture (got ${width}x${height}); pass --size 1920x1080`)
+  }
+  if(heroDir&&existsSync(heroDir)&&!statSync(heroDir).isDirectory()){
+    assert.fail(`Hero output path (${heroDir}) must be a directory, not an existing file`)
+  }
+  if(cropsDir&&existsSync(cropsDir)&&!statSync(cropsDir).isDirectory()){
+    assert.fail(`Crops output path (${cropsDir}) must be a directory, not an existing file`)
+  }
 
   const outNorm=normalizeComparePath(outDir,platform)
   const framesDirNorm=framesDir?normalizeComparePath(framesDir,platform):null
+  const heroDirNorm=heroDir?normalizeComparePath(heroDir,platform):null
+  const cropsDirNorm=cropsDir?normalizeComparePath(cropsDir,platform):null
 
   if(sheetPath){
     const sheetNorm=normalizeComparePath(sheetPath,platform)
@@ -327,17 +617,55 @@ export function validateCapturePaths({names,out,baseline=null,sheet=null,framesO
         `Contact sheet path (${sheetPath}) cannot be the frame timing directory (${framesDir})`
       )
     }
+    if(heroDirNorm){
+      assert.ok(
+        sheetNorm!==heroDirNorm&&sheetLinkNorm!==heroDirNorm,
+        `Contact sheet path (${sheetPath}) cannot be the hero output directory (${heroDir})`
+      )
+    }
+    if(cropsDirNorm){
+      assert.ok(
+        sheetNorm!==cropsDirNorm&&sheetLinkNorm!==cropsDirNorm,
+        `Contact sheet path (${sheetPath}) cannot be the crops output directory (${cropsDir})`
+      )
+    }
     if(existsSync(sheetPath)&&statSync(sheetPath).isDirectory()){
       assert.fail(`Contact sheet path (${sheetPath}) cannot be an existing directory`)
     }
   }
 
+  const cameraByName=new Map(cameras.map(c=>[c.name,c]))
+  const heroPaths=[]
+  const cropPlans=[]
   const outputTargets=[
     ...names.map(name=>({path:join(outDir,name+'.png'),label:`Output capture ${name}.png`})),
     {path:join(outDir,'report.json'),label:'Report path'},
   ]
   if(framesDir)outputTargets.push({path:join(framesDir,'frames.json'),label:'Frame timing report path'})
   if(sheetPath)outputTargets.push({path:sheetPath,label:'Contact sheet path'})
+  if(heroDir){
+    for(const name of names){
+      const p=join(heroDir,`hero-${name}.webp`)
+      heroPaths.push({name,path:p})
+      outputTargets.push({path:p,label:`Hero output hero-${name}.webp`})
+    }
+  }
+  if(cropsDir){
+    for(const name of names){
+      const cam=cameraByName.get(name)
+      const boxes=resolveCropBoxes(width,height,{
+        cropSize,
+        isCustomCamera:Boolean(cam),
+        customCrops:cam?.crops||null,
+      })
+      const planned=boxes.map(({label,box},idx)=>{
+        const p=join(cropsDir,`${name}_crop${idx+1}_${label}.webp`)
+        outputTargets.push({path:p,label:`Crop output ${name}_crop${idx+1}_${label}.webp`})
+        return {label,box,path:p}
+      })
+      cropPlans.push({name,crops:planned})
+    }
+  }
 
   const seenDestinations=new Map()
   for(const target of outputTargets){
@@ -352,11 +680,19 @@ export function validateCapturePaths({names,out,baseline=null,sheet=null,framesO
     for(const key of keys)seenDestinations.set(key,target)
   }
 
-  if(!baselineDir)return {outDir,baselineDir:null,sheetPath}
+  if(!baselineDir)return {outDir,baselineDir:null,sheetPath,heroDir,cropsDir,heroPaths,cropPlans}
 
   const baseNorm=normalizeComparePath(baselineDir,platform)
   assert.ok(!isSameOrInside(outNorm,baseNorm),
     `Output directory (${outDir}) overlaps baseline directory (${baselineDir}); pass a separate --out directory`)
+  if(heroDirNorm){
+    assert.ok(!isSameOrInside(heroDirNorm,baseNorm),
+      `Hero output directory (${heroDir}) overlaps baseline directory (${baselineDir}); pass a separate --hero directory`)
+  }
+  if(cropsDirNorm){
+    assert.ok(!isSameOrInside(cropsDirNorm,baseNorm),
+      `Crops output directory (${cropsDir}) overlaps baseline directory (${baselineDir}); pass a separate --crops directory`)
+  }
 
   const checkNotInBaseline=(targetPath,label)=>{
     const norm=normalizeComparePath(targetPath,platform)
@@ -376,7 +712,7 @@ export function validateCapturePaths({names,out,baseline=null,sheet=null,framesO
     const basePng=join(baselineDir,name+'.png')
     assert.ok(existsSync(basePng)&&statSync(basePng).isFile(),`Baseline capture missing: ${basePng}`)
   }
-  return {outDir,baselineDir,sheetPath}
+  return {outDir,baselineDir,sheetPath,heroDir,cropsDir,heroPaths,cropPlans}
 }
 
 export function prepareCaptureOutput(opts){
@@ -384,7 +720,43 @@ export function prepareCaptureOutput(opts){
   if(paths.sheetPath&&existsSync(paths.sheetPath)){
     unlinkSync(paths.sheetPath)
   }
+  for(const {path} of paths.heroPaths||[]){
+    if(existsSync(path))unlinkSync(path)
+  }
+  for(const entry of paths.cropPlans||[]){
+    for(const {path} of entry.crops){
+      if(existsSync(path))unlinkSync(path)
+    }
+  }
   return paths
+}
+
+export function buildVisualEvidence(items,{
+  minWidth=MIN_NATIVE_HERO_WIDTH,minHeight=MIN_NATIVE_HERO_HEIGHT,
+  quality=90,cropLossless=false,
+  pythonBin=process.env.QA_PYTHON||'python',runner=execFileSync
+}={}){
+  assert.ok(Array.isArray(items)&&items.length>0,'Expected at least one capture item for visual evidence')
+  for(const item of items){
+    assert.ok(existsSync(item.path)&&statSync(item.path).isFile(),`Visual evidence input missing: ${item.path}`)
+  }
+  const payload=JSON.stringify({minWidth,minHeight,quality,cropLossless,items})
+  const raw=String(runner(pythonBin,['-c',EVIDENCE_PY,payload],{
+    encoding:'utf8',
+    stdio:['ignore','pipe','pipe'],
+  })).trim()
+  const parsed=JSON.parse(raw)
+  for(const item of items){
+    if(item.heroPath){
+      assert.ok(existsSync(item.heroPath)&&statSync(item.heroPath).isFile(),`Hero output missing: ${item.heroPath}`)
+      assert.ok(statSync(item.heroPath).size>0,`Hero output empty: ${item.heroPath}`)
+    }
+    for(const crop of item.crops||[]){
+      assert.ok(existsSync(crop.path)&&statSync(crop.path).isFile(),`Crop output missing: ${crop.path}`)
+      assert.ok(statSync(crop.path).size>0,`Crop output empty: ${crop.path}`)
+    }
+  }
+  return parsed
 }
 
 export function buildContactSheet(tiles,outPath,{
@@ -461,13 +833,21 @@ async function main(){
     writeFileSync(join(after,'differences.json'),JSON.stringify({...data,shots},null,2)+'\n')
     if(process.env.QA_MAX_DELTA)assert.ok(data.peak<=Number(process.env.QA_MAX_DELTA))
   }else{
-    const {names,frameStates,dist,out:optOut,width:optW,height:optH,params:optParams,baseline,sheet,sheetCols,sheetWidth,sheetMaxKb,stats}=parsed
-    // Validate dist and baseline/output paths up front so missing or overlapping paths fail in milliseconds before any unlink or GPU boot.
+    const {
+      names,presetNames,cameras=[],frameStates,dist,out:optOut,width:optW,height:optH,
+      params:optParams,baseline,sheet,sheetCols,sheetWidth,sheetMaxKb,stats,
+      hero,crops,cropSize=DEFAULT_CROP_SIZE,cropLossless=false
+    }=parsed
+    const presets=presetNames??names
+    const effW=+(optW||process.env.QA_W||MIN_NATIVE_HERO_WIDTH)
+    const effH=+(optH||process.env.QA_H||MIN_NATIVE_HERO_HEIGHT)
+    // Validate dist, camera specs, native dimensions, and baseline/output paths up front so errors fail in ms before any unlink or GPU boot.
     if(dist)validateDistDir(dist)
     const targetOut=optOut||process.env.QA_OUT||'qa/tmp/compare'
     const framesOut=frameStates?(process.env.QA_FRAMES_OUT||targetOut):null
-    const {outDir,baselineDir,sheetPath}=prepareCaptureOutput({
-      names,out:targetOut,baseline,sheet,framesOut
+    const {outDir,baselineDir,sheetPath,heroPaths,cropPlans}=prepareCaptureOutput({
+      names,out:targetOut,baseline,sheet,framesOut,
+      hero,crops,cropSize,cameras,width:effW,height:effH
     })
     const inspectOptions={out:outDir}
     if(dist)inspectOptions.dist=dist
@@ -480,6 +860,7 @@ async function main(){
     await inspect('compare',async({shot,page,log,out,width,height,browser})=>{
       resolvedOut=out
       log.names=names
+      if(cameras.length)log.cameras=cameras
       if(baselineDir)log.baseline=baselineDir
       const savedWind=await page.evaluate(()=>{
         const g=window.langeais,{stage}=g
@@ -490,21 +871,8 @@ async function main(){
         return windSpeed
       })
       if(wantStats)log.photometry={}
-      for(const name of names){
-        await shot(name)
-        const result=await page.evaluate(async name=>{
-          const g=window.langeais,{stage}=g,{canvas}=stage
-          const fb=document.createElement('canvas')
-          fb.width=canvas.width;fb.height=canvas.height
-          const ctx=fb.getContext('2d')
-          for(let j=0;j<3;j++){
-            await new Promise(resolve=>requestAnimationFrame(resolve))
-            stage.draw()
-          }
-          ctx.drawImage(canvas,0,0)
-          return fb.toDataURL('image/png').split(',')[1]
-        },name)
-        const buf=Buffer.from(result,'base64')
+      const recordCapture=(name,b64)=>{
+        const buf=Buffer.from(b64,'base64')
         writeFileSync(join(out,name+'.png'),buf)
         if(wantStats){
           const curPng=PNG.sync.read(buf)
@@ -514,6 +882,68 @@ async function main(){
           console.log(formatPhotometryLine(name,metrics))
         }
       }
+      let activeShot=null
+      for(const name of presets){
+        await shot(name)
+        activeShot=name
+        const result=await page.evaluate(async()=>{
+          const g=window.langeais,{stage}=g,{canvas}=stage
+          stage.wind.speed.value=0
+          const fb=document.createElement('canvas')
+          fb.width=canvas.width;fb.height=canvas.height
+          const ctx=fb.getContext('2d')
+          for(let j=0;j<3;j++){
+            await new Promise(resolve=>requestAnimationFrame(resolve))
+            stage.draw()
+          }
+          ctx.drawImage(canvas,0,0)
+          return fb.toDataURL('image/png').split(',')[1]
+        })
+        recordCapture(name,result)
+      }
+      for(const cam of cameras){
+        if(activeShot!==cam.shot){
+          await shot(cam.shot)
+          activeShot=cam.shot
+        }
+        const result=await page.evaluate(async({eye,target,fov,frames})=>{
+          const g=window.langeais,{stage}=g,{canvas,camera}=stage
+          g.hold=true
+          stage.time=0
+          stage.wind.speed.value=0
+          stage.optics.atmosphere.progress=-1
+          stage.coach.last=-Infinity
+          const prevFov=camera.fov
+          const Vec=camera.position.constructor
+          const eyeVec=new Vec(eye[0],eye[1],eye[2])
+          try{
+            stage.update(0,eyeVec,g.weather,true,true)
+            camera.position.copy(eyeVec)
+            camera.lookAt(target[0],target[1],target[2])
+            if(fov!=null){
+              camera.fov=fov
+              camera.updateProjectionMatrix()
+            }
+            camera.updateMatrixWorld(true)
+            stage.optics.taa?.reset()
+            const fb=document.createElement('canvas')
+            fb.width=canvas.width;fb.height=canvas.height
+            const ctx=fb.getContext('2d')
+            for(let j=0;j<frames;j++){
+              await new Promise(resolve=>requestAnimationFrame(resolve))
+              stage.draw()
+            }
+            ctx.drawImage(canvas,0,0)
+            return fb.toDataURL('image/png').split(',')[1]
+          }finally{
+            if(fov!=null&&camera.fov!==prevFov){
+              camera.fov=prevFov
+              camera.updateProjectionMatrix()
+            }
+          }
+        },cam)
+        recordCapture(cam.name,result)
+      }
       console.log('Recorded',names.length)
       if(frameStates){
         await collectCombinedFrames(page,frameStates,{
@@ -521,6 +951,9 @@ async function main(){
         })
       }
     },inspectOptions)
+    const reportPath=join(resolvedOut,'report.json')
+    let reportUpdated=false
+    const report=existsSync(reportPath)?JSON.parse(readFileSync(reportPath,'utf8')):null
     if(sheetPath){
       const tiles=[]
       if(baselineDir){
@@ -538,12 +971,38 @@ async function main(){
       const maxKb=sheetMaxKb??390
       const info=buildContactSheet(tiles,sheetPath,{cols,tileWidth,maxKb})
       console.log(info.summary)
-      const reportPath=join(resolvedOut,'report.json')
-      if(existsSync(reportPath)){
-        const report=JSON.parse(readFileSync(reportPath,'utf8'))
+      if(report){
         report.sheet={path:resolve(sheetPath),bytes:info.bytes,tiles:info.tiles}
-        writeFileSync(reportPath,JSON.stringify(report,null,2))
+        reportUpdated=true
       }
+    }
+    if(heroPaths.length||cropPlans.length){
+      const heroMap=new Map(heroPaths.map(h=>[h.name,h.path]))
+      const cropMap=new Map(cropPlans.map(c=>[c.name,c.crops]))
+      const evidenceItems=names.map(name=>({
+        name,
+        path:join(resolvedOut,name+'.png'),
+        heroPath:heroMap.get(name)||null,
+        crops:cropMap.get(name)||[],
+      }))
+      const ev=buildVisualEvidence(evidenceItems,{
+        minWidth:MIN_NATIVE_HERO_WIDTH,
+        minHeight:MIN_NATIVE_HERO_HEIGHT,
+        cropLossless,
+      })
+      if(ev.heroes.length){
+        const totalKb=(ev.heroes.reduce((s,h)=>s+h.bytes,0)/1024).toFixed(1)
+        console.log(`Wrote ${ev.heroes.length} native hero WebP(s) (${totalKb} KB total, q=90)`)
+        if(report){report.heroes=ev.heroes;reportUpdated=true}
+      }
+      if(ev.crops.length){
+        const totalKb=(ev.crops.reduce((s,c)=>s+c.bytes,0)/1024).toFixed(1)
+        console.log(`Wrote ${ev.crops.length} 1:1 native crop WebP(s) (${totalKb} KB total, ${cropLossless?'lossless':'q=90'})`)
+        if(report){report.crops=ev.crops;reportUpdated=true}
+      }
+    }
+    if(report&&reportUpdated){
+      writeFileSync(reportPath,JSON.stringify(report,null,2))
     }
   }
 }
