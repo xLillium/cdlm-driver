@@ -116,7 +116,26 @@ function generatedMasks() {
     const r2 = x * x + y * y
     return (.58 * Math.exp(-r2 * 17) + .36 * Math.exp(-r2 * 4.5) + .22 * Math.exp(-x*x*5 - y*y*180))
   })
-  return { ground, halo, contacts: new Map() }
+  return { ground, halo, contacts: new Map(), soft: mask }
+}
+
+// Umbra of the player's car, measured from its own track and wheelbase in
+// metres. The floor hides the sky almost completely, so hold a near-black
+// core out to the sills. Only the last hand's breadth is penumbra, and each
+// contact patch closes the remaining light around the rubber.
+export function groundOcclusion(spec, wheels, x, y) {
+  const box = (u, v, a, b, r) => {
+    const p = Math.abs(u) - a + r, q = Math.abs(v) - b + r
+    return Math.hypot(Math.max(p, 0), Math.max(q, 0)) + Math.min(Math.max(p, q), 0) - r
+  }
+  const edge = (a, b, v) => 1 - THREE.MathUtils.smoothstep(v, a, b)
+  const belly = .91 * edge(-.12, .22, box(x, y, spec.width * .5 - .06, spec.length * .5 - .13, .34))
+  let patch = 0
+  for (const w of wheels) {
+    const d = box(x - w.right, y + w.forward, .138, .125, .05)
+    patch = Math.max(patch, .95 * edge(-.01, .17, d))
+  }
+  return Math.max(belly, patch, 1 - (1 - belly) * (1 - patch * .6))
 }
 
 // The stage meters for the road, several stops brighter than the wheel.
@@ -398,10 +417,17 @@ function makeCar(spec, prototype, driver, low, masks, cabinPrototype) {
     if (trafficSpecs[spec.id]) masks.contacts.set(spec, plane)
     else resources.push(plane)
   }
+  const grounded = !low && playerSpecs[spec.id]
+  const { width: across, height: along } = plane.parameters
+  // The Clio's shadow plane is offset below. Sample in the root's own frame.
+  const axis = clio ? -CARS.clio.offset : 0
+  const umbra = grounded ? masks.soft(160, 320, (x, y) =>
+    groundOcclusion(spec, wheels, x * across * .5, axis - y * along * .5)) : masks.ground
+  if (grounded) resources.push(umbra)
   const shadow = new THREE.Mesh(
     plane,
-    new THREE.MeshBasicMaterial({ color: 0x07080b, map: masks.ground, transparent: true,
-      opacity: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    new THREE.MeshBasicMaterial({ color: grounded ? 0x030303 : 0x07080b, map: umbra, transparent: true,
+      opacity: grounded ? 1 : .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
   )
   shadow.name = 'Contact'
   shadow.rotation.x = -Math.PI / 2

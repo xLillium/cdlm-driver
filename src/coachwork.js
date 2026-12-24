@@ -135,7 +135,7 @@ function environment(stage,probe){
     if(lobe.isConstNode)return distant
     const result=distant.toVar()
     If(gain.greaterThan(.0001).and(lobe.lessThan(.49)),()=>{
-      const width=lobe.mul(lobe).mul(.326).add(.0027)
+      const width=lobe.mul(lobe).mul(.326).add(.0016)
       const lookup=i=>{
         const delta=positionWorld.sub(origins[i])
         const sample=q=>cubeTexture(maps[i].texture,q).level(0)
@@ -174,12 +174,18 @@ function environment(stage,probe){
       // Lacquer separates the bright horizon from the dark street below it.
       // Scale by luminance alone to keep the hue, tapering on broad lobes.
       const light=dot(local,vec3(.213,.715,.072)).max(0)
-      const contrast=light.div(light.add(.21)).mul(.62).add(.66)
-      local.mulAssign(mix(contrast,1,smoothstep(.10,.34,lobe)))
+      const contrast=light.div(light.add(.21)).mul(.92).add(.52)
+      // Rays under the horizon meet the shaded road around the car. Drop
+      // them behind a crisp line, as a photographer would with a black flag.
+      const flag=smoothstep(-.10,.035,dir.y).mul(.42).add(.58)
+      local.mulAssign(mix(contrast.mul(flag),1,smoothstep(.10,.34,lobe)))
       const amount=smoothstep(.04,.44,lobe).oneMinus().mul(.97)
       result.assign(mix(result,stage.skyIBL?local:local.mul(gain),amount))
     })
-    return result
+    // A polariser takes the deep blue out of the returned sky while the
+    // luminance pattern stays. The lacquer then carries its own colour.
+    const grey=dot(result.rgb,vec3(.213,.715,.072))
+    return mix(result.rgb,vec3(.80,1.04,1.02).mul(grey),.42)
   })()
 }
 
@@ -202,7 +208,7 @@ export class Coachwork {
   constructor(stage,data){
     this.stage=stage
     this.enabled=!stage.reflections.static
-    const size=stage.reflections.wide?256:stage.quality==='ultra'?192:128
+    const size=stage.quality==='performance'?128:256
     this.maps=[0,1].map(i=>{
       const target=new T.CubeRenderTarget(size,{type:T.HalfFloatType,depthBuffer:true,
         generateMipmaps:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter})

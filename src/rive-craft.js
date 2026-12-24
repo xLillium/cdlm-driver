@@ -9,6 +9,133 @@ import {
 // The compact finish number is the original Blender prefix. A separate
 // domain disambiguates reused finishes (notably 04 on the rim, 10 on the
 // handwheel). RGBA8 keeps the stream aligned without expanding it to floats.
+// Openings behind the rear tyres, in the car's glTF frame (+X aft). Each
+// plane is positive inside the removed corner of the bumper. The shell is
+// clipped in memory. Rive37.glb and its baked vertex order stay untouched.
+const corner = [
+  (x, y, z) => Math.abs(z) - .802,
+  (x, y) => .446 - y,
+  (x, y, z) => .55*(Math.abs(z) - .802) + .83*(.446 - y) - .024,
+  x => x - 1.5,
+]
+// A point on each cutting plane, forward inside the arch. Closing the cut
+// towards it returns the sheet into a dark, solid wheel housing.
+const returns = [[1.62, .22, .802], [1.62, .446, .90], [1.62, .4171, .802]]
+
+// Clip one packed stream in place, so the doors, the sun's depth draw and the
+// solid prepass keep the geometry they already hold. New vertices are only
+// ever appended, blending every attribute along the split edge.
+function clipCorner(geometry, segments, tag) {
+  const { index, attributes } = geometry
+  const streams = Object.entries(attributes).map(([key, { array, itemSize }]) =>
+    ({ key, itemSize, data: Array.from(array) }))
+  const p = streams.find(s => s.key === 'position').data
+  const splits = [], edges = new Map(), triangles = []
+  const at = (plane, i) => plane(p[3*i], p[3*i+1], p[3*i+2])
+  function cut(a, b, t, j) {
+    const key = (j*1048576 + Math.min(a, b))*1048576 + Math.max(a, b)
+    if (!edges.has(key)) {
+      edges.set(key, p.length/3)
+      splits.push(a, b, t)
+      tag?.(a)
+      for (const { data, itemSize: n } of streams)
+        for (let k = 0; k < n; k++) data.push(data[n*a+k] + (data[n*b+k] - data[n*a+k])*t)
+    }
+    return edges.get(key)
+  }
+  for (let k = 0; k < index.count; k += 3) {
+    const face = [index.getX(k), index.getX(k+1), index.getX(k+2)]
+    if (corner.some(plane => face.every(i => at(plane, i) <= 0))) {
+      triangles.push(...face)
+      continue
+    }
+    let polygon = face
+    for (let j = 0; j < corner.length && polygon.length; j++) {
+      const inside = [], outside = []
+      let last = polygon.at(-1), before = at(corner[j], last)
+      for (const i of polygon) {
+        const d = at(corner[j], i)
+        if ((before < 0) !== (d < 0)) {
+          const v = cut(last, i, before/(before-d), j)
+          inside.push(v)
+          outside.push(v)
+        }
+        (d < 0 ? outside : inside).push(i)
+        last = i
+        before = d
+      }
+      for (let i = 2; i < outside.length; i++) triangles.push(outside[0], outside[i-1], outside[i])
+      polygon = inside
+    }
+    let a = polygon.at(-1)
+    if (segments) for (const b of polygon) {
+      for (let j = 0; j < returns.length; j++)
+        if (Math.abs(at(corner[j], a)) < 1e-6 && Math.abs(at(corner[j], b)) < 1e-6)
+          segments.push([j, p.slice(3*a, 3*a+3), p.slice(3*b, 3*b+3)])
+      a = b
+    }
+  }
+  return { streams, triangles, splits }
+}
+
+function restream(geometry, { streams, triangles }) {
+  for (const { key, itemSize, data } of streams)
+    geometry.setAttribute(key, new T.Float32BufferAttribute(data, itemSize))
+  geometry.setIndex(triangles)
+}
+
+// The rig and its batches keep every surface of the master. Only the dressed
+// car opens the bumper. The return flanges, underfloor and the bulkhead
+// between the rear tyres join the fittings, so there is no additional draw.
+export function openRearCorners(group, { mesh, spans }) {
+  const paint = group.children.find(m => m.isMesh && m.material.name.startsWith('01 ')).geometry
+  const segments = []
+  const shell = clipCorner(paint, segments)
+  restream(paint, shell)
+  // The rain exposure replays these splits after those of the doors.
+  paint.userData = { ...paint.userData, doorSplits: [...(paint.userData.doorSplits ?? []), ...shell.splits] }
+
+  const { geometry } = mesh, packed = geometry.attributes.position
+  const base = spans.slice()
+  let start = packed.count
+  const trim = clipCorner(geometry, null, i => {
+    const { id } = base.find(s => i >= s.start && i < s.start + s.count) ?? spans.findLast(s => i >= s.start)
+    spans.push({ start: start++, count: 1, id })
+  })
+  const position = [], index = []
+  const face = (...points) => {
+    const o = position.length/3
+    position.push(...points.flat())
+    for (let k = 2; k < points.length; k++) index.push(o, o+k-1, o+k)
+  }
+  for (const [j, a, b] of segments) {
+    const [x, y, z] = returns[j]
+    face(a, b, [x, y, Math.sign(a[2])*z])
+  }
+  face([-.86, .132, -.80], [-.86, .132, .80], [2.02, .132, .80], [2.02, .132, -.80])
+  face([1.53, .10, -.66], [1.53, .10, .66], [1.60, .52, .66], [1.60, .52, -.66])
+  for (const s of [-1, 1])
+    face([1.62, .112, s*.801], [2.03, .112, s*.801], [2.03, .20, s*.801], [1.62, .446, s*.801])
+  const housing = new T.BufferGeometry()
+  housing.setAttribute('position', new T.Float32BufferAttribute(position, 3))
+  housing.setIndex(index)
+  housing.computeVertexNormals()
+  const fixed = { color: [.0015, .0015, .0014], finish: [0, .94, 0, .1], enamel: [0] }
+  const count = position.length/3
+  for (const { key, data } of trim.streams) {
+    const source = housing.attributes[key]?.array
+    if (source) for (const v of source) data.push(v)
+    else for (let i = 0; i < count; i++) data.push(...fixed[key])
+  }
+  for (const i of index) trim.triangles.push(start + i)
+  spans.push({ start, count, id: 30 })
+  restream(geometry, trim)
+  // The depth-only draw indexes the same stream, including moving doors.
+  for (const child of group.children)
+    if (child.geometry?.attributes.position === packed)
+      child.geometry.setAttribute('position', geometry.attributes.position)
+}
+
 const BODY = 0, WHEEL = 1, GRIP = 2, CABIN = 3, GLOVE = 4, SUIT = 5, HARDWARE = 6
 const PROJECTOR = 7, FOG = 8
 const cabinFinish = { VertexHide: 16, CabinMetal: 7, CabinGold: 3, CabinBright: 6, Brass: 3 }
@@ -159,7 +286,7 @@ fn riveLacquer(p: vec3f, n: vec3f, mu: f32, pixel: f32, paint: vec3f, primary: b
   let tilt = (vec2f(g.a,g.b*.4+g.r*.6) - vec2f(.5,.55)) * flakes;
   let face = 1. - mu;
   let layer = riveFilm(mu, 192., 1.46);
-  let flop = mix(vec3f(.60,.71,.86), vec3f(.55,1.22,.88), face);
+  let flop = mix(vec3f(.60,.99,.84), vec3f(.52,1.36,1.02), face);
   let tint = select(vec3f(1), flop + (layer-.5)*vec3f(.04,.12,.1)*face, primary);
   let glint = flakes * smoothstep(.74,.99,g.a);
   let pigment = paint*tint*(1. + glint*.17);
@@ -177,8 +304,30 @@ fn riveLacquer(p: vec3f, n: vec3f, mu: f32, pixel: f32, paint: vec3f, primary: b
   let fill = pigment*(glint*.055 + .54*lip + broad)*shade;
   let base = select(.238,.194,primary) - glint*.026 + (1.-flakes)*.014;
   let metal = select(.36,.79,primary);
-  return mat4x4f(vec4f(pigment,base), vec4f(tilt*.094+bend,metal,0.),
-    vec4f(fill, .92), vec4f(peel*.009+bend,.082,shade));
+  if (!primary) {
+    return mat4x4f(vec4f(pigment,base), vec4f(tilt*.094+bend,metal,0.),
+      vec4f(fill, .97), vec4f(peel*.009+bend,.055,shade));
+  }
+  // Dry spray and road dust climb the sills and the tail, densest in the
+  // wake of each tyre. It buries the flake and scatters the clear coat.
+  let side = abs(p.z);
+  let ragged = p.y + .030*sin(p.x*9.+p.z*6.) + .10*(g.b-.62);
+  let wake = max(1.-smoothstep(.05,.62,abs(p.x+.62)), smoothstep(1.55,1.95,p.x));
+  let film = (1.-smoothstep(.13,.27+.17*wake,ragged))*(.40+.34*wake);
+  // Below the plate the tail is a satin black diffuser. A folded black hem
+  // finishes the openings behind the tyres.
+  let aa = max(.0015,pixel);
+  let aft = smoothstep(1.90,1.93,p.x);
+  let valance = aft*(1.-smoothstep(.243-aa,.243+aa,p.y));
+  let reach = min(min(side-.802,.446-p.y),.55*(side-.802)+.83*(.446-p.y)-.024);
+  let hem = smoothstep(1.55,1.60,p.x)*smoothstep(-.015-aa,-.015+aa,reach);
+  let black = max(valance,hem);
+  let dye = mix(mix(pigment,vec3f(.068,.056,.041),film),vec3f(.0065,.0068,.0072)+film*vec3f(.012,.010,.007),black);
+  return mat4x4f(
+    vec4f(dye, mix(base+.33*film,.52,black)),
+    vec4f(tilt*.094*(1.-film)+bend, mix(metal*(1.-.88*film),.12,black), 0.),
+    vec4f(fill*(1.-film)*(1.-black), mix(1.-.80*film,.10,black)),
+    vec4f(peel*.009+bend, .046+.26*film, shade*mix(1.,.55,black)));
 }`, [film])
 
 // Separate the grain scale from the much larger upholstery patterns. The
@@ -384,6 +533,12 @@ fn riveFittings(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, f: vec4f,
     let film = (1.-smoothstep(.115,.24,p.y))*(.62+.38*wake);
     twill[0] += vec4f(.0028,.0021,.0013,.042)*film;
     twill[3].z += .038*film;
+    // The splitter behind the tail is unlacquered, so it stays under the
+    // paint instead of holding a bright strip of sky above the road.
+    let raw = smoothstep(1.9,1.95,p.x);
+    twill[0].a += .17*raw;
+    twill[1].z *= 1.-.6*raw;
+    twill[2].w *= 1.-.82*raw;
     return twill;
   }
   var base = rgb;
@@ -401,8 +556,22 @@ fn riveFittings(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, f: vec4f,
     let visible = 1.-smoothstep(.00045,.0013,pixel);
     let grit = textureSampleLevel(grain,smp,p.xy*12.,max(0.,log2(pixel*3072.)));
     let dust = tread*smoothstep(.058,.103,side);
+    // Three rain channels and angled shoulder blocks across the crown.
+    let crown = smoothstep(.335,.343,radius);
+    let theta = atan2(p.y,p.x);
+    let block = 1.-smoothstep(.0035,.011,pixel);
+    let channel = smoothstep(.70,.93,cos(side*136.6))*(1.-smoothstep(.102,.112,side));
+    let sipe = smoothstep(.80,.96,cos(theta*68.+side*46.))*smoothstep(.060,.074,side);
+    let cut = crown*block*max(channel,sipe*.8);
     slope = (grit.rg-.502)*.13 + vec2f(0.,.047*sin(radial)*visible);
-    base = rgb*(.76+visible*.105*cos(radial)+.17*grit.b) + vec3f(.019,.014,.009)*dust;
+    // Warm, sun-baked compound. The worn tread is a shade paler than the wall.
+    base = vec3f(.0190,.0165,.0142)*(.82+visible*.105*cos(radial)+.17*grit.b)
+      + vec3f(.021,.017,.0125)*(.25*tread+.55*dust);
+    base *= 1.-.82*cut;
+    ao = 1.-.75*cut;
+    // Matte rubber scatters the low sky behind the car into the open arch.
+    let band = 1.-smoothstep(.35,.85,abs(n.z));
+    fill = vec3f(.050,.0435,.037)*(.10+.90*band*tread)*(.62+.55*grit.b)*(1.-.88*cut);
     rough = .88-.043*tread+(grit.a-.5)*.035;
     metal = 0.;
   } else if (id == 9 || id == 10) {
@@ -425,16 +594,25 @@ fn riveFittings(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, f: vec4f,
     let rim = saturate(1.-(1.-tag.z)*(.22/.036));
     // Keep the rolled outer edge bright. Carbon builds inside the first
     // 36 mm of the bore, leaving a narrow amber/violet transition.
-    let soot = tag.w*(1.-smoothstep(.18,.99,rim));
+    let pipe = select(0.,1.,body && bright && p.x>1.9 && p.y<.33 && tag.z>.004);
+    let depth = (1.-tag.z)*.22;
+    let lip = pipe*(1.-smoothstep(.0030,.0085,depth));
+    let soot = tag.w*smoothstep(.0045,.014,depth);
+    // Smoked titanium behind a narrow polished roll.
+    base = mix(base,mix(vec3f(.150,.128,.118),vec3f(.43,.40,.36),lip),pipe);
+    rough = mix(rough,mix(.34,.20,lip),pipe);
+    // The bezels sink into the panel instead of outlining each lamp.
+    let bezel = select(0.,1.,body && bright && p.x>2.03 && p.y>.44 && p.y<.66 && side>.37);
+    base *= 1.-.80*bezel;
     if (rim > 0. || soot > 0.) {
       let heat = smoothstep(.06,.94,rim);
       let oxide = riveFilm(mu,mix(42.,85.,heat),2.16);
       let stain = mix(vec3f(1.,.73,.37),vec3f(.54,.51,.86),smoothstep(.52,.97,heat));
-      base *= mix(vec3f(1.),stain*(.84+.25*oxide),heat*(.62+.13*tag.w));
-      base *= 1.-.967*soot;
+      base *= mix(vec3f(1.),stain*(.84+.25*oxide)*1.25,heat*(.80+.13*tag.w)*(1.-.35*lip));
+      base = mix(base,vec3f(.0021,.0018,.0016),soot);
       rough += .48*soot;
       metal *= 1.-.91*soot;
-      ao *= 1.-.84*soot;
+      ao *= 1.-.96*soot;
       coat *= 1.-soot;
     }
     if (body && id == 7 && (p.x > 2. || p.x < -2.)) {
@@ -463,7 +641,7 @@ fn riveFittings(p: vec3f, n: vec3f, mu: f32, pixel: f32, rgb: vec3f, f: vec4f,
     }
     let badge = body && bright && p.x>2.12 && side<.33 && abs(p.y-.56)<.05;
     let stripe = smoothstep(-.38,.83,n.y);
-    fill = base*(.018+.056*stripe)*ao;
+    fill = base*(.018+.056*stripe)*ao*(1.-pipe)*(1.-bezel);
     if (body && id == 7) { fill += base*(.04+.19*stripe); }
     if (hardware || badge) {
       // Wide and narrow window reflections on the turned bezels. The
@@ -513,19 +691,75 @@ function finishMaterial(material, stage, map, headlamp) {
   material.normalNode = tilt(micro.xy)
   material.clearcoatNormalNode = tilt(coat.xy)
   material.clearcoatNode = sky.a
-  material.aoNode = coat.w
+  // Metallic paint is mostly reflection. In a narrow street the walls take
+  // the sky from both lobes, and the enamel falls to a dark bottle green.
+  const open = headlamp ? null : stage.skylight.openness
+  material.aoNode = open ? coat.w.mul(open.mul(.30).add(.70)) : coat.w
   // Broaden both lobes with the normal cone within a screen pixel. Three's
   // physical GGX model handles DFG multi-scatter compensation for direct
   // and environment light, also for the anisotropic tangent/bitangent pair.
   material.roughnessNode = pigment.a.add(variance.mul(.084)).min(1)
-  material.clearcoatRoughnessNode = coat.z.max(.076).add(variance.mul(.139)).min(1)
+  material.clearcoatRoughnessNode = coat.z.max(.044).add(variance.mul(.139)).min(1)
   if (headlamp) material.anisotropyNode = vec2(micro.w, 0)
-  material.outputNode = vec4(output.rgb.add(sky.rgb.mul(stage.ambientGain)), output.a)
+  const fill = open && !material.name.startsWith('16 ') ? sky.rgb.mul(open.pow2().mul(.34).add(.10)) : sky.rgb
+  material.outputNode = vec4(output.rgb.add(fill.mul(stage.ambientGain)), output.a)
 }
 
 // The inner carmine and amber optics are on a different axis from the
 // outer pair. Project into their actual tangent planes, including toe-out.
 // Move only the virtual reflector, leaving the moulded prisms on the dome.
+const tail = wgslFn(`
+fn riveTail(q: vec2f, ray: vec3f, px: f32, id: i32, drive: f32, daylight: f32) -> mat2x3f {
+  let r = length(q);
+  let amber = id == 22;
+  // Bend the sight line into the moulded cover, then intersect the bowl
+  // z = -D(1-s*s). Everything below lies on that recessed surface.
+  let into = refract(-ray,normalize(vec3f(q*.34,1.)),.667);
+  let slope = into.xy/max(.35,-into.z);
+  let D = .92;
+  let b = max(.18,1.+2.*D*dot(q,slope));
+  let c = D*max(0.,1.-r*r);
+  let t = 2.*c/(b+sqrt(b*b+4.*D*dot(slope,slope)*c));
+  let hit = q+slope*t;
+  let s = length(hit);
+  let theta = atan2(hit.y,hit.x+1e-6);
+  let n = normalize(vec3f(-2.*D*hit,1.));
+  let fine = 1.-smoothstep(.05,.16,px);
+  let steps = .5+.5*cos(s*44.)*fine;
+  let vanes = .5+.5*cos(theta*26.)*fine*smoothstep(.2,.4,s);
+  // The lower half of the parabola faces the sky. The upper half and the
+  // sleeve around it stay black, which is what reads as depth.
+  let sky = pow(saturate(dot(n,vec3f(0.,.83,.56))),2.2);
+  let well = 1.-smoothstep(.80,.93,s);
+  let mirror = (.018+.62*sky*(.62+.38*steps)*(.72+.28*vanes))*well;
+  let tint = select(vec3f(.80,.0065,.011),vec3f(.92,.17,.006),amber);
+  let glass = pow(tint,vec3f(1.+.35*t));
+  // Edge-lit annulus on the bowl, with its individual emitters resolved
+  // up close, and a compact filament suspended ahead of the vertex.
+  let soft = min(.16,px*.7);
+  let ring = 1.-smoothstep(.026,.058+soft,abs(s-.71));
+  let emitters = 1.+.30*cos(theta*30.)*fine;
+  let focus = q+slope*.40;
+  let d2 = dot(focus,focus);
+  let w = .115+.45*soft;
+  let core = exp(-d2/(w*w))*(.0132/(w*w));
+  let halo = exp(-d2/.17);
+  let power = drive/(drive+2.4);
+  let run = max(power,select(.085,.008,amber));
+  let gasket = 1.-smoothstep(.90-px*.5,.97+px*.5,r);
+  var light = glass*(ring*emitters*2.7*run + halo*.85*power + .10*power*mirror);
+  light += mix(tint,vec3f(1.,.50,.24),.10+.62*smoothstep(.05,.5,power))*core*(4.8*power+select(.55,.0,amber));
+  light += glass*mirror*daylight*select(.34,.13,amber);
+  // Fresnel return of the smooth outer cover, strongest around the dome.
+  let mu = saturate(dot(normalize(vec3f(q*.42,1.)),ray));
+  let f = .035+.965*pow(1.-mu,5.);
+  let dome = q*.39+ray.xy*.34;
+  let arc = dome.y-.319+.64*dome.x*dome.x;
+  let glint = exp2(-900.*arc*arc-9.*dome.x*dome.x);
+  light += vec3f(.72,.86,1.)*daylight*(f*.42+glint*.30);
+  return mat2x3f(glass*.05*mirror*gasket, light*gasket);
+}`)
+
 const reflector = wgslFn(`
 fn riveOptic(p: vec3f, eye: vec3f, id: i32, drive: f32, daylight: f32) -> mat3x3f {
   let rear = p.x > 0.;
@@ -550,6 +784,10 @@ fn riveOptic(p: vec3f, eye: vec3f, id: i32, drive: f32, daylight: f32) -> mat3x3
   let r = length(q);
   let px = max(.0001,length(fwidth(q)));
   let width = min(.085,px*.52);
+  if (rear) {
+    let lamp = riveTail(q,ray,px,id,drive,daylight);
+    return mat3x3f(lamp[0],lamp[1],(basis*vec3f(q*.24,0.))*mirror);
+  }
   let cup = q - ray.xy/max(.54,ray.z)*(.22*saturate(1.-r*r));
   let d = length(cup);
   let theta = atan2(cup.y,cup.x+1e-6);
@@ -579,20 +817,24 @@ fn riveOptic(p: vec3f, eye: vec3f, id: i32, drive: f32, daylight: f32) -> mat3x3
   let sky = vec3f(.76,.87,1.)*daylight*(.21*glint+.088*bevel)*gasket;
   let bend = (basis*vec3f(q*(.21+.047*fresnel),0.))*mirror;
   return mat3x3f(base,light+sky,bend);
-}`)
+}`, [tail])
 
 function lensMaterial(m, stage) {
   m.userData.opticId = parseInt(m.name, 10)
-  const optic = reflector(positionGeometry, localEye, materialReference('userData.opticId', 'int'),
-    materialReference('emissiveIntensity', 'float'), stage.ambientGain).toVar()
+  const id = materialReference('userData.opticId', 'int')
+  // The red optics wake with the dusk, ahead of the driver's own switch.
+  const { dusk, night } = stage.optics
+  const running = id.greaterThan(22).select(dusk.max(night).mul(1.5), 0)
+  const optic = reflector(positionGeometry, localEye, id,
+    materialReference('emissiveIntensity', 'float').max(running), stage.ambientGain).toVar()
   const dome = highpModelViewMatrix.mul(vec4(optic[2], 0)).xyz
   m.colorNode = optic[0]
   m.emissiveNode = optic[1]
   m.metalness = .085
   m.roughnessNode = variance.mul(.12).add(.24)
-  m.clearcoat = .84
+  m.clearcoat = 1
   m.clearcoatNormalNode = baseNormal.add(dome).normalize()
-  m.clearcoatRoughnessNode = variance.mul(.14).add(.108)
+  m.clearcoatRoughnessNode = variance.mul(.14).add(.055)
   m.userData.opticalLens = true
 }
 
@@ -617,7 +859,8 @@ export function sapphireDials(map, stage) {
 
 // WetStreet adds the local paint return after the material output. Apply a
 // hue-preserving shoulder there, before the transport MRT takes its copy.
-// Leave extra headroom for the separate additive running-light sprites.
+// Lacquer and chrome carry a real sun glint past the bloom threshold, up to
+// 4.5 times diffuse white. Lamp cores stop at 2.9, keeping their hue.
 function limitReturns(stage, finishes) {
   const pipeline = stage.renderer.contextNode.value
   const previous = pipeline.getOutput
@@ -627,7 +870,7 @@ function limitReturns(stage, finishes) {
     if (!finishes.has(m)) return shaded
     const peak = shaded.r.max(shaded.g).max(shaded.b).max(.76)
     const excess = peak.sub(.76)
-    const room = m.userData.opticalLens ? .185 : .329
+    const room = m.userData.opticalLens ? 2.14 : 3.74
     const gain = excess.mul(room).div(excess.add(room)).add(.76).div(peak)
     return vec4(shaded.rgb.mul(gain), shaded.a)
   }
@@ -638,6 +881,8 @@ export function dressRive(stage, batches, cabin, mats, resources) {
   resources.push(map)
   const finishes = new WeakSet()
   const batched = new Set()
+  const shell = batches.find(b => b.mesh.parent.name === 'RIVE_37_GT_Surface')
+  if (shell) openRearCorners(shell.mesh.parent, shell)
   for (const { mesh, spans } of batches) {
     finishFrame(mesh, spans)
     batched.add(mesh.material)

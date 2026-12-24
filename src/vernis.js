@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {shellHit} from './vehicle-reflections.js'
-import {Fn,If,uniform,cubeTexture,frontFacing,vec2,vec3,vec4,dot,attribute,positionGeometry,normalGeometry,
+import {Fn,If,uniform,cubeTexture,frontFacing,mat3,transpose,output,positionViewDirection,materialOpacity,vec2,vec3,vec4,dot,attribute,positionGeometry,normalGeometry,
   cameraPosition,positionWorld,normalWorld,renderGroup,reflect,diffuseColor,
   highpModelViewMatrix,normalViewGeometry,negateOnBackSide,materialRoughness,materialClearcoat,
   materialClearcoatRoughness,texture,dFdx,dFdy,mix,smoothstep} from 'three/tsl'
@@ -102,12 +102,33 @@ function drops(data,water,flow,cycle,wet){
         side.addAssign(fall.mul(w.z).mul(flow))
         end.addAssign(tail.mul(w.x).mul(flow))
       })
+      // From the road the millimetre beads fuse into a sheen. Coalesced
+      // drops and the heavier rivulets stay legible at chase distance.
+      const broad=spacing*3.3,long=stride*2.1
+      top.addAssign(sample(caps,q.xz,dx.xz,dy.xz,.19,broad).mul(w.y).mul(.92))
+      side.addAssign(sample(caps,q.xy,dx.xy,dy.xy,.53,broad).mul(w.z).mul(.62))
+      end.addAssign(sample(caps,q.zy,dx.zy,dy.zy,.87,broad).mul(w.x).mul(.62))
+      // Whole tiles per cycle, or the wrapped phase would make them jump.
+      const drip=water.y
+      side.addAssign(sample(tracks,q.xy,dx.xy,dy.xy,vec2(.17,drip),long).mul(w.z).mul(flow.mul(.7).add(.6)))
+      end.addAssign(sample(tracks,q.zy,dx.zy,dy.zy,vec2(.43,drip),long).mul(w.x).mul(flow.mul(.7).add(.6)))
       const slope=vec3(top.x.add(side.x),side.y.add(end.y),top.y.add(end.x))
       const area=top.z.add(side.z).add(end.z).min(1)
       result.assign(vec4(slope,area))
     })
     return result
   })()
+}
+
+// A drop is a small lens. Its upper meniscus gathers the sky, while the
+// opposite wall turns away to the dark ground. Return that pair relative
+// to the panel, in the car's frame, so that it survives a pixel footprint.
+function beadLight(field,sky){
+  const eye=transpose(mat3(highpModelViewMatrix)).mul(positionViewDirection)
+  const tilt=dot(field.xyz,vec3(.42,1,.42).sub(eye.mul(vec3(.72,0,.72))))
+  const crown=smoothstep(.10,.62,tilt).mul(field.w)
+  const hollow=smoothstep(.06,.55,tilt.negate()).mul(field.w)
+  return {add:sky.mul(crown),keep:hollow.mul(.46).oneMinus()}
 }
 
 // A broad sky reflection sweeps up the flanks. Resolve it in
@@ -132,8 +153,14 @@ export function paintFill(stage,primary){
       const pigment=primary?diffuseColor.rgb:attribute('color','vec3')
       base=pigment.mul(enamel.y.mul(3.14))
     }
-    const tint=base.mul(rise.mul(.77).add(.35)).mul(edge.mul(.36).add(.96))
-    let strip=shoulder.mul(card).mul(edge.mul(.65).add(.05))
+    // Enamel owns no light. What remains of this return is the sky actually
+    // seen from the panel, so it closes with the street and under an arch.
+    const solid=!!builder.material.userData.solidPaint
+    const open=stage.skylight.openness
+    const ambient=solid?1:open.pow2().mul(.22).add(.10)
+    const clear=solid?1:open.mul(open).mul(.86).add(.06)
+    const tint=base.mul(rise.mul(.77).add(.35)).mul(edge.mul(.36).add(.96)).mul(ambient)
+    let strip=shoulder.mul(card).mul(edge.mul(.65).add(.05)).mul(clear)
     if((stage.reflections.sky||stage.reflections.soft)&&stage.coach){
       // A doorway must interrupt the broad return from the open sky.
       // Depth is stored in units of 256 m. Only the sky reaches 1.
@@ -161,7 +188,23 @@ export function paintFill(stage,primary){
   })()
 }
 
-function varnish(material,paint,masked){
+// The raked backlight shares one draw with the windscreen, which has its
+// own simulated water. Bead only the glass behind the cabin.
+function backlight(material,paint,sky){
+  const {water,flow,data}=paint
+  const wet=frontFacing.select(water.x.mul(smoothstep(.62,.70,positionGeometry.x))
+    .mul(smoothstep(.15,.3,normalGeometry.x)),0)
+  const field=drops(data,water,flow,paint.cycle,wet)
+  const base=negateOnBackSide(normalViewGeometry)
+  const tilt=highpModelViewMatrix.mul(vec4(field.xyz,0)).xyz
+  const {add,keep}=beadLight(field,sky)
+  material.normalNode=wet.greaterThan(.0001).select(base.add(tilt.mul(.7)).normalize(),base)
+  material.opacityNode=(material.opacityNode??materialOpacity).max(field.w.mul(wet).mul(.34))
+  const dry=material.outputNode??output
+  material.outputNode=vec4(dry.rgb.mul(keep).add(add.mul(1.1)),dry.a)
+}
+
+function varnish(material,paint,masked,sky){
   const {water,flow,data}=paint
   // Some panels are single double-sided sheets. A sky-facing roof is wet
   // on the outside only, even when its underside fills the cockpit view.
@@ -185,7 +228,10 @@ function varnish(material,paint,masked){
   const sheen=material.clearcoatRoughnessNode??materialClearcoatRoughness
   material.roughnessNode=mix(rough,.168,wet).sub(field.w.mul(.026)).add(spread.mul(.089))
   material.clearcoatNode=mix(coat,.735,wet).add(field.w.mul(.24))
-  material.clearcoatRoughnessNode=mix(sheen,.087,wet).sub(field.w.mul(.011)).add(spread.mul(.131))
+  material.clearcoatRoughnessNode=mix(sheen,.052,wet).sub(field.w.mul(.011)).add(spread.mul(.131))
+  const {add,keep}=beadLight(field,sky)
+  const dry=material.outputNode??output
+  material.outputNode=vec4(dry.rgb.mul(keep).add(add),dry.a)
 }
 
 export class PaintRain {
@@ -199,10 +245,23 @@ export class PaintRain {
   }
   install(stage){
     const materials=new Map()
+    // The fallback's vault colour is a light intensity, not a radiance.
+    const vault=stage.skylight?.sky??vec3(.4)
+    const sky=stage.backend==='WebGL2'?vault.mul(.3):vault
     stage.player.traverse(mesh=>{
       if(!mesh.isMesh)return
       const original=mesh.material
       const trim=original.name.startsWith('RIVE · metal')
+      if(original.name.startsWith('13 ')){
+        if(!materials.has(original)){
+          const node=stage.renderer.library.fromMaterial(original)
+          if(!node)return
+          backlight(node,this,sky)
+          materials.set(original,node)
+        }
+        mesh.material=materials.get(original)
+        return
+      }
       // The Clio uses a separate painted skin. RIVE's exposure values
       // follow the original Rive37.glb vertex order and livery batches.
       const skin=original.name==='Paint'
@@ -214,7 +273,7 @@ export class PaintRain {
       if(!materials.has(original)){
         const node=stage.renderer.library.fromMaterial(original)
         if(!node)return
-        varnish(node,this,!skin)
+        varnish(node,this,!skin,sky)
         node.userData.polishedPaint=true
         node.userData.primaryPaint=!trim
         if(skin)node.userData.solidPaint=true
