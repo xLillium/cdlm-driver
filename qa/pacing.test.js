@@ -1416,3 +1416,120 @@ test('validateCapturePaths and prepareCaptureOutput reject file/directory collis
     rmSync(root,{recursive:true,force:true})
   }
 })
+
+test('validateCapturePaths and prepareCaptureOutput protect QA_SHOTS=1 frame screenshots against dir, sheet, and --cameras collisions',()=>{
+  const root=mkdtempSync(join(tmpdir(),'cdlm-frame-shots-'))
+  try{
+    const outDir=join(root,'out')
+    const framesDir=join(root,'frames')
+    const aliasOut=join(root,'alias-out')
+    mkdirSync(outDir,{recursive:true})
+    mkdirSync(framesDir,{recursive:true})
+    symlinkSync(outDir,aliasOut,process.platform==='win32'?'junction':'dir')
+
+    const staleSheet=join(outDir,'sheet.webp')
+    writeFileSync(staleSheet,'stale-sheet')
+
+    // 1. --out X --hero=X/mairie.jpg --frames mairie with QA_SHOTS=1 fails preflight before any unlink.
+    const parsedHeroJpg=parseReferenceArgs(
+      ['--out',outDir,`--hero=${join(outDir,'mairie.jpg')}`,'--sheet','--frames','mairie'],
+      {QA_SHOTS:'1'}
+    )
+    assert.equal(parsedHeroJpg.frameShots,true)
+    assert.throws(
+      ()=>prepareCaptureOutput({
+        names:parsedHeroJpg.names,out:parsedHeroJpg.out,hero:parsedHeroJpg.hero,sheet:parsedHeroJpg.sheet,
+        framesOut:parsedHeroJpg.out,frameStates:parsedHeroJpg.frameStates,frameShots:parsedHeroJpg.frameShots,
+        width:1920,height:1080
+      }),
+      /Hero output directory .* collides with Frame screenshot mairie\.jpg/
+    )
+    assert.equal(existsSync(staleSheet),true)
+
+    // 2. Nested dir, case-folded (win32), symlink alias, and custom QA_FRAMES_OUT collisions with frame JPEGs.
+    assert.throws(
+      ()=>validateCapturePaths({
+        names:['mairie'],out:outDir,framesOut:outDir,frameStates:['mairie'],frameShots:true,
+        crops:join(outDir,'mairie.jpg','sub'),width:1920,height:1080
+      }),
+      /Crops output directory .* cannot be placed inside Frame screenshot mairie\.jpg/
+    )
+    assert.throws(
+      ()=>validateCapturePaths({
+        names:['mairie'],out:outDir,framesOut:outDir,frameStates:['mairie'],frameShots:true,
+        hero:join(outDir,'MAIRIE.JPG'),width:1920,height:1080,platform:'win32'
+      }),
+      /Hero output directory .* collides with Frame screenshot mairie\.jpg/
+    )
+    assert.throws(
+      ()=>validateCapturePaths({
+        names:['mairie'],out:outDir,framesOut:outDir,frameStates:['mairie'],frameShots:true,
+        hero:join(aliasOut,'mairie.jpg'),width:1920,height:1080
+      }),
+      /Hero output directory .* collides with Frame screenshot mairie\.jpg/
+    )
+    assert.throws(
+      ()=>validateCapturePaths({
+        names:['mairie'],out:outDir,framesOut:framesDir,frameStates:['at335'],frameShots:true,
+        hero:join(framesDir,'at335.jpg'),width:1920,height:1080
+      }),
+      /Hero output directory .* collides with Frame screenshot at335\.jpg/
+    )
+    assert.throws(
+      ()=>validateCapturePaths({
+        names:['mairie'],out:outDir,framesOut:outDir,frameStates:['mairie'],frameShots:true,
+        sheet:join(outDir,'mairie.jpg')
+      }),
+      /Contact sheet path .* collides with Frame screenshot mairie\.jpg/
+    )
+
+    // 3. --cameras input file (direct and symlink/junction alias) colliding with planned frame JPEG fails preflight.
+    const camPayload=JSON.stringify([{name:'close',shot:'mairie',eye:[1,2,3],target:[4,5,6]}])
+    const camAsJpg=join(outDir,'mairie.jpg')
+    writeFileSync(camAsJpg,camPayload)
+    const parsedCamJpg=parseReferenceArgs(
+      ['--out',outDir,'--cameras',join(aliasOut,'mairie.jpg'),'--sheet','--frames=mairie'],
+      {QA_SHOTS:'1'}
+    )
+    assert.equal(parsedCamJpg.frameShots,true)
+    assert.throws(
+      ()=>prepareCaptureOutput({
+        names:parsedCamJpg.names,out:parsedCamJpg.out,sheet:parsedCamJpg.sheet,
+        framesOut:parsedCamJpg.out,frameStates:parsedCamJpg.frameStates,frameShots:parsedCamJpg.frameShots,
+        cameras:parsedCamJpg.cameras,cameraFiles:parsedCamJpg.cameraFiles,
+        width:1920,height:1080
+      }),
+      /Frame screenshot mairie\.jpg .* collides with cameras input file/
+    )
+    assert.equal(readFileSync(camAsJpg,'utf8'),camPayload)
+    assert.equal(existsSync(staleSheet),true)
+
+    if(canCreateFileSymlink()){
+      const camFileLink=join(root,'cam-link.json')
+      symlinkSync(camAsJpg,camFileLink,'file')
+      assert.throws(
+        ()=>prepareCaptureOutput({
+          names:['close'],out:outDir,sheet:true,
+          framesOut:outDir,frameStates:['mairie'],frameShots:true,
+          cameraFiles:[camFileLink]
+        }),
+        /Frame screenshot mairie\.jpg .* collides with cameras input file/
+      )
+      assert.equal(existsSync(staleSheet),true)
+    }
+
+    // 4. Duplicate frameStates with QA_SHOTS=1 do not false-positive self-collide when paths are disjoint.
+    const parsedDup=parseReferenceArgs(['--out',outDir,'--frames=at335,at335','mairie'],{QA_SHOTS:'1'})
+    const ok=validateCapturePaths({
+      names:parsedDup.names,out:parsedDup.out,framesOut:framesDir,
+      frameStates:parsedDup.frameStates,frameShots:parsedDup.frameShots,width:1920,height:1080
+    })
+    assert.equal(ok.outDir,outDir)
+
+    // 5. Without QA_SHOTS, frameShots is not enabled and non-colliding paths succeed.
+    const parsedNoShots=parseReferenceArgs(['--out',outDir,'--frames','mairie'],{})
+    assert.equal(parsedNoShots.frameShots,undefined)
+  }finally{
+    rmSync(root,{recursive:true,force:true})
+  }
+})

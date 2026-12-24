@@ -310,6 +310,7 @@ export function parseReferenceArgs(argv,env=process.env){
     assert.ok(resolvedFrames.length>0,
       '--frames requires at least one preset shot name or explicit --frames=state1,state2')
     for(const state of resolvedFrames)assert.match(state,VIEW_NAME_RE)
+    if(env.QA_SHOTS)extra.frameShots=true
   }
   if(cameras.length){
     extra.presetNames=resolvedPresets
@@ -633,7 +634,7 @@ print(json.dumps({"heroes": heroes_out, "crops": crops_out}))
 `
 
 export function validateCapturePaths({
-  names,out,baseline=null,sheet=null,framesOut=null,
+  names,out,baseline=null,sheet=null,framesOut=null,frameStates=null,frameShots=false,
   hero=null,crops=null,cropSize=DEFAULT_CROP_SIZE,
   cameras=[],cameraFiles=[],width=MIN_NATIVE_HERO_WIDTH,height=MIN_NATIVE_HERO_HEIGHT,
   platform=process.platform
@@ -669,7 +670,15 @@ export function validateCapturePaths({
     ...names.map(name=>({path:join(outDir,name+'.png'),label:`Output capture ${name}.png`})),
     {path:join(outDir,'report.json'),label:'Report path'},
   ]
-  if(framesDir)outputTargets.push({path:join(framesDir,'frames.json'),label:'Frame timing report path'})
+  if(framesDir){
+    outputTargets.push({path:join(framesDir,'frames.json'),label:'Frame timing report path'})
+    if(frameShots){
+      const states=Array.isArray(frameStates)&&frameStates.length?frameStates:names
+      for(const state of new Set(states)){
+        outputTargets.push({path:join(framesDir,`${state}.jpg`),label:`Frame screenshot ${state}.jpg`})
+      }
+    }
+  }
   if(sheetPath)outputTargets.push({path:sheetPath,label:'Contact sheet path'})
   if(heroDir){
     for(const name of names){
@@ -966,7 +975,7 @@ async function main(){
     if(process.env.QA_MAX_DELTA)assert.ok(data.peak<=Number(process.env.QA_MAX_DELTA))
   }else{
     const {
-      names,presetNames,cameras=[],cameraFiles=[],frameStates,dist,out:optOut,width:optW,height:optH,
+      names,presetNames,cameras=[],cameraFiles=[],frameStates,frameShots=false,dist,out:optOut,width:optW,height:optH,
       params:optParams,baseline,sheet,sheetCols,sheetWidth,sheetMaxKb,stats,
       hero,crops,cropSize=DEFAULT_CROP_SIZE,cropLossless=false
     }=parsed
@@ -978,7 +987,7 @@ async function main(){
     const targetOut=optOut||process.env.QA_OUT||'qa/tmp/compare'
     const framesOut=frameStates?(process.env.QA_FRAMES_OUT||targetOut):null
     const {outDir,baselineDir,sheetPath,heroPaths,cropPlans}=prepareCaptureOutput({
-      names,out:targetOut,baseline,sheet,framesOut,
+      names,out:targetOut,baseline,sheet,framesOut,frameStates,frameShots,
       hero,crops,cropSize,cameras,cameraFiles,width:effW,height:effH
     })
     const inspectOptions={out:outDir}
