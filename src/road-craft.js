@@ -428,6 +428,12 @@ export function heightNormal(height){
   return n.sub(slope.div(slope.length().mul(1.7).max(1))).normalize()
 }
 
+// Mineral dust darkens gradually as pores fill, independently of the
+// wet-film switch. Dusk hands its share to night as the sun sets.
+export function mineralLight({wetness,dusk,night}){
+  return smoothstep(0,.3,wetness).oneMinus().mul(dusk.add(night).clamp().oneMinus())
+}
+
 function carriageway(m,key,stage,surface,deck){
   const {alternate,large,detail,grit,drift,field}=surface
   const edge=field.y.min(deck.gutter)
@@ -498,7 +504,8 @@ function carriageway(m,key,stage,surface,deck){
   // A sealed crack interrupts the polished tyre line. Retain the original
   // polish for drainage as soon as the wet interface is active.
   const dry=smoothstep(0,.0005,wet).oneMinus()
-  const dryTar=tar.mul(dry).mul(deck.bed.oneMinus())
+  const binder=tar.mul(deck.bed.oneMinus())
+  const dryTar=binder.mul(dry)
   m.roadPolish=polish.mul(dryTar.mul(-.65).add(1))
   m.tarmac=inside
   const shade=coarse.mul(.27).sub(patch.mul(.105)).add(fleck.mul(.25)).mul(inside)
@@ -522,14 +529,14 @@ function carriageway(m,key,stage,surface,deck){
   const fresh=tint.mul(grit.g.mul(.72).add(.64))
   // Exposed pale aggregate in Gambetta's charcoal mix. Use the existing
   // filtered chips, leaving the two sett courses and fresh tar alone.
-  const mineral=ruban?inside.mul(dry).mul(stage.optics.dusk.oneMinus()).mul(stage.optics.night.oneMinus())
-    .mul(tar.oneMinus()).mul(fleck.mul(.74).add(1)):null
+  const light=mineralLight(stage.optics)
+  const mineral=ruban?inside.mul(light).mul(tar.oneMinus()).mul(fleck.mul(.74).add(1)):null
   const chipsBase=base.mul(mix(surface.tint,fresh,inlay))
   const stone=ruban?chipsBase.add(vec3(.135,.119,.058).mul(mineral)):chipsBase
   // Weathered binder retains a little mineral dust. Its diffuse return
   // keeps a matte saw cut legible even when it no longer mirrors the sky.
-  const bitumen=vec3(.118,.096,.073).mul(grit.g.mul(.58).add(.71))
-  const aggregate=stone.mul(shade).add(bitumen.mul(dryTar)).add(chalk.mul(dust.add(chips.mul(.19)))).mul(shadow.oneMinus())
+  const bitumen=vec3(.118,.096,.073).mul(grit.g.mul(.58).add(.71)).mul(binder).mul(light)
+  const aggregate=stone.mul(shade).add(bitumen).add(chalk.mul(dust.add(chips.mul(.19)))).mul(shadow.oneMinus())
     .mul(cavity.mul(-.48).add(1))
   const seal=ruban?surface.collar.max(smoothstep(.008,.113,wash).oneMinus().mul(.63)):surface.collar
   const collar=seal.mul(surface.flush.mul(inside).oneMinus())
