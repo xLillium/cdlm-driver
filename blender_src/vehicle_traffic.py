@@ -151,14 +151,16 @@ class Local(Car):
         s=1 if y>0 else -1
         start=self.f if front else self.r
         run=(.115 if self.city else .211) * (1 if front else -1)
-        outer=y+s*width*.43
+        outer=y+s*width*.46
         mid=z+tilt*(outer-y)
         rows=[[self.cap(front,outer,mid+height*v,.023) for v in (-.34,.34)]]
-        for t in (0,.29,.69,1):
+        for t,span in ((0,.96),(.29,.83),(.78,.66),(1,.31)):
             x=start+run*t
             center=min(mid+t*(.054 if front else .018),self.body(x)[2]-.07)
-            rows.append([self.side(x,center+v*height*(1-t*.94),s,.007) for v in (-.34,.34)])
+            rows.append([self.side(x,center+v*height*span,s,.007) for v in (-.34,.34)])
         self.w.grid('Wing lens',rows,lens,invert=(s>0)==front)
+        edge=[row[0] for row in rows]+[rows[-1][1]]+[row[1] for row in reversed(rows[:-1])]
+        self.w.pipe('Lens seal',edge,.005,'Trim',3)
 
     def skin(self):
         super().skin()
@@ -228,17 +230,33 @@ class Local(Car):
             w.box('Plate lettering',p+V((-.013,.042*(j-3),0)),(.006,.017 if j%2 else .024,.048),'Ink',.001)
 
     def seam(self,points,s):
+        # Follow the exported three-strip door loft. The analytic surface
+        # dives farther inward at the waist than the low-poly skin.
+        def surface(x,z):
+            i=bisect_right(self.stations,x)
+            a,b=self.stations[i-1:i+1]
+            def section(station):
+                top=self.body(station)[2]-.052
+                span=top-self.lower(station)
+                if z>=top or span<.001:
+                    return self.side(station,z,s)
+                t=clamp((top-z)/span)*3
+                j=min(2,int(t))
+                lo=self.side(station,top-span*j/3,s)
+                hi=self.side(station,top-span*(j+1)/3,s)
+                return lo.lerp(hi,t-j)
+            return section(a).lerp(section(b),(x-a)/(b-a))+V((0,s*.006,0))
         steps_ = []
         for i in range(len(points)-1):
             start,end=V(points[i]),V(points[i+1])
-            for t in steps(max(1,ceil((end-start).length/.139)))[:-1]:
+            for t in steps(max(1,ceil((end-start).length/.081)))[:-1]:
                 steps_.append(start.lerp(end,t))
         steps_.append(V(points[-1]))
         # A flush ribbon follows the pressed panel instead of floating wire.
         rows=[]
         for i,p in enumerate(steps_):
             dx,dz=(steps_[min(i+1,len(steps_)-1)]-steps_[max(0,i-1)]).normalized()
-            rows.append([self.side(p.x-dz*u,p.y+dx*u,s,.009) for u in (-.005,.005)])
+            rows.append([surface(p.x-dz*u,p.y+dx*u) for u in (-.005,.005)])
         self.w.grid('Panel gap',rows,'Ink',invert=s>0)
 
     def hatch_exterior(self):

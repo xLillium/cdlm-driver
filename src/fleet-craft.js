@@ -200,13 +200,17 @@ const parkedSteering = Fn(() => {
 // both ends and the sides, without sorting transparent instances or a pass.
 function cabin({ p, localView: v, seed }, van, axle) {
   const origin = p.sub(vec3(0,van.mul(.265),0))
+  const horizontal = dot(v.xz,v.xz).max(.08)
   const seat = (x,y,z) => {
     const d = origin.sub(vec3(x,y,z))
-    const q = d.sub(v.mul(dot(d,v).clamp(0,2.7)))
-    const head = q.div(vec3(.145,.113,.095))
-    const pad = smoothstep(.72,1.28,dot(head,head)).oneMinus()
-    const back = smoothstep(.16,.23,q.xz.length()).oneMinus()
-      .mul(smoothstep(-.17,-.084,q.y).oneMinus())
+    const q = d.sub(v.mul(dot(d.xz,v.xz).div(horizontal).clamp(0,2.7)))
+    // Rounded rectangular head restraint with the neck sunk into a
+    // wider, slightly reclined seat back. Both occlude the opposite pane.
+    const head = q.div(vec3(.143,.099,.085)).pow2()
+    const pad = smoothstep(.57,1.56,dot(head,head)).oneMinus()
+    const shoulder = q.z.sub(q.y.mul(.18)).div(.112)
+    const back = smoothstep(.76,1.24,q.x.div(.222).pow2().add(shoulder.pow2())).oneMinus()
+      .mul(smoothstep(-.112,-.048,q.y).oneMinus())
     return pad.max(back)
   }
   const height = seed.mul(.075).add(1.11)
