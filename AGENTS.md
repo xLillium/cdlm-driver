@@ -27,13 +27,14 @@ Notes:
 - Workers must ensure `npm test` and `npm run build` are 100% green and `verify:fast` has **zero non-staleness violations**; the Lead regenerates warmup/fitting bakes under `gpu_lock.py` during integration/merge so `master` stays 100% green.
 
 ## 4. GPU & Visual Capture Commands (RTX 2080 Ti Lock Required)
-Wrap **EVERY** Playwright / Chromium / WebGPU capture, bake, or QA run in the host GPU lock:
+Wrap **EVERY** Playwright / Chromium / WebGPU capture, bake, or QA run in the host GPU lock. Use the self-hosted `--dist` runner instead of manual `vite preview` servers or throwaway `cap.sh`/`shoot.sh`/`measure.py` wrappers (eliminates port collisions, orphaned servers, and piped exit-code masking):
 ```powershell
-python C:/Users/OG/.t3/tooling/gpu_lock.py -- node qa/reference-views.mjs at335 at850
+python C:/Users/OG/.t3/tooling/gpu_lock.py -- node qa/reference-views.mjs --dist dist --out qa/tmp/<slice> --size 1280x720 --sheet --stats at335 at850
 ```
-- **WIP captures:** max **2 views** at **`1280x720`** (`QA_W=1280`, `QA_H=720`, `QA_OUT=qa/tmp/<slice>`, `QA_URL=http://127.0.0.1:<port>/` against a temporary `npx vite preview --host 127.0.0.1 --port <port>`).
-- **Single-boot visual + frame pacing (saves ~36 s GPU lock):** pass `--frames` (or `--frames=at335,at850`) to `qa/reference-views.mjs` to write both `<name>.png` + `report.json` and `frames.json` in one Chromium boot instead of launching `qa/frame-times.mjs` separately.
-- **Mandatory contact sheets:** Stitch ≥2 captures into **1 labeled WebP strictly `<400 KB`** before inspecting in LLM context:
+- **Single-boot multi-view rule (CRITICAL):** WebGPU boot takes ~38 s while each extra view in the **same** boot takes only **~0.4 s**. **Never** split a 4–6 view sweep across multiple `reference-views.mjs` invocations; pass all needed views in **1 single command** (2 views for quick WIP, or 4–6 views for final verification).
+- **Before/after sheets + photometric stats:** Pass `--baseline <dir>` (e.g., `--baseline qa/tmp/wave2`) alongside `--sheet` to fail fast on missing baselines, print per-view luminance/clipping/diff metrics, and emit a labeled `<400 KB` side-by-side WebP (`<out>/sheet.webp` by default).
+- **Single-boot visual + frame pacing (saves ~36 s GPU lock):** Pass `--frames` (or `--frames=at335,at850`) to `qa/reference-views.mjs` to write `<name>.png`, `report.json`, optional `sheet.webp`, and `frames.json` in one Chromium boot instead of launching `qa/frame-times.mjs` separately.
+- **Manual contact sheets (when stitching external captures):** Stitch ≥2 captures into **1 labeled WebP strictly `<400 KB`** before inspecting in LLM context:
   ```powershell
   python C:/Users/OG/.t3/tooling/contact_sheet.py qa/tmp/<slice>/sheet.webp qa/tmp/<slice>/*.png --cols 2 --width 640 --max-kb 400
   ```

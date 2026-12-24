@@ -1,13 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {spawnSync} from 'node:child_process'
+import {createReadStream,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
 import {EventEmitter} from 'node:events'
+import http from 'node:http'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {PNG} from 'pngjs'
 import {FrameTimes,presentationLoop} from '../src/pacing.js'
 import {samplePresentedFrames,collectFrameTimes} from './frame-times.mjs'
-import {parseReferenceArgs,collectCombinedFrames,DEFAULT_VIEWS} from './reference-views.mjs'
-import {attachPageMonitors} from './session.mjs'
+import {
+  parseReferenceArgs,collectCombinedFrames,computePhotometry,formatPhotometryLine,
+  buildContactSheet,validateCapturePaths,prepareCaptureOutput,DEFAULT_VIEWS
+} from './reference-views.mjs'
+import {attachPageMonitors,buildQaUrl,serveDist} from './session.mjs'
 
 test('a fast drive may fill one extra slot until the oldest GPU job is two ticks old',async()=>{
   const waits=[],ticks=[]
@@ -363,4 +369,414 @@ test('attachPageMonitors in session.mjs records HTTP >= 400 responses, pageerror
     'console boom'
   ])
   assert.deepEqual(warnings,['console warn'])
+})
+
+test('serveDist serves static dist files on an ephemeral 127.0.0.1 port with no-store and traversal protection',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'cdlm-dist-test-'))
+  try{
+    await assert.rejects(()=>serveDist(dir),/missing index\.html/)
+    writeFileSync(join(dir,'index.html'),'<!doctype html><title>ok</title>')
+    writeFileSync(join(dir,'app.js'),'console.log(1)\n')
+    const srv=await serveDist(dir)
+    try{
+      assert.match(srv.url,/^http:\/\/127\.0\.0\.1:\d+\/$/)
+      const rootRes=await fetch(srv.url)
+      assert.equal(rootRes.status,200)
+      assert.equal(rootRes.headers.get('cache-control'),'no-store')
+      assert.match(rootRes.headers.get('content-type')||'',/text\/html/)
+      assert.equal(await rootRes.text(),'<!doctype html><title>ok</title>')
+
+      const jsHead=await fetch(srv.url+'app.js',{method:'HEAD'})
+      assert.equal(jsHead.status,200)
+      assert.match(jsHead.headers.get('content-type')||'',/application\/javascript/)
+      assert.equal(Number(jsHead.headers.get('content-length')),15)
+
+      const missing=await fetch(srv.url+'does-not-exist.bin')
+      assert.equal(missing.status,404)
+
+      const postRes=await fetch(srv.url,{method:'POST'})
+      assert.equal(postRes.status,405)
+
+      // Raw HTTP request to test unnormalized traversal and malformed URI handling.
+      const rawReq=reqPath=>new Promise((ok,fail)=>{
+        const r=http.request({host:'127.0.0.1',port:srv.port,path:reqPath,method:'GET'},res=>{
+          res.resume()
+          res.on('end',()=>ok(res.statusCode))
+        })
+        r.on('error',fail)
+        r.end()
+      })
+      assert.equal(await rawReq('/../package.json'),403)
+      assert.equal(await rawReq('/%E0%A4%A'),400)
+    }finally{
+      await srv.close()
+    }
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
+
+test('parseReferenceArgs parses self-hosted --dist, --out, --size, --baseline, --sheet, --stats and rejects unknown flags',()=>{
+  assert.deepEqual(
+    parseReferenceArgs([
+      '--dist','dist','--out','qa/tmp/s1','--size','1280x720','--param','webgl',
+      '--baseline','qa/tmp/wave2','--sheet','--cols','2','--sheet-width','760','--max-kb','380','--stats',
+      'at850','mairie'
+    ],{}),
+    {
+      mode:'capture',names:['at850','mairie'],frameStates:null,
+      dist:'dist',out:'qa/tmp/s1',width:1280,height:720,params:'webgl',
+      baseline:'qa/tmp/wave2',sheet:true,sheetCols:2,sheetWidth:760,sheetMaxKb:380,stats:true
+    }
+  )
+  assert.deepEqual(
+    parseReferenceArgs(['--dist=dist','--sheet','qa/tmp/s1/custom.webp','at335'],{}),
+    {mode:'capture',names:['at335'],frameStates:null,dist:'dist',sheet:'qa/tmp/s1/custom.webp'}
+  )
+  assert.deepEqual(
+    parseReferenceArgs(['--sheet=out/pair.webp','--size=640x360','--frames=at335','at335','at850'],{}),
+    {mode:'capture',names:['at335','at850'],frameStates:['at335'],sheet:'out/pair.webp',width:640,height:360}
+  )
+  assert.throws(()=>parseReferenceArgs(['--unknown-flag','at850'],{}),/Unknown option/)
+  assert.throws(()=>parseReferenceArgs(['--size','0x720','at850'],{}),/Invalid --size/)
+  assert.throws(()=>parseReferenceArgs(['--cols','0','at850'],{}),/Invalid --cols/)
+  for(const flag of ['--param','--dist','--out','--size','--baseline','--cols','--sheet-width','--max-kb']){
+    assert.throws(()=>parseReferenceArgs([flag,'--frames','at850'],{}),new RegExp(`Missing value for ${flag}`))
+    assert.throws(()=>parseReferenceArgs([flag],{}),new RegExp(`Missing value for ${flag}`))
+  }
+  assert.deepEqual(parseReferenceArgs(['--param=--literal','--frames','at850'],{}),{
+    mode:'capture',names:['at850'],frameStates:['at850'],params:'--literal'
+  })
+  assert.deepEqual(parseReferenceArgs(['--param=','at850'],{}),{
+    mode:'capture',names:['at850'],frameStates:null,params:''
+  })
+})
+
+test('buildQaUrl preserves pathname, existing query params, and hash when appending qa params',()=>{
+  assert.equal(buildQaUrl('http://127.0.0.1:4173/',''),'http://127.0.0.1:4173/?qa')
+  assert.equal(buildQaUrl('http://127.0.0.1:4173',''),'http://127.0.0.1:4173/?qa')
+  assert.equal(buildQaUrl('http://127.0.0.1:4173/index.html',''),'http://127.0.0.1:4173/index.html?qa')
+  assert.equal(buildQaUrl('http://127.0.0.1:4173/index.html','webgl&wide'),'http://127.0.0.1:4173/index.html?qa&webgl&wide')
+  assert.equal(
+    buildQaUrl('http://127.0.0.1:4173/index.html?foo=1&bar=2','webgl'),
+    'http://127.0.0.1:4173/index.html?qa&foo=1&bar=2&webgl'
+  )
+  assert.equal(
+    buildQaUrl('http://127.0.0.1:4173/app/index.html?qa&foo=1','webgl'),
+    'http://127.0.0.1:4173/app/index.html?qa&foo=1&webgl'
+  )
+  assert.equal(
+    buildQaUrl('http://127.0.0.1:4173/index.html?foo=1#view','webgl'),
+    'http://127.0.0.1:4173/index.html?qa&foo=1&webgl#view'
+  )
+})
+
+test('serveDist destroys read streams cleanly when a download is aborted mid-stream',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'cdlm-abort-test-'))
+  try{
+    writeFileSync(join(dir,'index.html'),'<!doctype html><title>ok</title>')
+    const payload=Buffer.alloc(2*1024*1024,0x61)
+    writeFileSync(join(dir,'large.bin'),payload)
+    const opened=[]
+    const srv=await serveDist(dir,{
+      openReadStream:p=>{
+        const s=createReadStream(p,{highWaterMark:16*1024})
+        opened.push(s)
+        return s
+      }
+    })
+    try{
+      // Confirm normal full transfer still works end-to-end.
+      const fullRes=await fetch(srv.url+'large.bin')
+      assert.equal(fullRes.status,200)
+      assert.equal((await fullRes.arrayBuffer()).byteLength,payload.length)
+      assert.equal(opened.length,1)
+      if(!opened[0].closed)await new Promise(ok=>opened[0].once('close',ok))
+
+      // Abort mid-stream after receiving the first chunk and verify stream closes without waiting for srv.close().
+      await new Promise((ok,fail)=>{
+        const req=http.get({host:'127.0.0.1',port:srv.port,path:'/large.bin'},res=>{
+          res.once('data',()=>{
+            req.destroy()
+            ok()
+          })
+          res.on('error',()=>{})
+        })
+        req.on('error',()=>{})
+        setTimeout(()=>fail(new Error('Timed out waiting for first chunk')),5000).unref()
+      })
+      assert.equal(opened.length,2)
+      const abortedStream=opened[1]
+      if(!abortedStream.closed){
+        await new Promise((ok,fail)=>{
+          const timer=setTimeout(()=>fail(new Error(`ReadStream remained open (destroyed=${abortedStream.destroyed}, closed=${abortedStream.closed})`)),3000)
+          timer.unref()
+          abortedStream.once('close',()=>{clearTimeout(timer);ok()})
+        })
+      }
+      assert.equal(abortedStream.destroyed,true)
+      assert.equal(abortedStream.closed,true)
+    }finally{
+      await srv.close()
+    }
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
+
+test('validateCapturePaths and prepareCaptureOutput reject baseline/out/sheet overlap before unlinking or writing',()=>{
+  const root=mkdtempSync(join(tmpdir(),'cdlm-overlap-test-'))
+  try{
+    const baseDir=join(root,'Baseline')
+    const outDir=join(root,'Out')
+    mkdirSync(baseDir,{recursive:true})
+    mkdirSync(outDir,{recursive:true})
+    const basePng=join(baseDir,'at850.png')
+    const baseSheet=join(baseDir,'sheet.webp')
+    const staleOutSheet=join(outDir,'sheet.webp')
+    writeFileSync(basePng,'baseline-png-bytes')
+    writeFileSync(baseSheet,'baseline-sheet-bytes')
+    writeFileSync(staleOutSheet,'stale-sheet-bytes')
+
+    // Same directory as baseline must fail before unlinking sheet.webp.
+    assert.throws(
+      ()=>prepareCaptureOutput({names:['at850'],out:baseDir,baseline:baseDir,sheet:true}),
+      /overlaps baseline directory/
+    )
+    assert.equal(existsSync(baseSheet),true)
+    assert.equal(readFileSync(basePng,'utf8'),'baseline-png-bytes')
+
+    // Case-insensitive match on win32 must fail.
+    assert.throws(
+      ()=>validateCapturePaths({
+        names:['at850'],out:join(root,'baseline'),baseline:join(root,'BASELINE'),sheet:true,platform:'win32'
+      }),
+      /overlaps baseline directory/
+    )
+
+    // Output nested inside baseline must fail.
+    assert.throws(
+      ()=>prepareCaptureOutput({names:['at850'],out:join(baseDir,'nested'),baseline:baseDir,sheet:true}),
+      /overlaps baseline directory/
+    )
+
+    // Sheet placed inside baseline must fail without unlinking the existing baseline file.
+    assert.throws(
+      ()=>prepareCaptureOutput({names:['at850'],out:outDir,baseline:baseDir,sheet:baseSheet}),
+      /Contact sheet path .* overlaps baseline directory/
+    )
+    assert.equal(existsSync(baseSheet),true)
+
+    // Symlink/junction pointing to baseline must be caught via realpathSync.
+    const aliasDir=join(root,'alias-base')
+    symlinkSync(baseDir,aliasDir,process.platform==='win32'?'junction':'dir')
+    assert.throws(
+      ()=>prepareCaptureOutput({names:['at850'],out:aliasDir,baseline:baseDir,sheet:true}),
+      /overlaps baseline directory/
+    )
+    assert.equal(existsSync(baseSheet),true)
+
+    // Disjoint out & baseline succeeds and unlinks only the stale sheet in out.
+    const prepared=prepareCaptureOutput({names:['at850'],out:outDir,baseline:baseDir,sheet:true})
+    assert.equal(existsSync(staleOutSheet),false)
+    assert.equal(existsSync(baseSheet),true)
+    assert.equal(prepared.sheetPath,staleOutSheet)
+  }finally{
+    rmSync(root,{recursive:true,force:true})
+  }
+})
+
+test('validateCapturePaths and prepareCaptureOutput reject output-to-output collisions with and without baseline',()=>{
+  const root=mkdtempSync(join(tmpdir(),'cdlm-out-collision-test-'))
+  try{
+    const baseDir=join(root,'base')
+    const outDir=join(root,'current')
+    const framesDir=join(root,'frames')
+    mkdirSync(baseDir,{recursive:true})
+    mkdirSync(outDir,{recursive:true})
+    mkdirSync(framesDir,{recursive:true})
+    writeFileSync(join(baseDir,'at850.png'),'baseline-png')
+    const outPng=join(outDir,'at850.png')
+    const outReport=join(outDir,'report.json')
+    const outFrames=join(outDir,'frames.json')
+    writeFileSync(outPng,'existing-capture')
+    writeFileSync(outReport,'{"existing":true}')
+    writeFileSync(outFrames,'{"states":[]}')
+
+    for(const baseline of [null,baseDir]){
+      // --out dir --sheet dir/at850.png at850
+      assert.throws(
+        ()=>prepareCaptureOutput({names:['at850'],out:outDir,baseline,sheet:outPng}),
+        /Contact sheet path .* collides with Output capture at850\.png/
+      )
+      assert.equal(readFileSync(outPng,'utf8'),'existing-capture')
+
+      // Case-insensitive collision on win32
+      assert.throws(
+        ()=>validateCapturePaths({names:['at850'],out:outDir,baseline,sheet:join(outDir,'AT850.PNG'),platform:'win32'}),
+        /Contact sheet path .* collides with Output capture at850\.png/
+      )
+
+      // --out dir --sheet dir/report.json at850
+      assert.throws(
+        ()=>prepareCaptureOutput({names:['at850'],out:outDir,baseline,sheet:outReport}),
+        /Contact sheet path .* collides with Report path/
+      )
+      assert.equal(readFileSync(outReport,'utf8'),'{"existing":true}')
+
+      // --out dir --frames --sheet dir/frames.json at850
+      assert.throws(
+        ()=>prepareCaptureOutput({names:['at850'],out:outDir,baseline,framesOut:outDir,sheet:outFrames}),
+        /Contact sheet path .* collides with Frame timing report path/
+      )
+      assert.equal(readFileSync(outFrames,'utf8'),'{"states":[]}')
+
+      // --sheet pointing to output directory or framesOut directory
+      assert.throws(
+        ()=>prepareCaptureOutput({names:['at850'],out:outDir,baseline,sheet:outDir}),
+        /Contact sheet path .* cannot be the output directory/
+      )
+      assert.throws(
+        ()=>prepareCaptureOutput({names:['at850'],out:outDir,baseline,framesOut:framesDir,sheet:framesDir}),
+        /Contact sheet path .* cannot be the frame timing directory/
+      )
+    }
+
+    // Distinct sheet path succeeds cleanly with --frames and no baseline.
+    const cleanSheet=join(outDir,'sheet.webp')
+    writeFileSync(cleanSheet,'stale')
+    const ok=prepareCaptureOutput({names:['at850'],out:outDir,framesOut:outDir,sheet:cleanSheet})
+    assert.equal(ok.sheetPath,cleanSheet)
+    assert.equal(existsSync(cleanSheet),false)
+    assert.equal(existsSync(outPng),true)
+    assert.equal(existsSync(outReport),true)
+    assert.equal(existsSync(outFrames),true)
+  }finally{
+    rmSync(root,{recursive:true,force:true})
+  }
+})
+
+function hasPythonPillowWebp(){
+  const pythonBin=process.env.QA_PYTHON||'python'
+  const probe=spawnSync(pythonBin,['-c','from PIL import Image, features; assert features.check("webp")'],{
+    stdio:'ignore',
+  })
+  return !probe.error&&probe.status===0
+}
+
+test('computePhotometry and buildContactSheet compute metrics and validate runner args/budget without Python',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'cdlm-photo-test-'))
+  try{
+    const makePng=(w,h,fill)=>{
+      const png=new PNG({width:w,height:h})
+      for(let y=0;y<h;y++){
+        for(let x=0;x<w;x++){
+          const idx=(y*w+x)*4
+          const [r,g,b]=fill(x,y)
+          png.data[idx]=r;png.data[idx+1]=g;png.data[idx+2]=b;png.data[idx+3]=255
+        }
+      }
+      return png
+    }
+    const basePng=makePng(10,10,()=>[100,100,100])
+    // 20% near-black (0), 60% mid (100), 20% bright white (255)
+    const curPng=makePng(10,10,(_,y)=>y<2?[0,0,0]:(y>=8?[255,255,255]:[100,100,100]))
+    const stats=computePhotometry(curPng,basePng)
+    assert.equal(stats.black8Pct,20)
+    assert.equal(stats.white250Pct,20)
+    assert.equal(stats.white245Pct,20)
+    assert.equal(stats.maxCh250Pct,20)
+    assert.equal(stats.p50,100)
+    assert.equal(stats.max,255)
+    assert.equal(stats.diff.changedPct,40)
+    assert.equal(stats.diff.over3Pct,40)
+    assert.equal(stats.diff.peak,155)
+    const line=formatPhotometryLine('at850',stats)
+    assert.match(line,/at850:.*w>=250=20%.*b<=8=20%.*peak=155/)
+
+    // Dimension mismatch against baseline must fail strictly.
+    assert.throws(()=>computePhotometry(curPng,makePng(4,4,()=>[0,0,0])),/Baseline dimensions/)
+
+    // Pure-Node contact sheet runner checks (arg-building, output size budget, missing inputs, error propagation).
+    const p1=join(dir,'base.png'),p2=join(dir,'new.png'),sheet=join(dir,'sheet.webp')
+    writeFileSync(p1,PNG.sync.write(basePng))
+    writeFileSync(p2,PNG.sync.write(curPng))
+    const tiles=[{path:p1,label:'BASE at850'},{path:p2,label:'NEW at850'}]
+    let seenCall=null
+    const info=buildContactSheet(tiles,sheet,{
+      cols:2,tileWidth:120,maxKb:100,pythonBin:'fake-python',
+      runner:(bin,args,opts)=>{
+        seenCall={bin,args,opts}
+        writeFileSync(sheet,Buffer.alloc(1024,0x57))
+        return `Wrote ${sheet} (240x120, 2 tiles, 2x1, 1.0 KB, WEBP q=84)\n`
+      }
+    })
+    assert.equal(seenCall.bin,'fake-python')
+    assert.equal(seenCall.args[0],'-c')
+    assert.equal(seenCall.args[2],sheet)
+    assert.equal(seenCall.args[3],'2')
+    assert.equal(seenCall.args[4],'120')
+    assert.equal(seenCall.args[5],'100')
+    assert.deepEqual(JSON.parse(seenCall.args[6]),tiles)
+    assert.equal(info.tiles,2)
+    assert.equal(info.bytes,1024)
+    assert.match(info.summary,/Wrote .*sheet\.webp.*2 tiles/)
+
+    // Oversized sheet fails budget check.
+    assert.throws(
+      ()=>buildContactSheet(tiles,sheet,{
+        maxKb:1,
+        runner:()=>{
+          writeFileSync(sheet,Buffer.alloc(2048,0x57))
+          return 'Wrote oversized'
+        }
+      }),
+      /Contact sheet exceeded 1 KB/
+    )
+
+    // Missing output after runner completes fails cleanly.
+    const missingOut=join(dir,'not-created.webp')
+    assert.throws(
+      ()=>buildContactSheet(tiles,missingOut,{runner:()=>'ok'}),
+      /Contact sheet output missing/
+    )
+
+    // Runner errors propagate cleanly.
+    assert.throws(
+      ()=>buildContactSheet(tiles,sheet,{runner:()=>{throw new Error('python ENOENT')}}),
+      /python ENOENT/
+    )
+
+    // Missing input tile fails before invoking runner.
+    let called=false
+    assert.throws(
+      ()=>buildContactSheet([{path:join(dir,'missing.png'),label:'x'}],sheet,{runner:()=>{called=true;return ''}}),
+      /Contact sheet input missing/
+    )
+    assert.equal(called,false)
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
+
+test('buildContactSheet emits a real under-budget WebP when Python + Pillow WebP is available',{skip:!hasPythonPillowWebp()},()=>{
+  const dir=mkdtempSync(join(tmpdir(),'cdlm-photo-pil-test-'))
+  try{
+    const makePng=(r,g,b)=>{
+      const png=new PNG({width:16,height:16})
+      for(let i=0;i<png.data.length;i+=4){
+        png.data[i]=r;png.data[i+1]=g;png.data[i+2]=b;png.data[i+3]=255
+      }
+      return png
+    }
+    const p1=join(dir,'base.png'),p2=join(dir,'new.png'),sheet=join(dir,'sheet.webp')
+    writeFileSync(p1,PNG.sync.write(makePng(80,100,120)))
+    writeFileSync(p2,PNG.sync.write(makePng(200,180,160)))
+    const info=buildContactSheet([{path:p1,label:'BASE at850'},{path:p2,label:'NEW at850'}],sheet,{cols:2,tileWidth:120,maxKb:100})
+    assert.equal(info.tiles,2)
+    assert.ok(info.bytes>0&&info.bytes<=100*1024)
+    assert.match(info.summary,/Wrote .*sheet\.webp.*2 tiles/)
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
 })
