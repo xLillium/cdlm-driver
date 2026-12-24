@@ -14,7 +14,7 @@ import { TRIM, WOOL, DENIM, SKIN, HIDE, NOMEX, ENAMEL, HAIR } from './character-
 
 const EYE = 8, STRIPE = 9, BRASS = 10, VISOR = 11, CABIN = 12
 const helmet = { Lacquer: ENAMEL, PaintedStripe: STRIPE, Brass: BRASS, Visor: VISOR, VertexVisor: VISOR }
-const complexions = [0xc48a6b, 0xdca583, 0x975e44, 0xde9c75, 0x844b37, 0xaa7056]
+const complexions = [0xc49174, 0xd5a387, 0xa97a60, 0xd8a285, 0x7c5443, 0xc89375]
 const grooms = [0x4a3324, 0x9e9687, 0x776a60, 0x6e4128, 0x211c1a, 0x4b3123]
 const shoes = [0x895337, 0x50322d, 0x3d3533, 0x764629, 0xbda28e, 0x592f2c]
 const bags = new Set([0x514139, 0x995f35, 0x121a1f])
@@ -219,13 +219,13 @@ class PortraitLight extends T.PhysicalLightingModel {
     const blood = vec3(1, .34, .18).mul(fresnel).mul(thin).mul(nl.negate().saturate()).mul(.17)
     // Light entering just inside the terminator leaves again as a narrow
     // red-weighted band. The lit cheek keeps its own white balance.
-    const band = nl.sub(.055).pow2().mul(-27).exp().mul(vec3(.061,.018,.007))
+    const band = nl.sub(.055).pow2().mul(-27).exp().mul(vec3(.046,.018,.010))
     const scatter = albedo.mul(dermis.add(blood).add(band)).mul(skin).mul(.31831)
     reflectedLight.directDiffuse.addAssign(light.mul(scatter))
     // The pore lobe is physical GGX. Add only its broad, low-amplitude
     // sebum tail, with a warmer roll-off on strongly pigmented skin.
     const soft = dot(n,h).saturate().pow(14).mul(cos).mul(moist.mul(.012).add(.004)).mul(skin)
-    const oil = mix(vec3(1,.76,.62), vec3(1,.96,.91), smoothstep(.1,.57,albedo.r)).mul(soft)
+    const oil = mix(vec3(1,.86,.76), vec3(1,.97,.94), smoothstep(.1,.57,albedo.r)).mul(soft)
     const tilt = dot(n,h)
     const longitudinal = dot(flow,h)
     const lobe = (shift, power) => longitudinal.add(tilt.mul(shift)).pow2().negate().mul(power).exp2()
@@ -286,16 +286,16 @@ fn tailoring(id: i32, tag: vec4f, rgb: vec3f, chart: vec3f, sample: vec4f,
       let part = smoothstep(-.5,.7,sin(p.x*27.+p.y*15.+1.3)*sin(p.z*22.-p.y*9.4)+.9*melange);
       let gather = select(.13+.74*wear,.08+.6*wear,jeans)*(.2+.8*part)*(1.-.8*aa);
       let valley = .5-.5*sin(phase);
-      drape = .29*cos(phase)*gather;
-      occlusion *= 1.-.52*gather*valley*valley;
+      drape = .085*cos(phase)*gather;
+      occlusion *= 1.-.16*gather*valley*valley;
       // Heathered yarn and uneven indigo, broad enough to outlive the weave.
-      base *= 1.+melange*select(.95,.8,jeans)-.17*gather*valley;
+      base *= 1.+melange*select(.95,.8,jeans)-.05*gather*valley;
       // Indigo rubs off the raised yarn and leaves the grey of the weft.
       let weft = dot(base,vec3f(.25,.6,.15));
       base = mix(base,weft*vec3f(1.02,1.03,1.05)+.006,select(.06,.34+.16*wear,jeans));
       rough += select(.045,.03,jeans);
       spec -= select(.07,.03,jeans);
-      relief *= select(1.28,1.12,jeans);
+      relief *= select(1.02,1.05,jeans);
       velvet = select(.62,.34,jeans)*(.13+.87*edge)*(1.+.7*glint)*(1.-.6*wet);
     }
   } else if (id == 4) {
@@ -308,13 +308,13 @@ fn tailoring(id: i32, tag: vec4f, rgb: vec3f, chart: vec3f, sample: vec4f,
     occlusion = 1.-crease*.35;
   } else if (id == 3) {
     let melanin = 1.-smoothstep(.085,.51,rgb.r);
-    base *= chart * mix(vec3f(1.055,1.02,1.005),vec3f(1.18,1.095,1.05),melanin);
+    base *= chart * mix(vec3f(1.03,1.03,1.03),vec3f(1.13,1.10,1.08),melanin);
     // The painted chart already holds the flush of the cheeks. Under
     // tungsten it compounds, so ease only the strongest reds.
     let flush = smoothstep(1.9,4.2,base.r/max(.004,base.g));
     let tone = dot(base,vec3f(.34,.52,.14));
     // Lips are redder than any cheek and keep their own hue.
-    base = mix(base,tone*vec3f(1.38,.91,.72),(.24+.5*flush)*(1.-.72*smoothstep(.36,.47,tag.w)));
+    base = mix(base,tone*vec3f(1.35,.917,.725),(.30+.44*flush)*(1.-.72*smoothstep(.36,.47,tag.w)));
     // Blood pools unevenly below the surface. The broad sample is centred
     // on zero, so the complexion keeps its mean.
     base *= 1. + clamp(melange,-.5,.5)*vec3f(.05,.11,.10);
@@ -485,10 +485,12 @@ function finish(stage, map, lut, material, family, atlas, lamp) {
   if (portrait) {
     const strand = uv().mul(vec2(2.7, 18))
     const curl = strand.y.mul(47).add(strand.x.mul(58)).sin().mul(.008).mul(tag.y)
+    // The portrait chart carries the length of cloth round each limb.
+    st = mix(st, vec2(uv().x, p.y).mul(7.7), is(WOOL).add(is(DENIM)))
     st = mix(st, strand.add(vec2(curl, 0)), hair)
     // Yarn nearer its own gauge, short of shimmering on a walker, with
     // pores half as wide again apart as on the driver's hands.
-    weave = is(WOOL).mul(.7).add(is(DENIM).mul(.6)).add(skin.mul(.6)).add(1)
+    weave = is(WOOL).mul(1.5).add(is(DENIM).mul(.6)).add(skin.mul(.6)).add(1)
   }
   if (cabin || family === 'VertexShell') {
     // Octahedral projection in the helmet joint avoids stretching water
@@ -590,7 +592,7 @@ function finish(stage, map, lut, material, family, atlas, lamp) {
     fill = fill.mul(mix(float(1), opening.mul(.88).add(.36).mul(surface.y), cloth))
     const fuzz = ambient.mul(pigment.rgb.max(.001).sqrt()).mul(surface.x).mul(rim).mul(cloth)
       .mul(opening.mul(1.9).add(.3))
-    const bounce = pigment.rgb.mul(ambient).mul(vec3(1.38,1.16,.94)).mul(skin)
+    const bounce = pigment.rgb.mul(ambient).mul(vec3(1.33,1.11,.92)).mul(skin)
       .mul(opening.mul(.93).add(.38)).mul(tag.z).mul(tag.y.mul(.08).add(1))
     const soft = smoothstep(-.05,.41,ray.y).mul(rim.mul(.56).add(.44))
     const ridge = dot(ray,window).saturate().pow(5)
