@@ -1,7 +1,7 @@
 {
   "asset": "landmark_pellet",
-  "triangles": 141526,
-  "vertices": 103844,
+  "triangles": 174236,
+  "vertices": 124866,
   "minXYZ": [
     -23.104829788208008,
     -40.17432403564453,
@@ -19,8 +19,8 @@
     "Val de Loire | Paint",
     "Val de Loire | Iron",
     "Val de Loire | Lampes",
-    "Val de Loire | Matte",
     "Val de Loire | Glass",
+    "Val de Loire | Matte",
     "Val de Loire | Soubassement",
     "Val de Loire | Muret",
     "Val de Loire | Ardoise",
@@ -30,7 +30,7 @@
   ],
   "parts": 8,
   "zeroAreaTriangles": 0,
-  "bytes": 23138504,
+  "bytes": 26397380,
   "draws": 14,
   "embeddedMaps": 27,
   "position": [

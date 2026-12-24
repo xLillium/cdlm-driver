@@ -1,7 +1,7 @@
 {
   "asset": "landmark_mairie_lod",
-  "triangles": 4154,
-  "vertices": 2776,
+  "triangles": 4178,
+  "vertices": 2824,
   "minXYZ": [
     -27.016643524169922,
     -24.788541793823242,
@@ -17,7 +17,7 @@
   ],
   "parts": 8,
   "zeroAreaTriangles": 0,
-  "bytes": 290840,
+  "bytes": 292520,
   "draws": 1,
   "embeddedMaps": 0,
   "nom": "Mairie · Place du 14 Juillet",
