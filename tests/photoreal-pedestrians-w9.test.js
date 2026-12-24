@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
+import {Color,Vector3} from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {walkerFactory} from '../src/vehicle_walker.js'
 
 const root=new URL('../',import.meta.url)
 const text=path=>readFileSync(new URL(path,root),'utf8')
@@ -109,4 +112,80 @@ test('the portrait shader keeps its bindings and a dry, soft skin',()=>{
   assert.ok(+rough>=.42&&+rough<=.58)
   const [r,g,b]=code.match(/tone\*vec3f\(([^)]*)\),\(\.\d+\+/)[1].split(',').map(Number)
   assert.ok(r/g<1.5&&r/b<1.9,'the skin is pulled towards orange')
+})
+
+const figure=async key=>{
+  const b=readFileSync(new URL(`public/assets/vehicle_${key}.glb`,root))
+  return (await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),'')).scene
+}
+// Clothed forearms and cuffs of one surface, and the coat they swing past.
+function wardrobe(mesh,undyed,flesh){
+  const {position:p,_dye:dye,skinIndex:joint}=mesh.geometry.attributes,index=mesh.geometry.index.array
+  // The street figure has no bands. Its skin is known by the exact colour.
+  const tint=new Color(),cloth=i=>dye?dye.getY(i)<=WOOL:tint.fromBufferAttribute(undyed,i).getHex()!==flesh
+  const names=mesh.skeleton.bones.map(b=>b.name),part=i=>names[joint.getX(i)]
+  const up=Array.from({length:p.count},(_,i)=>i),seen=new Map()
+  const top=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i}
+  for(let i=0;i<p.count;i++){
+    const at=[p.getX(i),p.getY(i),p.getZ(i)].map(v=>Math.round(v*2e4)).join()
+    if(seen.has(at))up[top(i)]=top(seen.get(at));else seen.set(at,i)
+  }
+  for(let t=0;t<index.length;t+=3){up[top(index[t])]=top(index[t+1]);up[top(index[t+1])]=top(index[t+2])}
+  const pieces=new Map(),cuffs=[]
+  for(let i=0;i<p.count;i++){
+    if(cloth(i)&&/^(Hips|Spine|Chest)$/.test(part(i)))pieces.set(top(i),(pieces.get(top(i))??0)+1)
+    if(cloth(i)&&/^(Upper|Fore|Hand)[LR]$/.test(part(i))&&p.getY(i)>.81&&p.getY(i)<1.09)cuffs.push(i)
+  }
+  const coat=[...pieces].sort((a,b)=>b[1]-a[1])[0][0],shell=[]
+  for(let t=0;t<index.length;t+=3)if(top(index[t])===coat)shell.push(index[t],index[t+1],index[t+2])
+  return {mesh,p,cuffs,shell,points:[...new Set([...cuffs,...shell])],q:new Float64Array(p.count*3)}
+}
+const spot=new Vector3()
+// Arm vertices the coat winds round. The open hem and neck do not matter.
+function swallowed({mesh,p,cuffs,shell,points,q}){
+  for(const i of points)mesh.applyBoneTransform(i,spot.fromBufferAttribute(p,i)).toArray(q,3*i)
+  // Most of a sleeve lies wider than any of the coat at its height.
+  const wide=new Map()
+  for(const i of shell){
+    const k=Math.floor(q[3*i+1]/.05)
+    for(const n of [k-1,k,k+1]){
+      const w=wide.get(n)??[9,-9]
+      wide.set(n,[Math.min(w[0],q[3*i]),Math.max(w[1],q[3*i])])
+    }
+  }
+  return cuffs.filter(i=>{
+    const x=q[3*i],y=q[3*i+1],z=q[3*i+2],w=wide.get(Math.floor(y/.05))
+    if(!w||x<w[0]||x>w[1])return false
+    let turns=0
+    for(let t=0;t<shell.length;t+=3){
+      const [a,b,c]=[3*shell[t],3*shell[t+1],3*shell[t+2]]
+      const ax=q[a]-x,ay=q[a+1]-y,az=q[a+2]-z,bx=q[b]-x,by=q[b+1]-y,bz=q[b+2]-z,cx=q[c]-x,cy=q[c+1]-y,cz=q[c+2]-z
+      const A=Math.sqrt(ax*ax+ay*ay+az*az),B=Math.sqrt(bx*bx+by*by+bz*bz),C=Math.sqrt(cx*cx+cy*cy+cz*cz)
+      turns+=Math.atan2(ax*(by*cz-bz*cy)+ay*(bz*cx-bx*cz)+az*(bx*cy-by*cx),
+        A*B*C+(ax*bx+ay*by+az*bz)*C+(bx*cx+by*cy+bz*cz)*A+(cx*ax+cy*ay+cz*az)*B)
+    }
+    return Math.abs(turns)>Math.PI
+  }).length
+}
+
+test('no cuff or forearm enters the coat at any point of a stride',async()=>{
+  const models=await Promise.all([...'abcdef'].map(l=>figure('local_'+l)))
+  const people=walkerFactory([await figure('walker'),...models])
+  const flesh=code.match(/const complexions = \[([^\]]*)\]/)[1].split(',').map(Number)
+  for(const [i,letter] of [...'abcdef'].entries()){
+    const actor=people.createLocal(120+i),parts=[]
+    actor.root.traverse(o=>{if(o.isSkinnedMesh)parts.push([o.name,wardrobe(o,models[i].getObjectByName(o.name).geometry.attributes.color,flesh[i])])})
+    assert.equal(parts.length,2)
+    // The first pose is the walker of at1466: seed 125 after 74 steps.
+    for(let n=0;n<74;n++)actor.update({speed:1.25},1/60)
+    for(let pose=0;pose<16;pose++){
+      actor.root.updateMatrixWorld(true)
+      for(const [name,part] of parts){
+        assert.ok(part.cuffs.length>(name==='StreetLOD'?40:400)&&part.shell.length>600,`${letter} ${name} ${part.cuffs.length} ${part.shell.length}`)
+        assert.equal(swallowed(part),0,`${letter} ${name} pose ${pose}: arm vertices inside the coat`)
+      }
+      for(let n=0;n<4;n++)actor.update({speed:1.25},1/60)
+    }
+    actor.dispose()
+  }
 })

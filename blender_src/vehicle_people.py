@@ -655,8 +655,36 @@ def stroke(ob,center,brushes,gain=1.):
     ob.data.vertices.foreach_set('co',(xyz-np.array(center)).astype('f').ravel())
     ob.data.update()
 
+SATCHEL=('Canvas body','Flap return','Saddle flap','Rolled edge','Buckle tab','Brass frame','Rivet')
+
 # Hem height, sleeve girth and shoulder inset by resident.
 BUILD=[None,(.905,.79,.011),(.800,.80,.018),(.885,.78,.012),(.868,.80,.019),(.955,.77,.010),(.795,.79,.018)]
+
+# Half breadth that a walker's arms leave free, from the front of the body to
+# the back: beside the hips, then beside the waist. The swing of the shoulder,
+# the sway of the hips and every stride of the street are in these numbers.
+SWING=StationLine([(-.24,.094,.119),(-.20,.101,.121),(-.16,.109,.121),(-.12,.120,.122),(-.08,.128,.122),(-.04,.133,.125),
+    (0,.134,.126),(.04,.129,.122),(.08,.119,.114),(.12,.106,.108),(.16,.096,.109),(.24,.090,.109)])
+
+def carry(k,z):
+    """How far a sleeve stands out from its bone, as an arm hangs from a coat."""
+    woman=k in (2,4,6)
+    elbow=.026*ease((1.37-z)/.24)
+    wrist=.014 if woman else .009
+    return mix(wrist,elbow,ease((z-.84)/.20))
+
+def berth(k,x,z):
+    """Half breadth of the coat that the arms never touch."""
+    hip,waist=SWING(x)
+    # A hand rises as it comes forward, so a low hem has more room in front.
+    hip+=.013*ease((-.03-x)/.09)*ease((.905-z)/.05)
+    if k in (1,3,5):hip,waist=hip+.005,waist+.003
+    hip-={2:.011,4:.004}.get(k,0)
+    return mix(hip,waist,ease((z-.93)/.08))+carry(k,z)
+
+def tuck(y,limit,sharp=8):
+    """Draw a breadth in below the limit, without a crease."""
+    return y/(1+(abs(y)/limit)**sharp)**(1/sharp)
 
 def proportion(p):
     """Ease the assembled figure from a mannequin block to a person."""
@@ -692,11 +720,17 @@ def proportion(p):
                     # Arch over the espresso handle that these three carry.
                     y+=.0036*ease((z-.735)/.03)*ease((.845-z)/.03)
                 y-=s*inset
+                if part.startswith('Upper'):y+=s*carry(k,z)
+                # The wrist follows its cuff. Palm and fingers stay on the bone,
+                # where they meet a table top or the handle of a cup.
+                elif woman:y+=s*.008*ease((z-.772)/.06)
             elif part.startswith('Thigh') and z>.13:
                 # Straight-cut trousers, with the ease taken out of the calf and knee.
                 f=mix(1,mix(.89,1,ease((z-.56)/.2)),ease((z-.13)/.06))
                 x*=f
                 y=s*(.099+(s*y-.099)*f)
+                # Slim hips, hidden by the skirt, run down into the thigh.
+                y=mix(y,tuck(y,mix(.150,berth(k,x,z)-.008,ease((z-hem+.10)/.08))),ease((z-.50)/.22))
             elif part in ('Hips','Spine','Chest','Neck'):
                 y*=1-(inset/.199+(.035 if woman else 0))*ease((z-1.20)/.16)*(1-ease((z-1.46)/.05))
                 if part=='Hips' and z<1.0 and not name.startswith(('Canvas','Saddle','Flap return','Buckle','Brass','Rivet','Rolled')):
@@ -706,6 +740,8 @@ def proportion(p):
                     flare=max(0,t)*(old-hem)
                     x+=(x-.004)*flare*.55
                     y+=y*flare*.24
+                if name in SATCHEL and k in (2,4) and x>.06 and y>0 and z<1.12:y-=.022
+                elif part!='Neck':y=mix(y,tuck(y,berth(k,x,z)-.007),1-ease((z-1.12)/.15))
             v.co=(V((x,y,z))+v.co+centers[part]-middle if solid else V((x,y,z)))-w.centers[part]
         ob.data.update()
     bpy.context.view_layer.update()
@@ -1181,6 +1217,10 @@ def drape(p):
     if k==5:long=long+.075*hump(z,hem+.085,.045)
     x=settle(100*k+31,skin,skin,twist(skin,turn),long,wide,hold,.013+.019*skirt,bend=body*1.2,steps_=100,passes=8)
     x=twist(x,-turn)
+    # An arm that brushes past flattens the folds at the side.
+    for q in x.reshape(-1,3):
+        side=1-ease((q[2]-1.12)/.12)
+        if side:q[1]=mix(q[1],tuck(q[1],berth(k,q[0],q[2])-.002,14),side)
     recut(p,shell,x)
     ride(w,skin.reshape(-1,3),(x-skin).reshape(-1,3))
     armholes(p,shell)
@@ -1235,7 +1275,7 @@ def over(p,shell):
                 q,n,_,_=coat.find_nearest(v.co+c,.05)
                 if q is None:continue
                 depth=(v.co+c-q).dot(n)
-                under=1. if gap<.01 else ease((v.co.z+c.z-hem-.004)/.03)
+                under=1. if gap<.01 else ease((v.co.z+c.z-hem+.045)/.055)
                 if depth>-gap:v.co-=n*(depth+gap)*under
             ob.data.update()
         if not ob.name.startswith('Folded cashmere'):continue
