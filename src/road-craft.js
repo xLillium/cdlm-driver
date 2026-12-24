@@ -495,7 +495,11 @@ function carriageway(m,key,stage,surface,deck){
   const core=smoothstep(.042,.244,path).oneMinus().mul(rut)
   const polish=rut.add(core.mul(.24)).mul(inside).mul(detail.r.sub(.454).mul(.72).add(.94))
     .mul(inlay.mul(-.55).add(1)).clamp()
-  m.roadPolish=polish
+  // A sealed crack interrupts the polished tyre line. Retain the original
+  // polish for drainage as soon as the wet interface is active.
+  const dry=smoothstep(0,.0005,wet).oneMinus()
+  const dryTar=tar.mul(dry).mul(deck.bed.oneMinus())
+  m.roadPolish=polish.mul(dryTar.mul(-.65).add(1))
   m.tarmac=inside
   const shade=coarse.mul(.27).sub(patch.mul(.105)).add(fleck.mul(.25)).mul(inside)
     .sub(polish.mul(.375)).sub(tar.mul(.65)).sub(pour.mul(.21)).add(1.085).max(.13)
@@ -516,7 +520,16 @@ function carriageway(m,key,stage,surface,deck){
     .mul(smoothstep(.47,.76,grit.r.add(fleck.mul(.87)))).mul(wet.oneMinus())
   const tint=ruban?vec3(1.115,1.05,.976):mix(vec3(.32,.33,.36),vec3(.68,.65,.59),large.r)
   const fresh=tint.mul(grit.g.mul(.72).add(.64))
-  const aggregate=base.mul(mix(surface.tint,fresh,inlay)).mul(shade).add(chalk.mul(dust.add(chips.mul(.19)))).mul(shadow.oneMinus())
+  // Exposed pale aggregate in Gambetta's charcoal mix. Use the existing
+  // filtered chips, leaving the two sett courses and fresh tar alone.
+  const mineral=ruban?inside.mul(dry).mul(stage.optics.dusk.oneMinus()).mul(stage.optics.night.oneMinus())
+    .mul(tar.oneMinus()).mul(fleck.mul(.74).add(1)):null
+  const chipsBase=base.mul(mix(surface.tint,fresh,inlay))
+  const stone=ruban?chipsBase.add(vec3(.135,.119,.058).mul(mineral)):chipsBase
+  // Weathered binder retains a little mineral dust. Its diffuse return
+  // keeps a matte saw cut legible even when it no longer mirrors the sky.
+  const bitumen=vec3(.118,.096,.073).mul(grit.g.mul(.58).add(.71))
+  const aggregate=stone.mul(shade).add(bitumen.mul(dryTar)).add(chalk.mul(dust.add(chips.mul(.19)))).mul(shadow.oneMinus())
     .mul(cavity.mul(-.48).add(1))
   const seal=ruban?surface.collar.max(smoothstep(.008,.113,wash).oneMinus().mul(.63)):surface.collar
   const collar=seal.mul(surface.flush.mul(inside).oneMinus())
@@ -544,11 +557,11 @@ function carriageway(m,key,stage,surface,deck){
   // At low sun the tyre lanes otherwise read as two wet silver bands.
   // Gate the porous lobe before drainage so even damp roads keep their film.
   const grazing=smoothstep(.13,.5,view.y.abs().div(distance)).oneMinus()
-  const matte=grazing.mul(stage.optics.dusk).mul(smoothstep(0,.0005,wet).oneMinus())
+  const matte=grazing.mul(stage.optics.dusk).mul(dry)
     .mul(inside).mul(deck.bed.oneMinus()).mul(tar.oneMinus())
   const rough=materialReference('roughness','float').mul(arh.g).mul(worn.oneMinus())
     .add(surface.wash.y.mul(.087)).add(arh.b.sub(.49).mul(.085)).sub(seal.mul(.089))
-  m.roughnessNode=mix(rough.add(matte.mul(.13)).clamp(.19,.97),.38,deck.steel)
+  m.roughnessNode=mix(rough.add(matte.mul(.13)).add(dryTar.mul(.17)).clamp(.19,.97),.38,deck.steel)
   // A rounded crown falls ~2 cm/m. Differentiate the continuous metre
   // profile before masking it so chart boundaries cannot tip the normal.
   const crown=smoothstep(0,3,field.z).mul(-.046)
@@ -568,7 +581,7 @@ function carriageway(m,key,stage,surface,deck){
     .mul(sun.y.max(0)).mul(inside).mul(wet.mul(-.68).add(1))
   const powder=polish.oneMinus().mul(.32).add(dust.mul(.59)).mul(wet.oneMinus()).mul(tar.oneMinus()).mul(inside)
   m.emissiveNode=lanternSheen(stage,grit.a.mul(.78).add(polish).mul(up))
-  m.setupLightingModel=()=>new StreetLight(stage.sun,shadow.mul(.39).oneMinus(),sparkle,powder,matte)
+  m.setupLightingModel=()=>new StreetLight(stage.sun,shadow.mul(.39).oneMinus(),sparkle,powder,matte.add(dryTar.mul(.38)))
   drainage(m,stage,surface,deck,up,null,pocket)
 }
 

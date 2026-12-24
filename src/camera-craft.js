@@ -232,6 +232,13 @@ export function stock(){
   return lut
 }
 
+// Let pale tuffeau keep its own warmth. Only a strong yellow bounce
+// needs the full sky correction, tapering out again on saturated dyes.
+export const stoneCooling=wgslFn(`
+fn stoneCooling(yellow: f32) -> f32 {
+  return smoothstep(.2,.5,yellow)*(1.-smoothstep(.62,.88,yellow));
+}`)
+
 const expose=wgslFn(`
 fn expose(rgb: vec3f, field: vec4f, ev: f32, night: f32, dusk: f32, cover: f32,
           z: f32, shade: vec3f, key: vec3f, look: vec2f, ray: vec2f) -> vec3f {
@@ -280,14 +287,17 @@ fn expose(rgb: vec3f, field: vec4f, ev: f32, night: f32, dusk: f32, cover: f32,
   // Timber, brick and leather are too saturated to be stone, and asphalt
   // is too dark, so both keep the light they have.
   let yellow = (chroma.r-chroma.b)/max(chroma.r,.001);
-  let stone = smoothstep(.02,.2,yellow)*(1.-smoothstep(.62,.88,yellow));
   let shaded = smoothstep(-4.5,-3.3,base)*(1.-smoothstep(-2.,-1.,base));
-  let open = stone*shaded*(1.-dusk)*(1.-night)*(1.-cover)*(1.-sky);
-  let skylit = mix(vec3f(1.),vec3f(.86,1.01,1.32),open);
+  let open = shaded*(1.-dusk)*(1.-night)*(1.-cover)*(1.-sky);
+  let cool = stoneCooling(yellow);
+  let skylit = mix(vec3f(1.),vec3f(.86,1.01,1.32),open*cool);
+  // Give back part of the street's exposure fall on pale warm stone.
+  let pale = smoothstep(.06,.2,yellow)*(1.-smoothstep(.26,.46,yellow));
+  let bounce = .21*open*pale;
   let cos2 = 1./(1.+.068*dot(ray,ray));
-  let light = (chroma+balance)*wb*skylit*exp2(global+local) + field.rgb;
+  let light = (chroma+balance)*wb*skylit*exp2(global+local+bounce) + field.rgb;
   return clamp(light*(look.y*cos2*cos2),vec3f(0),vec3f(32));
-}`)
+}`,[stoneCooling])
 
 // Five-tap FidelityFX CAS in display space. Shared luma weights keep
 // coloured lettering registered. Limit the negative lobe at silhouettes
