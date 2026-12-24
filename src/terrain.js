@@ -101,6 +101,11 @@ export function capillary(fall,breakup,wet){
 // reflection. Repeated absorption deepens the hue along with the tone.
 export const soaked=rgb=>rgb.min(1).mul(.42).div(rgb.min(1).mul(-.58).add(1))
 
+// Warm Loire sand with its quartz flecks. Bound the finished albedo: the
+// tone, tint and flecks all lift a texel that may already be near white.
+export const drySand=(texel,tone,quartz)=>
+  texel.mul(tone.mul(.59).add(.68)).mul(vec3(1.045,1,.925)).mul(quartz.add(1)).clamp(0,1)
+
 // Quartz and river silt stay continuous across the wet line, including
 // bars below the water plane. Neither roads nor scree replace these.
 export function riverMargin({bars,beds,wet},p,fall,breakup,fine,landscape){
@@ -116,7 +121,7 @@ export function riverMargin({bars,beds,wet},p,fall,breakup,fine,landscape){
   const alluvium=smoothstep(.295,.94,attribute('color','vec4').b.add(breakup.mul(.18)))
   const silt=mix(vec3(.093,.108,.042),vec3(.066,.046,.023),alluvium)
   const quartz=smoothstep(.6,.84,fine.b).mul(damp.oneMinus()).mul(.24)
-  const sand=riverSand(beds,p).mul(landscape.g.mul(.59).add(.68)).mul(vec3(1.045,1,.925)).mul(quartz.add(1))
+  const sand=drySand(riverSand(beds,p),landscape.g,quartz)
   const bar=mix(sand,vec3(.112,.087,.049),zone.drift.mul(margin).mul(.46))
   return {film,sheen,shore,color:(base,detail,shade)=>{
     const dry=mix(mix(base,silt,alluvium).mul(detail).mul(shade),bar.mul(shade),shore)

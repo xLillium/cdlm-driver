@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {float,vec2,vec3,vec4} from 'three/tsl'
 import {eavesLine,highlight,streetSky} from '../src/artisan.js'
 import {GLINT_KNEE,riverColumn,riverSky,windLanes} from '../src/loire.js'
-import {capillary,soaked} from '../src/terrain.js'
+import {capillary,drySand,riverMargin,soaked} from '../src/terrain.js'
 import {SKY_KNEE,SKY_PEAK} from '../src/sky-craft.js'
 
 // Evaluate the shipped shader graph on the CPU, not a copy of its algebra.
@@ -136,6 +136,22 @@ test('the beach dries from a saturated film through damp sand',()=>{
   dry.forEach((x,i)=>assert.ok(wet[i]<x*.75&&wet[i]>x*.4))
   assert.ok(wet[0]/wet[2]>dry[0]/dry[2])
   bounded(value(soaked(vec3(0,1,3))),1)
+})
+
+test('bright dry quartz sand keeps a physical albedo',()=>{
+  // Above the capillary fringe nothing downstream darkens the grains.
+  assert.equal(value(capillary(float(1.1),float(0),float(0)).damp),0)
+  const at=(rgb,tone,quartz)=>value(drySand(vec3(...rgb),float(tone),float(quartz)))
+  for(const texel of [0,.5,.9993,1])for(const tone of [-1.5,0,.55,1,1.5])for(const quartz of [0,.12,.24])
+    bounded(at([texel,texel,texel],tone,quartz),1)
+  assert.deepEqual(at([1,1,1],1,.24),[1,1,1])
+  // The bound leaves ordinary sand, its tint and its flecks as calibrated.
+  const tint=[1.045,1,.925]
+  at([.5,.41,.3],.5,.24).forEach((x,i)=>assert.ok(Math.abs(x-[.5,.41,.3][i]*.975*tint[i]*1.24)<1e-9))
+  // The shipped margin must use the bounded sand, with no gain after it.
+  const body=riverMargin.toString()
+  assert.match(body,/const sand\s*=\s*drySand\(/)
+  assert.match(body,/const bar\s*=\s*mix\(sand,/)
 })
 
 test('glazing mirrors lit crests, a warm sunset and a neutral storm',()=>{
