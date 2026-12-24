@@ -15,7 +15,7 @@ import { TRIM, WOOL, DENIM, SKIN, HIDE, NOMEX, ENAMEL, HAIR } from './character-
 const EYE = 8, STRIPE = 9, BRASS = 10, VISOR = 11, CABIN = 12
 const helmet = { Lacquer: ENAMEL, PaintedStripe: STRIPE, Brass: BRASS, Visor: VISOR, VertexVisor: VISOR }
 const complexions = [0xc48a6b, 0xdca583, 0x975e44, 0xde9c75, 0x844b37, 0xaa7056]
-const grooms = [0x39271f, 0x9e9687, 0x66544a, 0x623622, 0x211c1a, 0x2e211d]
+const grooms = [0x4a3324, 0x9e9687, 0x776a60, 0x6e4128, 0x211c1a, 0x4b3123]
 const shoes = [0x895337, 0x50322d, 0x3d3533, 0x764629, 0xbda28e, 0x592f2c]
 const bags = new Set([0x514139, 0x995f35, 0x121a1f])
 
@@ -221,14 +221,14 @@ class PortraitLight extends T.PhysicalLightingModel {
     reflectedLight.directDiffuse.addAssign(light.mul(scatter))
     // The pore lobe is physical GGX. Add only its broad, low-amplitude
     // sebum tail, with a warmer roll-off on strongly pigmented skin.
-    const soft = dot(n,h).saturate().pow(14).mul(cos).mul(.014).mul(skin)
+    const soft = dot(n,h).saturate().pow(14).mul(cos).mul(.009).mul(skin)
     const oil = mix(vec3(1,.76,.62), vec3(1,.96,.91), smoothstep(.1,.57,albedo.r)).mul(soft)
     const tilt = dot(n,h)
     const longitudinal = dot(flow,h)
     const lobe = (shift, power) => longitudinal.add(tilt.mul(shift)).pow2().negate().mul(power).exp2()
     // Neighbouring locks lie at slightly different angles. Shift both lobes
     // together, so the band across the crown breaks up along the strands.
-    const primary = lobe(strand.mul(.17).add(.105), mix(51, 19, curl)).mul(vec3(.019,.024,.031))
+    const primary = lobe(strand.mul(.17).add(.105), mix(46, 19, curl)).mul(vec3(.029,.027,.024))
     const pigment = albedo.max(.003).sqrt().mul(vec3(.18,.115,.071))
     const secondary = lobe(strand.mul(.24).sub(.205), mix(21, 10, curl)).mul(pigment)
     const reflection = primary.add(secondary).mul(cos).mul(curl.mul(-.53).add(1))
@@ -277,11 +277,11 @@ fn tailoring(id: i32, tag: vec4f, rgb: vec3f, chart: vec3f, sample: vec4f,
     occlusion = 1. + min(0.,grain)*.13;
     if (!race) {
       // Cloth gathers above the cuff and across the elbow, knee and
-      // shoulder, and hangs almost flat between them. The spacing drifts
-      // around 8 cm, and each fold dies out partway round the limb.
-      let phase = p.y*76. + 2.6*sin(p.y*12.7+p.x*9.) + 1.9*sin(p.x*31.+p.z*23.) + sin(p.x*13.-p.z*17.+p.y*21.);
+      // shoulder, and hangs almost flat between them. Folds run on the
+      // bias, some 11 cm apart, and each dies out partway round the limb.
+      let phase = p.y*57. + 23.*sqrt(p.x*p.x+.0012) - 9.*p.z + 3.1*sin(p.y*9.7+p.x*9.) + 2.2*sin(p.x*29.+p.z*21.) + sin(p.x*13.-p.z*17.+p.y*21.);
       let part = smoothstep(-.5,.7,sin(p.x*27.+p.y*15.+1.3)*sin(p.z*22.-p.y*9.4)+.9*melange);
-      let gather = select(.3+.7*wear,.1+.6*wear,jeans)*(.25+.75*part)*(1.-.8*aa);
+      let gather = select(.13+.74*wear,.08+.6*wear,jeans)*(.2+.8*part)*(1.-.8*aa);
       let valley = .5-.5*sin(phase);
       drape = .29*cos(phase)*gather;
       occlusion *= 1.-.52*gather*valley*valley;
@@ -310,16 +310,16 @@ fn tailoring(id: i32, tag: vec4f, rgb: vec3f, chart: vec3f, sample: vec4f,
     // tungsten it compounds, so ease only the strongest reds.
     let flush = smoothstep(1.9,4.2,base.r/max(.004,base.g));
     let tone = dot(base,vec3f(.34,.52,.14));
-    base = mix(base,tone*vec3f(1.42,.9,.7),.15+.5*flush);
+    base = mix(base,tone*vec3f(1.38,.91,.72),.24+.5*flush);
     relief = .19;
-    rough = .418 + .086*glint + .026*melanin;
-    spec = .53 - .11*melanin;
+    rough = .486 + .092*glint - .021*melanin;
+    spec = .43 - .06*melanin;
   } else if (id == 7) {
     let curl = tag.y;
-    base *= chart * (1.13 + .46*grain + .22*tag.w);
-    relief = .37 + .15*curl;
-    rough = .615 + .118*curl + glint*(.065+.18*curl) - .09*wet;
-    spec = .265;
+    base *= chart * (1.1 + .5*grain + .26*tag.w);
+    relief = .34 + .15*curl;
+    rough = .655 + .1*curl + glint*(.075+.18*curl) - .11*wet;
+    spec = .205;
     occlusion = .79 + .21*tag.w;
   } else if (id == 8) {
     let iris = tag.y > .5 && tag.y < .9;
@@ -364,12 +364,15 @@ fn tailoring(id: i32, tag: vec4f, rgb: vec3f, chart: vec3f, sample: vec4f,
     vec4f(vec3f(0.),0.));
 }`)
 
-// Preserve hue above the shoulder. The asymptote is 1.088 in scene-linear
-// units, including direct specular, sky, lamp and local probe returns.
-function shoulder(rgb) {
-  const peak = rgb.r.max(rgb.g).max(rgb.b).max(.76)
-  const excess = peak.sub(.76)
-  return rgb.mul(excess.mul(.328).div(excess.add(.328)).add(.76).div(peak))
+// Roll off per surface, with hue preserved. Wool, denim and skin settle just
+// above diffuse white. Hair, leather, metal, eyes and rain-wet cloth keep
+// scene-linear highlights up to the 4.2 ceiling of the sky, so a sunlit rim
+// or a buckle holds its own beside the street under the shared film curve.
+function shoulder(rgb, gloss) {
+  const knee = mix(.92, 1.3, gloss), range = mix(.62, 2.9, gloss)
+  const peak = rgb.r.max(rgb.g).max(rgb.b).max(knee)
+  const excess = peak.sub(knee)
+  return rgb.mul(excess.mul(range).div(excess.add(range)).add(knee).div(peak))
 }
 
 // Two rows of topstitching follow the 59 mm piping guides and the bound
@@ -576,14 +579,14 @@ function finish(stage, map, lut, material, family, atlas, lamp) {
       .mul(opening.mul(.93).add(.38)).mul(tag.z).mul(tag.y.mul(.08).add(1))
     const soft = smoothstep(-.05,.41,ray.y).mul(rim.mul(.56).add(.44))
     const ridge = dot(ray,window).saturate().pow(5)
-    const highlight = ambient.mul(vec3(.056,.041,.032)).mul(soft.add(ridge)).mul(skin)
+    const highlight = ambient.mul(vec3(.039,.031,.026)).mul(soft.add(ridge)).mul(skin)
     // Under an awning the bent sky direction replaces the sun as a broad
     // strip light. Keep the longitudinal highlight locked to the groom.
     const source = cameraViewMatrix.mul(vec4(window,0)).xyz.add(positionViewDirection)
     const bentFlow = dot(flow,source).add(dot(n,source).mul(.12))
     const lock = bentFlow.add(grain.b.sub(.5).mul(.34)).sub(.16)
     const strip = bentFlow.pow2().mul(-3.7).exp2().mul(.095).add(lock.pow2().mul(-19).exp2().mul(.13)).mul(opening)
-    const halo = ambient.mul(vec3(1.23,.93,.74)).mul(hair).mul(up).mul(rim.mul(.139).add(.025).add(strip))
+    const halo = ambient.mul(vec3(1.21,.91,.69)).mul(hair).mul(up).mul(rim.mul(.139).add(.025).add(strip))
       .mul(curl.mul(-.34).add(1)).mul(grain.b.mul(1.16).add(.42))
     fill = fill.add(bounce).add(highlight).add(halo).add(fuzz)
     if (portrait) {
@@ -615,8 +618,10 @@ function finish(stage, map, lut, material, family, atlas, lamp) {
     fill = fill.add(wrap)
   }
   const shaded = vec4(output.rgb.add(fill), output.a)
+  const gloss = hair.mul(.6).add(is(HIDE).mul(.8)).add(is(TRIM).mul(.8)).add(is(BRASS)).add(eye).add(visor).add(shell)
+    .max(wetness.mul(.7)).saturate()
   // The RIVE batch already applies its luminance shoulder after WetStreet.
-  material.outputNode = cabin ? active.select(shaded, oldOutput) : vec4(shoulder(shaded.rgb), shaded.a)
+  material.outputNode = cabin ? active.select(shaded, oldOutput) : vec4(shoulder(shaded.rgb, gloss), shaded.a)
 }
 
 // Evaluate occlusion on the *receiver*. No transparent plane, depth bias,

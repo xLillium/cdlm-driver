@@ -20,11 +20,12 @@ const wardrobe = [
   [0xbdb299, 0x736658, 0x303a43],
   [0x345e67, 0x1c4149, 0x574641],
 ]
+// Undyed wool, waxed cotton and faded denim: what people actually wear here.
 const colors = [
-  [0x954438, 0x662a25, 0x303b4e], [0x546a6f, 0x2d4548, 0x574938],
-  [0x293f58, 0x1d2d3f, 0x57595b], [0xa97840, 0x805733, 0x353943],
-  [0xb69b77, 0x896e51, 0x45473c], [0x57644e, 0x424e34, 0x3e4148],
-  [0x713947, 0x4b2831, 0x495668], [0x464852, 0x23252e, 0x756748],
+  [0x6b3d36, 0x4a2a27, 0x2c3442], [0x4b5a5c, 0x2b3a3d, 0x4c443b],
+  [0x2a3850, 0x1c2636, 0x55575a], [0x94774f, 0x6a5338, 0x2f3643],
+  [0xa3957f, 0x776a56, 0x40424a], [0x4f5844, 0x3a4231, 0x3a3d47],
+  [0x5a3240, 0x3c232b, 0x3e4a5c], [0x3d4047, 0x23252b, 0x665a4b],
 ]
 
 // Shared woven bump and roughness atlas. The horizontal bands in the GLB
@@ -210,12 +211,15 @@ function leg(get, side) {
         const m = stride * (1 - stance)
         z = reach * (1 - 2 * f * f * (3 - 2 * f)) + m * f * (1 - f) * (1 - 2 * f)
         pitch = mix(-toe, heel, smooth(.18, .86, f)) - (.055 + .64 * run) * Math.sin(Math.PI * f)
-        lift = Math.sin(Math.PI * f) ** 1.21 * mix(.092, .295, run) * (1.11 - .22 * f)
+        lift = Math.sin(Math.PI * f) ** 1.21 * mix(.071, .295, run) * (1.11 - .22 * f)
       }
       z += mix(.024, .085, run)
       pitch *= activity
       lift *= activity
-      const support = .083 * Math.cos(pitch) + (pitch > 0 ? .086 : -.178) * Math.sin(pitch)
+      // The toe of a sole curves up by 8 mm. Let a push-off settle on to it
+      // instead of leaving daylight between the shoe and the paving.
+      const spring = pitch < 0 ? Math.min(.008, -.042 * Math.sin(pitch)) : 0
+      const support = .083 * Math.cos(pitch) + (pitch > 0 ? .086 : -.178) * Math.sin(pitch) - spring
       const separation = mix(.123, mix(.089, .068, run), activity)
       ankle.set(separation * side, support + floor + lift, mix(.032 * side, z, activity))
       foot.set(ankle.x * scale, (floor + lift) * scale, ankle.z * scale)
@@ -373,7 +377,12 @@ function character(template, variant, seed, craft) {
   const pace = human ? 1 : .947 + .109 * rng()
   const blinkInterval = 2.92 + 2.17 * rng()
   const facing = rng() < .5 ? 1 : -1
+  // A resident's fingers stay curled on a table: the wrist lifts until the
+  // little finger and the thumb just touch it. Slimmer hands need less.
+  const restingPalm = human ? 1.59 : variant % 2 ? 1.647 : 1.676
   const idleLean = (rng() - .5) * .075
+  // Nobody swings both arms alike, or as far as the next person.
+  const ease = human ? 1 : .78 + .44 * rng(), armBias = human ? 1 : .72 + .46 * rng()
   const orient = new Q(), shoulder = new V(), pos = new V(), trunkOrigin = new V()
   const first = new Q(), second = new Q(), euler = new THREE.Euler()
   const toast = new Q(), wrist = new Q(), elbow = new V(), rim = new V()
@@ -435,7 +444,7 @@ function character(template, variant, seed, craft) {
       }
       arm.upper.quaternion.copy(joint.invert().multiply(first))
       arm.fore.quaternion.copy(forearm.copy(first).invert().multiply(second))
-      arm.hand.rotation.set((table ? 1.59 : 1.279) - reach + (table ? -.016 : .028) * active * talk,
+      arm.hand.rotation.set((table ? restingPalm : 1.279) - reach + (table ? -.016 : .028) * active * talk,
         s * (table ? 1.452 : 1.241), -.033 * s, 'XYZ')
       if (sip) {
         wrist.copy(second).invert().multiply(toast.setFromEuler(euler.set(.84, .19, -.22)))
@@ -469,21 +478,22 @@ function character(template, variant, seed, craft) {
       limbs[0].plant(gait.left)
       limbs[1].plant(gait.right)
     } else {
-      stride = mix(clamp(.86 + .299 * speed, .832, 1.547), clamp(1.64 + .221 * speed, 1.81, 2.884), run) * pace
+      stride = mix(clamp(.84 + .284 * speed, .812, 1.547), clamp(1.64 + .221 * speed, 1.81, 2.884), run) * pace
       phase = (phase + dt * velocity / (scale * stride) + 1) % 1
       limbs[0].target(phase, stride, activity, run, state.groundL || 0, scale, dt)
       limbs[1].target((phase + .5) % 1, stride, activity, run, state.groundR || 0, scale, dt)
     }
     const cycle = phase * TAU
     const sway = Math.sin(cycle) * activity
-    const twist = (limbs[0].ankle.z - limbs[1].ankle.z) * .248 * activity
-    hips.position.x = -.029 * sway * (1 - .41 * run)
+    const twist = (limbs[0].ankle.z - limbs[1].ankle.z) * mix(.158, .248, run) * activity
+    hips.position.x = -mix(.024, .017, run) * sway
     hips.position.z = mix(.006, .021, run) * activity
     hips.rotation.set(-run * .026, twist, -.039 * sway, 'YXZ')
     const ceiling = softMinimum(limbs[0].ceiling(hips), limbs[1].ceiling(hips), .023)
     const bob = mix(.017 * Math.cos(cycle * 2), .024 * Math.sin(cycle * 2), run) * activity
     const floor = ((state.groundL || 0) + (state.groundR || 0)) * .5 / scale
-    const target = .919 + floor - mix(.032, .065, run) * activity - bob + breath * .002 * (1 - activity)
+    // Weight rides over a nearly straight leg at a stroll.
+    const target = .919 + floor - mix(.024, .065, run) * activity - bob + breath * .002 * (1 - activity)
     hips.position.y = softMinimum(ceiling, target, .013)
     const lean = clamp(turn * speed * .048, -.253, .253)
     spine.rotation.set(-.031 - .127 * run - breath * .006 - (gait?.lean || 0), -.84 * twist, .059 * sway + lean * .55, 'YXZ')
@@ -498,16 +508,18 @@ function character(template, variant, seed, craft) {
       const limb = limbs[i]
       limb.solve(hips, activity, turn)
       // Opposite arm and leg advance together, with an elbow drive on runs.
+      // At a stroll the arm hangs and is carried by the shoulder: it swings
+      // further forward than back, and the elbow only folds on the way up.
       const s = limb.side, arm = arms[i]
-      const swing = clamp(limb.ankle.z * 2.46, -1, 1) * activity
+      const swing = clamp(limb.ankle.z * 2.46, -1, 1) * activity * (i === 0 ? 1 : armBias)
       const lag = Math.sin(cycle + i*Math.PI - .391) * activity
       arm.clavicle?.rotation.set(.019 * lag, s * (.134 * swing + .022 * breath),
         s * (.033 * breath + .049 * lag + .029 * run), 'YXZ')
       // Settle gestures and loads before setting a joint: every write to a
       // rotation recomputes its quaternion.
-      let raise = -.183 - .45 * run + swing * mix(.436, .78, run)
-      let out = s * (.105 + .046 * run + .013 * breath)
-      let bend = .333 + .042 * activity + .887 * run - swing * .082 + lag * .042
+      let raise = mix(-.094, -.633, run) + swing * mix(.272 * ease, .78, run)
+      let out = s * (mix(.071, .151, run) + .013 * breath)
+      let bend = mix(.236, 1.262, run) + .045 * activity + swing * mix(.115, -.082, run) + lag * .042
       let roll = -.096 * s * swing
       if (i === 0 && state.gesture) {
         raise += .64 * state.gesture
