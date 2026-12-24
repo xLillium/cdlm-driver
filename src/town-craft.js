@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {Fn,If,Loop,storage,int,attribute,bufferAttribute,positionWorld,normalWorldGeometry,cameraPosition,
-  uv,normalMap,texture,textureLoad,ivec2,vec2,vec3,float,dot,dFdx,dFdy,fwidth,mix,smoothstep} from 'three/tsl'
+  uv,normalMap,texture,textureLoad,ivec2,vec2,vec3,float,dot,dFdx,dFdy,fwidth,mix,smoothstep,vertexColor} from 'three/tsl'
 import {tex} from './assets.js'
 import {townhouseWindows} from './artisan.js'
 import {satinLimit} from './commerce-craft.js'
@@ -11,6 +11,15 @@ import {random} from './math.js'
 // is lit by a blue sky, where a cool multiplier reads as a violet stain.
 export const limewash={limit:.18,base:[1.02,1,.955],ochre:[.34,.02,-.72],chalk:[-.33,-.35,-.36],
   body:[.85,.765,.615],cover:.42}
+// Rain on a lime front, in metres above the pavement and below the eaves.
+// Each loss is a fraction of the dry pigment. A wet coat is darker, never
+// tinted: what it reflects in open shade already carries the grey sky.
+export const rainwash={tide:.50,rise:.24,foot:[.12,.15],eave:[.62,1.55],
+  streak:[.34,.34],soak:.15,film:.27,cast:[.985,1,1.01]}
+// The material multiplies the dye of the house in after the colour node.
+// Bound their product, so that pale lime on a dark dye keeps its tone and
+// no lit crest of the trowel returns more light than it receives.
+export const boundAlbedo=(rgb,dye)=>rgb.clamp(0,dye.max(1/255).reciprocal())
 // Tone and warmth of a single ashlar, for lottery values from 0 to 1.
 export const ashlar={tone:[.115,.104,.086],ochre:[.024,0,-.105]}
 // Relief of a slate course, in fractions of its exposed height or width.
@@ -556,6 +565,8 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
   const chip=arris.x.max(arris.y).mul(smoothstep(.33,.72,arh.b.oneMinus().add(micro.y.mul(.54))))
   const worn=chip.mul(active)
   let pigment=base,bevel=vec2(0),tooth=vec2(0),mineral=float(0)
+  // Darkening and water film of a façade that is still taking rain.
+  let washed=float(0),film=float(0)
   if(stone){
     const grid=uv().mul(vec2(6,-12))
     const cell=vec2(grid.x.add(grid.y.floor().mul(.5)),grid.y)
@@ -587,6 +598,27 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
     pigment=mix(base,vec3(...limewash.body),limewash.cover).mul(mineralTint)
       .mul(print.x.max(print.y).mul(-.085).add(1))
       .mul(grit.mul(.22).add(grain.mul(.46)).add(arh.b.sub(.53).mul(.074)).add(1))
+    if(!boundary){
+      // The same float again at arm's reach: its arcs become the overlapping
+      // sweeps of the trowel, which the light finds from across the street.
+      const sweep=texture(lime,rotate(.77,.64).div(4.3))
+      tooth=tooth.add(sweep.rg.sub(.5).mul(1.15))
+      pigment=pigment.mul(sweep.b.sub(.49).mul(.34).add(1))
+      const {tide,rise,foot,eave:[short,long],streak:[dry,rain],soak,film:gloss}=rainwash
+      // Capillary water climbs to an uneven line, highest where the coat
+      // is worn, and leaves its salts in a thin pale margin above.
+      const line=grain.mul(1.15).add(wash.b.mul(1.3)).add(micro.y.mul(.10)).add(wet.mul(rise)).add(tide).clamp(.24,1.1)
+      const climb=smoothstep(line.sub(.17),line.add(.035),h).oneMinus()
+      const salts=smoothstep(line.sub(.03),line.add(.04),h).mul(smoothstep(line.add(.05),line.add(.17),h).oneMinus())
+      // Below the gutter the wash breaks into separate runs. Those under a
+      // sill come from the opening lookup, with its own finite length.
+      const gutter=smoothstep(.02,streak.mul(long).add(short),top).oneMinus()
+      const rills=gutter.max(frames.y).mul(streak.pow2()).mul(wet.mul(rain).add(dry*.45))
+      const damped=smoothstep(-.055,.075,wash.r.add(grain.mul(.42))).mul(wet)
+      washed=climb.mul(wet.mul(foot[1]).add(foot[0])).add(rills).add(damped.mul(soak))
+        .sub(salts.mul(.055)).mul(active).clamp(-.06,.58)
+      film=climb.mul(.55).add(rills.mul(1.3)).add(damped.mul(.62)).clamp().mul(wet).mul(gloss).mul(active)
+    }
   }
   if(boundary)pigment=pigment.mul(vec3(.162,.121,.046).mul(location.w).add(1))
   const sediment=mix(vec3(.249,.184,.119),vec3(.102,.132,.055),smoothstep(-.061,.042,grain))
@@ -594,6 +626,7 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
   bevel=bevel.add(vec2(edge.mul(boundary?-.34:.28).mul(chip.mul(-.69).add(1)),
     smoothstep(0,.018,top).oneMinus().mul(.27))).add(micro.mul(chip).mul(1.36))
   const warmth=vec3(.97,.995,1.085).mul(shade).mul(active).oneMinus()
+  if(plaster&&!boundary)pigment=pigment.mul(vec3(...rainwash.cast).mul(washed).oneMinus())
   const carved=joint.mul(damp.mul(.31).add(.18)).add(eave.mul(.64)).mul(active).add(lip.mul(.41)).min(.84)
   const tint=vec3(m.color.r,m.color.g,m.color.b)
   m.colorNode=mix(base,pigment,active).mul(tint).mul(warmth).mul(carved.oneMinus())
@@ -602,7 +635,7 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
     .add(lip.mul(.55)).oneMinus().mul(mix(1,arh.r,active.mul(.78))).max(.18)
   m.roughnessNode=(plaster?mineral.negate():grain.mul(.27)).sub(damp.mul(wet.mul(.27).add(.065)))
     .add(joint.mul(.081)).add(arh.g.sub(m.roughness).mul(.78)).mul(active).add(m.roughness)
-    .sub(tracks.mul(wet).mul(.41)).add(worn.mul(.078)).clamp(.39,.98)
+    .sub(tracks.mul(wet).mul(.41)).sub(film).add(worn.mul(.078)).clamp(.39,.98)
   const strength=stone?.89:plaster?.52:.99
   let slope=normal.rg.sub(.5).mul(2*strength).add(micro.mul(plaster?1.12:.39)).add(tooth).add(bevel)
   const original=normal.rg.sub(.5).mul(2*m.normalScale.x)
@@ -631,6 +664,7 @@ function masonry(source,key,{location,corners},above,stage,frames,lime){
     m.colorNode=m.colorNode.mul(mix(vec3(1),vec3(.39,.54,.42),wetLine))
     m.roughnessNode=mix(m.roughnessNode,.31,wetLine)
   }
+  if(plaster)m.colorNode=boundAlbedo(m.colorNode,vertexColor().rgb)
   m.normalNode=normalMap(vec3(mix(original,slope,active).mul(.5).add(.5),normal.b))
   return m
 }
