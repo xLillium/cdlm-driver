@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,faceDirection,float,fwidth,materialNormal,mix,
   normalView,normalViewGeometry,positionViewDirection,positionWorld,
-  smoothstep,texture,vec3,vec4} from 'three/tsl'
+  smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 
 // Fit the light envelope once in nursery space. Instance normal matrices
 // stretch it with the measured crown. Retain the small lobes in the authored
@@ -11,6 +11,7 @@ export function canopyNormals(geometry,clipped=false,grove=false){
   const box=geometry.boundingBox,center=box.getCenter(new T.Vector3())
   const radii=box.getSize(new T.Vector3()).multiplyScalar(.5)
   const {position,normal}=geometry.attributes
+  const lobes=clipped?.13:geometry.attributes._pivot?.56:.24
   const shell=new Float32Array(position.count)
   const p=new T.Vector3(),n=new T.Vector3()
   for(let i=0;i<position.count;i++){
@@ -30,7 +31,7 @@ export function canopyNormals(geometry,clipped=false,grove=false){
     // on the shaded underside, where no small branches cast a shadow.
     if(grove)shell[i]*=.64+.29*Math.max(0,Math.min(1,p.y*.65+.5))
     p.y=p.y*(clipped?1.5:.83)+.39
-    n.fromBufferAttribute(normal,i).multiplyScalar(clipped ? .13 : .24).add(p).normalize()
+    n.fromBufferAttribute(normal,i).multiplyScalar(lobes).add(p).normalize()
     normal.setXYZ(i,n.x,n.y,n.z)
   }
   geometry.setAttribute('leafShell',new T.BufferAttribute(shell,1))
@@ -104,8 +105,9 @@ function solarLeaf(stage,n,v,l,nl,shell,base){
     .mul(smoothstep(-.31,.61,nl).mul(.41).add(.59))
   const wrap=nl.add(.31).div(1.31).clamp().sub(nl.clamp())
   const path=transmission(stage.optics,n,v,l)
-  const thin=shell.pow2().mul(smoothstep(-.38,.66,nl).mul(-.61).add(1))
-  const scatter=base.max(0).sqrt().mul(vec3(.49,.66,.18))
+  const rim=smoothstep(.08,.58,dot(n,v).abs()).oneMinus()
+  const thin=rim.mul(smoothstep(.58,.98,shell)).mul(smoothstep(-.38,.52,nl).oneMinus())
+  const scatter=base.max(0).sqrt().mul(vec3(.39,.61,.22))
     .mul(path).mul(thin).mul(stage.optics.dusk.mul(.35).add(.82))
   return {penetration,wrap,scatter}
 }
@@ -116,10 +118,10 @@ function skyLeaf(sky,base,shell){
   return sky.mul(tint).mul(shell.pow2().mul(.178).add(.024))
 }
 
-// Hue-preserving shoulder below the optics bloom threshold (1.10).
+// Preserve the cuticle highlight and roll off only the brightest glints.
 function shoulder(light){
   const peak=light.r.max(light.g).max(light.b)
-  return light.mul(peak.sub(.82).max(0).mul(.94).add(1).reciprocal())
+  return light.mul(peak.sub(1.02).max(0).mul(.68).add(1).reciprocal())
 }
 
 export class PlantLight extends T.PhysicalLightingModel {
@@ -151,7 +153,7 @@ class LeafLight extends PlantLight {
     // changes of normal before they can turn into isolated hot pixels.
     const grazing=dot(n,v).abs().clamp().oneMinus().pow2().pow2()
     const resolved=fwidth(n).length().mul(2.4).add(1).reciprocal()
-    const sheen=grazing.mul(resolved).mul(nl.clamp()).mul(stage.optics.wetness.mul(.021).add(.017))
+    const sheen=grazing.mul(resolved).mul(nl.clamp()).mul(stage.optics.wetness.mul(.027).add(.036))
     reflectedLight.directSpecular.addAssign(beam.mul(sheen))
   }
   indirect(builder){
@@ -166,15 +168,24 @@ class LeafLight extends PlantLight {
   }
 }
 
-export function shadeLeaves(stage,mat,shell=attribute('leafShell','float'),wax=0){
+// Broad swathes of olive and silver foliage, with individual dry leaders.
+// Evaluate once per vertex at the surveyed root, independent of wind/LOD.
+export function standTint(root){
+  const grove=dot(root,vec2(.051,-.027)).sin()
+  const shoot=dot(root,vec2(3.19,1.34)).cos()
+  const warm=grove.mul(.145).add(shoot.mul(.17))
+  return vec3(warm.add(1.04),shoot.mul(.087).add(1),warm.mul(-1.13).add(1.03))
+}
+
+export function shadeLeaves(stage,mat,shell=attribute('leafShell','float'),wax=0,tree=false){
   // DoubleSide normally flips the shading normal. The envelope instead
   // points out of the volume on *both* faces, including normal-mapped shoots.
   mat.normalNode=mat.normalMap?materialNormal.mul(faceDirection):normalViewGeometry
   mat.aoNode=crownDepth(smoothstep(.13,1,shell).mul(.61).add(.39))
   const fleck=diffuseColor.g.mul(3.1).clamp()
   const aa=fwidth(normalViewGeometry).length().mul(.36).min(.2)
-  mat.roughnessNode=float(.94).sub(fleck.mul(.13)).sub(shell.mul(.115))
-    .sub(wax).sub(stage.optics.wetness.mul(.17)).add(aa).clamp(.48,.98)
+  mat.roughnessNode=float(.94).sub(fleck.mul(.13)).sub(shell.mul(tree?.255:.115))
+    .sub(wax).sub(stage.optics.wetness.mul(.17)).add(aa).clamp(tree?.32:.48,.98)
   mat.setupLightingModel=()=>{
     const model=new LeafLight()
     model.stage=stage;model.shell=shell
@@ -184,7 +195,8 @@ export function shadeLeaves(stage,mat,shell=attribute('leafShell','float'),wax=0
   // The shadow override multiplies map.a and colorNode.a together. Keep
   // the biased sample as the sole source of alpha for both passes.
   mat.map=null
-  mat.colorNode=vec4(color.rgb.mul(stage.optics.wetness.mul(-.19).add(1)),color.a)
+  const pigment=tree?color.rgb.mul(standTint(attribute('plantRange','vec4').xy).toVarying()):color.rgb
+  mat.colorNode=vec4(pigment.mul(stage.optics.wetness.mul(-.19).add(1)),color.a)
   return mat
 }
 
@@ -194,13 +206,13 @@ export function canopyLight(stage,n,ao,leaf){
   return Fn(()=>{
     const {sunDir:l,atmosphere,wetness}=stage.optics
     const {sky,sun}=stage.skylight
-    const view=cameraPosition.sub(positionWorld).normalize()
+    const delta=cameraPosition.sub(positionWorld),view=delta.normalize()
     const aperture=stage.skylight.at(positionWorld).toVarying()
     const sunward=aperture.r.add(dot(aperture.gb.sub(128/255),l.xz).mul(1.7)).sub(aperture.a.mul(.19))
     const open=smoothstep(.22,.91,sunward).mul(.66).add(.34)
     const incident=sun.mul(atmosphere.clouds.light).mul(open).div(l.y.mul(.62).add(.38).max(.38))
     const nl=dot(n,l)
-    const shell=ao.sub(.39).div(.61).clamp()
+    const shell=ao.sub(.44).div(.56).clamp()
     const base=diffuseColor.rgb.mul(wetness.mul(leaf.mul(.13).sub(.32)).add(1))
     const {penetration,wrap,scatter}=solarLeaf(stage,n,view,l,nl,shell,base)
     const lambert=nl.clamp()
@@ -211,7 +223,10 @@ export function canopyLight(stage,n,ao,leaf){
     const diffuse=stage.skyIBL.diffuse(n)
     const through=skyLeaf(sky,base,shell).mul(leaf).mul(stage.optics.night.mul(-.69).add(1))
     const indirect=diffuse.mul(base).add(through)
-    const visibility=aperture.x.mul(.68).add(.32).mul(mix(ao,crownDepth(ao),leaf))
+    // Let the existing valley fog provide the air colour. Relax local
+    // probe contrast only once individual branch shadows go subpixel.
+    const ridge=smoothstep(230,980,delta.length()).mul(.29)
+    const visibility=mix(aperture.x.mul(.68).add(.32),.84,ridge).mul(mix(ao,crownDepth(ao),leaf))
     const wax=waxSky(sky,n,view,shell,n.y,wetness).mul(leaf)
     return shoulder(beam.add(indirect.add(wax).mul(visibility)))
   })()

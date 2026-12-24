@@ -61,25 +61,66 @@ function periderm(data){
   return map
 }
 
+// The nursery exports independent four-corner fans with an extra folded
+// midrib in the close tier. Thin by shoot, leaving its centre and both
+// wind joints in place. The inner forks carry fewer leaves than the tips.
+export function dressTree(crown,bole,species,grove=false){
+  const {position:p,color,_pivot,_fork,_flex}=crown.attributes
+  const stride=grove?4:5,pine=species===4
+  const rng=random(2471+species),centre=new T.Vector3(),v=new T.Vector3()
+  for(let i=0;i<p.count;i+=stride){
+    centre.set(0,0,0)
+    for(let j=i;j<i+4;j++)centre.add(v.fromBufferAttribute(p,j))
+    centre.multiplyScalar(.25)
+    const bough=Math.sin(_pivot.getY(i)*8.71+species)
+    const shoot=Math.sin(_fork.getX(i)*3.1+_fork.getZ(i)*4.7+centre.y*1.9)
+    const inner=_flex.getY(i)>0&&_flex.getY(i)<.4
+    const spread=pine?.91:grove?.83:inner?.49:.69
+    const scale=spread*(.88+.22*rng()+.095*bough)
+    const bronze=Math.max(0,(bough+shoot-1.42)*1.6)
+    const warm=(.14*bough+.10*shoot+.35*bronze)*(pine?.4:1)
+    for(let j=i;j<i+stride;j++){
+      v.fromBufferAttribute(p,j).sub(centre).multiplyScalar(scale).add(centre)
+      p.setXYZ(j,v.x,v.y,v.z)
+      const tip=clamp(v.y-centre.y+.45,0,1)
+      color.setXYZ(j,Math.min(1,color.getX(j)*(1.07+warm+.16*tip)),
+        Math.min(1,color.getY(j)*(1.09+.10*tip-.16*bronze)),
+        Math.min(1,color.getZ(j)*(1.12-.78*warm)))
+    }
+  }
+  // Lift the exporter’s baked vertex shadow. The live sky probe already
+  // accounts for the crown. Broaden the buried foot and six lateral roots.
+  const {position:wood,color:dye}=bole.attributes
+  for(let i=0;i<wood.count;i++){
+    const y=wood.getY(i),flare=1+.22*clamp(1-y/.54,0,1)
+    wood.setXYZ(i,wood.getX(i)*flare,y,wood.getZ(i)*flare)
+    const k=.78+.22*dye.getX(i)
+    dye.setXYZ(i,k,k,k)
+  }
+  for(const g of [crown,bole]){
+    g.computeBoundingBox()
+    g.computeBoundingSphere()
+  }
+}
+
 export function shadeBark(stage,mat){
   const bark=texture(mat.map),field=texture(periderm(stage.rasters.bark))
   const chips=field.sample(uv().mul(vec2(2,3)).add(.37))
   const wet=stage.optics.wetness
-  const collar=smoothstep(.04,1.53,positionGeometry.y).oneMinus()
+  const collar=smoothstep(.04,1.28,positionGeometry.y).oneMinus()
   const colony=field.a.mul(.68).add(chips.a.mul(.32))
-  const moss=smoothstep(.41,.78,colony.add(collar.mul(.19))).mul(collar)
-  const lichen=smoothstep(.609,.667,colony).mul(collar.mul(.52).add(.36))
-  const fissure=field.b.mul(.8).add(chips.b.mul(.46)).clamp()
-  const wood=bark.rgb.mul(vec3(.82,.74,.71)).add(vec3(.034,.026,.022))
-  const growth=mix(wood,vec3(.06,.085,.023),moss.mul(.87))
-  const surface=mix(growth,vec3(.228,.239,.181),lichen)
-  mat.colorNode=vec4(surface.mul(fissure.mul(-1.22).add(1.44)).mul(wet.mul(-.32).add(1))
-    .mul(collar.mul(-.13).add(1)),1)
+  const moss=smoothstep(.55,.79,colony.add(collar.mul(.12))).mul(collar)
+  const lichen=smoothstep(.608,.69,colony).mul(collar.mul(.22).add(.47))
+  const fissure=smoothstep(.23,.82,field.b.mul(.82).add(chips.b.mul(.32)))
+  const wood=bark.rgb.mul(vec3(.91,.89,.83)).add(vec3(.132,.126,.118))
+  const growth=mix(wood,vec3(.092,.123,.051),moss.mul(.76))
+  const surface=mix(growth,vec3(.345,.36,.276),lichen)
+  mat.colorNode=vec4(surface.mul(fissure.mul(-.48).add(1.12)).mul(wet.mul(-.32).add(1)),1)
   const slopes=texture(mat.normalMap).rg.sub(.5).mul(.56).add(field.rg.sub(.5))
     .add(chips.rg.sub(.5).mul(.64))
   mat.normalNode=normalMap(vec3(slopes.add(.5),1),vec2(.94,.83))
   mat.roughnessNode=float(.83).add(field.b.mul(.14)).sub(wet.mul(.24)).add(moss.mul(.07)).min(1)
-  mat.aoNode=fissure.mul(-.46).add(1)
+  mat.aoNode=fissure.mul(-.22).add(1).mul(smoothstep(-.05,.34,positionGeometry.y).mul(.29).add(.71))
 }
 
 // The opaque volume still seals the shadow. Layer the nursery's twig
