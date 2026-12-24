@@ -772,7 +772,11 @@ def residents(letters,draft,master):
         stem='vehicle_local_'+letter
         out=build.TMP
         low=bake.proxy(p,stem)
-        w.objects=[o for o in w.objects if not o.name.startswith('Street locks')]
+        # The coarse locks exist only for the street proxy. Delete them, so
+        # the editable master holds no mesh without the rig.
+        for ob in [o for o in w.objects if o.name.startswith('Street locks')]:
+            w.objects.remove(ob)
+            bpy.data.meshes.remove(ob.data,do_unlink=True)
         stats=bake.portrait(p,stem)
         raw=vehicle_tailor.dissect(stem)[2][0][1]
         if not draft:vehicle_tailor.shadow_field=bake.occlusion
@@ -785,6 +789,8 @@ def residents(letters,draft,master):
             vehicle_tools.EDITABLE=out
             p.skeleton.editable()
             bake.include_proxy(p,low)
+            loose=[o.name for o in bpy.data.objects if o.type=='MESH' and not o.modifiers.get('Deformation')]
+            assert not loose,(stem,'meshes without the rig',loose)
             w.save(stem,(0,0,.91),(-5,-2,1.43),2.86)
             (out/(stem+'.json')).replace(PROJECT/'qa'/'vehicle'/(stem+'.json'))
             (out/(stem+'.blend')).replace(PROJECT/'blender_out'/(stem+'.blend'))
